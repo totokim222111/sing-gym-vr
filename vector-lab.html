@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
+  <title>벡터 시험실 · VR GYM</title>
+  <script type="module" src="/src/lab/vectorLab.ts"></script>
+</head>
+<body>
+  <main>
+    <header class="heading">
+      <h1>벡터 시험실</h1>
+      <div class="segments" aria-label="시험 장면">
+        <button type="button" data-scene="coach" aria-pressed="true">코치</button>
+        <button type="button" data-scene="lake" aria-pressed="false">호수</button>
+      </div>
+    </header>
+    <section id="coach-controls" class="controls" aria-label="코치 보기 설정">
+      <label>포즈<select id="pose"><option value="front">정면</option><option value="demoGuard">가드</option><option value="cheer">응원</option></select></label>
+      <label>보기<select id="mode"><option value="all">나란히 비교</option><option value="flat">평면</option><option value="layers">레이어</option><option value="pillow">필로</option><option value="bevel">베벨</option></select></label>
+      <label class="range">각도<input id="angle" type="range" min="-45" max="45" step="1" value="0"><output id="angle-value" for="angle">0°</output></label>
+      <label>거리<select id="distance"><option value="0.8">0.8 m</option><option value="2.5">2.5 m</option></select></label>
+      <label class="check"><input id="animate" type="checkbox" checked>아이들 모션</label>
+      <label class="check"><input id="outline" type="checkbox" checked>선화</label>
+    </section>
+    <section id="lake-controls" class="controls" aria-label="호수 보기 설정" hidden>
+      <label class="range">카메라 이동<input id="shift" type="range" min="-0.45" max="0.45" step="0.01" value="0"><output id="shift-value" for="shift">0.00 m</output></label>
+    </section>
+    <section id="stage" aria-label="렌더링 비교">
+      <div id="grid"></div>
+    </section>
+    <p id="lab-status" role="status" aria-live="polite">메시 로딩 중</p>
+  </main>
+</body>
+</html>

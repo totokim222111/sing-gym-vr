@@ -1,0 +1,8 @@
+mapbox-earcut==1.0.3
+numpy==2.2.6
+opencv-python-headless==4.12.0.88
+Pillow==11.3.0
+scikit-image==0.25.2
+scipy==1.15.3
+skia-python==138.0
+triangle==20250106

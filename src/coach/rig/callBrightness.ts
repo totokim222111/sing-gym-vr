@@ -1,0 +1,1 @@
+export { callBrightness } from './gameBrightness';

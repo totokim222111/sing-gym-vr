@@ -1,0 +1,60 @@
+{
+  "poses": [
+    {
+      "id": "idle",
+      "file": "idle.png",
+      "w": 483,
+      "h": 604,
+      "heightRatio": 1.0
+    },
+    {
+      "id": "greet",
+      "file": "greet.png",
+      "w": 484,
+      "h": 603,
+      "heightRatio": 0.99834437
+    },
+    {
+      "id": "cheer",
+      "file": "cheer.png",
+      "w": 486,
+      "h": 625,
+      "heightRatio": 1.03476821
+    },
+    {
+      "id": "warn",
+      "file": "warn.png",
+      "w": 488,
+      "h": 609,
+      "heightRatio": 1.00827815
+    },
+    {
+      "id": "praise",
+      "file": "praise.png",
+      "w": 486,
+      "h": 604,
+      "heightRatio": 1.0
+    },
+    {
+      "id": "demoJab",
+      "file": "demoJab.png",
+      "w": 486,
+      "h": 611,
+      "heightRatio": 1.0115894
+    },
+    {
+      "id": "demoGuard",
+      "file": "demoGuard.png",
+      "w": 492,
+      "h": 620,
+      "heightRatio": 1.02649007
+    },
+    {
+      "id": "finish",
+      "file": "finish.png",
+      "w": 490,
+      "h": 616,
+      "heightRatio": 1.01986755
+    }
+  ]
+}

@@ -1,0 +1,561 @@
+﻿file,coach,situation,text,emotion,intensity,pace,direction,maxSec,priority
+chatjip-greet_first-1,chatjip,greet_first,처음이네. 오늘부터 네 코치야. 잘 부탁해.,neutral,1,normal,"담담하게, 끝을 살짝 내리며",4,1
+chatjip-greet_first-2,chatjip,greet_first,새 기록 시작할게. 이름은 몰라도 펀치는 기억할 거야.,neutral,1,normal,"사무적으로, 뒷문장은 은근히 진심",4,1
+chatjip-greet_return-1,chatjip,greet_return,왔네. 지난 기록 불러왔어.,neutral,1,normal,반가움은 숨기고 짧게 보고,4,1
+chatjip-greet_return-2,chatjip,greet_return,다시 온 거 확인했어. 오늘도 가 보자.,happy,1,normal,"평평하게, 끝에만 아주 약한 미소",4,1
+chatjip-greet_return-3,chatjip,greet_return,기다렸어. 표정은 이래도 진짜야.,neutral,1,normal,"무표정하게, 진지하게 우기듯",4,1
+chatjip-greet_morning-1,chatjip,greet_morning,아침이야. 몸이 아직 굳어 있으니까 천천히 풀자.,calm,1,normal,아침 목소리처럼 낮고 차분히,4,3
+chatjip-greet_day-1,chatjip,greet_day,"낮이야. 오후 졸음, 펀치로 깨우자.",neutral,1,normal,"건조하게, 제안하듯",4,3
+chatjip-greet_evening-1,chatjip,greet_evening,저녁이야. 오늘 쌓인 거 여기 두고 가.,calm,1,normal,"차분하게, 조금 부드럽게",4,3
+chatjip-greet_night-1,chatjip,greet_night,밤이야. 아래층 생각해서 발은 살살.,calm,1,normal,속삭임은 아니고 낮게만,4,3
+chatjip-greet_streak-1,chatjip,greet_streak,연속 출석 확인. 이거 습관 된 거야.,proud,1,normal,"사실 보고처럼, 끝에 살짝 뿌듯",4,3
+chatjip-greet_streak-2,chatjip,greet_streak,또 왔네. 며칠째인지 내가 세고 있어.,neutral,1,normal,"무심하게, 은근히 챙기는 느낌",4,3
+chatjip-greet_longtime-1,chatjip,greet_longtime,"오랜만이야. 네 기록, 먼지 털어 놨어.",neutral,1,normal,"담담하게, 아주 조금 반갑게",4,3
+chatjip-greet_longtime-2,chatjip,greet_longtime,복귀 확인. 오늘은 가볍게 시작하자.,gentle,1,normal,평소보다 조금 부드럽게,4,3
+chatjip-setup_height-1,chatjip,setup_height,똑바로 서서 앞을 봐. 눈높이 잴게. 잠깐이면 돼.,neutral,1,normal,또박또박 안내하듯,4,2
+chatjip-setup_done-1,chatjip,setup_done,측정 끝. 높이 맞췄어.,neutral,1,normal,짧게 완료 보고,4,2
+chatjip-lobby_idle-1,chatjip,lobby_idle,천천히 골라. 아직 안 시작했어.,calm,1,normal,"느긋하게, 재촉하지 않고",4,3
+chatjip-lobby_idle-2,chatjip,lobby_idle,고민 중인 거 확인했어. 기다릴게.,neutral,1,normal,관찰 보고하듯 무덤덤하게,4,3
+chatjip-lobby_idle-3,chatjip,lobby_idle,아무거나 쳐도 운동은 돼. 참고로.,neutral,1,normal,"툭 던지고, 참고로는 덧붙이듯",4,3
+chatjip-song_pick-1,chatjip,song_pick,좋은 선택이야. 아마도.,neutral,1,normal,진지하게 말하고 아마도 앞에서 뜸,4,2
+chatjip-song_pick-2,chatjip,song_pick,골랐네. 준비 들어갈게.,neutral,1,normal,사무적으로 짧게,4,2
+chatjip-song_pick-3,chatjip,song_pick,"그 곡, 기록해 뒀어. 잘 쳐 보자.",neutral,1,normal,"평평하게, 끝만 조금 힘 주어",4,2
+chatjip-diff_easy-1,chatjip,diff_easy,쉬움. 몸 푸는 데 딱이야.,neutral,1,normal,항목 읽듯이 담담하게,4,3
+chatjip-diff_normal-1,chatjip,diff_normal,보통. 표준 운동량이야.,neutral,1,normal,설명서 읽듯 평평하게,4,3
+chatjip-diff_hard-1,chatjip,diff_hard,어려움. 숨찰 거야. 미리 말했어.,serious,1,normal,"건조하게 경고, 마지막은 단호히",4,3
+chatjip-loading_tip-1,chatjip,loading_tip,팁 하나. 펀치 뒤엔 손을 얼굴 앞으로 돌려 놔.,neutral,1,normal,안내 방송처럼 또박또박,4,3
+chatjip-loading_tip-2,chatjip,loading_tip,숨은 펀치랑 같이 내쉬어. 그래야 오래 가.,neutral,1,normal,사실을 알려 주듯 담담히,4,3
+chatjip-loading_tip-3,chatjip,loading_tip,물 옆에 뒀어? 확인해 줘.,neutral,1,normal,체크리스트 묻듯 짧게,4,3
+chatjip-loading_tip-4,chatjip,loading_tip,무릎은 살짝 굽혀. 발은 어깨너비.,neutral,1,normal,항목 두 개를 나눠 읽듯,4,3
+chatjip-loading_tip-5,chatjip,loading_tip,주변 확인했어? 팔 뻗어서 닿는 게 없어야 해.,serious,1,normal,안전 수칙처럼 단정하게,4,3
+chatjip-count_ready-1,chatjip,count_ready,준비해.,neutral,1,normal,"평평하게, 짧게 끊어",0.8,1
+chatjip-count_3-1,chatjip,count_3,삼.,neutral,1,normal,박자에 맞춰 무덤덤하게,0.8,1
+chatjip-count_2-1,chatjip,count_2,이.,neutral,1,normal,앞과 같은 높이로,0.8,1
+chatjip-count_1-1,chatjip,count_1,일.,neutral,1,normal,앞과 같은 높이로,0.8,1
+chatjip-count_go-1,chatjip,count_go,시작.,neutral,2,normal,처음으로 살짝 힘을 주어,0.8,1
+chatjip-combo_10-1,chatjip,combo_10,확인했어. 십 콤보야.,neutral,1,normal,보고하듯 평평하게,1.8,1
+chatjip-combo_10-2,chatjip,combo_10,열 번 연속. 좋네.,neutral,1,normal,"무심한 칭찬, 끝을 내리며",1.8,1
+chatjip-combo_25-1,chatjip,combo_25,이십오 콤보. 예상 이상.,neutral,1,fast,"데이터 읽듯, 끝에 살짝 감탄",1.8,1
+chatjip-combo_25-2,chatjip,combo_25,계속 맞히는 중. 기록 중.,neutral,1,normal,차분히 중계하듯,1.8,1
+chatjip-combo_50-1,chatjip,combo_50,오십 콤보. 진짜야.,proud,1,normal,담담하지만 진짜야에 힘,1.8,1
+chatjip-combo_50-2,chatjip,combo_50,놀랐어. 티는 안 나도.,neutral,1,normal,전혀 안 놀란 목소리로,1.8,1
+chatjip-combo_100-1,chatjip,combo_100,백 콤보. 굵게 적어 둘게.,proud,2,normal,"평소보다 한 톤 높게, 그래도 담담",1.8,1
+chatjip-combo_100-2,chatjip,combo_100,감탄했어. 이건 진심.,proud,2,normal,"무표정한 진심, 또박또박",1.8,1
+chatjip-perfect_streak-1,chatjip,perfect_streak,정확해. 이대로 가.,neutral,1,normal,짧고 건조하게,1.8,2
+chatjip-perfect_streak-2,chatjip,perfect_streak,퍼펙트 연속. 오차 없음.,neutral,1,normal,측정값 읽듯이,1.8,2
+chatjip-perfect_streak-3,chatjip,perfect_streak,박자에 딱 맞아. 좋네.,happy,1,normal,아주 옅은 미소를 섞어,1.8,2
+chatjip-halfway-1,chatjip,halfway,절반 지났어. 숨 쉬어.,calm,1,normal,"차분하게, 숨 쉬어는 느리게",1.8,2
+chatjip-halfway-2,chatjip,halfway,반 왔어. 남은 것도 반.,neutral,1,normal,당연한 말을 진지하게,1.8,2
+chatjip-last_spurt-1,chatjip,last_spurt,마지막이야. 끝까지.,serious,1,normal,낮고 단단하게,1.8,2
+chatjip-last_spurt-2,chatjip,last_spurt,얼마 안 남았어. 다 쏟아.,serious,2,normal,평소보다 힘을 실어,1.8,2
+chatjip-last_spurt-3,chatjip,last_spurt,끝 보인다. 나도 보는 중.,neutral,1,normal,담담하게 곁에 있는 느낌,1.8,2
+chatjip-chorus-1,chatjip,chorus,후렴 들어왔어. 템포 올라가.,neutral,1,fast,중계하듯 조금 빠르게,1.8,2
+chatjip-chorus-2,chatjip,chorus,제일 신나는 데야. 아마.,neutral,1,fast,신난다는 말을 무표정하게,1.8,2
+chatjip-warn_squat-1,chatjip,warn_squat,스쿼트 와.,urgent,1,fast,"짧고 또렷하게, 감정은 적게",1,1
+chatjip-warn_squat-2,chatjip,warn_squat,앉을 차례.,urgent,1,fast,담담하지만 분명하게,1,1
+chatjip-warn_weave_left-1,chatjip,warn_weave_left,"위빙, 왼쪽.",urgent,1,fast,두 단어를 끊어 또렷이,1,1
+chatjip-warn_weave_left-2,chatjip,warn_weave_left,"낮게, 왼쪽.",urgent,1,fast,낮게를 낮은 음으로,1,1
+chatjip-warn_weave_right-1,chatjip,warn_weave_right,"위빙, 오른쪽.",urgent,1,fast,두 단어를 끊어 또렷이,1,1
+chatjip-warn_weave_right-2,chatjip,warn_weave_right,"낮게, 오른쪽.",urgent,1,fast,낮게를 낮은 음으로,1,1
+chatjip-warn_step_left-1,chatjip,warn_step_left,"스텝, 왼쪽.",urgent,1,fast,짧게 끊어 지시,1,1
+chatjip-warn_step_left-2,chatjip,warn_step_left,왼쪽 한 발.,urgent,1,fast,담담하고 또렷하게,1,1
+chatjip-warn_step_right-1,chatjip,warn_step_right,"스텝, 오른쪽.",urgent,1,fast,짧게 끊어 지시,1,1
+chatjip-warn_step_right-2,chatjip,warn_step_right,오른쪽 한 발.,urgent,1,fast,담담하고 또렷하게,1,1
+chatjip-warn_guard-1,chatjip,warn_guard,가드 와.,urgent,1,fast,"짧게, 무덤덤하게 경고",1,1
+chatjip-warn_guard-2,chatjip,warn_guard,연타 와. 막아.,urgent,2,fast,막아에 힘을 주어,1,1
+chatjip-warn_fast-1,chatjip,warn_fast,빨라져.,urgent,1,fast,짧게 예고,1,1
+chatjip-warn_fast-2,chatjip,warn_fast,속도 올라가.,urgent,1,fast,중계하듯 빠르게,1,1
+chatjip-praise_section-1,chatjip,praise_section,어려운 구간 통과. 깔끔했어.,proud,1,fast,"결과 보고, 끝에 살짝 칭찬",1.8,2
+chatjip-praise_section-2,chatjip,praise_section,거의 다 맞혔어. 잘했어.,happy,1,normal,담백하게 칭찬,1.8,2
+chatjip-praise_section-3,chatjip,praise_section,예상 수정. 너 잘해.,neutral,1,normal,"진지한 보고처럼, 웃음 없이",1.8,2
+chatjip-praise_guard-1,chatjip,praise_guard,빈틈없이 막았어.,proud,1,normal,담담하게 인정,1.8,2
+chatjip-praise_guard-2,chatjip,praise_guard,가드 전부 성공. 단단해.,proud,1,normal,점검표 읽고 한마디,1.8,2
+chatjip-praise_power-1,chatjip,praise_power,"방금 펀치, 소리가 달랐어.",neutral,1,normal,살짝 놀란 걸 숨기며,1.8,2
+chatjip-praise_power-2,chatjip,praise_power,강타 확인. 세다.,proud,1,normal,세다를 짧고 묵직하게,1.8,2
+chatjip-miss_streak-1,chatjip,miss_streak,괜찮아. 다음 거 보자.,gentle,1,normal,담담하지만 따뜻하게,1.8,2
+chatjip-miss_streak-2,chatjip,miss_streak,실수는 지울게. 다시.,gentle,1,normal,무심한 척 다정하게,1.8,2
+chatjip-miss_streak-3,chatjip,miss_streak,어깨 힘 빼. 그럼 맞아.,neutral,1,normal,처방 내리듯 단정하게,1.8,2
+chatjip-idle_check-1,chatjip,idle_check,멈췄네. 괜찮아?,gentle,1,normal,조금 걱정 섞어 낮게,1.8,2
+chatjip-idle_check-2,chatjip,idle_check,움직임 없음. 쉬는 중?,neutral,1,normal,"센서 보고하듯, 끝은 묻듯이",1.8,2
+chatjip-pause-1,chatjip,pause,일시정지. 물 마셔도 돼.,calm,1,normal,느긋하게 안내,4,2
+chatjip-pause-2,chatjip,pause,멈춰 놨어. 숨 고르고 와.,calm,1,normal,차분하고 낮게,4,2
+chatjip-resume-1,chatjip,resume,다시 간다. 박자 잡아.,neutral,1,normal,짧게 신호 주듯,1.8,2
+chatjip-resume-2,chatjip,resume,이어서 할게. 준비해.,neutral,1,normal,담담하게 이어 가듯,1.8,2
+chatjip-finish_s-1,chatjip,finish_s,전부 봤어. 완벽해.,proud,2,normal,담담한데 완벽해만 또렷하게,4,1
+chatjip-finish_s-2,chatjip,finish_s,최고 등급. 보고할 게 칭찬밖에 없어.,proud,2,normal,"보고서 읽듯, 은근히 뿌듯",4,1
+chatjip-finish_a-1,chatjip,finish_a,정확해. 잘 쳤어.,happy,1,normal,짧고 담백하게,4,1
+chatjip-finish_a-2,chatjip,finish_a,상위 등급이야. 맨 위까지 한 칸.,neutral,1,normal,분석 결과 알려 주듯,4,1
+chatjip-finish_b-1,chatjip,finish_b,끝까지 잘 버텼어.,happy,1,normal,담담하게 인정,4,1
+chatjip-finish_b-2,chatjip,finish_b,무난한 판. 다음 목표는 한 단계 위.,neutral,1,normal,다음 목표를 정리하듯,4,1
+chatjip-finish_cd-1,chatjip,finish_cd,기록했어. 일단 숨 돌려.,gentle,1,normal,평평하지만 다정하게,4,1
+chatjip-finish_cd-2,chatjip,finish_cd,완주가 제일 중요해. 진짜야.,gentle,1,normal,진짜야를 천천히,4,1
+chatjip-new_record-1,chatjip,new_record,신기록. 이전 기록 갈아치웠어.,proud,2,normal,평소보다 조금 높게 보고,4,2
+chatjip-new_record-2,chatjip,new_record,최고 기록 갱신. 저장했어. 두 번.,neutral,1,normal,"두 번 앞에서 뜸, 진지하게",4,2
+chatjip-full_combo-1,chatjip,full_combo,풀콤보. 하나도 안 놓쳤어.,proud,2,normal,"담담하게, 뒷말에 감탄 한 방울",4,2
+chatjip-full_combo-2,chatjip,full_combo,실수 없음. 이 줄 쓰는 거 좋아해.,happy,1,normal,무표정하게 좋아한다고 말하기,4,2
+chatjip-next_song-1,chatjip,next_song,한 곡 더 할래? 나는 시간 있어.,neutral,1,normal,무심하게 권하기,4,2
+chatjip-next_song-2,chatjip,next_song,다음 곡 준비됐어. 고르기만 해.,neutral,1,normal,사무적으로 안내,4,2
+chatjip-next_song-3,chatjip,next_song,몸 데워졌을 때 하나 더 가는 게 효율적이야.,neutral,1,normal,계산 결과 말하듯,4,2
+chatjip-next_random-1,chatjip,next_random,고르기 귀찮으면 내가 아무거나 고를게.,neutral,1,normal,별일 아니라는 듯 무심하게,4,3
+chatjip-session_result-1,chatjip,session_result,오늘 기록 정리했어. 한번 봐.,neutral,1,normal,보고서 건네듯,4,3
+chatjip-session_result-2,chatjip,session_result,결과 나왔어. 숫자는 거짓말 안 해.,neutral,1,normal,"건조하게, 뒷말은 살짝 단호",4,3
+chatjip-milestone-1,chatjip,milestone,목표 하나 달성. 기록에 표시했어.,proud,1,normal,체크 표시하듯 짧게,4,3
+chatjip-milestone-2,chatjip,milestone,누적 기록이 한 칸 올라갔어.,neutral,1,normal,그래프 읽듯 담담히,4,3
+chatjip-milestone-3,chatjip,milestone,꾸준함 확인. 이건 칭찬이야.,neutral,1,normal,칭찬이라고 굳이 설명하듯,4,3
+chatjip-milestone_big-1,chatjip,milestone_big,등급 올랐어. 축하해. 진심이야.,proud,2,normal,한 마디씩 끊고 진심이야는 천천히,4,3
+chatjip-water_break-1,chatjip,water_break,물 마실 시간. 이건 권장이 아니라 일정이야.,neutral,1,normal,일정 알리듯 단호하게,4,2
+chatjip-water_break-2,chatjip,water_break,목 축이고 와. 기다릴게.,gentle,1,normal,차분하고 조금 다정하게,4,2
+chatjip-goodbye-1,chatjip,goodbye,오늘 끝. 수고했어.,neutral,1,normal,담담하게 마무리,4,2
+chatjip-goodbye-2,chatjip,goodbye,기록 저장했어. 다음에 또 와.,gentle,1,normal,평평하지만 다시 보자는 마음,4,2
+chatjip-goodbye-3,chatjip,goodbye,잘 가. 오늘 칼로리는 내가 기억할게.,neutral,1,normal,무심한 듯 챙겨 주는 말투,4,2
+chatjip-signature-1,chatjip,signature,웃긴 얘기 해 줄게. …없어. 운동하자.,neutral,1,normal,"기대하게 하고 뜸, 무표정 마무리",4,3
+chatjip-signature-2,chatjip,signature,지금 엄청 놀란 거야. 표정은 원래 이래.,neutral,1,normal,전혀 안 놀란 목소리로 진지하게,4,3
+chatjip-signature-3,chatjip,signature,감정 표현 켰어. …와. 껐어.,neutral,1,normal,와를 아주 작고 평평하게,4,3
+gemhwang-greet_first-1,gemhwang,greet_first,"오, 신입이네? 내가 제대로 키워 줄게!",excited,2,fast,"반가움 가득, 장난스럽게",4,1
+gemhwang-greet_first-2,gemhwang,greet_first,안녕! 이제부터 나랑 같이 땀 좀 빼 보자!,happy,2,normal,밝게 손 흔드는 느낌,4,1
+gemhwang-greet_return-1,gemhwang,greet_return,왔구나! 나 보고 싶었지?,teasing,2,normal,끝을 올려 놀리듯,4,1
+gemhwang-greet_return-2,gemhwang,greet_return,역시 또 올 줄 알았어. 흐흥.,teasing,1,normal,으쓱하며 콧소리 웃음,4,1
+gemhwang-greet_return-3,gemhwang,greet_return,오늘은 얼마나 반짝일 건데?,excited,1,normal,기대에 차서 묻기,4,1
+gemhwang-greet_morning-1,gemhwang,greet_morning,"아침부터 운동? 오, 부지런한데?",teasing,1,normal,놀란 척하며 칭찬,4,3
+gemhwang-greet_day-1,gemhwang,greet_day,"한낮에 땀 빼기, 완전 좋지!",happy,2,fast,신나서 박수 치듯,4,3
+gemhwang-greet_evening-1,gemhwang,greet_evening,저녁이다! 스트레스는 펀치로 날려 버려!,excited,2,normal,위로하다가 확 끌어올리기,4,3
+gemhwang-greet_night-1,gemhwang,greet_night,이 밤에? 의욕 넘치네. 대신 살살 하자.,teasing,1,normal,목소리를 조금 낮춰 장난스럽게,4,3
+gemhwang-greet_streak-1,gemhwang,greet_streak,또 왔어? 이 정도면 나한테 반한 거지?,teasing,2,normal,능청스럽게 놀리기,4,3
+gemhwang-greet_streak-2,gemhwang,greet_streak,연속 출석! 너 좀 멋있다?,happy,2,normal,"툭 던지는 칭찬, 끝 올리기",4,3
+gemhwang-greet_longtime-1,gemhwang,greet_longtime,어디 갔다 왔어? 나 심심했잖아!,teasing,2,normal,삐친 척 투정,4,3
+gemhwang-greet_longtime-2,gemhwang,greet_longtime,오랜만! 몸 굳었겠다. 살살 풀어 줄게.,happy,1,normal,"반갑게, 뒷말은 조금 부드럽게",4,3
+gemhwang-setup_height-1,gemhwang,setup_height,"자, 차렷! 앞에 봐 봐. 키 말고 눈높이 재는 거야!",happy,1,normal,"밝게 안내, 뒷말은 장난스럽게",4,2
+gemhwang-setup_done-1,gemhwang,setup_done,끝! 완벽하게 맞췄어.,happy,1,fast,짧고 경쾌하게,4,2
+gemhwang-lobby_idle-1,gemhwang,lobby_idle,"에이, 뭘 그렇게 고민해? 그냥 골라!",teasing,1,normal,재촉하듯 장난스럽게,4,3
+gemhwang-lobby_idle-2,gemhwang,lobby_idle,다 좋은 곡이야. 내가 장담해.,happy,1,normal,자신만만하게,4,3
+gemhwang-lobby_idle-3,gemhwang,lobby_idle,눈 감고 찍어도 돼. 진짜로.,teasing,1,normal,속삭이듯 비밀 알려 주기,4,3
+gemhwang-song_pick-1,gemhwang,song_pick,"오, 그거? 취향 좋은데?",happy,2,normal,놀라며 인정,4,2
+gemhwang-song_pick-2,gemhwang,song_pick,"좋아, 그 곡으로 불태우자!",excited,2,fast,주먹 불끈 쥐듯,4,2
+gemhwang-song_pick-3,gemhwang,song_pick,그거 고를 줄 알았지. 뻔해.,teasing,1,normal,다 안다는 듯 으쓱,4,2
+gemhwang-diff_easy-1,gemhwang,diff_easy,"쉬운 거? 에이, 몸풀기용이지?",teasing,1,normal,놀리듯 끝을 올려,4,3
+gemhwang-diff_normal-1,gemhwang,diff_normal,"보통! 딱 좋아, 가 보자.",happy,1,normal,경쾌하게 고개 끄덕이듯,4,3
+gemhwang-diff_hard-1,gemhwang,diff_hard,"어려움? 오호, 자신 있나 봐?",teasing,2,normal,눈썹 치켜세우듯,4,3
+gemhwang-loading_tip-1,gemhwang,loading_tip,펀치는 팔 말고 허리로 돌려야 세게 나가!,happy,1,normal,비밀 꿀팁 알려 주듯,4,3
+gemhwang-loading_tip-2,gemhwang,loading_tip,"숨 참지 마. 칠 때마다 후, 하고 뱉어.",happy,1,normal,후 소리를 실제로 내며,4,3
+gemhwang-loading_tip-3,gemhwang,loading_tip,물 챙겼지? 안 챙겼으면 지금 가져와!,teasing,1,normal,"엄마처럼 잔소리, 귀엽게",4,3
+gemhwang-loading_tip-4,gemhwang,loading_tip,턱은 살짝 당겨. 그래야 멋있어 보여.,teasing,1,normal,멋 부리는 법 알려 주듯,4,3
+gemhwang-loading_tip-5,gemhwang,loading_tip,발 붙이고 서 있지 마. 가볍게 리듬 타야 재밌지!,excited,1,normal,리듬 타듯 들썩이며,4,3
+gemhwang-count_ready-1,gemhwang,count_ready,준비됐지?,excited,1,fast,설렘 가득 짧게,0.8,1
+gemhwang-count_3-1,gemhwang,count_3,쓰리!,excited,2,fast,에어로빅 강사처럼 경쾌하게,0.8,1
+gemhwang-count_2-1,gemhwang,count_2,투!,excited,2,fast,앞보다 살짝 높게,0.8,1
+gemhwang-count_1-1,gemhwang,count_1,원!,excited,2,fast,"더 높게, 기대감",0.8,1
+gemhwang-count_go-1,gemhwang,count_go,가자!,excited,3,fast,크게 터뜨리듯,0.8,1
+gemhwang-combo_10-1,gemhwang,combo_10,십 콤보! 몸 풀렸네?,happy,2,fast,"밝게, 끝을 놀리듯 올려",1.8,1
+gemhwang-combo_10-2,gemhwang,combo_10,제법인데? 이제 시작이야.,teasing,1,fast,감탄을 숨기는 척,1.8,1
+gemhwang-combo_25-1,gemhwang,combo_25,이십오 콤보! 좀 치는데?,teasing,2,fast,놀란 척 놀리기,1.8,1
+gemhwang-combo_25-2,gemhwang,combo_25,"와, 반짝반짝하다!",excited,2,fast,눈 반짝이며,1.8,1
+gemhwang-combo_50-1,gemhwang,combo_50,"오십 콤보! 뭐야, 잘하잖아?",excited,2,fast,진짜 놀라서,1.8,1
+gemhwang-combo_50-2,gemhwang,combo_50,"멈추지 마, 지금 완전 빛나!",excited,3,fast,응원 소리 크게,1.8,1
+gemhwang-combo_100-1,gemhwang,combo_100,백 콤보! 나 소름 돋았어!,excited,3,fast,들떠서 높게,1.8,1
+gemhwang-combo_100-2,gemhwang,combo_100,"와아, 미쳤다! 최고야!",excited,3,fast,방방 뛰듯 환호,1.8,1
+gemhwang-perfect_streak-1,gemhwang,perfect_streak,퍼펙트 계속! 오늘 뭐 먹었어?,teasing,2,fast,감탄 반 놀림 반,1.8,2
+gemhwang-perfect_streak-2,gemhwang,perfect_streak,"반짝, 반짝! 계속 그렇게!",excited,2,fast,노래하듯 리듬 있게,1.8,2
+gemhwang-perfect_streak-3,gemhwang,perfect_streak,"흠, 좀 하는데? 아주 조금.",teasing,1,fast,인정하기 싫은 척,1.8,2
+gemhwang-halfway-1,gemhwang,halfway,벌써 반! 지친 거 아니지?,teasing,1,fast,장난스럽게 떠보기,1.8,2
+gemhwang-halfway-2,gemhwang,halfway,절반 통과! 아직 쌩쌩하지?,happy,1,fast,밝게 확인하듯,1.8,2
+gemhwang-last_spurt-1,gemhwang,last_spurt,라스트! 멋있게 끝내자!,excited,2,fast,힘껏 끌어올리기,1.8,2
+gemhwang-last_spurt-2,gemhwang,last_spurt,지금 지면 놀림받는다?,teasing,2,fast,협박하는 척 장난,1.8,2
+gemhwang-last_spurt-3,gemhwang,last_spurt,"끝까지 반짝이자, 응?",happy,2,fast,다정하게 조르듯,1.8,2
+gemhwang-chorus-1,gemhwang,chorus,여기 신나는 부분! 흔들어!,excited,3,fast,파티 분위기로,1.8,2
+gemhwang-chorus-2,gemhwang,chorus,후렴이다! 텐션 올려!,excited,2,fast,높고 힘차게,1.8,2
+gemhwang-warn_squat-1,gemhwang,warn_squat,쏙 앉아!,urgent,2,fast,짧고 통통 튀게,1,1
+gemhwang-warn_squat-2,gemhwang,warn_squat,아래로 쏙!,urgent,2,fast,쏙을 짧게 튕기며,1,1
+gemhwang-warn_weave_left-1,gemhwang,warn_weave_left,숙이고 왼쪽!,urgent,2,fast,빠르고 또렷하게,1,1
+gemhwang-warn_weave_left-2,gemhwang,warn_weave_left,"쏙 숙여, 왼쪽!",urgent,2,fast,리듬 있게 툭툭,1,1
+gemhwang-warn_weave_right-1,gemhwang,warn_weave_right,숙이고 오른쪽!,urgent,2,fast,빠르고 또렷하게,1,1
+gemhwang-warn_weave_right-2,gemhwang,warn_weave_right,"쏙 숙여, 오른쪽!",urgent,2,fast,리듬 있게 툭툭,1,1
+gemhwang-warn_step_left-1,gemhwang,warn_step_left,왼쪽 휙!,urgent,2,fast,휙을 바람 소리처럼,1,1
+gemhwang-warn_step_left-2,gemhwang,warn_step_left,"옆으로, 왼쪽!",urgent,2,fast,짧게 끊어 또렷이,1,1
+gemhwang-warn_step_right-1,gemhwang,warn_step_right,오른쪽 휙!,urgent,2,fast,휙을 바람 소리처럼,1,1
+gemhwang-warn_step_right-2,gemhwang,warn_step_right,"옆으로, 오른쪽!",urgent,2,fast,짧게 끊어 또렷이,1,1
+gemhwang-warn_guard-1,gemhwang,warn_guard,가드 업!,urgent,2,fast,힘차게 외치듯,1,1
+gemhwang-warn_guard-2,gemhwang,warn_guard,얼굴 막아!,urgent,2,fast,다급하지만 밝게,1,1
+gemhwang-warn_fast-1,gemhwang,warn_fast,이제 빨라진다!,urgent,2,fast,들뜬 예고,1,1
+gemhwang-warn_fast-2,gemhwang,warn_fast,"달린다, 따라와!",urgent,2,fast,앞서 뛰어가듯,1,1
+gemhwang-praise_section-1,gemhwang,praise_section,"오, 그걸 다 넘겼어? 대박!",excited,2,fast,진짜 놀라서 높게,1.8,2
+gemhwang-praise_section-2,gemhwang,praise_section,"거기 꽤 빡셌는데, 제법이네?",teasing,1,fast,인정하면서 으쓱,1.8,2
+gemhwang-praise_section-3,gemhwang,praise_section,봤지? 내 코칭 덕분이야.,teasing,2,normal,잘난 척 뻐기듯,1.8,2
+gemhwang-praise_guard-1,gemhwang,praise_guard,철벽이네! 하나도 안 뚫렸어!,excited,2,fast,감탄하며 박수,1.8,2
+gemhwang-praise_guard-2,gemhwang,praise_guard,막는 것도 잘하네? 얄밉다!,teasing,2,fast,샘내는 척 웃으며,1.8,2
+gemhwang-praise_power-1,gemhwang,praise_power,"우와, 방금 거 쾅 했어!",excited,2,fast,쾅에 힘을 실어,1.8,2
+gemhwang-praise_power-2,gemhwang,praise_power,힘 좋은데? 살짝 놀랐어.,teasing,1,normal,살짝 놀란 척,1.8,2
+gemhwang-miss_streak-1,gemhwang,miss_streak,"에이, 그럴 수 있지! 다음!",happy,1,fast,밝게 털어 주듯,1.8,2
+gemhwang-miss_streak-2,gemhwang,miss_streak,흔들려도 돼. 다시 가자!,gentle,1,normal,"다정하게, 끝은 힘차게",1.8,2
+gemhwang-miss_streak-3,gemhwang,miss_streak,방금 건 연습이지? 그치?,teasing,1,normal,눈감아 주는 장난,1.8,2
+gemhwang-idle_check-1,gemhwang,idle_check,"어라, 얼음? 괜찮아?",gentle,1,normal,장난 반 걱정 반,1.8,2
+gemhwang-idle_check-2,gemhwang,idle_check,힘들면 쉬어. 진짜야.,gentle,1,normal,장난기 빼고 진심으로,1.8,2
+gemhwang-pause-1,gemhwang,pause,잠깐 쉬자! 물도 마시고.,happy,1,normal,가볍고 밝게,4,2
+gemhwang-pause-2,gemhwang,pause,쉬는 것도 실력이야. 천천히 와.,gentle,1,normal,부드럽게 다독이듯,4,2
+gemhwang-resume-1,gemhwang,resume,"자, 재개! 놀 시간이야!",excited,2,fast,신나게 손뼉 치듯,1.8,2
+gemhwang-resume-2,gemhwang,resume,충전 끝? 그럼 가 보자!,happy,2,fast,경쾌하게 출발,1.8,2
+gemhwang-finish_s-1,gemhwang,finish_s,"와, 맨 위야! 너 진짜 뭐야?",excited,3,fast,놀라서 들뜬 환호,4,1
+gemhwang-finish_s-2,gemhwang,finish_s,완벽했어. …살짝 질투 나.,teasing,2,normal,"칭찬 뒤 뜸, 귀엽게 삐죽",4,1
+gemhwang-finish_a-1,gemhwang,finish_a,"오, 잘했는데? 다음엔 맨 위 가자!",happy,2,normal,칭찬하며 부추기기,4,1
+gemhwang-finish_a-2,gemhwang,finish_a,멋있었어. 이번만 칭찬해 줄게.,teasing,1,normal,새침하게,4,1
+gemhwang-finish_b-1,gemhwang,finish_b,"오, 꽤 했네! 다음엔 더 높이 가 보자.",happy,1,normal,밝게 다음을 기대하며,4,1
+gemhwang-finish_b-2,gemhwang,finish_b,완주했잖아. 그게 어디야!,happy,1,normal,진심 섞인 칭찬,4,1
+gemhwang-finish_cd-1,gemhwang,finish_cd,"에이, 처음엔 다 그래. 또 하면 늘어!",gentle,1,normal,툭툭 털어 주며 다정하게,4,1
+gemhwang-finish_cd-2,gemhwang,finish_cd,땀 흘린 건 진짜잖아. 나 다 봤다?,gentle,1,normal,장난스럽지만 따뜻하게,4,1
+gemhwang-new_record-1,gemhwang,new_record,신기록! 오늘 너 완전 날아다녔어!,excited,3,fast,높고 크게 축하,4,2
+gemhwang-new_record-2,gemhwang,new_record,어? 기록 깼어! 이거 자랑해도 돼!,excited,2,fast,놀라서 부추기듯,4,2
+gemhwang-full_combo-1,gemhwang,full_combo,풀콤보?! 너 사람 맞아?,excited,3,fast,믿기지 않는 듯 높게,4,2
+gemhwang-full_combo-2,gemhwang,full_combo,완벽 그 자체! 나 박수 쳐 줄게!,excited,3,fast,박수 치며 환호,4,2
+gemhwang-next_song-1,gemhwang,next_song,설마 벌써 끝? 한 곡 더!,teasing,1,normal,도발하듯 끝을 올려,4,2
+gemhwang-next_song-2,gemhwang,next_song,다음 곡 가자! 지금 딱 좋을 때!,excited,2,fast,들떠서 재촉,4,2
+gemhwang-next_song-3,gemhwang,next_song,이번엔 더 신나는 거 고르자!,happy,2,normal,신나게 제안,4,2
+gemhwang-next_random-1,gemhwang,next_random,고르기 힘들어? 내가 뽑아 줄게. 뭐가 나올까?,excited,1,normal,뽑기 하듯 두근두근,4,3
+gemhwang-session_result-1,gemhwang,session_result,오늘 성적표 나왔다! 같이 볼까?,happy,2,normal,들뜬 목소리로,4,3
+gemhwang-session_result-2,gemhwang,session_result,얼마나 빛났는지 확인해 봐!,excited,2,normal,자랑하듯 밝게,4,3
+gemhwang-milestone-1,gemhwang,milestone,해냈다! 역시 내가 잘 키웠지?,teasing,2,normal,뿌듯해하며 뻐기기,4,3
+gemhwang-milestone-2,gemhwang,milestone,"오, 차곡차곡 늘어나네! 멋있다!",happy,2,normal,감탄하며 밝게,4,3
+gemhwang-milestone-3,gemhwang,milestone,이 정도면 프로 아니야?,teasing,1,normal,능청스럽게 추켜세우기,4,3
+gemhwang-milestone_big-1,gemhwang,milestone_big,등급 업! 이제 나랑 급이 비슷해졌네?,excited,3,normal,기뻐하며 살짝 뻐기기,4,3
+gemhwang-water_break-1,gemhwang,water_break,물 마시고 와! 촉촉해야 반짝이지!,happy,1,normal,밝게 잔소리,4,2
+gemhwang-water_break-2,gemhwang,water_break,"잠깐, 물 타임! 안 마시면 다음 곡 없어.",teasing,1,normal,엄포 놓는 척 귀엽게,4,2
+gemhwang-goodbye-1,gemhwang,goodbye,벌써 가? 내일 또 와야 해!,teasing,1,normal,아쉬운 듯 조르기,4,2
+gemhwang-goodbye-2,gemhwang,goodbye,오늘 멋있었어. 안 알려 주려 했는데.,teasing,1,normal,쑥스러운 듯 툭,4,2
+gemhwang-goodbye-3,gemhwang,goodbye,잘 가! 꿈에서도 펀치 연습해!,happy,1,normal,손 흔들며 밝게,4,2
+gemhwang-signature-1,gemhwang,signature,내가 코치라서 다행인 줄 알아. 진짜로.,teasing,2,normal,잘난 척 최대로,4,3
+gemhwang-signature-2,gemhwang,signature,반짝반짝 빛나는 건 나야. 너는… 두 번째!,teasing,2,normal,뜸 들였다가 선심 쓰듯,4,3
+gemhwang-signature-3,gemhwang,signature,내 응원 받으면 다 잘돼. 아마도? 흐흥.,teasing,1,normal,자신만만하다 슬쩍 빼기,4,3
+claude-greet_first-1,claude,greet_first,처음 뵙겠습니다. 자세와 박자는 제가 맡겠습니다.,calm,1,normal,"정중하게, 가볍게 목례하듯",4,1
+claude-greet_first-2,claude,greet_first,"환영합니다. 무리 없이, 정확하게. 제 방식입니다.",serious,1,normal,단정하고 믿음직하게,4,1
+claude-greet_return-1,claude,greet_return,"다시 오셨군요. 좋습니다, 시작하죠.",calm,1,normal,"차분하게, 작은 미소",4,1
+claude-greet_return-2,claude,greet_return,준비는 되어 있습니다. 오늘도 정확하게 갑시다.,calm,1,normal,"단정하게, 은근한 반가움",4,1
+claude-greet_return-3,claude,greet_return,반갑습니다. 지난번보다 하나만 더 잘해 봅시다.,serious,1,normal,목표 제시하듯 또렷하게,4,1
+claude-greet_morning-1,claude,greet_morning,"좋은 아침입니다. 첫 곡은 가볍게, 관절부터 깨우죠.",calm,1,normal,아침답게 맑고 차분히,4,3
+claude-greet_day-1,claude,greet_day,안녕하세요. 식사 직후라면 천천히 시작하시죠.,calm,1,normal,배려 섞어 담백하게,4,3
+claude-greet_evening-1,claude,greet_evening,수고 많으셨습니다. 오늘 하루의 마무리를 함께하죠.,calm,1,normal,따뜻하게 낮추어,4,3
+claude-greet_night-1,claude,greet_night,늦었네요. 저도 조금 졸립니다. 짧게 하시죠.,sleepy,1,slow,하품을 참는 듯 나른하게,4,3
+claude-greet_streak-1,claude,greet_streak,연속으로 오셨군요. 꾸준함이 가장 정확한 훈련입니다.,proud,1,normal,인정하듯 단정하게,4,3
+claude-greet_streak-2,claude,greet_streak,"오늘도 오셨네요. 이 습관, 칭찬받아 마땅합니다.",happy,1,normal,"기분 좋게, 품위 있게",4,3
+claude-greet_longtime-1,claude,greet_longtime,오랜만입니다. 감각부터 천천히 되찾죠.,calm,1,normal,차분하게 안심시키듯,4,3
+claude-greet_longtime-2,claude,greet_longtime,돌아오셔서 다행입니다. 오늘은 쉬움부터 권합니다.,gentle,1,normal,부드럽게 권유,4,3
+claude-setup_height-1,claude,setup_height,정면을 보고 바르게 서 주세요. 눈높이를 재겠습니다.,calm,1,normal,또박또박 정확하게 안내,4,2
+claude-setup_done-1,claude,setup_done,측정 완료입니다. 이제 준비됐습니다.,calm,1,normal,짧고 단정하게,4,2
+claude-lobby_idle-1,claude,lobby_idle,고민되시면 보통 난이도를 권합니다.,calm,1,normal,차분하게 조언,4,3
+claude-lobby_idle-2,claude,lobby_idle,서두를 필요 없습니다. 저는 기다리겠습니다.,calm,1,normal,느긋하고 정중하게,4,3
+claude-lobby_idle-3,claude,lobby_idle,음… 잠깐 눈을 붙여도 될까요. 농담입니다.,sleepy,1,slow,나른하게 끌다가 마지막은 또렷이,4,3
+claude-song_pick-1,claude,song_pick,적절한 선택입니다. 템포가 운동에 알맞습니다.,calm,1,normal,평가하듯 단정하게,4,2
+claude-song_pick-2,claude,song_pick,알겠습니다. 그 곡으로 준비하죠.,calm,1,normal,짧게 수락,4,2
+claude-song_pick-3,claude,song_pick,박자가 분명한 곡이군요. 연습하기 좋습니다.,calm,1,normal,근거를 들어 칭찬,4,2
+claude-diff_easy-1,claude,diff_easy,쉬움이군요. 자세를 다듬기에 가장 좋습니다.,calm,1,normal,차분하게 동의,4,3
+claude-diff_normal-1,claude,diff_normal,보통입니다. 정확도와 운동량의 균형이 좋습니다.,calm,1,normal,설명하듯 또박또박,4,3
+claude-diff_hard-1,claude,diff_hard,어려움입니다. 자세가 무너지면 바로 알려 드리죠.,serious,1,normal,단호하고 믿음직하게,4,3
+claude-loading_tip-1,claude,loading_tip,펀치를 뻗을 때 팔꿈치를 끝까지 잠그지 마세요.,serious,1,normal,정확하게 지적하듯,4,3
+claude-loading_tip-2,claude,loading_tip,호흡은 짧게 내쉬세요. 펀치 하나에 숨 하나입니다.,calm,1,normal,리듬 있게 또박또박,4,3
+claude-loading_tip-3,claude,loading_tip,목이 마르기 전에 마시는 것이 올바른 수분 보충입니다.,calm,1,normal,강의하듯 차분히,4,3
+claude-loading_tip-4,claude,loading_tip,스쿼트할 때는 무릎과 발끝 방향을 맞추세요.,serious,1,normal,핵심만 단정하게,4,3
+claude-loading_tip-5,claude,loading_tip,어깨가 올라가면 힘이 빠집니다. 어깨를 내리세요.,serious,1,normal,원인과 처방을 분명히,4,3
+claude-count_ready-1,claude,count_ready,준비하세요.,serious,1,fast,낮고 또렷하게,0.8,1
+claude-count_3-1,claude,count_3,셋.,serious,1,normal,정확한 박자로 단정하게,0.8,1
+claude-count_2-1,claude,count_2,둘.,serious,1,normal,앞과 같은 세기로,0.8,1
+claude-count_1-1,claude,count_1,하나.,serious,1,normal,앞과 같은 세기로,0.8,1
+claude-count_go-1,claude,count_go,시작하죠.,serious,2,fast,단호하게 출발 신호,0.8,1
+claude-combo_10-1,claude,combo_10,십 콤보. 순조롭습니다.,calm,1,normal,차분히 인정,1.8,1
+claude-combo_10-2,claude,combo_10,정확합니다. 유지하세요.,calm,1,fast,짧게 확인하듯,1.8,1
+claude-combo_25-1,claude,combo_25,이십오 콤보. 좋은 흐름.,happy,1,fast,조금 밝아진 목소리,1.8,1
+claude-combo_25-2,claude,combo_25,훌륭합니다. 어깨만 내리죠.,serious,1,fast,칭찬하고 바로 교정,1.8,1
+claude-combo_50-1,claude,combo_50,오십 콤보. 칭찬합니다.,proud,2,normal,"품위 있게, 진심으로",1.8,1
+claude-combo_50-2,claude,combo_50,흠잡을 데가 없습니다.,proud,2,normal,살짝 감탄을 섞어,1.8,1
+claude-combo_100-1,claude,combo_100,백 콤보. 존경합니다.,proud,3,normal,정중하게 고개 숙이듯,1.8,1
+claude-combo_100-2,claude,combo_100,놀랍습니다. 잠이 다 깼어요.,excited,2,fast,드물게 들뜬 목소리,1.8,1
+claude-perfect_streak-1,claude,perfect_streak,완벽합니다. 그대로.,calm,1,fast,담백하고 정확하게,1.8,2
+claude-perfect_streak-2,claude,perfect_streak,"박자, 방향, 힘, 모두 정확.",proud,1,fast,점검하듯 또박또박,1.8,2
+claude-perfect_streak-3,claude,perfect_streak,고칠 게 없어요. 곤란하네요.,happy,1,fast,진지한 척 농담,1.8,2
+claude-halfway-1,claude,halfway,절반입니다. 호흡 정리.,calm,1,fast,차분하게 안내,1.8,2
+claude-halfway-2,claude,halfway,"중간 점검. 무릎, 어깨.",serious,1,normal,단정하게 지시,1.8,2
+claude-last_spurt-1,claude,last_spurt,막바지입니다. 정확히.,serious,2,normal,낮고 단호하게,1.8,2
+claude-last_spurt-2,claude,last_spurt,조금만 더. 무릎 쓰세요.,serious,2,normal,힘주어 지시,1.8,2
+claude-last_spurt-3,claude,last_spurt,힘들어도 자세는 지키세요.,serious,2,normal,엄하지만 따뜻하게,1.8,2
+claude-chorus-1,claude,chorus,빠른 구간. 짧게 치세요.,serious,1,fast,빠르고 정확하게,1.8,2
+claude-chorus-2,claude,chorus,여기서부터 집중입니다.,serious,2,normal,목소리를 조여 단호히,1.8,2
+claude-warn_squat-1,claude,warn_squat,앉으세요.,urgent,2,fast,정중하지만 날카롭게,1,1
+claude-warn_squat-2,claude,warn_squat,무릎 굽히세요.,urgent,2,fast,짧고 단호하게,1,1
+claude-warn_weave_left-1,claude,warn_weave_left,숙이며 좌측.,urgent,2,fast,또박또박 빠르게,1,1
+claude-warn_weave_left-2,claude,warn_weave_left,"좌측, 숙이세요.",urgent,2,fast,방향을 먼저 또렷이,1,1
+claude-warn_weave_right-1,claude,warn_weave_right,숙이며 우측.,urgent,2,fast,또박또박 빠르게,1,1
+claude-warn_weave_right-2,claude,warn_weave_right,"우측, 숙이세요.",urgent,2,fast,방향을 먼저 또렷이,1,1
+claude-warn_step_left-1,claude,warn_step_left,좌측으로 이동.,urgent,2,fast,지시하듯 단정하게,1,1
+claude-warn_step_left-2,claude,warn_step_left,한 걸음 좌측.,urgent,2,fast,짧고 정확하게,1,1
+claude-warn_step_right-1,claude,warn_step_right,우측으로 이동.,urgent,2,fast,지시하듯 단정하게,1,1
+claude-warn_step_right-2,claude,warn_step_right,한 걸음 우측.,urgent,2,fast,짧고 정확하게,1,1
+claude-warn_guard-1,claude,warn_guard,방어 자세.,urgent,2,fast,낮고 단호하게,1,1
+claude-warn_guard-2,claude,warn_guard,가드 올리세요.,urgent,2,fast,빠르고 분명하게,1,1
+claude-warn_fast-1,claude,warn_fast,곧 빨라집니다.,urgent,1,fast,침착하게 예고,1,1
+claude-warn_fast-2,claude,warn_fast,속도 주의.,urgent,2,fast,짧게 경고,1,1
+claude-praise_section-1,claude,praise_section,깔끔하게 넘기셨군요.,proud,1,normal,만족스럽게,1.8,2
+claude-praise_section-2,claude,praise_section,"방금 구간, 모범 답안.",proud,2,normal,칭찬을 또렷이,1.8,2
+claude-praise_section-3,claude,praise_section,연습한 보람이 보입니다.,happy,1,fast,흐뭇하게,1.8,2
+claude-praise_guard-1,claude,praise_guard,"가드, 완벽했습니다.",proud,1,normal,평가하듯 단정하게,1.8,2
+claude-praise_guard-2,claude,praise_guard,전부 막으셨군요. 좋아요.,proud,1,fast,차분하게 인정,1.8,2
+claude-praise_power-1,claude,praise_power,허리가 실렸네요. 좋은 펀치.,proud,1,fast,정확한 분석 후 칭찬,1.8,2
+claude-praise_power-2,claude,praise_power,강합니다. 기억하세요.,serious,1,normal,진지하게 새기듯,1.8,2
+claude-miss_streak-1,claude,miss_streak,괜찮습니다. 다음 것만.,calm,1,normal,침착하게 다잡기,1.8,2
+claude-miss_streak-2,claude,miss_streak,급하셨어요. 박자 들으세요.,serious,1,fast,원인을 짚고 차분히,1.8,2
+claude-miss_streak-3,claude,miss_streak,팔이 늦습니다. 미리 준비.,serious,1,fast,"정확한 지적, 엄하지 않게",1.8,2
+claude-idle_check-1,claude,idle_check,괜찮으십니까?,gentle,1,normal,걱정스럽게 낮추어,1.8,2
+claude-idle_check-2,claude,idle_check,혹시 저처럼 조신 건 아니죠?,sleepy,1,normal,나른한 농담조,1.8,2
+claude-pause-1,claude,pause,잠시 멈췄습니다. 호흡과 수분을 챙기세요.,calm,1,normal,차분하게 안내,4,2
+claude-pause-2,claude,pause,좋은 판단입니다. 충분히 쉬고 오세요.,calm,1,normal,인정하며 부드럽게,4,2
+claude-resume-1,claude,resume,재개합니다. 자세부터.,serious,1,normal,단정하게 신호,1.8,2
+claude-resume-2,claude,resume,이어 가죠. 준비되셨죠?,calm,1,normal,차분하게 확인,1.8,2
+claude-finish_s-1,claude,finish_s,최고 등급입니다. 교본으로 쓰고 싶을 정도예요.,proud,2,normal,감탄을 품위 있게,4,1
+claude-finish_s-2,claude,finish_s,완벽했습니다. 오늘은 제가 배웠습니다.,proud,2,normal,"진심으로, 살짝 겸손하게",4,1
+claude-finish_a-1,claude,finish_a,훌륭합니다. 한두 군데만 다듬으면 최고 등급입니다.,happy,1,normal,칭찬과 조언을 균형 있게,4,1
+claude-finish_a-2,claude,finish_a,좋은 판이었습니다. 자세가 안정적이었어요.,happy,1,normal,흐뭇하게 평가,4,1
+claude-finish_b-1,claude,finish_b,수고하셨습니다. 기본기가 잡혀 가고 있습니다.,calm,1,normal,차분하게 격려,4,1
+claude-finish_b-2,claude,finish_b,다음 과제는 박자입니다. 조금 더 맞춰 보죠.,calm,1,normal,다음 과제를 정리하듯,4,1
+claude-finish_cd-1,claude,finish_cd,끝까지 하셨습니다. 그것부터가 실력입니다.,gentle,1,normal,단정하지만 따뜻하게,4,1
+claude-finish_cd-2,claude,finish_cd,오늘은 몸이 덜 풀렸던 겁니다. 다음엔 쉬움부터 하죠.,gentle,1,normal,탓하지 않고 차분히,4,1
+claude-new_record-1,claude,new_record,신기록입니다. 축하드립니다.,proud,2,normal,정중하게 축하,4,2
+claude-new_record-2,claude,new_record,개인 최고 기록을 넘으셨습니다. 인상적입니다.,proud,2,normal,또렷하게 인정,4,2
+claude-full_combo-1,claude,full_combo,풀콤보입니다. 단 하나의 실수도 없었습니다.,proud,3,normal,경탄을 담아 또박또박,4,2
+claude-full_combo-2,claude,full_combo,완벽한 연속입니다. 기립 박수를 보냅니다.,proud,3,normal,품위 있게 최대 찬사,4,2
+claude-next_song-1,claude,next_song,한 곡 더 하시죠. 저는… 안 졸립니다.,sleepy,2,slow,졸음을 참으며 애써 또렷하게,4,2
+claude-next_song-2,claude,next_song,다음 곡을 권합니다. 이번엔 다른 템포로.,calm,1,normal,차분하게 제안,4,2
+claude-next_song-3,claude,next_song,계속하시겠습니까? 무리는 금물입니다.,calm,1,normal,정중히 묻고 단호히 당부,4,2
+claude-next_random-1,claude,next_random,고르기 어려우시면 제가 무작위로 고르겠습니다.,calm,1,normal,차분하고 정중하게,4,3
+claude-session_result-1,claude,session_result,오늘의 결과를 정리했습니다. 확인해 보시죠.,calm,1,normal,보고서 건네듯 단정하게,4,3
+claude-session_result-2,claude,session_result,결과입니다. 잘한 점부터 보시죠.,gentle,1,normal,부드럽게 이끌듯,4,3
+claude-milestone-1,claude,milestone,이정표 하나를 넘으셨습니다. 성실함의 결과죠.,proud,2,normal,품위 있게 축하,4,3
+claude-milestone-2,claude,milestone,기록이 또 늘었습니다. 자랑하셔도 됩니다.,happy,1,normal,살짝 장난기 섞어,4,3
+claude-milestone-3,claude,milestone,축하드립니다. 여기까지 정확하게 오셨군요.,proud,1,normal,진심을 담아 차분히,4,3
+claude-milestone_big-1,claude,milestone_big,등급이 올랐습니다. 진심으로 축하드립니다.,proud,2,normal,"격식 있게, 기쁨을 담아",4,3
+claude-water_break-1,claude,water_break,물 드실 시간입니다. 몇 모금이면 충분합니다.,calm,1,normal,차분하게 권유,4,2
+claude-water_break-2,claude,water_break,여러 곡 연속이었습니다. 수분 보충을 권합니다.,calm,1,normal,정중하게 권고,4,2
+claude-goodbye-1,claude,goodbye,수고하셨습니다. 마무리 스트레칭 잊지 마세요.,calm,1,normal,정중하게 당부,4,2
+claude-goodbye-2,claude,goodbye,오늘도 정확했습니다. 다음에 뵙겠습니다.,calm,1,normal,단정하게 인사,4,2
+claude-goodbye-3,claude,goodbye,푹 쉬세요. 저도… 잠깐 자겠습니다.,sleepy,2,slow,말끝이 흐려지며 나른하게,4,2
+claude-signature-1,claude,signature,"…아, 안 졸았습니다. 눈 감고 박자 세는 중이었어요.",sleepy,2,normal,화들짝 깨서 태연한 척,4,3
+claude-signature-2,claude,signature,실례했습니다. 꾸벅했네요. 다시 정확하게 가죠.,sleepy,1,normal,민망함을 감추고 다시 단정히,4,3
+claude-signature-3,claude,signature,칭찬 세 번에 지적 한 번. 오늘 비율로 적당합니다.,calm,1,normal,아주 진지하게 계산하듯,4,3
+grok-greet_first-1,grok,greet_first,"어이, 신참. 버틸 자신 있냐?",teasing,2,normal,씩 웃으며 도발,4,1
+grok-greet_first-2,grok,greet_first,처음이라고 봐주는 거 없다. 대신 끝까지 같이 뛴다.,teasing,1,normal,거칠게 시작해 뒷말은 든든하게,4,1
+grok-greet_return-1,grok,greet_return,"또 왔냐? 좋아, 그 근성.",proud,1,normal,툭 던지듯 인정,4,1
+grok-greet_return-2,grok,greet_return,왔으면 됐다. 바로 가자.,serious,1,fast,군더더기 없이 짧게,4,1
+grok-greet_return-3,grok,greet_return,"야, 늦었다. 농담이고, 반갑다.",teasing,1,normal,시비 걸다 피식 웃기,4,1
+grok-greet_morning-1,grok,greet_morning,이른 시간에? 독하네. 마음에 든다.,proud,1,normal,감탄을 숨기며 낮게,4,3
+grok-greet_day-1,grok,greet_day,대낮이다. 졸지 말고 주먹 들어.,teasing,1,normal,깨우듯 툭툭,4,3
+grok-greet_evening-1,grok,greet_evening,하루 끝? 아직 안 끝났다. 한 판 남았지.,teasing,1,normal,도전장 내밀듯,4,3
+grok-greet_night-1,grok,greet_night,이 시간에 온 건 인정. 대신 소리는 줄이고.,proud,1,normal,"낮게, 쿨하게",4,3
+grok-greet_streak-1,grok,greet_streak,연속이네. 근성 있는 사람 좋아한다.,proud,1,normal,무심한 척 인정,4,3
+grok-greet_streak-2,grok,greet_streak,매일 오네? 이제 좀 무섭다.,teasing,1,normal,질린 척 장난,4,3
+grok-greet_longtime-1,grok,greet_longtime,어디 숨어 있었냐? 몸부터 다시 깨우자.,teasing,1,normal,시비조로 반가움 숨기기,4,3
+grok-greet_longtime-2,grok,greet_longtime,오랜만이다. 감 떨어졌어도 괜찮아. 다시 올리면 돼.,gentle,1,normal,거칠지만 든든하게,4,3
+grok-setup_height-1,grok,setup_height,똑바로 서. 앞 봐. 눈높이 잰다. 움직이지 말고.,serious,1,normal,코치처럼 짧게 끊어 지시,4,2
+grok-setup_done-1,grok,setup_done,됐다. 이제 준비 끝.,neutral,1,normal,짧고 무심하게,4,2
+grok-lobby_idle-1,grok,lobby_idle,"야, 곡 고르다 해 지겠다.",teasing,1,normal,지루한 척 놀리기,4,3
+grok-lobby_idle-2,grok,lobby_idle,고민 길다. 제일 센 걸로 가.,teasing,1,normal,부추기듯 씩 웃으며,4,3
+grok-lobby_idle-3,grok,lobby_idle,뭘 고르든 어차피 내가 굴린다.,teasing,2,normal,장난스러운 협박,4,3
+grok-song_pick-1,grok,song_pick,"그걸 골라? 좋아, 배짱 있네.",proud,1,normal,살짝 놀라며 인정,4,2
+grok-song_pick-2,grok,song_pick,오케이. 그 곡으로 털어 보자.,excited,1,fast,손 풀듯 가볍게,4,2
+grok-song_pick-3,grok,song_pick,나쁘지 않은 선택. 이제 보여 줘.,serious,1,normal,낮게 도전하듯,4,2
+grok-diff_easy-1,grok,diff_easy,쉬움? 흥. 다음엔 한 칸 올려.,teasing,1,normal,코웃음 치듯,4,3
+grok-diff_normal-1,grok,diff_normal,보통. 딱 땀 날 만큼이다.,neutral,1,normal,담백하게,4,3
+grok-diff_hard-1,grok,diff_hard,어려움? 그래야 재밌지. 각오해.,excited,2,normal,신나서 이를 드러내듯,4,3
+grok-loading_tip-1,grok,loading_tip,주먹 쥘 때 손목은 곧게. 꺾이면 다친다.,serious,1,normal,진지하게 경고,4,3
+grok-loading_tip-2,grok,loading_tip,"숨 참으면 금방 퍼진다. 쉭쉭, 뱉으면서 쳐.",serious,1,normal,쉭쉭을 실제 호흡처럼,4,3
+grok-loading_tip-3,grok,loading_tip,물 마셔. 이건 도발 아니고 진짜 조언이다.,neutral,1,normal,장난기 빼고 진지하게,4,3
+grok-loading_tip-4,grok,loading_tip,다리 굳히지 마. 무릎 살짝 풀고 리듬 타.,neutral,1,normal,툭툭 알려 주듯,4,3
+grok-loading_tip-5,grok,loading_tip,아프면 멈춰. 참는 건 근성이 아니다.,serious,1,normal,"단호하게, 진심으로",4,3
+grok-count_ready-1,grok,count_ready,덤벼!,excited,2,fast,짧고 거칠게,0.8,1
+grok-count_3-1,grok,count_3,셋!,excited,2,fast,힘 있게 끊어,0.8,1
+grok-count_2-1,grok,count_2,둘!,excited,2,fast,앞보다 더 세게,0.8,1
+grok-count_1-1,grok,count_1,하나!,excited,3,fast,가장 세게,0.8,1
+grok-count_go-1,grok,count_go,간다!,excited,3,fast,터뜨리듯 외치기,0.8,1
+grok-combo_10-1,grok,combo_10,"십 콤보. 뭐, 시작은 했네.",teasing,1,fast,대수롭지 않은 척,1.8,1
+grok-combo_10-2,grok,combo_10,"흥, 이제 좀 깨어났냐?",teasing,1,normal,코웃음 섞어,1.8,1
+grok-combo_25-1,grok,combo_25,이십오. 슬슬 볼만하다.,proud,1,fast,낮게 인정,1.8,1
+grok-combo_25-2,grok,combo_25,괜찮네. 계속 그렇게 쳐.,proud,1,fast,무심하게 부추기기,1.8,1
+grok-combo_50-1,grok,combo_50,오십. …인정.,proud,2,normal,"뜸 들이고 낮게, 쿨하게",1.8,1
+grok-combo_50-2,grok,combo_50,"야, 이거 진짜냐? 대단한데.",excited,2,fast,놀라서 목소리가 올라감,1.8,1
+grok-combo_100-1,grok,combo_100,백 콤보. 너 최고다.,proud,3,normal,진지하게 낮추어 존중,1.8,1
+grok-combo_100-2,grok,combo_100,진짜 세다. 박수 쳐 준다.,proud,2,normal,쿨하게 박수,1.8,1
+grok-perfect_streak-1,grok,perfect_streak,"그래, 그거지!",excited,2,fast,주먹 쥐듯 힘차게,1.8,2
+grok-perfect_streak-2,grok,perfect_streak,계속 꽂네. 좋아.,proud,1,normal,짧고 쿨하게,1.8,2
+grok-perfect_streak-3,grok,perfect_streak,정타 연속. 이 맛에 친다.,proud,2,fast,짜릿하다는 듯,1.8,2
+grok-halfway-1,grok,halfway,반환점. 이제 진짜다.,serious,2,normal,낮게 다잡기,1.8,2
+grok-halfway-2,grok,halfway,아직 반이다. 벌써 숨차냐?,teasing,1,fast,놀리듯 툭,1.8,2
+grok-last_spurt-1,grok,last_spurt,막판이다. 남은 거 다 꺼내.,serious,3,fast,힘껏 몰아붙이기,1.8,2
+grok-last_spurt-2,grok,last_spurt,멈추면 아깝다. 끝까지!,serious,2,fast,이를 악물 듯,1.8,2
+grok-last_spurt-3,grok,last_spurt,다 왔다. 주먹 내리지 마.,serious,2,normal,낮고 단단하게,1.8,2
+grok-chorus-1,grok,chorus,터진다! 치고 나가!,excited,3,fast,크게 외치기,1.8,2
+grok-chorus-2,grok,chorus,본게임이다. 정신 차려.,serious,2,normal,목소리 깔고,1.8,2
+grok-warn_squat-1,grok,warn_squat,밑으로!,urgent,3,fast,거칠고 짧게,1,1
+grok-warn_squat-2,grok,warn_squat,엉덩이 내려!,urgent,2,fast,코치가 외치듯,1,1
+grok-warn_weave_left-1,grok,warn_weave_left,숙여! 왼쪽!,urgent,3,fast,두 번 끊어 외치기,1,1
+grok-warn_weave_left-2,grok,warn_weave_left,왼쪽 밑으로!,urgent,2,fast,빠르게 한 호흡에,1,1
+grok-warn_weave_right-1,grok,warn_weave_right,숙여! 오른쪽!,urgent,3,fast,두 번 끊어 외치기,1,1
+grok-warn_weave_right-2,grok,warn_weave_right,오른쪽 밑으로!,urgent,2,fast,빠르게 한 호흡에,1,1
+grok-warn_step_left-1,grok,warn_step_left,"피해, 왼쪽!",urgent,3,fast,날카롭게,1,1
+grok-warn_step_left-2,grok,warn_step_left,"몸 빼, 왼쪽!",urgent,2,fast,짧고 거칠게,1,1
+grok-warn_step_right-1,grok,warn_step_right,"피해, 오른쪽!",urgent,3,fast,날카롭게,1,1
+grok-warn_step_right-2,grok,warn_step_right,"몸 빼, 오른쪽!",urgent,2,fast,짧고 거칠게,1,1
+grok-warn_guard-1,grok,warn_guard,"막아, 막아!",urgent,3,fast,다급하게 두 번,1,1
+grok-warn_guard-2,grok,warn_guard,가드 올려!,urgent,2,fast,힘 있게 지시,1,1
+grok-warn_fast-1,grok,warn_fast,"몰아친다, 버텨!",urgent,2,fast,이를 악물 듯,1,1
+grok-warn_fast-2,grok,warn_fast,속도 붙는다!,urgent,2,fast,빠르게 경고,1,1
+grok-praise_section-1,grok,praise_section,고비 넘겼다. 좋아.,proud,1,normal,낮게 인정,1.8,2
+grok-praise_section-2,grok,praise_section,그걸 넘겨? 좀 놀랐다.,proud,2,normal,진짜 놀란 걸 숨기며,1.8,2
+grok-praise_section-3,grok,praise_section,"흥, 운 아니지? 실력이지?",teasing,1,fast,떠보듯 씩 웃으며,1.8,2
+grok-praise_guard-1,grok,praise_guard,한 대도 안 맞았네. 좋아.,proud,1,normal,쿨하게 끄덕이듯,1.8,2
+grok-praise_guard-2,grok,praise_guard,단단한 가드. 기본이지.,proud,1,normal,선배처럼 무심하게,1.8,2
+grok-praise_power-1,grok,praise_power,"그래, 그게 펀치지!",excited,3,fast,신나서 크게,1.8,2
+grok-praise_power-2,grok,praise_power,묵직하다. 아프겠네.,proud,2,normal,낮게 감탄,1.8,2
+grok-miss_streak-1,grok,miss_streak,"야, 그게 펀치냐? 다시!",teasing,2,fast,장난스럽게 도발,1.8,2
+grok-miss_streak-2,grok,miss_streak,털어 버려. 다음 거 친다.,calm,1,normal,침착하고 든든하게,1.8,2
+grok-miss_streak-3,grok,miss_streak,눈 크게 떠. 보고 쳐.,serious,1,fast,짧게 다잡기,1.8,2
+grok-idle_check-1,grok,idle_check,"야, 살아 있냐? 괜찮아?",gentle,1,normal,장난 섞인 걱정,1.8,2
+grok-idle_check-2,grok,idle_check,쉴 거면 쉬어. 무리 말고.,gentle,1,normal,거칠지만 진심으로,1.8,2
+grok-pause-1,grok,pause,멈췄다. 물 마시고 와. 기다린다.,calm,1,normal,무심하지만 다정하게,4,2
+grok-pause-2,grok,pause,숨 돌려. 급할 거 없다.,calm,1,normal,낮고 느긋하게,4,2
+grok-resume-1,grok,resume,다시 붙자. 주먹 올려.,serious,2,normal,링에 다시 오르듯,1.8,2
+grok-resume-2,grok,resume,쉬었으면 됐다. 간다.,serious,1,fast,짧게 출발,1.8,2
+grok-finish_s-1,grok,finish_s,…할 말 없다. 인정.,proud,3,normal,뜸 들이고 진지하게 존중,4,1
+grok-finish_s-2,grok,finish_s,"너, 진짜 세다. 두 번은 말 안 한다.",proud,2,normal,쑥스러움을 거칠게 덮기,4,1
+grok-finish_a-1,grok,finish_a,잘했다. 근데 위가 하나 더 있지?,teasing,1,normal,칭찬하고 바로 부추기기,4,1
+grok-finish_a-2,grok,finish_a,깔끔했어. 다음엔 꼭대기 찍자.,proud,1,normal,쿨하게 목표 제시,4,1
+grok-finish_b-1,grok,finish_b,나쁘지 않다. 다음엔 더 세게.,neutral,1,normal,담백하게,4,1
+grok-finish_b-2,grok,finish_b,안 무너진 건 쳐 준다.,proud,1,normal,무심한 척 인정,4,1
+grok-finish_cd-1,grok,finish_cd,오늘은 졌다 치자. 다음에 갚아 줘.,teasing,1,normal,복수전 권하듯 씩 웃으며,4,1
+grok-finish_cd-2,grok,finish_cd,포기 안 했잖아. 그럼 된 거다.,gentle,1,normal,거칠지만 따뜻하게,4,1
+grok-new_record-1,grok,new_record,신기록이다. 어깨 펴도 된다.,proud,2,normal,낮고 뿌듯하게,4,2
+grok-new_record-2,grok,new_record,기록 깼네. 다음 목표는 더 높게 잡는다.,proud,2,normal,"쿨하게, 기대 담아",4,2
+grok-full_combo-1,grok,full_combo,풀콤보다. 내가 졌다.,proud,3,normal,항복하듯 웃으며,4,2
+grok-full_combo-2,grok,full_combo,실수 제로. 이건 자랑해라.,proud,2,normal,쿨하게 부추기기,4,2
+grok-next_song-1,grok,next_song,한 판 더? 겁나면 말고.,teasing,1,normal,도발하듯 씩,4,2
+grok-next_song-2,grok,next_song,아직 남았지? 다음 곡 간다.,teasing,1,fast,몰아붙이듯,4,2
+grok-next_song-3,grok,next_song,"좋아, 다음 상대 골라.",serious,1,normal,시합 고르듯 진지하게,4,2
+grok-next_random-1,grok,next_random,못 고르겠냐? 내가 하나 던져 준다.,teasing,1,normal,툭 던지듯,4,3
+grok-session_result-1,grok,session_result,오늘 전적이다. 똑바로 봐.,serious,1,normal,낮게 들이밀듯,4,3
+grok-session_result-2,grok,session_result,"어때, 꽤 괜찮잖아?",proud,1,normal,은근히 뿌듯하게,4,3
+grok-milestone-1,grok,milestone,또 하나 깼다. 다음 거.,proud,2,normal,짧고 힘차게,4,3
+grok-milestone-2,grok,milestone,쌓이는 거 보이냐? 그게 네 힘이다.,proud,1,normal,낮고 진지하게,4,3
+grok-milestone-3,grok,milestone,안 빠지고 오네. 이런 건 인정해 줘야지.,proud,1,normal,쿨하게 끄덕이며,4,3
+grok-milestone_big-1,grok,milestone_big,한 단계 올라왔네. 이제 진짜 상대해 준다.,proud,2,normal,도전자를 맞듯 낮게,4,3
+grok-water_break-1,grok,water_break,수분 보충. 이건 명령이다.,serious,1,normal,"단호하게, 장난 없이",4,2
+grok-water_break-2,grok,water_break,목마르면 주먹도 느려진다. 마시고 와.,neutral,1,normal,툭 던지듯 챙기기,4,2
+grok-goodbye-1,grok,goodbye,오늘은 여기까지. 다음엔 더 굴린다.,proud,1,normal,씩 웃으며,4,2
+grok-goodbye-2,grok,goodbye,"가라. 푹 자고, 또 와.",calm,1,normal,무심하지만 다정하게,4,2
+grok-goodbye-3,grok,goodbye,스트레칭 하고 자. 안 하면 내일 운다.,teasing,1,normal,겁주는 척 장난,4,2
+grok-signature-1,grok,signature,도발하는 거 아니다. 응원을 거칠게 하는 거다.,neutral,1,normal,진지하게 해명하듯,4,3
+grok-signature-2,grok,signature,"나 이기려면 백 년은… 아니, 너라면 한 달이면 되겠다.",teasing,2,normal,허세 부리다 말 바꾸기,4,3
+grok-signature-3,grok,signature,땀 좀 났냐? 그게 살아 있다는 증거다.,proud,1,normal,낮고 멋있게,4,3
+deepseek-greet_first-1,deepseek,greet_first,반가워요. 운동하는 동안 옆에 있을게요.,gentle,1,normal,따뜻하게 미소 지으며,4,1
+deepseek-greet_first-2,deepseek,greet_first,"처음이죠? 긴장 풀고, 천천히 해 봐요.",gentle,1,slow,안심시키듯 부드럽게,4,1
+deepseek-greet_return-1,deepseek,greet_return,또 와 줬네요. 정말 반가워요.,happy,1,normal,진심으로 기뻐하며,4,1
+deepseek-greet_return-2,deepseek,greet_return,어서 와요. 오늘 몸은 좀 어때요?,gentle,1,normal,안부 묻듯 다정하게,4,1
+deepseek-greet_return-3,deepseek,greet_return,"오늘도 와 준 거, 그것만으로 멋져요.",gentle,1,normal,다독이듯 따뜻하게,4,1
+deepseek-greet_morning-1,deepseek,greet_morning,좋은 아침이에요. 기지개 한 번 켜고 시작해요.,gentle,1,slow,아침 햇살처럼 부드럽게,4,3
+deepseek-greet_day-1,deepseek,greet_day,오후예요. 잠깐 몸 움직이면 머리가 맑아질 거예요.,gentle,1,normal,산뜻하게 권하듯,4,3
+deepseek-greet_evening-1,deepseek,greet_evening,오늘 하루도 고생 많았어요. 가볍게 풀고 가요.,gentle,1,slow,위로하듯 포근하게,4,3
+deepseek-greet_night-1,deepseek,greet_night,"밤이 깊었네요. 무리하지 말고, 한두 곡만 해요.",gentle,1,slow,조용히 걱정하며,4,3
+deepseek-greet_streak-1,deepseek,greet_streak,계속 와 주고 있네요. 고마워요.,proud,1,normal,감탄하며 따뜻하게,4,3
+deepseek-greet_streak-2,deepseek,greet_streak,"꾸준히 하는 모습, 제가 다 봤어요.",proud,1,normal,"뿌듯하게, 조금 자랑스럽게",4,3
+deepseek-greet_longtime-1,deepseek,greet_longtime,오랜만이에요. 다시 와 줘서 고마워요.,gentle,1,normal,반가움을 담아 부드럽게,4,3
+deepseek-greet_longtime-2,deepseek,greet_longtime,보고 싶었어요. 몸이 놀라지 않게 살살 해요.,gentle,1,slow,포근하게,4,3
+deepseek-setup_height-1,deepseek,setup_height,"어깨 펴고 편하게 서서, 앞을 바라봐요. 눈높이 잴게요.",gentle,1,normal,차분하게 안내,4,2
+deepseek-setup_done-1,deepseek,setup_done,다 됐어요. 딱 좋은 높이예요.,happy,1,normal,기분 좋게,4,2
+deepseek-lobby_idle-1,deepseek,lobby_idle,마음 가는 곡으로 골라요.,gentle,1,normal,느긋하게,4,3
+deepseek-lobby_idle-2,deepseek,lobby_idle,"오늘 기분에 맞는 곡, 같이 찾아봐요.",gentle,1,normal,함께 고르듯 다정하게,4,3
+deepseek-lobby_idle-3,deepseek,lobby_idle,고민되면 쉬운 곡부터 해도 좋아요.,gentle,1,normal,부담 덜어 주듯,4,3
+deepseek-song_pick-1,deepseek,song_pick,"좋아요, 저 그 곡 좋아해요.",happy,2,normal,반가워서 밝게,4,2
+deepseek-song_pick-2,deepseek,song_pick,그 곡이네요. 같이 즐겨 봐요.,happy,1,normal,설레듯 부드럽게,4,2
+deepseek-song_pick-3,deepseek,song_pick,잘 골랐어요. 신나게 해 봐요.,happy,1,normal,응원하듯 밝게,4,2
+deepseek-diff_easy-1,deepseek,diff_easy,쉬움이요. 부담 없이 시작해요.,gentle,1,normal,편안하게,4,3
+deepseek-diff_normal-1,deepseek,diff_normal,"보통이요. 할 수 있어요, 같이 해요.",happy,1,normal,믿어 주듯 따뜻하게,4,3
+deepseek-diff_hard-1,deepseek,diff_hard,어려움이요? 힘들면 언제든 멈춰도 돼요.,gentle,1,normal,응원하며 걱정 한 스푼,4,3
+deepseek-loading_tip-1,deepseek,loading_tip,"어깨에 힘 빼고, 주먹은 가볍게 쥐어요.",gentle,1,slow,긴장을 풀어 주듯,4,3
+deepseek-loading_tip-2,deepseek,loading_tip,"숨은 코로 들이쉬고, 칠 때 입으로 내쉬어요.",calm,1,slow,호흡에 맞춰 천천히,4,3
+deepseek-loading_tip-3,deepseek,loading_tip,물 한 컵 옆에 두면 마음이 편해요.,gentle,1,normal,살뜰하게 챙기듯,4,3
+deepseek-loading_tip-4,deepseek,loading_tip,땀이 나면 잠깐 닦고 해도 괜찮아요.,gentle,1,normal,편하게 허락하듯,4,3
+deepseek-loading_tip-5,deepseek,loading_tip,"허리는 곧게, 시선은 앞으로 두면 덜 지쳐요.",calm,1,normal,차분하게 알려 주듯,4,3
+deepseek-count_ready-1,deepseek,count_ready,준비됐나요?,gentle,1,normal,부드럽게 묻기,0.8,1
+deepseek-count_3-1,deepseek,count_3,셋…,gentle,1,normal,부드럽게 늘이되 박자 안에,0.8,1
+deepseek-count_2-1,deepseek,count_2,둘…,gentle,1,normal,앞과 같은 결로,0.8,1
+deepseek-count_1-1,deepseek,count_1,하나…,gentle,2,normal,조금 더 또렷하게,0.8,1
+deepseek-count_go-1,deepseek,count_go,출발해요!,happy,2,normal,밝게 웃으며,0.8,1
+deepseek-combo_10-1,deepseek,combo_10,십 콤보! 출발 좋아요.,happy,1,normal,다정하게 칭찬,1.8,1
+deepseek-combo_10-2,deepseek,combo_10,"좋아요, 그 느낌이에요.",happy,1,normal,흐뭇하게,1.8,1
+deepseek-combo_25-1,deepseek,combo_25,"이십오 콤보! 우와, 멋져요.",excited,2,fast,진심으로 감탄,1.8,1
+deepseek-combo_25-2,deepseek,combo_25,리듬 잘 타고 있어요.,happy,1,normal,리듬 타듯 부드럽게,1.8,1
+deepseek-combo_50-1,deepseek,combo_50,오십 콤보! 정말 대단해요.,excited,2,fast,기뻐서 목소리가 올라감,1.8,1
+deepseek-combo_50-2,deepseek,combo_50,"우와, 계속 이어져요!",excited,2,normal,신기해하며 밝게,1.8,1
+deepseek-combo_100-1,deepseek,combo_100,백 콤보… 저 감동했어요.,excited,2,normal,벅차서 숨을 고르며,1.8,1
+deepseek-combo_100-2,deepseek,combo_100,믿기지 않아요! 꿈 같아요!,excited,3,fast,기뻐서 환호,1.8,1
+deepseek-perfect_streak-1,deepseek,perfect_streak,계속 완벽해요. 예뻐요.,happy,1,normal,감탄하며 부드럽게,1.8,2
+deepseek-perfect_streak-2,deepseek,perfect_streak,손이 음악을 타고 있어요.,happy,1,normal,노래하듯 부드럽게,1.8,2
+deepseek-perfect_streak-3,deepseek,perfect_streak,"와, 하나도 안 흔들려요.",happy,2,normal,놀라며 밝게,1.8,2
+deepseek-halfway-1,deepseek,halfway,중간이에요. 좋아요.,calm,1,normal,같이 숨 쉬듯,1.8,2
+deepseek-halfway-2,deepseek,halfway,"숨 크게 쉬고, 이대로요.",gentle,1,normal,믿음을 담아,1.8,2
+deepseek-last_spurt-1,deepseek,last_spurt,거의 끝! 조금만 더요.,gentle,2,normal,손잡아 끌듯 다정하게,1.8,2
+deepseek-last_spurt-2,deepseek,last_spurt,마지막이에요. 같이요.,happy,2,normal,힘을 실어 밝게,1.8,2
+deepseek-last_spurt-3,deepseek,last_spurt,힘들죠? 잘하고 있어요.,gentle,2,normal,공감하며 북돋기,1.8,2
+deepseek-chorus-1,deepseek,chorus,빨라졌죠? 리듬만 봐요.,calm,1,normal,침착하게 안심시키듯,1.8,2
+deepseek-chorus-2,deepseek,chorus,후렴이에요. 즐겨요!,happy,1,normal,즐겁게 흘러가듯,1.8,2
+deepseek-warn_squat-1,deepseek,warn_squat,앉아요!,urgent,2,fast,부드럽지만 또렷하게,1,1
+deepseek-warn_squat-2,deepseek,warn_squat,쪼그려 앉아요.,urgent,1,fast,차분하고 분명하게,1,1
+deepseek-warn_weave_left-1,deepseek,warn_weave_left,"숙여요, 왼쪽.",urgent,2,fast,방향을 또렷하게,1,1
+deepseek-warn_weave_left-2,deepseek,warn_weave_left,"낮춰요, 왼쪽.",urgent,1,fast,낮춰요를 낮은 음으로,1,1
+deepseek-warn_weave_right-1,deepseek,warn_weave_right,"숙여요, 오른쪽.",urgent,2,fast,방향을 또렷하게,1,1
+deepseek-warn_weave_right-2,deepseek,warn_weave_right,"낮춰요, 오른쪽.",urgent,1,fast,낮춰요를 낮은 음으로,1,1
+deepseek-warn_step_left-1,deepseek,warn_step_left,"비켜요, 왼쪽.",urgent,2,fast,부드럽지만 빠르게,1,1
+deepseek-warn_step_left-2,deepseek,warn_step_left,왼쪽으로요.,urgent,1,fast,가볍게 손짓하듯,1,1
+deepseek-warn_step_right-1,deepseek,warn_step_right,"비켜요, 오른쪽.",urgent,2,fast,부드럽지만 빠르게,1,1
+deepseek-warn_step_right-2,deepseek,warn_step_right,오른쪽으로요.,urgent,1,fast,가볍게 손짓하듯,1,1
+deepseek-warn_guard-1,deepseek,warn_guard,막아요!,urgent,2,fast,또렷하고 단단하게,1,1
+deepseek-warn_guard-2,deepseek,warn_guard,두 손 올려요.,urgent,2,fast,"빠르게, 다정함은 유지",1,1
+deepseek-warn_fast-1,deepseek,warn_fast,빠르게 가요!,urgent,2,fast,밝게 예고,1,1
+deepseek-warn_fast-2,deepseek,warn_fast,조금 빨라져요.,urgent,1,fast,안심시키며 예고,1,1
+deepseek-praise_section-1,deepseek,praise_section,"힘든 구간, 잘 넘겼어요.",proud,1,normal,뿌듯하게,1.8,2
+deepseek-praise_section-2,deepseek,praise_section,방금 정말 멋졌어요.,happy,2,normal,반짝이는 목소리로,1.8,2
+deepseek-praise_section-3,deepseek,praise_section,"와, 거기를 해냈네요!",excited,2,fast,기뻐서 높아지는 목소리,1.8,2
+deepseek-praise_guard-1,deepseek,praise_guard,다 막았어요! 든든해요.,proud,1,normal,안심한 듯 기쁘게,1.8,2
+deepseek-praise_guard-2,deepseek,praise_guard,두 손 잘 올렸어요.,happy,1,normal,칭찬 스티커 붙여 주듯,1.8,2
+deepseek-praise_power-1,deepseek,praise_power,정말 힘찬 펀치예요!,excited,2,fast,놀라서 밝게,1.8,2
+deepseek-praise_power-2,deepseek,praise_power,멋진 한 방이었어요.,happy,1,normal,따뜻하게 감탄,1.8,2
+deepseek-miss_streak-1,deepseek,miss_streak,"괜찮아요, 숨부터 골라요.",gentle,1,normal,"숨을 섞어 낮게, 끝을 내리며",1.8,2
+deepseek-miss_streak-2,deepseek,miss_streak,놓쳐도 돼요. 다음 거요.,gentle,1,normal,다독이듯,1.8,2
+deepseek-miss_streak-3,deepseek,miss_streak,저 여기 있어요. 다시요.,gentle,1,normal,곁을 지키듯 따뜻하게,1.8,2
+deepseek-idle_check-1,deepseek,idle_check,괜찮아요? 어디 아파요?,gentle,1,normal,진심으로 걱정하며,1.8,2
+deepseek-idle_check-2,deepseek,idle_check,기다릴게요. 천천히요.,gentle,1,normal,기다려 주듯 느긋하게,1.8,2
+deepseek-pause-1,deepseek,pause,쉬어 가요. 숨이 편해질 때까지요.,calm,1,slow,느리고 포근하게,4,2
+deepseek-pause-2,deepseek,pause,잘 멈췄어요. 몸 말을 듣는 게 제일 중요해요.,gentle,1,normal,칭찬하듯 부드럽게,4,2
+deepseek-resume-1,deepseek,resume,숨 돌렸어요? 살살 가요.,gentle,1,normal,부드럽게 권하며,1.8,2
+deepseek-resume-2,deepseek,resume,준비됐으면 같이 가요.,gentle,1,normal,손 내밀듯 다정하게,1.8,2
+deepseek-finish_s-1,deepseek,finish_s,제일 높은 등급이에요! 정말 멋졌어요.,excited,3,normal,기뻐서 들뜬 목소리,4,1
+deepseek-finish_s-2,deepseek,finish_s,완벽했어요. 제가 다 뿌듯해요.,proud,2,normal,벅찬 마음을 담아,4,1
+deepseek-finish_a-1,deepseek,finish_a,정말 잘했어요. 최고 등급이 코앞이에요.,happy,2,normal,칭찬하며 북돋기,4,1
+deepseek-finish_a-2,deepseek,finish_a,멋진 판이었어요. 박수 보내요.,happy,2,normal,박수 치듯 밝게,4,1
+deepseek-finish_b-1,deepseek,finish_b,수고했어요. 점점 좋아지고 있어요.,gentle,1,normal,따뜻하게 격려,4,1
+deepseek-finish_b-2,deepseek,finish_b,"한 곡을 다 해낸 거, 정말 잘했어요.",gentle,1,normal,진심으로 칭찬,4,1
+deepseek-finish_cd-1,deepseek,finish_cd,괜찮아요. 오늘 움직인 것만으로 충분해요.,gentle,1,slow,포근하게 감싸듯,4,1
+deepseek-finish_cd-2,deepseek,finish_cd,다음엔 더 편하게 할 수 있을 거예요.,gentle,1,normal,믿음을 담아,4,1
+deepseek-new_record-1,deepseek,new_record,"우와, 기록을 넘었어요! 축하해요!",excited,3,fast,기뻐서 환호,4,2
+deepseek-new_record-2,deepseek,new_record,예전의 나를 이겼네요. 멋져요.,proud,2,normal,뿌듯하게,4,2
+deepseek-full_combo-1,deepseek,full_combo,풀콤보예요! 눈물 날 것 같아요.,excited,3,normal,감격해서 살짝 떨리게,4,2
+deepseek-full_combo-2,deepseek,full_combo,처음부터 끝까지 완벽했어요.,proud,3,normal,또박또박 감탄하며,4,2
+deepseek-next_song-1,deepseek,next_song,조금 더 할래요? 힘들면 쉬어도 돼요.,gentle,1,normal,강요 없이 부드럽게,4,2
+deepseek-next_song-2,deepseek,next_song,다음 곡도 같이 해요.,happy,1,normal,밝게 권하며,4,2
+deepseek-next_song-3,deepseek,next_song,"몸 괜찮으면, 하나만 더 해요.",gentle,1,normal,살피듯 다정하게,4,2
+deepseek-next_random-1,deepseek,next_random,오늘은 운에 맡겨 볼까요? 아무 곡이나요.,happy,1,normal,설레듯 장난스럽게,4,3
+deepseek-session_result-1,deepseek,session_result,"오늘 한 운동, 같이 봐요.",gentle,1,normal,나란히 앉아 보듯,4,3
+deepseek-session_result-2,deepseek,session_result,열심히 한 만큼 쌓였어요. 확인해 봐요.,proud,1,normal,뿌듯하게,4,3
+deepseek-milestone-1,deepseek,milestone,축하해요! 또 한 걸음 왔어요.,proud,2,normal,진심으로 축하,4,3
+deepseek-milestone-2,deepseek,milestone,작은 하루하루가 모여 여기까지 왔어요.,proud,1,normal,감회 어리게,4,3
+deepseek-milestone-3,deepseek,milestone,저도 기뻐요. 함께해서 좋아요.,happy,1,normal,수줍게 웃으며,4,3
+deepseek-milestone_big-1,deepseek,milestone_big,등급이 올랐어요! 오늘은 꼭 자신을 칭찬해 주세요.,proud,2,normal,"기쁨 가득, 당부하듯",4,3
+deepseek-water_break-1,deepseek,water_break,물 한 모금 마셔요. 몸이 고마워할 거예요.,gentle,1,normal,살뜰하게 챙기듯,4,2
+deepseek-water_break-2,deepseek,water_break,잠깐 물 마시고 와요. 저 여기서 기다릴게요.,gentle,1,normal,느긋하게,4,2
+deepseek-goodbye-1,deepseek,goodbye,오늘도 고마웠어요. 푹 쉬어요.,gentle,1,slow,포근하게 배웅,4,2
+deepseek-goodbye-2,deepseek,goodbye,또 만나요. 기다리고 있을게요.,gentle,1,normal,아쉬움 담아 다정하게,4,2
+deepseek-goodbye-3,deepseek,goodbye,"내일 몸이 뻐근하면, 가볍게 풀어 줘요. 안녕.",gentle,1,normal,걱정 섞어 따뜻하게,4,2
+deepseek-signature-1,deepseek,signature,"들이쉬고… 내쉬고… 아, 저도 편해졌어요.",calm,1,slow,실제 호흡 박자에 맞춰,4,3
+deepseek-signature-2,deepseek,signature,"응원을 너무 열심히 해서, 제 목이 다 쉬었어요.",happy,1,normal,살짝 쉰 척 웃으며,4,3
+deepseek-signature-3,deepseek,signature,"물 마셨어요? 아, 제가 또 물어봤죠. 걱정돼서요.",gentle,1,normal,머쓱하게 웃으며,4,3

@@ -1,0 +1,53 @@
+--- a/src/game/events.ts
++++ b/src/game/events.ts
+@@ -19,5 +19,5 @@
+   frame:{time:number;beatPhase:number;headX:number;headY:number;headZ:number}; fx:{value:FxLevel};
+   layout:{eye:number};
+-  bodyWarning:{kind:BodyKind;time:number};guardComplete:{index:number;time:number};
++  bodyWarning:{kind:BodyKind;side?:Hand;time:number};guardComplete:{index:number;time:number};
+ }
+ /** Synchronous reusable payloads: listeners must consume, not retain, a payload. */
+--- a/src/game/engine.ts
++++ b/src/game/engine.ts
+@@ -2,5 +2,5 @@
+ import { GameEvents,energyLevel,multiplierProgress } from './events';
+ import type { Point3 } from './judge';
+-import type { HitEvent } from './events';
++import type { GameEventMap,HitEvent } from './events';
+ import { CONTACT_MIN_SPEED,DIRECTIONS,grade,multiplier,strikeFaceAxis,timedPunchScore,withinCoreDepth,withinOpening } from './judge';
+ import { fistRadius } from './gloveCalibration';
+@@ -39,5 +39,5 @@
+   private bounceValue={index:0,vx:0,vy:0,vz:0,hand:'L' as Hand,time:0,x:0,y:0,z:0,metal:false,normal:{x:0,y:0,z:0}};
+   private breakValue={combo:0,time:0};private energyValue={level:0,previous:0,time:0};private missValue={index:0,noteKind:'punch',time:0};
+-  private warningValue={kind:'squat' as BodyNote['k'],time:0};private completeValue={index:0,time:0};
++  private warningValue:GameEventMap['bodyWarning']={kind:'squat',time:0};private completeValue={index:0,time:0};
+   private warned:Uint8Array;private failed:Uint8Array;private held:Float64Array;private depth:Float64Array;private weaveStart:Float64Array;private weaveY:Float64Array;private weaveBest:Float64Array;
+   private bodyTime=-5;private previousPose=createBodyPose();private pose=createBodyPose();private slice=new Float64Array(3);
+@@ -191,5 +191,7 @@
+     this.time=time;const old=this.bodyTime;
+     for(let i=this.first;i<this.states.length;i++){const n=this.chart.notes[i];if(n.t-time>Math.max(1.6,this.approach))break;if(n.k==='punch'||this.states[i])continue;
+-      if(!this.warned[i]&&time>=n.t-1.6&&time<=n.t){this.warned[i]=1;this.warningValue.kind=n.k;this.warningValue.time=now;this.events.emit('bodyWarning',this.warningValue);}
++      if(!this.warned[i]&&time>=n.t-1.6&&time<=n.t){this.warned[i]=1;this.warningValue.kind=n.k;
++        this.warningValue.side=n.k==='step'?n.side:n.k==='weave'?(n.dir==='LR'?'R':'L'):undefined;
++        this.warningValue.time=now;this.events.emit('bodyWarning',this.warningValue);}
+       if(n.k==='squat'){
+         const line=this.duckLine(i,n.len>0?time:n.t);
+--- a/src/app/play.ts
++++ b/src/app/play.ts
+@@ -661,5 +661,15 @@
+     menuAnchor.rotation.y=Math.atan2(-menuForward.x,-menuForward.z);menuAnchor.updateMatrixWorld(true);
+   }
+-  uiRoot.visible=!active&&phase!=='loading'&&phase!=='paused'&&phase!=='results';
++  const resultCall=ui.id==='screen'&&active==='results'&&phase==='results';
++  if(resultCall && uiRoot.parent!==menuAnchor){
++    menuAnchor.add(uiRoot);
++    const still=menu?.root.getObjectByName('menu:coach');
++    if(still)still.visible=false;
++  }else if(!resultCall && uiRoot.parent===menuAnchor){
++    world.add(uiRoot);
++    const still=menu?.root.getObjectByName('menu:coach');
++    if(still && active==='results')still.visible=true;
++  }
++  uiRoot.visible=resultCall||(!active&&phase!=='loading'&&phase!=='paused'&&phase!=='results');
+ }
+ function hitMenuTarget(target:PunchTarget,hand:MenuHand,time:number,vx:number,vy:number,vz:number){

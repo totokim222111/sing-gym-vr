@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#08121e" />
+    <link rel="icon" href="data:," />
+    <title>VR GYM 곡 보내기</title>
+  </head>
+  <body class="nas-studio send-page">
+    <header>
+      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>VR GYM</div>
+      <div class="chip-row send-status" role="status">
+        <span id="helper-status" class="state-badge">악기 분리 도우미 · 확인 중</span>
+        <span id="nas-status" class="state-badge">NAS · 확인 중</span>
+      </div>
+    </header>
+    <main>
+      <div class="heading"><h1>곡 보내기</h1></div>
+      <details id="connection" open>
+        <summary>NAS 연결</summary>
+        <form id="nas-form" novalidate>
+          <label for="nas-address">주소</label>
+          <input id="nas-address" type="url" placeholder="https://nas.example.com" required spellcheck="false" />
+          <label for="nas-key">업로드 키</label>
+          <input id="nas-key" type="password" autocomplete="off" spellcheck="false" />
+          <button type="submit" class="primary" disabled>저장하고 확인</button>
+        </form>
+        <p class="hint" id="key-help">키는 NAS의 /note → '<a id="key-link" target="_blank" rel="noopener noreferrer">PC에서 보내기</a>'에서 만들어요.</p>
+      </details>
+      <p id="connection-message" class="send-message hint" role="status" hidden></p>
+      <button id="send-drop" type="button" class="send-drop">
+        <span data-icon="upload" aria-hidden="true"></span>
+        <span><strong>음원 파일을 여기에 끌어 놓거나 눌러서 고르세요</strong><small><span id="drop-key-hint">먼저 위에서 키를 저장하세요 · </span>MP3·M4A·OGG·WAV·FLAC · 한 곡에 60 MB까지 · 여러 곡을 한 번에 넣어도 돼요</small></span>
+      </button>
+      <input id="songs-picker" type="file" multiple accept=".mp3,.m4a,.ogg,.wav,.flac" hidden />
+      <p id="drop-message" class="send-message hint" role="status" hidden></p>
+      <section id="music-library" aria-labelledby="music-library-title">
+        <div class="spread music-library-heading">
+          <h2 id="music-library-title">음악 폴더</h2>
+          <span id="music-library-count" class="hint"></span>
+        </div>
+        <div class="music-library-toolbar">
+          <span id="music-library-root" class="hint"></span>
+          <details id="music-library-settings">
+            <summary>폴더 바꾸기</summary>
+            <form id="music-library-form" novalidate>
+              <input id="music-library-path" type="text" aria-label="음악 폴더 경로" autocomplete="off" spellcheck="false" required />
+              <button class="primary" type="submit">폴더 저장</button>
+            </form>
+          </details>
+          <input id="music-library-search" type="search" placeholder="제목 검색" aria-label="제목 검색" autocomplete="off" />
+        </div>
+        <div id="music-library-filters" hidden>
+          <div class="chip-row segments" id="music-library-folders" role="group" aria-label="폴더"></div>
+          <div class="chip-row segments" id="music-library-statuses" role="group" aria-label="전송 상태"></div>
+          <div class="music-library-actions">
+            <button id="music-library-batch" type="button" class="primary" disabled>선택한 곡 보내기</button>
+            <span id="music-library-selected" class="hint"></span>
+            <button id="music-library-check" type="button">NAS 중복 확인</button>
+          </div>
+        </div>
+        <p id="music-library-message" class="send-message hint" role="status">음악 폴더를 불러오는 중이에요.</p>
+        <button id="music-library-reload" type="button" hidden>다시 불러오기</button>
+        <p id="music-library-check-status" class="hint" role="status" hidden></p>
+        <p id="music-library-empty" class="hint" hidden></p>
+        <ul id="music-library-rows" aria-label="음악 폴더 곡 목록"></ul>
+      </section>
+      <section id="send-queue" aria-labelledby="queue-title" hidden>
+        <div class="spread"><h2 id="queue-title">보내기 목록</h2><span id="queue-count" class="hint"></span></div>
+        <ol id="send-rows"></ol>
+        <div class="queue-notices hint" role="status">
+          <p id="queue-nas-hint" hidden>NAS에 연결되면 시작해요. 위에서 업로드 키를 저장하세요.</p>
+          <p id="queue-helper-hint" hidden>악기 분리 도우미가 켜지면 시작해요. '곡 보내기.cmd'로 다시 열어 주세요.</p>
+        </div>
+      </section>
+      <footer class="hint">이 페이지를 닫으면 남은 곡은 멈춰요. 끝난 곡은 이미 NAS에 있어요.</footer>
+    </main>
+    <section id="music-player" aria-label="음악 재생" hidden>
+      <div class="music-player-inner">
+        <div class="music-player-controls">
+          <button id="music-player-previous" type="button" aria-label="이전 곡" data-icon="left"></button>
+          <button id="music-player-toggle" type="button" aria-label="재생" data-icon="play"></button>
+          <button id="music-player-next" type="button" aria-label="다음 곡" data-icon="right"></button>
+        </div>
+        <strong id="music-player-title" aria-live="polite"></strong>
+        <button id="music-player-send" class="primary" type="button">보내기</button>
+        <div class="music-player-progress">
+          <span id="music-player-time">0:00 / 0:00</span>
+          <input id="music-player-seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="재생 위치" disabled />
+        </div>
+        <p id="music-player-error" class="hint" hidden></p>
+      </div>
+      <audio id="music-player-audio" preload="metadata" hidden></audio>
+    </section>
+    <script type="module" src="/src/send/main.ts"></script>
+  </body>
+</html>

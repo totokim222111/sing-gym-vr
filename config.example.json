@@ -1,0 +1,10 @@
+{
+  "nasUrl": "https://nas.example.com",
+  "nasSshTarget": "your-nas-ssh-alias",
+  "nasRoot": "/path/to/vrgym",
+  "nasInboxPath": "\\\\your-nas-host\\share\\vrgym\\inbox",
+  "nasContainerUser": "1000:1000",
+  "musicLibrary": "/path/to/music",
+  "blenderPath": "blender",
+  "coachAssetsSource": "/path/to/coach-source-art"
+}

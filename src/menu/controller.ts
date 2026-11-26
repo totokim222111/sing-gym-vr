@@ -1,0 +1,1223 @@
+import * as T from 'three';
+import { chartStats, createRecordsStore, estimateKcal, runFromResult } from '../records';
+import type { Difficulty, MenuChart, RunReceipt } from '../records';
+import { difficulties } from '../records/difficulty';
+import type { LastResult } from '../game/results';
+import { Board, SongRows, centerRect, drawPause, drawResult, drawSelect, drawSettings, drawWorkout, leftRect, listSize, pauseRect } from './boards';
+import type { Area } from './boards';
+import { MenuCoach } from './coach';
+import { cycleChoice, drawLobbySongList, drawLobbySongs, lobbyBounds, lobbyHeight, lobbyWidth, makeLobbyListBoard, moodFixed, QuickChoices, type LobbyFocus } from './quickChoices';
+import { clampListScroll, clampLobbyScroll, ensureLobbyRowVisible, listScrollbar, listScrollFromThumb, lobbyContentHeight, lobbyListBounds, lobbyScrollbarId, lobbySongList, lobbyStickDelta } from './lobbySongs';
+import { quickScrollbarId, type quickListLayout } from './quickList';
+import { createFavorites, type FavoritesStore } from '../songs/favorites';
+import type { LobbyChoices } from '../flow/songConditions';
+import type { RigCoachId } from '../coach/rig/selection';
+import { C, Surface, menuFonts, outline } from './graphics';
+import { previewStart, SongPreview } from './preview';
+import { HoverMark, MenuRay, RayVisuals } from './ray';
+import { PunchLabels } from './punchLabels';
+import { ResultMotion } from './resultMotion';
+import { settingPages,stepSetting,type SettingPage } from './settings';
+import { MenuTap } from './sound';
+import type { MenuController, MenuEvents, MenuHand, MenuHost, MenuInput, MenuView, PunchTarget, Selection, SongEntry } from './types';
+
+import { awardsSize,categoriesSize,drawAward,drawLifetime,drawMilestoneCategories,drawMilestones,drawNext,drawRecords,drawSessionAwards,drawSummary,recordsSize,summarySize } from './progressBoards';
+import { ladder,latestArtwork,prepareArtwork } from '../flow/achievements';
+import { AwardArt } from './awardArt';
+import { EnvironmentCards,environmentPageSize } from './environmentCards';
+import { getSongBest,milestones,milestoneIds,type MilestoneStage } from '../progress';
+import { timing } from '../flow/tuning';
+import { drawPrompt,type FlowPrompt } from '../flow/prompt';
+import { timingSpan } from '../flow/timingTrace';
+import { volumeGain } from '../game/audioVolume';
+
+const LEFT_ANGLE = 32 * Math.PI / 180;
+const awardBounds={x:13,y:10,w:1174,h:796};
+const EMPTY: readonly PunchTarget[] = [];
+const OVERSHOOT = 1.25;
+type Section = NonNullable<Parameters<typeof previewStart>[1]>[number];
+type ChartState = Parameters<typeof drawSelect>[3];
+type Pressed = { id: string; board: Board; area: Area; until: number; hand: MenuHand };
+const chartKey = ({ songId, difficulty }: Selection) => JSON.stringify([songId, difficulty]);
+const isLobbyListArea = (id?:string) => id===lobbyScrollbarId||!!id?.startsWith('song/');
+const isScrollbar = (id?:string) => id===lobbyScrollbarId||id===quickScrollbarId;
+const isQuickStripArea = (id?:string) => !!id&&(id.startsWith('quickStep/')||id.startsWith('quickList/'));
+
+function validSections(input: unknown): Section[] {
+  if (!Array.isArray(input)) return [];
+  return input.filter((item): item is Section =>
+    !!item && Number.isFinite(item.t) && typeof item.type === 'string' && Number.isFinite(item.energy));
+}
+
+export function resolveSelection(songs: readonly SongEntry[], initial?: Partial<Selection>): Selection {
+  const song = songs.find(item => item.id === initial?.songId) ??
+    songs.find(item => difficulties.some(difficulty => !!item.charts[difficulty])) ?? songs[0];
+  const preferred = initial?.difficulty ?? 'normal';
+  const difficulty = song?.charts[preferred] ? preferred : difficulties.find(id => !!song?.charts[id]) ?? preferred;
+  return { songId: song?.id ?? '', difficulty };
+}
+
+class VRMenu implements MenuController {
+  readonly root = new T.Group();
+  readonly ready: Promise<void>;
+  private center = new Board(800, 550, 'center-panel', centerRect);
+  private left = new Board(575, 550, 'left-panel', leftRect);
+  private pause = new Board(415, 493, 'pause-panel', pauseRect);
+  private gallery = new Board(960,657,'archive-panel',{x:12,y:10,w:936,h:637});
+  private categories = new Board(620,657,'archive-side',{x:10,y:10,w:600,h:637});
+  private sessionBoard = new Board(960,775,'session-panel',{x:12,y:10,w:936,h:755});
+  private sessionAwards = new Board(410,350,'session-awards',{x:9,y:10,w:392,h:330});
+  private awardBoard = new Board(1200,816,'award-panel',awardBounds,10,.85,false);
+  private awardPlate = new Surface(1200,816,'award-glass',10,.50,0);
+  private awardArt = new AwardArt();
+  private shade = new T.Mesh(new T.PlaneGeometry(26,18),new T.MeshBasicMaterial({
+    color:'#020712',transparent:true,depthTest:false,depthWrite:false,toneMapped:false,opacity:.84,
+  }));
+  private lobby = new Board(lobbyWidth,lobbyHeight,'song-selection',lobbyBounds,0);
+  private lobbyList = makeLobbyListBoard(this.lobby);
+  private quick = new QuickChoices();
+  private quickList?:keyof LobbyChoices;
+  private quickLayout?:ReturnType<typeof quickListLayout>;
+  private quickOffset=0;
+  private lobbyFocus?:LobbyFocus;
+  private readonly favorites: FavoritesStore;
+  private lobbySongs: ReturnType<typeof lobbySongList>;
+  private lobbyOpened = false;
+  private lobbyOffset = 0;
+  private lobbyListDirty = true;
+  private lobbyDrag?: { hand: MenuHand; grab: number };
+  private fullBoards = [this.lobby,this.lobbyList,this.quick.strip,this.center,this.left,this.gallery,this.categories,this.sessionBoard,this.sessionAwards,this.awardBoard];
+  private pauseBoards = [this.pause];
+  private quickListBoards = [this.lobby];
+  private rows = new SongRows(this.left);
+  private coach:MenuCoach;
+  private hover = new HoverMark();
+  private motion = new ResultMotion(this.center, this.left);
+  private resultArtReady=false;
+  private awardPlateReady=false;
+  private preview = new SongPreview();
+  private pointers = { left: new MenuRay('left', this.root), right: new MenuRay('right', this.root) };
+  private hands = [this.pointers.left, this.pointers.right];
+  private rayVisuals = new RayVisuals(this.root);
+  private records;
+  private ranks=new Map<string,LastResult['rank']|null|undefined>();
+  private tap: MenuTap;
+  private audioContext?: AudioContext;
+  private indexURL: URL;
+  private listeners = new Map<keyof MenuEvents, Set<(value: never) => void>>();
+  private activeView: MenuView | null = null;
+  private primary?: MenuHand;
+  private pressed?: Pressed;
+  private selection: Selection;
+  private profile;
+  private settingPage:SettingPage='play';
+  private settingHand=0;
+  private environmentCards:EnvironmentCards;
+  private environmentPage:number|null=null;
+  private charts = new Map<string, Promise<MenuChart>>();
+  private chart?: MenuChart;
+  private chartState: ChartState = { status: 'idle' };
+  private chartTicket = 0;
+  private previewRequest?: AbortController;
+  private previewSong?: string;
+  private result?: { data: LastResult; receipt: RunReceipt };
+  private targets: readonly PunchTarget[] = EMPTY;
+  private punchLabels?: PunchLabels;
+  private first = 0;
+  private idleCue = 0;
+  private prompt?:FlowPrompt;
+  private foldValue=1;
+  private infoAge=1;
+  private pauseSettings=false;
+  private targetDelta=new T.Vector3();
+  private stamped=false;
+  private totalsShown=false;
+  private switching?:{at:number;action:()=>void};
+  private switchPanels(action:()=>void){
+    if(!this.activeView){action();return;}
+    this.stopAudioPreview();
+    this.switching={at:this.now,action};
+  }
+  fold(value:number){this.foldValue=value;}
+  finishTally(){if(this.view==='results')this.age=Math.max(this.age,timing.results);}
+  showPrompt(prompt:FlowPrompt){
+    this.prompt=prompt;this.enter('prompt');
+    this.left.root.visible=false;this.coach.root.visible=!!prompt.coach;if(prompt.coach)this.host.cue?.(prompt.coach);
+  }
+  private page=0;
+  private awardPage=0;
+  private award?:MilestoneStage;
+  private category=0;
+  private awardIndex=0;
+  private awardStarted=0;
+  private pendingAwards:readonly MilestoneStage[]=[];
+  private summary?:ReturnType<NonNullable<MenuHost['workout']>['summary']>;
+  private overview(view:'records'|'milestones'|'medal'|'unlock'|'choices'|'summary',reset=true){
+    if(!this.host.workout)return;
+    if(reset){
+      this.page=this.awardPage=0;
+      if(view==='milestones')this.category=0;
+    }
+    this.enter(view);
+    this.center.root.visible=view==='choices';
+    this.left.root.visible=false;
+    this.gallery.root.visible=this.categories.root.visible=view==='milestones'||view==='records';
+    this.sessionBoard.root.visible=view==='summary';
+    if(view==='summary')this.summary=this.host.workout.summary();
+    this.sessionAwards.root.visible=view==='summary'&&!!this.summary?.unlocked.length;
+    this.awardBoard.root.visible=view==='unlock'||view==='medal';
+    this.shade.visible=view==='unlock';
+    this.coach.root.visible=view==='unlock'||view==='summary';
+    this.awardBoard.surface.mesh.visible=view!=='unlock';
+    if(this.awardBoard.root.visible&&this.award)this.awardArt.show(this.award,view==='unlock');
+    if(view==='milestones')this.prepareGallery();
+    if(view==='unlock'||view==='choices'||view==='summary'){
+      this.paint(true);
+      this.emit('postgame',view);
+    }
+  }
+  private afterResult(){
+    if(!this.pendingAwards.length){this.overview('choices');return;}
+    this.awardIndex=0;this.awardStarted=0;
+    this.award=this.pendingAwards[0];
+    this.overview('unlock');
+    this.emit('awardShown',this.award);
+    this.coach.celebrate();
+    this.emit('reward',undefined);
+  }
+  private advanceAward(){
+    if(!this.awardBoard.surface.mesh.visible)return;
+    if(++this.awardIndex===this.pendingAwards.length){this.overview('choices');return;}
+    this.award=this.pendingAwards[this.awardIndex];
+    this.awardArt.show(this.award,true);
+    this.emit('awardShown',this.award);
+    this.awardStarted=this.age;this.centerDirty=true;
+    this.awardBoard.surface.mesh.visible=false;
+    this.paint(true);
+    this.coach.celebrate();
+    this.emit('reward',undefined);
+  }
+  private turnPage(by:number){
+    const w=this.host.workout;if(!w)return;
+    const pages=this.view==='milestones'?Math.ceil(milestoneIds.length/categoriesSize):
+      this.view==='summary'?Math.ceil(w.session.results.length/summarySize):Math.ceil(w.progress.records.length/recordsSize);
+    const page=Math.max(0,Math.min(pages-1,this.page+by));
+    if(this.page===page)return;
+    this.page=page;
+    if(this.view==='milestones'){this.category=page*categoriesSize;this.leftDirty=true;this.prepareGallery();}
+    this.centerDirty=true;
+  }
+
+  private prepareGallery(){
+    const category=this.category;
+    const row=ladder(this.host.workout!.progress,milestoneIds[category]);
+    void prepareArtwork(row.tiles).then(()=>{
+      if(this.view==='milestones'&&this.category===category)this.centerDirty=true;
+    });
+  }
+
+  private prepareEnvironments(){
+    const page=this.environmentPage!;
+    void this.environmentCards.prepare(page).then(()=>{
+      if(this.environmentPage===page)this.centerDirty=true;
+    });
+  }
+  private nextLine = Infinity;
+  private now = 0;
+  private alignmentNoticeUntil=0;
+  private age = 0;
+  private rowsAge = 0;
+  private frame = 0;
+  private nextPaint = 0;
+  private centerDirty = false;
+  private leftDirty = false;
+  private loaded = false;
+  private disposed = false;
+  private releaseFonts?: () => void;
+
+  constructor(private host: MenuHost) {
+    if (host.showPunchLabels !== false) this.punchLabels = new PunchLabels(this.root);
+    this.environmentCards = new EnvironmentCards();
+    this.coach = new MenuCoach(!host.lobbyChoices,host.warmCoach);
+    this.records = host.records ?? createRecordsStore();
+    this.favorites = host.favorites ?? createFavorites(null);
+    this.lobbySongs = lobbySongList(host.songs,this.favorites);
+    this.tap = new MenuTap(host.audioContext);
+    this.indexURL = new URL(host.songIndexURL ?? 'songs/index.json', document.baseURI);
+    this.selection = resolveSelection(host.songs);
+    this.profile = { ...host.profile(this.selection.difficulty) };
+    this.root.name = 'menu';
+    this.left.root.rotation.y = LEFT_ANGLE;
+    this.categories.root.rotation.y=LEFT_ANGLE;
+    this.sessionAwards.root.rotation.y=.40;
+    const content=this.awardBoard.surface.mesh;
+    content.renderOrder=12;content.material.depthTest=false;
+    this.awardBoard.root.add(this.awardPlate.mesh,this.awardArt.mesh);
+
+    this.shade.visible=false;this.shade.renderOrder=1;this.shade.position.z=-5;
+    this.shade.onBeforeRender=(_renderer,scene)=>{this.shade.material.opacity=scene.userData.flowDay?.76:.84;};
+    this.root.add(...this.fullBoards.map(board=>board.root),this.pause.root,this.shade,this.coach.root);
+    this.root.visible = false;
+    host.scene.add(this.root);
+    const fonts = menuFonts().then(release => {
+      if (this.disposed) release();
+      else this.releaseFonts = release;
+    });
+    this.ready = Promise.all([fonts,this.coach.ready]).then(() => {
+      this.coach.showVoice();
+      if (this.disposed) return;
+      if(!host.lobbyChoices)this.prepareResultMotion();
+      this.loaded = true;
+    });
+  }
+
+  get view() { return this.activeView; }
+  get selected() { return { ...this.selection }; }
+  backToSongs(){if(!this.quickList)return false;this.activate('quickBack');return true;}
+  get isUnfolded(){return this.age>=timing.unfold+timing.stagger&&this.foldValue===1;}
+  setCoach(id?:RigCoachId,random=false,warm=true){return this.coach.setCoach(id,random,warm);}
+  private get quickLobby(){return !!this.host.lobbyChoices&&this.view==='select';}
+  private setLobbyOffset(offset:number){
+    const next=clampLobbyScroll(offset,this.lobbySongs.visible.length);
+    if(next===this.lobbyOffset)return;
+    this.lobbyOffset=next;
+    this.lobbyListDirty=true;
+    this.nextLine=this.age+32;
+  }
+  private keepLobbySelectionVisible(){
+    const {visible}=this.lobbySongs;
+    const index=visible.findIndex(({song})=>song.id===this.selection.songId);
+    this.setLobbyOffset(ensureLobbyRowVisible(this.lobbyOffset,index,visible.length));
+  }
+  private refreshLobbySongs(){
+    this.lobbySongs=lobbySongList(this.host.songs,this.favorites);
+    this.lobbyListDirty=true;
+  }
+  private showQuickList(kind?:keyof LobbyChoices){
+    this.quickList=kind;
+    if(kind){
+      this.stopAudioPreview();
+      const choices=this.host.lobbyChoices!();
+      this.quickLayout=this.quick.listLayout(kind,choices);
+      this.quickOffset=this.quick.listStart(kind,choices,this.quickLayout);
+    }else this.quickLayout=undefined;
+    this.lobbyFocus=this.lobbyDrag=undefined;
+    this.lobbyList.root.visible=!kind;
+    this.lobby.areas.length=this.lobbyList.areas.length=0;
+    this.centerDirty=this.lobbyListDirty=true;
+    this.setTargets();
+  }
+  private redrawSelection(){
+    this.centerDirty=true;
+    this.host.lobbySelection?.(this.selection);
+    this.setTargets();
+  }
+  primeLobby(initial:Selection){
+    this.showSelect(initial,false);
+    this.age=timing.unfold+timing.stagger;
+    this.paint();this.layout();
+  }
+  revealLobby(){this.age=0;this.requestPreview();}
+
+  showSelect(initial?: Partial<Selection>, preview = true) {
+    if (this.disposed) return;
+    this.ranks.clear();
+    this.selection = resolveSelection(this.host.songs, initial ? { ...this.selection, ...initial } : this.selection);
+    if(this.host.lobbyChoices){
+      this.refreshLobbySongs();
+      const list=this.lobbySongs;
+      if(this.favorites.only&&!list.hasFavorites)this.favorites.setOnly(false);
+      if(!this.lobbyOpened&&list.only&&!this.favorites.ids.has(this.selection.songId)){
+        this.selection=resolveSelection(this.host.songs,{...this.selection,songId:list.visible[0].song.id});
+      }
+      this.lobbyOpened=true;
+    }
+    this.profile = { ...this.host.profile(this.selection.difficulty) };
+    this.enter('select');
+    this.idleCue=0;
+    this.nextLine = 32;
+    if(this.quickLobby){
+      this.keepLobbySelectionVisible();
+      this.redrawSelection();
+      if(preview)this.requestPreview();
+      return;
+    }
+    const index = this.songIndex();
+    const max = Math.max(0, this.host.songs.length - listSize);
+    this.first = Math.min(max, Math.max(0, Math.min(index, Math.max(index - listSize + 1, this.first))));
+    this.coach.show();
+    this.loadSelection(preview);
+  }
+
+  showSettings(page:SettingPage='play') {
+    if (this.disposed) return;
+    if (this.activeView === null&&!this.host.lobbyChoices) this.loadSelection(false);
+    this.profile = { ...this.host.profile(this.selection.difficulty) };
+    this.enter('settings');this.settingPage=page;
+    this.coach.show();
+  }
+
+  private prepareResultMotion(){
+    if(this.resultArtReady)return;
+    this.motion.bake();this.resultArtReady=true;
+  }
+  private readyResult?:LastResult;
+  async prepareResults(result:LastResult,receipt:RunReceipt,upload:(texture:T.Texture)=>Promise<void>,signal:AbortSignal){
+    signal.throwIfAborted();
+    this.prepareResultMotion();
+    if(this.host.workout){
+      const w=this.host.workout,summary=w.summary();
+      this.pendingAwards=[...(this.host.unlocks?.()??[])];
+      await prepareArtwork([...this.pendingAwards,...summary.unlocked]);signal.throwIfAborted();
+      this.awardBoard.reservePages(Math.max(3,this.pendingAwards.length));
+      const uploaded=new Set<T.Texture>();
+      for(const [i,stage] of this.pendingAwards.entries()){
+        const art=this.awardArt.texture(stage);
+        if(art&&!uploaded.has(art)){await upload(art);uploaded.add(art);}
+        drawAward(this.awardBoard,w.progress,stage,i,this.pendingAwards.length,true,!!art);
+        await upload(this.awardBoard.surface.texture);signal.throwIfAborted();
+      }
+      const choice={songId:result.songId,difficulty:result.difficulty};
+      drawNext(this.center,this.host.recommend?.(choice),choice,this.host.songs);
+      await upload(this.center.surface.texture);
+      const songPages=Math.ceil(summary.results.length/summarySize);
+      const awardPages=Math.ceil(latestArtwork(summary.unlocked).length/awardsSize);
+      this.sessionBoard.reservePages(songPages);
+      this.sessionAwards.reservePages(awardPages);
+      for(let page=0;page<songPages;page++){
+        drawSummary(this.sessionBoard,w.progress,summary,page);await upload(this.sessionBoard.surface.texture);
+      }
+      for(let page=0;page<awardPages;page++){
+        drawSessionAwards(this.sessionAwards,w.progress,summary,page);await upload(this.sessionAwards.surface.texture);
+      }
+      await this.coach.warmPostgame(this.profile.voiceLanguage,upload,signal);
+      signal.throwIfAborted();
+    }
+    drawResult(this.center,result,!!this.host.workout);
+    await upload(this.center.surface.texture);signal.throwIfAborted();
+    for(const totals of [true,false]){
+      drawWorkout(this.left,result,receipt,totals);await upload(this.left.surface.texture);signal.throwIfAborted();
+    }
+    this.readyResult=result;
+  }
+  showResults(result: LastResult, songId = result.songId, difficulty: Difficulty = result.difficulty,savedReceipt?:RunReceipt) {
+    if (this.disposed) return;
+    this.selection = { songId, difficulty };
+    this.prepareResultMotion();
+    const receipt = savedReceipt??this.records.addRun(runFromResult(result, songId, difficulty, this.host.coachId));
+    const centerAreas=[...this.center.areas];
+    this.enter('results');this.stamped=this.totalsShown=false;
+    this.result = { data: result, receipt };
+    this.coach.show(result.rank);
+    if(this.readyResult===result){
+      this.center.areas=centerAreas;this.centerDirty=this.leftDirty=false;
+      this.motion.show(result,receipt.isNewBest);
+    }
+    this.readyResult=undefined;
+  }
+
+  announceAlignment(){if(this.view==='pause'){this.alignmentNoticeUntil=this.now+1.8;this.centerDirty=true;}}
+
+  showVoice(caption?:import('../coach/voice/director').VoiceCaption){
+    if(caption&&this.view)this.coach.root.visible=true;
+    this.coach.showVoice(caption);
+  }
+
+  showPause(page?:SettingPage) {
+    this.pauseSettings=!!page;this.alignmentNoticeUntil=0;
+    if (this.disposed) return;
+    this.profile = { ...this.host.profile(this.selection.difficulty) };
+    this.enter('pause');
+    if(page)this.settingPage=page;
+  }
+
+  hide() {
+    this.host.lobbySelection?.(undefined);
+    this.switching=undefined;this.activeView = null;
+    this.root.visible = false;
+    this.pressed = this.primary = undefined;
+    this.lobbyDrag=undefined;
+    this.lobbyList.root.visible=false;
+    this.lobbyList.areas.length=0;
+    this.targets = EMPTY;
+    this.punchLabels?.update(EMPTY);
+    this.hover.show();
+    for (const pointer of this.hands) pointer.hide();
+    this.rayVisuals.hide();
+    this.stopAudioPreview();
+    this.chartTicket++;
+  }
+
+  unlockAudio() {
+    if (this.disposed) return;
+    if(this.host.audioContext)this.tap.use(this.host.audioContext);
+    if (!this.host.audioContext && !this.audioContext && typeof AudioContext !== 'undefined') {
+      this.audioContext = new AudioContext();
+      this.tap = new MenuTap(this.audioContext);
+    }
+    this.tap.unlock();
+    this.preview.unlock();
+  }
+
+  on<K extends keyof MenuEvents>(event: K, handler: (value: MenuEvents[K]) => void) {
+    const set = this.listeners.get(event) ?? new Set<(value: never) => void>();
+    this.listeners.set(event, set);
+    const listener = handler as (value: never) => void;
+    set.add(listener);
+    return () => { set.delete(listener); };
+  }
+
+  textureBytes() {
+    const textures = new Set(this.coach.textures());
+    textures.add(this.hover.texture);
+    for(const texture of this.awardArt.textures())textures.add(texture);
+    for(const board of [...this.fullBoards,this.pause])for(const texture of board.surface.textures())textures.add(texture);
+    this.root.traverse(item => {
+      if (item instanceof T.Mesh && item.material instanceof T.MeshBasicMaterial && item.material.map) {
+        textures.add(item.material.map);
+      }
+    });
+    let bytes = 0;
+    for (const texture of textures) {
+      const image = texture.image as HTMLCanvasElement | HTMLImageElement;
+      let width = image.width, height = image.height;
+      for (;;) {
+        bytes += width * height * 4;
+        if (!texture.generateMipmaps || (width === 1 && height === 1)) break;
+        width = Math.max(1, width >> 1);
+        height = Math.max(1, height >> 1);
+      }
+    }
+    return bytes;
+  }
+
+  punchTargets() { return this.targets; }
+
+  punch(id: string, hand?: MenuHand) {
+    if (this.pressed || !this.targets.some(target => target.id === id && (!target.hand || !hand || hand === target.hand))) return;
+    this.activate(id, hand);
+  }
+
+  update(time: number, dt: number) {
+    if(this.preview.engaged){
+      this.preview.volumeScale=volumeGain(this.profile.musicVolume);
+      this.preview.voiceScale=this.host.musicScale?.()??1;
+      this.preview.update(time);
+    }
+    const view = this.view;
+    if (!view || !this.loaded) return;
+    this.now = time;
+    if(this.switching){
+      this.fold(1-Math.min(1,(time-this.switching.at)/timing.fold));
+      if(this.foldValue<=0){
+        const {action}=this.switching;this.switching=undefined;action();return;
+      }
+    }
+    if(this.alignmentNoticeUntil&&time>=this.alignmentNoticeUntil){this.alignmentNoticeUntil=0;this.centerDirty=true;}
+    this.age += Math.max(0, dt);this.infoAge+=dt;
+    this.rowsAge += Math.max(0, dt);
+    this.frame++;
+    if (view === 'select' && this.age >= this.nextLine) {
+      const spoken=this.host.cue?.(this.idleCue%3===2?'signature':'lobby_idle');
+      if(spoken)this.idleCue++;
+      this.nextLine = this.age + (spoken?42:3);
+    }
+    if(view==='results'&&!this.totalsShown&&this.age>=timing.best){this.totalsShown=true;this.leftDirty=true;}
+    if(view==='unlock'){
+      const elapsed=this.age-this.awardStarted;
+      this.awardArt.reveal(elapsed);
+      this.awardBoard.surface.mesh.visible=elapsed>=timing.unfold;
+    }
+    this.paint();
+    this.layout();
+    if(this.foldValue===1)this.processInputs(this.host.inputs(),dt);
+    if (view !== this.view) return;
+    this.rayVisuals.update(this.hands, this.primary);
+
+    const primary = this.primary && this.pointers[this.primary];
+    const pressed = this.pressed;
+    const board = pressed?.board ?? (primary ? primary.hit.board : undefined);
+    const area = pressed?.area ?? (primary ? primary.hit.area : undefined);
+    if(this.quickLobby){
+      this.hover.show();
+      const focus=this.lobbyDrag?{id:this.quickList?quickScrollbarId:lobbyScrollbarId,pressed:true}:area?{id:area.id,pressed:!!pressed}:undefined;
+      if(focus?.id!==this.lobbyFocus?.id||focus?.pressed!==this.lobbyFocus?.pressed){
+        const old=this.lobbyFocus;
+        this.lobbyFocus=focus;
+        if(isLobbyListArea(focus?.id)||isLobbyListArea(old?.id))this.lobbyListDirty=true;
+        if((focus&&!isLobbyListArea(focus.id)&&!isQuickStripArea(focus.id))||
+          (old&&!isLobbyListArea(old.id)&&!isQuickStripArea(old.id)))this.centerDirty=true;
+        this.quick.update(this.host.lobbyChoices!(),this.now,!this.quickList,isQuickStripArea(focus?.id)?focus:undefined);
+      }
+      this.paint();
+    }else this.hover.show(board,area,!!pressed);
+    if (view === 'select' && !this.quickLobby || view === 'settings') {
+      const row = (id?: string) => id?.startsWith('song/') ? Number(id.slice(5)) - this.first : -1;
+      this.rows.update(this.rowsAge, dt, this.songIndex() - this.first, row(area?.id), row(pressed?.id));
+    } else if (view === 'results') {
+      if(!this.stamped&&this.age>=timing.rank){this.stamped=true;this.emit('rankStamp',undefined);}
+      this.motion.update(this.age);
+    }
+    if (this.coach.root.visible) this.coach.update(time,this.host.eyeHeight());
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.hide();
+    this.stopAudioPreview(true);
+    this.disposed = true;
+    this.root.removeFromParent();
+    this.releaseFonts?.();
+    if (this.audioContext) void this.audioContext.close().catch(() => {});
+    this.listeners.clear();
+    this.charts.clear();
+    this.quick.dispose();this.rows.dispose(); this.motion.dispose(); this.coach.dispose(); this.hover.dispose();
+    for(const board of [...this.fullBoards,this.pause])board.dispose();
+    this.awardArt.dispose();this.awardPlate.dispose();this.shade.geometry.dispose();this.shade.material.dispose();
+    this.rayVisuals.dispose();
+    this.punchLabels?.dispose();
+    this.root.clear();
+  }
+
+  private emit<K extends keyof MenuEvents>(name: K, data: MenuEvents[K]) {
+    for (const callback of this.listeners.get(name) ?? []) callback(data as never);
+  }
+
+  private songIndex() {
+    return this.host.songs.findIndex(item => item.id === this.selection.songId);
+  }
+
+  private enter(view: MenuView) {
+    if(view==='unlock'&&!this.awardPlateReady){
+      this.awardPlate.paint(c=>outline(c,awardBounds));this.awardPlateReady=true;
+    }
+    if(this.view==='select'&&view!=='select')this.host.lobbySelection?.(undefined);
+    this.quickList=this.lobbyFocus=this.lobbyDrag=undefined;
+    this.quickLayout=undefined;
+    this.settingPage='play';this.environmentPage=null;
+    for(const board of this.fullBoards)board.root.visible=false;
+    this.shade.visible=false;
+    this.fold(1);this.activeView = view;
+    this.root.visible = true;
+    this.center.root.visible = this.left.root.visible = view !== 'pause'&&!this.quickLobby;
+    this.coach.root.visible = view !== 'pause';
+    this.coach.setLobby(this.quickLobby);
+    this.lobby.root.visible=this.lobbyList.root.visible=this.quickLobby;
+    if(view==='settings'&&this.host.lobbyChoices)this.left.root.visible=false;
+    this.coach.showVoice();
+    this.pause.root.visible = view === 'pause';
+    // Prevent a newly visible screen from receiving clicks on the previous canvas.
+    for(const board of [...this.fullBoards,this.pause])board.areas.length=0;
+    this.hover.show();
+    this.age = this.rowsAge = 0;
+    this.centerDirty = this.leftDirty = this.lobbyListDirty = true;
+    this.pressed = undefined;
+    this.result = undefined;
+    this.motion.hide();
+    this.rows.hide();
+    this.nextLine = Infinity;
+    this.stopAudioPreview();
+    this.setTargets();
+  }
+
+  private layout() {
+    const eye = this.host.eyeHeight();
+    const t = Math.min(1, this.age / timing.unfold);
+    const backOut = 1 + (OVERSHOOT + 1) * (t - 1) ** 3 + OVERSHOOT * (t - 1) ** 2;
+    const y = eye - .05 + .18 * (backOut - 1);
+    this.center.root.position.set(0, y, -2.3);
+    this.lobby.root.position.set(0,eye-.041,-2.44);
+    this.lobbyList.root.position.copy(this.lobby.root.position);
+    this.quick.strip.root.position.set(0,eye-.700,-2.44);
+    if(this.host.lobbyChoices)this.quick.update(this.host.lobbyChoices(),this.now,this.quickLobby&&!this.quickList,
+      isQuickStripArea(this.lobbyFocus?.id)?this.lobbyFocus:undefined);
+    this.left.root.position.set(-2.3 * Math.sin(LEFT_ANGLE), y, -2.3 * Math.cos(LEFT_ANGLE));
+    this.pause.root.position.set(0, y, -1.2);
+    const records=this.view==='records',summary=this.view==='summary';
+    this.gallery.root.position.set(records?-.46:.18,y,-2.4);
+    this.sessionBoard.root.position.set(.08,y+.02,-2.80);
+    this.sessionAwards.root.position.set(-1.32,y+.02,-2.80);
+    this.awardBoard.root.position.set(0,y+.04,-2.12);
+    this.shade.position.y=eye;
+    this.categories.root.position.set(records?1.04:-2.46*Math.sin(.69),y,records?-2.4:-2.46*Math.cos(.69));
+    this.categories.root.rotation.y=records?-.24:LEFT_ANGLE;
+    const reward=this.view==='unlock'||this.view==='medal';
+    this.coach.layout(summary||reward?1.64:1.54,summary?-3.13:reward?-2.56:-2.15,summary?.74:reward?.88:1);
+    const scale=(age:number)=>.06+.94*Math.min(this.foldValue,Math.max(0,Math.min(1,age/timing.unfold)));
+    this.center.root.scale.set(1,scale(this.age)*(1-.06*Math.max(0,1-this.infoAge/timing.unfold)),1);
+    this.left.root.scale.set(1,scale(this.age-timing.stagger),1);
+    this.lobby.root.scale.y=scale(this.age);
+    this.lobbyList.root.scale.y=this.lobby.root.scale.y;
+    this.quick.strip.root.scale.y=scale(this.age-timing.stagger);
+    this.pause.root.scale.set(1,scale(this.age),1);
+    for(const board of [this.gallery,this.sessionBoard,this.awardBoard])board.root.scale.y=scale(this.age);
+    this.categories.root.scale.y=scale(this.age-(records?0:timing.stagger));
+    this.sessionAwards.root.scale.y=scale(this.age-timing.stagger);
+    for (const target of this.targets) target.position.y = eye - .55;
+    this.punchLabels?.update(this.targets);
+    this.root.updateWorldMatrix(true, false);
+  }
+
+  private paint(force=false) {
+    if(this.quickLobby&&!this.quickList&&this.lobbyListDirty){
+      const paintStart=performance.now();
+      drawLobbySongList(this.lobbyList,this.lobbySongs,this.selection,this.lobbyOffset,this.favorites,id=>this.bestRank(id),this.lobbyFocus);
+      this.lobbyListDirty=false;
+      timingSpan('lobby/song-list-paint',paintStart);
+    }
+    if ((!this.centerDirty && !this.leftDirty) || !force&&this.frame < this.nextPaint) return;
+    switch (this.view) {
+      case 'choices':if(this.centerDirty)drawNext(this.center,this.host.recommend?.(this.selection),this.selection,this.host.songs);break;
+      case 'summary':{
+        const w=this.host.workout!,s=this.summary!;
+        if(this.centerDirty)drawSummary(this.sessionBoard,w.progress,s,this.page);
+        if(this.leftDirty&&s.unlocked.length)drawSessionAwards(this.sessionAwards,w.progress,s,this.awardPage);break;
+      }
+      case 'records':{
+        const p=this.host.workout!.progress;
+        if(this.centerDirty)drawRecords(this.gallery,p,this.page);
+        if(this.leftDirty)drawLifetime(this.categories,p);break;
+      }
+      case 'milestones':{
+        const p=this.host.workout!.progress;
+        if(this.centerDirty)drawMilestones(this.gallery,p,this.category);
+        if(this.leftDirty)drawMilestoneCategories(this.categories,p,this.page,this.category);
+        break;
+      }
+      case 'medal':case 'unlock':
+        if(this.centerDirty&&this.award)drawAward(this.awardBoard,this.host.workout!.progress,this.award,
+          this.view==='unlock'?this.awardIndex:0,this.view==='unlock'?this.pendingAwards.length:1,this.view==='unlock',this.awardArt.mesh.visible);
+        break;
+      case 'prompt':
+        if(this.prompt&&this.centerDirty)drawPrompt(this.center,this.prompt);
+        break;
+      case 'select':
+        if(this.centerDirty){
+          if(this.quickLobby){
+            const paintStart=performance.now();
+            if(this.quickList)this.quick.drawList(this.lobby,this.quickList,this.host.lobbyChoices!(),this.quickOffset,this.lobbyFocus);
+            else drawLobbySongs(this.lobby,this.host.songs[this.songIndex()],this.selection,this.lobbySongs,this.favorites,
+              this.records.best(this.selection.songId,this.selection.difficulty),this.profile.weight,this.lobbyFocus);
+            timingSpan('lobby/board-paint',paintStart,{list:this.quickList??null});
+          }else if(this.environmentPage!==null)this.environmentCards.draw(this.center,this.profile,this.environmentPage);
+          else drawSelect(this.center,this.host.songs[this.songIndex()],this.selection,this.chartState,
+            this.records.best(this.selection.songId,this.selection.difficulty),!!this.host.workout,this.environmentTitle());
+        }
+        break;
+      case 'settings':
+        if(this.centerDirty){
+          if(this.environmentPage!==null)this.environmentCards.draw(this.center,this.profile,this.environmentPage);
+          else drawSettings(this.center,this.profile,this.settingPage,this.environmentTitle(),!!this.host.lobbyChoices,this.settingHand);
+        }
+        break;
+      case 'results':
+        if (this.result && this.centerDirty) {
+          const { data, receipt } = this.result;
+          drawResult(this.center,data,!!this.host.workout);
+
+          this.motion.show(data, receipt.isNewBest);
+        }
+        if(this.result&&this.leftDirty)drawWorkout(this.left,this.result.data,this.result.receipt,this.totalsShown);
+        break;
+      case 'pause':
+        if (this.centerDirty) drawPause(this.pause,this.profile,this.settingPage,this.alignmentNoticeUntil>0,this.pauseSettings,this.settingHand);
+        break;
+    }
+    if (this.leftDirty && !this.quickLobby && (this.view === 'select' || this.view === 'settings'&&!this.host.lobbyChoices)) {
+      this.rows.draw(this.host.songs,this.first,id=>this.bestRank(id),
+        this.host.workout?id=>getSongBest(this.host.workout!.progress,id)?.score:undefined);
+    }
+    this.centerDirty = this.leftDirty = false;
+    this.nextPaint = this.frame + 2;
+  }
+
+  private bestRank(id:string){
+    if(!this.ranks.has(id)){
+      const ranks=['S','A','B','C','D'] as const;
+      const best=difficulties.map(difficulty=>this.records.best(id,difficulty));
+      const rank=this.host.workout&&getSongBest(this.host.workout.progress,id)?.run?.rank;
+      this.ranks.set(id,rank??ranks.find(rank=>best.some(record=>record?.rank===rank))??(best.some(record=>record?.plays)?null:undefined));
+    }
+    return this.ranks.get(id);
+  }
+
+  private loadSelection(preview: boolean) {
+    if(preview)this.infoAge=0;
+    if(this.quickLobby){
+      this.redrawSelection();
+      if(preview)this.requestPreview();
+      return;
+    }
+    const selected = this.selection;
+    const song = this.host.songs[this.songIndex()];
+    const path = song?.charts[selected.difficulty];
+    const ticket = ++this.chartTicket;
+    this.chart = undefined;
+    this.chartState = { status: path ? 'loading' : 'idle' };
+    this.centerDirty = true;
+    this.setTargets();
+    if (!song || !path) return;
+    const id = chartKey(selected);
+    let job = this.charts.get(id);
+    if (!job) {
+      job = Promise.resolve().then(() => this.host.loadChart(selected.songId, selected.difficulty)).then(chart => {
+        if (chart.songId !== selected.songId || chart.difficulty.id !== selected.difficulty) throw new Error('곡과 채보가 일치하지 않습니다.');
+        return chart;
+      });
+      this.charts.set(id, job);
+      void job.catch(() => { if (this.charts.get(id) === job) this.charts.delete(id); });
+    }
+    if(preview)this.requestPreview();
+    void job.then(chart => {
+      if (ticket !== this.chartTicket || this.disposed) return;
+      this.chart = chart;
+      this.refreshEstimate();
+      this.setTargets();
+    }).catch(() => {
+      if (ticket !== this.chartTicket || this.disposed) return;
+      this.chartState = { status: 'error' };
+      this.centerDirty = true;
+    });
+  }
+
+  private refreshEstimate() {
+    if (!this.chart) return;
+    this.chartState = { status: 'ready', stats: chartStats(this.chart), kcal: estimateKcal(this.chart, this.profile.weight) };
+    this.centerDirty = true;
+  }
+
+  private requestPreview(toggle = false) {
+    const song = this.host.songs[this.songIndex()];
+    const path = song?.charts[this.selection.difficulty];
+    if (!song || !path || this.host.previewAvailable?.() === false) return;
+    if (toggle && (this.previewSong === song.id || this.preview.songId === song.id)) {
+      this.stopAudioPreview();
+      return;
+    }
+    if (this.previewSong === song.id) return;
+    this.previewRequest?.abort();
+    this.previewRequest = this.previewSong = undefined;
+    if (this.preview.songId === song.id) return;
+    this.preview.cancelPending();
+    if (this.preview.songId === song.id) return;
+    this.previewSong = song.id;
+    const request = new AbortController();
+    this.previewRequest = request;
+    void this.loadPreview(song, path, this.selection, request, performance.now() / 1000).finally(() => {
+      if (this.previewRequest !== request) return;
+      this.previewRequest = this.previewSong = undefined;
+    });
+  }
+
+  private async loadPreview(song: SongEntry, chartPath: string, selected: Selection, request: AbortController, time: number) {
+    try {
+      const chartURL = new URL(chartPath, this.indexURL);
+      const chart = this.charts.get(chartKey(selected)) ?? (!song.audio || chartURL.protocol === 'blob:'
+        ? this.host.loadChart(song.id, selected.difficulty)
+        : undefined);
+      const metadata = await chart;
+      if (request.signal.aborted) return;
+      const audio = song.audio ? new URL(song.audio, this.indexURL) : metadata?.audio && new URL(metadata.audio, chartURL);
+      if (!audio) return;
+      let sections = validSections((metadata as (MenuChart & { sections?: unknown }) | undefined)?.sections);
+      if (!sections.length && (song.analysis || chartURL.protocol !== 'blob:')) {
+        const analysisURL = song.analysis ? new URL(song.analysis, this.indexURL) : new URL('analysis.json', chartURL);
+        try {
+          const response = await fetch(analysisURL, { signal: request.signal });
+          if (response.ok) sections = validSections((await response.json())?.sections);
+        } catch { /* Fall back to the chart or song duration. */ }
+      }
+      if (!request.signal.aborted) this.preview.queue(song.id, audio.href, previewStart(metadata?.duration ?? song.duration, sections), time);
+    } catch { /* Preview can be unavailable independently of the selection. */ }
+  }
+
+  stopAudioPreview(immediate = false) {
+    this.previewRequest?.abort();
+    this.previewRequest = this.previewSong = undefined;
+    this.preview.stop(immediate);
+    this.host.stopPausedMusicPreview?.(immediate);
+  }
+
+  private setTargets() {
+    const y = this.host.eyeHeight() - .55;
+    const target = (id: PunchTarget['id'], label: string, color: string, x = 0, hand?: MenuHand): PunchTarget =>
+      ({ id, label, position: new T.Vector3(x, y, -.78), color, hand,scale:id==='retry'?.82:1 });
+    switch (this.view) {
+      case 'select': this.targets = (this.quickLobby?!!this.selection.songId&&!this.quickList:this.chartState.status === 'ready'&&this.environmentPage===null) ? [target('start', '시작', C.yellow, .45)] : EMPTY; break;
+      case 'settings': this.targets = EMPTY; break;
+      case 'results': this.targets = this.host.workout?EMPTY:this.nextSelection()?[target('retry','다시',C.edge,-.28,'left'),target('next','다음 곡',C.yellow,.28,'right')]:[target('retry','다시',C.yellow)]; break;
+      default: this.targets = EMPTY;
+    }
+    if (this.loaded) this.punchLabels?.update(this.targets);
+  }
+
+  private environmentTitle(){
+    return this.environmentCards.options.find(entry=>entry.id===this.profile.environment)?.title??'장소 선택';
+  }
+
+  private setListOffset(offset:number){
+    if(!this.quickLayout){this.setLobbyOffset(offset);return;}
+    const {content,bounds}=this.quickLayout;
+    const next=clampListScroll(offset,content,bounds.h);
+    if(next===this.quickOffset)return;
+    this.quickOffset=next;
+    this.centerDirty=true;
+  }
+
+  private processInputs(inputs: readonly MenuInput[], dt: number) {
+    const boards = this.view === 'pause' ? this.pauseBoards : this.quickList ? this.quickListBoards : this.fullBoards;
+    const list=this.quickLayout;
+    const scrollBoard=list?this.lobby:this.lobbyList;
+    const content=list?.content??lobbyContentHeight(this.lobbySongs.visible.length);
+    const viewHeight=list?.bounds.h??lobbyListBounds.h;
+    const listTop=list?.bounds.y??0;
+    const offset=list?this.quickOffset:this.lobbyOffset;
+    const drag = this.lobbyDrag;
+    let command: { pointer: MenuRay; area: Area; board: Board } | undefined;
+    let scroll = 0;
+    let stickDelta = 0, wheel = 0;
+    if(this.quickLobby&&content>viewHeight&&!drag)for(const input of inputs){
+      if(input.wheelY!==undefined)wheel+=input.wheelY;
+      else{
+        const delta = lobbyStickDelta(input.stickY,dt);
+        if(Math.abs(delta)>Math.abs(stickDelta))stickDelta=delta;
+      }
+    }
+    let quickStep: {kind:keyof LobbyChoices;dir:number}|undefined;
+    let back = false;
+    let seen = 0;
+    for (const input of inputs) {
+      const pointer = this.pointers[input.hand];
+      const first = !pointer.present;
+      pointer.present = true;
+      seen |= input.hand === 'left' ? 1 : 2;
+      const previous = pointer.hovered;
+      pointer.hovered = pointer.read(input, boards);
+      const click = !first && input.trigger && !pointer.trigger;
+      const grabScrollbar = !!input.pointerHeld && !pointer.pointerHeld && isScrollbar(pointer.hovered);
+      const exit = !first && input.buttonB && !pointer.back;
+      const stick = !this.quickLobby && Math.abs(input.stickY) > .56 ? Math.sign(input.stickY) : 0;
+      const scrollTick = !!stick && !first && (stick !== pointer.stick || this.now >= pointer.repeatAt);
+      if (stick && (first || scrollTick)) pointer.repeatAt = this.now + (stick === pointer.stick ? .14 : .34);
+      if (!this.primary || click || grabScrollbar || exit || scrollTick || pointer.hovered !== previous && !first && !!pointer.hovered ||
+          pointer.prevOrigin.distanceToSquared(input.rayOrigin) > .06 ** 2 ||
+          pointer.prevDirection.dot(input.rayDir) < .9987) {
+        if (!first || !this.primary) this.primary = input.hand;
+        pointer.prevOrigin.copy(input.rayOrigin);
+        pointer.prevDirection.copy(input.rayDir).normalize();
+      }
+      if (pointer.hovered && pointer.hovered !== previous && !drag &&
+          (!(stickDelta||wheel)||pointer.hit.board!==scrollBoard)) this.host.haptic(input.hand, .15, 15);
+      if(drag?.hand===input.hand){
+        this.primary=input.hand;
+        if(!(input.pointerHeld??input.trigger))this.lobbyDrag=undefined;
+        else{
+          const y=pointer.yOn(scrollBoard);
+          if(y!==undefined)this.setListOffset(listScrollFromThumb(y-listTop-drag.grab,content,viewHeight));
+        }
+      }
+      if(!drag&&click&&!pointer.hit.area){
+        for(const target of this.targets){
+          if(target.id==='start'&&pointer.hit.board)continue;
+          const delta=this.targetDelta.copy(target.position).sub(pointer.origin);
+          const distance=delta.dot(pointer.direction);
+          if(distance>0&&distance<pointer.hit.distance&&delta.addScaledVector(pointer.direction,-distance).lengthSq()<(.19*(target.scale??1))**2){
+            this.activate(target.id,input.hand);pointer.trigger=true;return;
+          }
+        }
+      }
+      if ((click||grabScrollbar) && pointer.hit.area && pointer.hit.board) command = { pointer, area: pointer.hit.area, board: pointer.hit.board };
+      if (scrollTick) scroll = stick;
+      const stickX=Math.abs(input.stickX??0)>.56?Math.sign(input.stickX!):0;
+      if(this.quickLobby&&!first&&stickX&&Math.abs(input.stickX!)>Math.abs(input.stickY)&&stickX!==pointer.stickX){
+        const kind=pointer.hit.area?.id.split('/')[1] as keyof LobbyChoices|undefined;
+        if(pointer.hit.board===this.quick.strip&&kind)quickStep={kind,dir:stickX};
+      }
+      pointer.stickX=stickX;
+      back ||= exit;
+      pointer.trigger = input.trigger;
+      pointer.pointerHeld = !!input.pointerHeld;
+      pointer.back = input.buttonB;
+      pointer.stick = stick;
+    }
+    for (const pointer of this.hands) {
+      if (!(seen & (pointer.hand === 'left' ? 1 : 2))) {
+        if (this.primary === pointer.hand) this.primary = undefined;
+        if (this.lobbyDrag?.hand === pointer.hand) this.lobbyDrag = undefined;
+        pointer.hide();
+      }
+    }
+    if(drag){
+      if(this.lobbyDrag)this.primary=drag.hand;
+      return;
+    }
+    if (this.pressed) {
+      if (this.now >= this.pressed.until) {
+        const { id, hand, board } = this.pressed;
+        this.pressed = undefined;
+        this.activate(id, hand, board===this.lobbyList);
+      }
+      return;
+    }
+    if(back&&this.view==='medal'){this.activate('gallery');}
+    else if(back&&(this.view==='milestones'||this.view==='records')){this.activate('back');}
+    else if(back&&this.quickList){this.activate('quickBack');}
+    else if(back&&this.environmentPage!==null){this.activate('environmentBack');}
+    else if (back && (this.view === 'settings' || this.view === 'pause')) {
+      this.activate(this.view === 'settings' ? 'back' : 'resume');
+    } else if (command) {
+      const { pointer, area, board } = command;
+      this.host.haptic(pointer.hand, .4, 30);
+      this.tap.play();
+      if(isScrollbar(area.id)){
+        const thumb=listScrollbar(offset,content,viewHeight);
+        const boardY=pointer.yOn(scrollBoard);
+        if(!thumb||boardY===undefined)return;
+        const y=boardY-listTop;
+        const onThumb=y>=thumb.y&&y<=thumb.y+thumb.height;
+        const grab=onThumb?y-thumb.y:thumb.height/2;
+        this.lobbyDrag={hand:pointer.hand,grab};
+        if(!onThumb)this.setListOffset(listScrollFromThumb(y-grab,content,viewHeight));
+      }else this.pressed = { id: area.id, board, area, until: this.now + (area.id.startsWith('quickStep/')?.048:.075), hand: pointer.hand };
+    } else if(quickStep){
+      this.tap.play();this.activate('quickStep/'+quickStep.kind+'/'+quickStep.dir);
+    } else if(stickDelta||wheel){
+      this.setListOffset(offset+stickDelta+wheel);
+    } else if(scroll && (this.view==='summary'||this.view==='records'||this.view==='milestones')){
+      this.turnPage(scroll);
+    } else if(scroll&&this.environmentPage!==null){
+      this.activate('environmentPage/'+scroll);
+    } else if (scroll && (this.view === 'select' || this.view === 'settings')) {
+      this.scroll(scroll);
+    }
+  }
+
+  private scroll(step: number) {
+    const next = Math.max(0, Math.min(Math.max(0, this.host.songs.length - listSize), this.first + step));
+    if (this.first === next) return;
+    if(this.view==='select')this.nextLine=this.age+32;
+    this.first = next;
+    this.rowsAge = 0;
+    this.leftDirty = true;
+  }
+
+  private nextSelection() {
+    const index = this.songIndex();
+    for (let offset = 1; offset < this.host.songs.length; offset++) {
+      const song = this.host.songs[(Math.max(index, 0) + offset) % this.host.songs.length];
+      if (difficulties.some(difficulty => song.charts[difficulty])) {
+        return resolveSelection(this.host.songs, { songId: song.id, difficulty: this.selection.difficulty });
+      }
+    }
+  }
+
+  private changeSettings(patch:Partial<import('./types').MenuSettings>){
+    Object.assign(this.profile,patch);
+    if(patch.coach)this.coach.setCoach(patch.coach);
+    this.centerDirty=true;
+    this.emit('settingsChanged',patch);
+    if(patch.musicVolume){
+      if(this.view==='settings'&&this.settingPage==='voice')this.requestPreview();
+      if(this.view==='pause'&&this.pauseSettings&&this.settingPage==='voice')this.host.previewPausedMusic?.();
+    }
+    if(patch.mood)this.profile.mood=this.host.profile(this.selected.difficulty).mood;
+    if(patch.separateHands!==undefined)Object.assign(this.profile,this.host.profile(this.selected.difficulty));
+  }
+
+  private activate(id: string, hand?: MenuHand, clickedLobbyRow=false) {
+    if (!this.view) return;
+    const [type, parameter, step] = id.split('/');
+    if(this.view==='select')this.nextLine=this.age+32;
+    switch (type) {
+      case 'exit':this.emit('exit',undefined);break;
+      case 'records': case 'summary': this.overview(type);break;
+      case 'afterResult':
+        if(this.view==='results'&&this.host.workout){
+          if(this.age<timing.results)this.finishTally();
+          else this.afterResult();
+        }
+        break;
+      case 'awardNext':this.advanceAward();break;
+      case 'category':
+        this.category=Number(parameter);this.centerDirty=this.leftDirty=true;this.prepareGallery();break;
+      case 'gallery':this.overview('milestones',this.view!=='medal');break;
+      case 'medal':{
+        const stage=milestones.find(s=>s.id===parameter&&s.level===Number(step));
+        if(stage&&(this.host.workout?.progress.unlocked[stage.id]??0)>=stage.level){this.award=stage;this.overview('medal',false);}break;
+      }
+      case 'awardPage':{
+        const pages=Math.ceil(latestArtwork(this.summary?.unlocked??[]).length/awardsSize);
+        this.awardPage=Math.max(0,Math.min(pages-1,this.awardPage+Number(parameter)));this.leftDirty=true;break;
+      }
+      case 'page':this.turnPage(Number(parameter));break;
+      case 'random':{
+        const song=this.host.random?.(this.selection);if(song)this.emit('random',{...this.selection,songId:song.id});break;
+      }
+      case 'prompt':this.emit('prompt',parameter);break;
+      case 'favorite':{
+        const song=this.host.songs[this.songIndex()];
+        if(!this.quickLobby||this.quickList||!song)break;
+        const list=this.lobbySongs;
+        const removingLast=list.only&&list.visible.length===1&&list.visible[0].song===song;
+        this.favorites.toggle(song.id,list.only&&!removingLast);
+        this.refreshLobbySongs();
+        this.keepLobbySelectionVisible();
+        this.centerDirty=true;
+        break;
+      }
+      case 'favoritesOnly':{
+        if(!this.quickLobby||this.quickList)break;
+        const list=this.lobbySongs;
+        if(!list.hasFavorites)break;
+        const selectFirst=!list.only&&!this.favorites.ids.has(this.selection.songId);
+        this.favorites.setOnly(!list.only);
+        this.refreshLobbySongs();
+        if(selectFirst){
+          const visible=this.lobbySongs.visible;
+          this.selection=resolveSelection(this.host.songs,{...this.selection,songId:visible[0].song.id});
+          this.profile={...this.host.profile(this.selection.difficulty)};
+        }
+        this.keepLobbySelectionVisible();
+        if(selectFirst){this.redrawSelection();this.requestPreview();}
+        else this.centerDirty=true;
+        break;
+      }
+      case 'randomSong':{
+        const {visible}=this.lobbySongs;
+        if(visible.length<2){this.requestPreview();break;}
+        const alternatives=visible.filter(({song})=>song.id!==this.selection.songId);
+        // 최근 곡을 피하는 host.random을 먼저 쓰고, 보이는 목록 밖이면 목록 안에서 고른다.
+        const candidate=this.host.random?.(this.selection);
+        const {song}=alternatives.find(entry=>entry.song.id===candidate?.id)??alternatives[Math.floor(Math.random()*alternatives.length)];
+        this.selection=resolveSelection(this.host.songs,{...this.selection,songId:song.id});
+        this.profile={...this.host.profile(this.selection.difficulty)};
+        this.keepLobbySelectionVisible();
+        this.lobbyListDirty=true;
+        this.redrawSelection();
+        this.requestPreview();
+        this.host.cue?.('song_pick');
+        break;
+      }
+      case 'quickList':{
+        const kind=parameter as keyof LobbyChoices;
+        if(kind==='mood'&&moodFixed(this.host.lobbyChoices!()))break;
+        this.showQuickList(kind);
+        this.quick.prepareList(kind,this.host.lobbyChoices!().venue,()=>{if(this.quickList===kind)this.centerDirty=true;});
+        break;
+      }
+      case 'quickBack':
+        this.showQuickList();break;
+      case 'quickPick':case 'quickStep':{
+        const kind=parameter as keyof LobbyChoices;
+        const choices=this.host.lobbyChoices!();
+        if(kind==='mood'&&moodFixed(choices))break;
+        const id=type==='quickStep'?cycleChoice(kind,choices[kind],Number(step)):step;
+        this.host.changeLobbyChoice?.(kind,id);
+        this.quick.move(kind,this.now,Number(step)||1);
+        if(type==='quickPick')this.showQuickList();
+        break;
+      }
+      case 'song': {
+        const song = this.host.songs[Number(parameter)];
+        if (!song || !difficulties.some(difficulty => song.charts[difficulty])) return;
+        if (this.quickLobby && this.lobbySongs.only && !this.favorites.ids.has(song.id)) return;
+        if (song.id === this.selection.songId) {
+          if(this.view==='select')this.requestPreview(true);
+          break;
+        }
+        if (this.view === 'settings') this.showSelect({ songId: song.id });
+        else if (song.id !== this.selection.songId) {
+          this.selection = resolveSelection(this.host.songs, { ...this.selection, songId: song.id });
+          this.profile = { ...this.host.profile(this.selection.difficulty) };
+          if(this.quickLobby){
+            if(!clickedLobbyRow)this.keepLobbySelectionVisible();
+            this.lobbyListDirty=true;
+          }
+          this.loadSelection(true);
+        }
+        this.host.cue?.('song_pick');
+        break;
+      }
+      case 'difficulty':
+        if (this.host.songs[this.songIndex()]?.charts[parameter as Difficulty] && difficulties.includes(parameter as Difficulty) && parameter !== this.selection.difficulty) {
+          this.selection = { ...this.selection, difficulty: parameter as Difficulty };
+          this.profile = { ...this.host.profile(this.selection.difficulty) };
+          this.loadSelection(false);
+            this.host.cue?.('diff_'+parameter);
+        }
+        break;
+      case 'nextDifficulty':{
+        const difficulty=parameter as Difficulty;
+        if(this.view==='choices'&&difficulties.includes(difficulty)&&difficulty!==this.selection.difficulty&&this.host.songs.some(song=>song.charts[difficulty])){
+          this.selection={...this.selection,difficulty};
+          this.profile={...this.host.profile(difficulty)};
+          this.centerDirty=true;
+          this.host.cue?.('diff_'+difficulty);
+        }
+        break;
+      }
+      case 'scroll': this.scroll(parameter === 'up' ? -1 : 1); break;
+      case 'settings': this.switchPanels(()=>this.showSettings()); break;
+      case 'back': this.switchPanels(()=>this.showSelect()); break;
+      case 'environments':{
+        const index=this.environmentCards.options.findIndex(entry=>entry.id===this.profile.environment);
+        this.environmentPage=this.view==='select'?0:Math.floor(Math.max(0,index)/environmentPageSize);
+        this.left.root.visible=false;this.centerDirty=true;this.setTargets();this.prepareEnvironments();break;
+      }
+      case 'environmentBack':
+        this.environmentPage=null;this.left.root.visible=true;this.centerDirty=this.leftDirty=true;this.setTargets();break;
+      case 'environmentPage':
+        if(this.environmentPage!==null){
+          const pages=Math.ceil(this.environmentCards.options.length/environmentPageSize);
+          this.environmentPage=Math.max(0,Math.min(pages-1,this.environmentPage+Number(parameter)));this.centerDirty=true;this.prepareEnvironments();
+        }
+        break;
+      case 'environment':
+        if(this.environmentCards.options.some(entry=>entry.id===parameter))this.changeSettings({environment:parameter});
+        break;
+      case 'settingPage':
+        if(settingPages.some(page=>page===parameter)&&(this.view==='settings'||this.view==='pause'&&parameter!=='other')){
+          if(this.settingPage==='voice'&&parameter!=='voice')this.stopAudioPreview();
+          this.settingPage=parameter as SettingPage;this.environmentPage=null;this.centerDirty=true;
+        }
+        break;
+      case 'editGloveHand': this.settingHand=1-this.settingHand;this.centerDirty=true;break;
+      case 'resetGlove':
+        this.emit('resetGlove',undefined);
+        this.profile={...this.host.profile(this.selected.difficulty)};
+        this.settingHand=0;this.centerDirty=true;break;
+      case 'setting': {
+        const patch = stepSetting(this.profile, parameter, Number(step));
+        if (Object.keys(patch).length) this.changeSettings(patch);
+        break;
+      }
+      case 'recalibrate': this.emit('recalibrateGlove', undefined); break;
+      case 'practice': this.emit('practice', { hand }); break;
+      case 'start':
+        if(this.view==='select'&&this.chartState.status==='error'){this.emit('start',{...this.selection});break;}
+        if (this.view !== 'select' || (this.quickLobby?this.quickList||!this.selection.songId:this.chartState.status !== 'ready')) break;
+        this.emit('start', { ...this.selection });
+        break;
+      case 'retry': this.emit('retry', { ...this.selection }); break;
+      case 'pauseSettings':case 'pauseMain':
+        if(type==='pauseMain')this.stopAudioPreview();
+        this.pauseSettings=type==='pauseSettings';this.centerDirty=true;break;
+      case 'align': this.emit('align', undefined); break;
+      case 'resume': this.emit('resume', undefined); break;
+      case 'restart': this.emit('restart', undefined); break;
+      case 'next': {
+        const suggestion=this.host.recommend?.(this.selection);
+        const selected = suggestion?{...this.selection,songId:suggestion.song.id}:this.nextSelection();
+        if (selected) this.emit('next', selected);
+        break;
+      }
+      case 'toSelect':
+        this.switchPanels(()=>{this.showSelect();this.emit('toSelect',{...this.selection});});
+        break;
+    }
+  }
+}
+
+export function createMenu(host: MenuHost): MenuController {
+  return new VRMenu(host);
+}

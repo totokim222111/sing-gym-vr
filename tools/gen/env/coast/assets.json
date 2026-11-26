@@ -1,0 +1,43 @@
+{
+  "generationCalls": 6,
+  "revisionGenerationCalls": 3,
+  "textures": [
+    {
+      "file": "panorama.webp",
+      "width": 4096,
+      "height": 1024,
+      "gpuBytesRGBA8WithMips": 22369621
+    },
+    {
+      "file": "left-coast.webp",
+      "width": 2048,
+      "height": 506,
+      "gpuBytesRGBA8WithMips": 5526869
+    },
+    {
+      "file": "right-cape.webp",
+      "width": 1409,
+      "height": 365,
+      "gpuBytesRGBA8WithMips": 2742853
+    },
+    {
+      "file": "rear-hills.webp",
+      "width": 1515,
+      "height": 104,
+      "gpuBytesRGBA8WithMips": 840320
+    },
+    {
+      "file": "meadow-paint.webp",
+      "width": 1024,
+      "height": 1024,
+      "gpuBytesRGBA8WithMips": 5592405
+    },
+    {
+      "file": "rear-hamlet.webp",
+      "width": 2048,
+      "height": 230,
+      "gpuBytesRGBA8WithMips": 2512213
+    }
+  ],
+  "gpuBytes": 39584281
+}

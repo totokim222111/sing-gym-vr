@@ -1,0 +1,26 @@
+import type { CoachAction, CoachExpression } from '../coach/types';
+export const coachLines = {
+  welcome:['greet','smug','왔어? 오늘도 가 보자.'],
+  lobby:['idle','deadpan','오늘은 어떤 곡 칠래?'],
+  select:['idle','deadpan','골라 봐. 기다릴게.'],
+  webResult:['praise','smug','좋았어. 이제 숨 좀 고르자.'],
+  loadFail:['warn','apology','괜찮아. 다시 열어 보자.'],
+  rankS:['cheer','delight','전부 봤어. 완벽해.'],
+  rankB:['praise','smug','끝까지 잘 버텼어.'],
+  'fit.height':['idle','smug','높이를 맞췄어요.'],
+  'warn.squat':['warn','shock','앉을 차례야. 확인했어?'],
+  'warn.weave':['warn','shock','숙이면서 옆으로.'],
+  'warn.step':['warn','shock','옆으로 한 발.'],
+  'warn.guard':['warn','shock','두 손 올려. 막아.'],
+  'praise.guard':['praise','smug','빈틈 없이 막았어.'],
+  start: ['greet', 'deadpan', '박자 온다. 준비해.'],
+  combo10: ['praise', 'smug', '열 번 연속. 좋네.'],
+  combo25: ['cheer', 'delight', '25콤보. 생각보다 잘하네.'],
+  combo50: ['cheer', 'delight', '50콤보. 지금 봤어. 진짜야.'],
+  misses: ['warn', 'shock', '세 개 놓친 거 확인했어. 괜찮아, 다음 거.'],
+  perfects: ['praise', 'smug', '정확해. 이대로 가.'],
+  half: ['idle', 'deadpan', '절반 지났어. 숨 쉬어.'],
+  ending: ['cheer', 'delight', '마지막이야. 끝까지.'],
+  finish: ['finish', 'apology', '끝났어. 수고했어.'],
+} as const satisfies Record<string, readonly [CoachAction, CoachExpression, string]>;
+export type CoachCue = keyof typeof coachLines;

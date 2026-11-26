@@ -1,0 +1,37 @@
+{
+  "last_node_id": 2,
+  "last_link_id": 1,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "VRGymChatterbox",
+      "pos": [50, 70],
+      "size": [410, 310],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [{"name": "reference_audio", "type": "AUDIO", "link": null}],
+      "outputs": [{"name": "AUDIO", "type": "AUDIO", "links": [1], "slot_index": 0}],
+      "properties": {"Node name for S&R": "VRGymChatterbox"},
+      "widgets_values": ["chatjip", "처음이네. 오늘부터 네 코치야. 잘 부탁해.", 24801, "fixed", 0.29, 0.54, 1.0, 4.0]
+    },
+    {
+      "id": 2,
+      "type": "SaveAudioMP3",
+      "pos": [550, 70],
+      "size": [330, 150],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [{"name": "audio", "type": "AUDIO", "link": 1}],
+      "outputs": [{"name": "audio", "type": "AUDIO", "links": null, "slot_index": 0}],
+      "properties": {"Node name for S&R": "SaveAudioMP3"},
+      "widgets_values": ["my_vr_gym_chatterbox/%date:yyyyMMdd-HHmmss%/chatjip-greet_first-1", "V0"]
+    }
+  ],
+  "links": [[1, 1, 0, 2, 0, "AUDIO"]],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}

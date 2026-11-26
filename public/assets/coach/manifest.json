@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "rigs": {
+    "chatjip": "assets/coach/chatjip/rig/rig.json",
+    "gemhwang": "assets/coach/gemhwang/rig/rig.json",
+    "grok": "assets/coach/grok/rig/rig.json",
+    "deepseek": "assets/coach/deepseek/rig/rig.json",
+    "claude": "assets/coach/claude/rig/rig.json"
+  },
+  "files": [
+    {
+      "path": "assets/coach/chatjip/chibi/front.png",
+      "w": 351,
+      "h": 405
+    },
+    {
+      "path": "assets/coach/chatjip/illustration/front.png",
+      "w": 252,
+      "h": 586
+    },
+    {
+      "path": "assets/coach/gemhwang/chibi/front.png",
+      "w": 443,
+      "h": 420
+    },
+    {
+      "path": "assets/coach/gemhwang/illustration/front.png",
+      "w": 288,
+      "h": 609
+    },
+    {
+      "path": "assets/coach/claude/chibi/front.png",
+      "w": 386,
+      "h": 406
+    },
+    {
+      "path": "assets/coach/claude/illustration/front.png",
+      "w": 335,
+      "h": 603
+    },
+    {
+      "path": "assets/coach/grok/chibi/front.png",
+      "w": 435,
+      "h": 438
+    },
+    {
+      "path": "assets/coach/grok/illustration/front.png",
+      "w": 364,
+      "h": 674
+    },
+    {
+      "path": "assets/coach/deepseek/chibi/front.png",
+      "w": 405,
+      "h": 426
+    },
+    {
+      "path": "assets/coach/deepseek/illustration/front.png",
+      "w": 427,
+      "h": 500
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/deadpan.png",
+      "w": 267,
+      "h": 201
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/delight.png",
+      "w": 269,
+      "h": 199
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/smug.png",
+      "w": 270,
+      "h": 201
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/pout.png",
+      "w": 266,
+      "h": 199
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/angry.png",
+      "w": 269,
+      "h": 198
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/shock.png",
+      "w": 270,
+      "h": 200
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/tears.png",
+      "w": 268,
+      "h": 185
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/sleepy.png",
+      "w": 267,
+      "h": 183
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/suspicious.png",
+      "w": 264,
+      "h": 184
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/idea.png",
+      "w": 279,
+      "h": 185
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/embarrassed.png",
+      "w": 264,
+      "h": 184
+    },
+    {
+      "path": "assets/coach/chatjip/chibi/expr/apology.png",
+      "w": 261,
+      "h": 186
+    }
+  ]
+}

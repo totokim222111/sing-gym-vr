@@ -1,0 +1,5 @@
+Use case: precise-object-edit
+Asset type: first-person cel-shaded VR fitness environment concept art.
+Edit target: the supplied dawn lake illustration.
+Primary request: close the small gap at the bottom of the central navy portal. Complete the ring's lower circular arc between its two rail attachment points, including the coral glowing inner rim, so it is one continuous, fully CLOSED circular torus. The two navy rails should connect naturally to this intact ring. Keep the lake visible through the circle.
+Constraints: change ONLY the missing bottom arc of the portal and its tiny immediate connections to the rails. Preserve the entire composition, first-person 1.6m eye-level viewpoint, ivory circular deck cropped along the bottom with navy rim and coral circle, three small mint/coral incoming orbs, warm golden sunrise, snow mountains, mirror lake reflections, thin water mist, long LEFT waterfall, bird flock, colors, cel-shaded style and all existing scenery. Preserve exact 16:9 framing and original pixel dimensions (at least 1536 pixels wide). No text, logos, people or additional objects.

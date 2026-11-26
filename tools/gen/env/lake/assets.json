@@ -1,0 +1,34 @@
+[
+  {
+    "name": "cliff",
+    "size": [
+      1481,
+      791
+    ],
+    "rgba8MipBytes": 6247845
+  },
+  {
+    "name": "snow",
+    "size": [
+      1507,
+      408
+    ],
+    "rgba8MipBytes": 3279232
+  },
+  {
+    "name": "islet",
+    "size": [
+      1028,
+      682
+    ],
+    "rgba8MipBytes": 3739179
+  },
+  {
+    "name": "cloud",
+    "size": [
+      1028,
+      327
+    ],
+    "rgba8MipBytes": 1792832
+  }
+]

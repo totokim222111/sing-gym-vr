@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <base href="/" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0b1323" />
+    <link rel="icon" href="data:," />
+    <title>채보 스튜디오 · VR Gym</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>VR GYM
+      </div>
+      <a class="game-return" href="./">게임으로 <span data-icon="external"></span></a>
+      <div class="stem-helper">
+        <span id="stem-health" class="state-badge" role="status">악기 분리 도우미 · 확인 중</span>
+        <button id="stem-check" class="quiet" type="button">다시 확인</button>
+        <button id="stem-help" class="quiet" type="button" aria-controls="stem-help-text" aria-expanded="false" hidden>도움말</button>
+        <button id="ai-chip" class="state-badge" type="button" aria-controls="ai-settings" aria-expanded="false" hidden>AI 채보 · 확인 중</button>
+        <button id="upload-key-chip" class="state-badge" type="button" aria-controls="upload-key" aria-expanded="false" hidden>PC에서 보내기 · 확인 중</button>
+        <p id="stem-help-text" class="hint" hidden>이 PC에서 <code>npm run stems</code>를 실행하세요. 브라우저가 로컬 네트워크 접근을 물으면 허용해 주세요.</p>
+      </div>
+    </header>
+    <main>
+      <div class="heading">
+        <h1>채보 스튜디오</h1>
+        <label class="file-switch button" hidden
+          >음원 바꾸기<input class="pick" type="file" accept=".mp3,.ogg,.m4a,.wav"
+        /></label>
+      </div>
+      <div id="studio-version" class="spread" hidden>
+        <p role="status">새 버전이 있어요. 새로고침하면 적용돼요.<span id="studio-version-warning" hidden> 저장하지 않은 편집은 사라져요.</span></p>
+        <button id="studio-refresh" class="quiet" type="button">새로고침</button>
+      </div>
+      <section id="ai-settings" aria-labelledby="ai-settings-title" hidden>
+        <div class="spread"><h2 id="ai-settings-title">AI 설정</h2><button id="ai-close" class="quiet">닫기</button></div>
+        <div class="ai-setting">
+          <h3>Codex CLI</h3>
+          <div class="ai-setting-body">
+            <div class="ai-actions"><span id="ai-install"></span><button id="ai-update" class="quiet">업데이트</button></div>
+            <p id="ai-external-install" class="hint" hidden>직접 설치한 CLI라 여기서는 업데이트할 수 없어요</p>
+            <details id="ai-log-details" hidden><summary>설치 로그</summary><pre id="ai-log"></pre></details>
+          </div>
+        </div>
+        <div class="ai-setting">
+          <h3>로그인</h3>
+          <div class="ai-setting-body">
+            <div class="ai-actions"><span id="ai-auth"></span><button id="ai-login" class="primary">로그인</button><button id="ai-logout" class="quiet">로그아웃</button></div>
+            <div id="ai-device" hidden>
+              <p id="ai-device-status" class="hint" role="status"></p>
+              <a id="ai-device-link" target="_blank" rel="noopener noreferrer" hidden></a>
+              <div class="ai-actions">
+                <code id="ai-device-code" hidden></code><button id="ai-device-copy" class="quiet" data-icon="copy" hidden>복사</button>
+                <output id="ai-device-time"></output><button id="ai-device-cancel" class="quiet">로그인 취소</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ai-setting">
+          <h3>모델</h3>
+          <div class="ai-setting-body">
+            <div id="ai-models" class="segments ai-choices" role="group" aria-label="모델"></div>
+            <div class="ai-actions"><button id="ai-refresh" class="quiet">모델 목록 새로고침</button><span id="ai-model-age" class="hint"></span></div>
+          </div>
+        </div>
+        <div class="ai-setting">
+          <h3>추론 강도</h3>
+          <div id="ai-efforts" class="segments ai-choices" role="group" aria-label="추론 강도"></div>
+        </div>
+        <div class="ai-setting">
+          <h3>실행 상태</h3>
+          <div class="ai-setting-body">
+            <p id="ai-execution"></p>
+            <p id="ai-execution-hint" class="hint" hidden></p>
+            <div class="ai-actions"><button id="ai-unblock" class="quiet" hidden>검토하고 다시 허용</button><p id="ai-settings-status" role="status"></p><button id="ai-status-retry" class="quiet" hidden>다시 확인</button></div>
+          </div>
+        </div>
+      </section>
+      <section id="upload-key" aria-labelledby="upload-key-title" hidden>
+        <div class="spread"><h2 id="upload-key-title">PC에서 곡 보내기</h2><button id="upload-key-close" class="quiet" type="button">닫기</button></div>
+        <p class="hint">이 PC의 '곡 보내기' 페이지가 악기별 분석과 원곡을 여기로 올릴 때 쓰는 키예요.<br />올린 곡은 비공개 초안으로 들어와요.<br />이 PC에서 '곡 보내기.cmd'를 실행하면 열려요.</p>
+        <div class="upload-key-actions">
+          <span id="upload-key-state" role="status"></span>
+          <button id="upload-key-create" class="primary" type="button" hidden>키 만들기</button>
+          <button id="upload-key-retry" class="quiet" type="button" hidden>다시 확인</button>
+        </div>
+        <div id="upload-key-manage" class="upload-key-actions" hidden>
+          <button id="upload-key-replace" class="quiet" type="button">새 키로 바꾸기</button>
+          <button id="upload-key-disable" class="quiet" type="button">키 끄기</button>
+        </div>
+        <div id="upload-key-once" hidden>
+          <div class="upload-key-actions"><code id="upload-key-value"></code><button id="upload-key-copy" class="quiet" type="button" data-icon="copy">복사</button></div>
+          <p class="hint">이 창을 닫으면 다시 볼 수 없어요. 곡 보내기 페이지에 붙여 넣으세요.</p>
+        </div>
+        <p id="upload-key-message" class="hint" role="status"></p>
+      </section>
+      <div id="nas-nav" hidden>
+        <nav class="segments" aria-label="스튜디오">
+          <button id="inbox-tab" data-icon="folder">대기 폴더</button>
+          <button id="songs-tab" data-icon="music">곡 목록</button>
+        </nav>
+        <span><a href="/note/password">비밀번호 변경</a><button id="logout">로그아웃</button></span>
+      </div>
+      <section id="inbox-pane" class="glass nas-pane" hidden>
+        <div class="spread pane-head">
+          <div><h2>대기 폴더 <small id="inbox-count"></small></h2><p class="hint">채보를 만들 음원을 선택해 주세요.</p></div>
+          <button id="upload-audio" type="button" data-icon="upload">음원 올리기</button>
+          <input class="pick-upload" type="file" multiple accept=".mp3,.ogg,.m4a,.wav,.flac" hidden>
+        </div>
+        <div class="nas-table" id="inbox-table" hidden>
+          <table><thead><tr>
+            <th><label class="pick-check"><input id="pick-all" type="checkbox" aria-label="새 곡 모두 선택"><span class="mobile-only">모두 선택</span></label></th>
+            <th>파일 이름</th><th>용량</th><th>넣은 날짜</th><th>상태</th><th><span class="visually-hidden">동작</span></th>
+          </tr></thead><tbody id="inbox-rows"></tbody></table>
+        </div>
+        <div id="inbox-empty" class="inbox-empty" hidden>
+          <span class="empty-icon" data-icon="folder"></span>
+          <h3>대기 폴더가 비어 있어요</h3>
+          <p>여기에 음원을 넣거나 이 화면에 끌어다 놓으세요.</p>
+          <div class="folder-path"><code id="inbox-path">NAS의 inbox 폴더</code><button id="copy-inbox" class="quiet" data-icon="copy" hidden>복사</button></div>
+        </div>
+        <div class="batch-controls">
+          <fieldset><legend>프리셋</legend>
+            <div class="segments preset-choices" role="group" aria-label="프리셋">
+              <input type="hidden" id="batch-preset" value="balanced">
+              <button data-choice="balanced" aria-pressed="true">기본</button>
+              <button data-choice="lower-body" aria-pressed="false">하체 강조</button>
+              <button data-choice="upper-body" aria-pressed="false">상체 집중</button>
+              <button data-choice="endurance" aria-pressed="false">지구력</button>
+            </div>
+          </fieldset>
+          <fieldset id="batch-levels"><legend>만들 난이도</legend>
+            <div class="chip-row">
+              <label class="choice-chip"><input type="checkbox" value="easy" checked>쉬움</label>
+              <label class="choice-chip"><input type="checkbox" value="normal" checked>보통</label>
+              <label class="choice-chip"><input type="checkbox" value="hard" checked>어려움</label>
+            </div>
+          </fieldset>
+          <div class="analysis-choice">
+            <span class="segment-label" aria-hidden="true">분석</span>
+            <div class="segments analysis-mode" role="group" aria-label="분석 방식">
+              <input type="hidden" value="stems">
+              <button data-choice="stems" aria-pressed="true">악기별(권장)</button>
+              <button data-choice="mix" aria-pressed="false">기본</button>
+            </div>
+          </div>
+          <div id="ai-batch-options" hidden>
+            <div class="analysis-choice">
+              <span class="segment-label" aria-hidden="true">채보 방식:</span>
+              <div class="segments" role="group" aria-label="채보 방식">
+                <input type="hidden" id="ai-generation" value="rules">
+                <button id="ai-generation-choice" data-choice="ai" aria-pressed="false" aria-describedby="ai-generation-hint">AI 채보</button>
+                <button data-choice="rules" aria-pressed="true">규칙 채보</button>
+              </div>
+            </div>
+            <p class="hint" id="ai-generation-hint">AI 채보는 악기별 분석과 로그인이 필요해요</p>
+          </div>
+          <div id="ai-batch-direction" class="ai-direction" hidden>
+            <label class="ai-field">AI에게 바라는 점 (선택)
+              <textarea id="ai-wish" class="ai-wish" rows="3" maxlength="1000" placeholder="예: 후렴은 훅 위주로 세게, 간주는 스쿼트로 쉬어 가게 / 1분 10초부터는 드럼 따라 내려치기 연타"></textarea>
+            </label>
+          </div>
+          <div class="batch-submit"><output id="selected-count"></output><button id="make-batch" class="primary" disabled>채보 만들기</button></div>
+        </div>
+      </section>
+      <section id="songs-pane" class="glass nas-pane" hidden>
+        <div class="spread pane-head songs-head">
+          <h2>곡 목록 <small id="songs-count"></small></h2>
+          <div class="segments" id="song-filter" role="group" aria-label="곡 상태">
+            <button data-filter="all" aria-pressed="true">전체</button>
+            <button data-filter="draft" aria-pressed="false">초안</button>
+            <button data-filter="live" aria-pressed="false">게임에 있음</button>
+          </div>
+        </div>
+        <div id="nas-songs"></div>
+      </section>
+      <section id="drop" class="drop">
+        <div class="drop-copy">
+          <h2 id="drop-title">음원을 끌어다 놓으세요</h2>
+          <p>MP3 · OGG · M4A · WAV<br />2초~15분 · 최대 25 MB</p>
+          <div class="analysis-choice">
+            <span class="segment-label" aria-hidden="true">분석</span>
+            <div class="segments analysis-mode" role="group" aria-label="분석 방식">
+              <input type="hidden" value="stems">
+              <button data-choice="stems" aria-pressed="true">악기별(권장)</button>
+              <button data-choice="mix" aria-pressed="false">기본</button>
+            </div>
+          </div>
+          <label class="pick-label button primary"
+            >음원 선택<input class="pick" type="file" accept=".mp3,.ogg,.m4a,.wav"
+          /></label>
+        </div>
+        <div class="platter" aria-hidden="true"><i></i></div>
+      </section>
+      <p id="file-status" class="notice" role="status"></p>
+      <section id="stem-recovery" hidden aria-labelledby="stem-error">
+        <p id="stem-error" role="status"></p>
+        <div>
+          <button id="stem-retry" type="button">확인하고 계속</button>
+          <button id="stem-basic" class="quiet" type="button">기본 분석으로 만들기</button>
+        </div>
+      </section>
+      <section id="progress-panel" class="glass" hidden aria-labelledby="progress-label">
+        <div class="spread">
+          <div>
+            <p class="filename" id="progress-file"></p>
+            <h2 id="progress-label" aria-live="polite">곡 읽기</h2>
+          </div>
+          <output id="percent">0%</output>
+        </div>
+        <progress max="100" value="0" aria-label="현재 곡 진행률"></progress>
+        <div class="spread stages">
+          <ol>
+            <li><span class="stage-mark" data-icon="check"></span>곡 읽기</li>
+            <li id="stem-stage"><span class="stage-mark" data-icon="check"></span><span id="stem-step-label">악기 분리</span></li>
+            <li><span class="stage-mark" data-icon="check"></span>분석</li>
+            <li><span class="stage-mark" data-icon="check"></span>규칙 채보</li>
+            <li id="ai-stage" hidden><span class="stage-mark" data-icon="check"></span>AI 채보</li>
+            <li id="ai-validate-stage" hidden><span class="stage-mark" data-icon="check"></span>검증</li>
+            <li id="save-stage"><span class="stage-mark" data-icon="check"></span>저장</li>
+          </ol>
+          <button id="cancel" class="quiet">취소</button>
+        </div>
+        <div class="ai-job" id="ai-whole-job" hidden>
+          <div class="ai-actions">
+            <span><span id="ai-whole-time"></span> <span id="ai-whole-estimate" class="hint"></span></span>
+            <span id="ai-whole-job-status" class="hint" role="status" hidden></span>
+            <button id="ai-whole-cancel" class="quiet" aria-describedby="ai-whole-cancel-hint">AI 채보 취소</button>
+          </div>
+          <p id="ai-whole-cancel-hint" class="hint">취소하면 규칙 채보가 남아요.</p>
+          <p class="hint">이 페이지를 닫거나 새로고침하면 AI 채보 취소를 요청해요.</p>
+        </div>
+        <section id="batch-queue" hidden>
+          <h3>곡 대기열 <small id="queue-count"></small></h3>
+          <ul id="queue-rows"></ul>
+          <div class="queue-footer" id="queue-footer" hidden>
+            <p id="queue-result" role="status"></p>
+            <button id="view-batch-songs" class="primary" data-icon="right">곡 목록에서 보기</button>
+          </div>
+        </section>
+      </section>
+      <div id="workspace" hidden>
+        <div class="glass editor-toolbar">
+          <div class="editor-title">
+            <h2 id="track"></h2>
+            <p class="filename" id="filename"></p>
+          </div>
+          <div id="nas-actions" hidden>
+            <span id="unsaved" role="status" hidden>저장 안 됨</span>
+            <button id="draft-edit">초안으로 저장</button>
+            <button id="publish-edit" class="primary" data-icon="plus">게임에 추가</button>
+          </div>
+          <p id="save-status" role="status" hidden></p>
+        </div>
+        <section id="ai-result" aria-label="AI 채보" hidden>
+          <p id="ai-result-notice" role="status"></p>
+          <div id="ai-result-wish" class="ai-interpretation" hidden></div>
+          <section id="ai-directives" aria-labelledby="ai-directives-title" hidden>
+            <h3 id="ai-directives-title">AI가 정한 구성</h3>
+            <ul id="ai-directive-list" class="studio-choice-list"></ul>
+          </section>
+          <div class="ai-actions">
+            <button id="ai-retry" class="quiet" hidden>다시 시도</button>
+            <button id="ai-comments-toggle" class="quiet disclosure" aria-controls="ai-comments-panel" aria-expanded="false" hidden><span id="ai-comments-label">AI 설명 보기</span><span data-icon="chevron"></span></button>
+            <div id="ai-compare" class="ai-actions" hidden>
+              <span id="ai-compare-label" class="segment-label">비교:</span>
+              <div class="segments" role="group" aria-labelledby="ai-compare-label">
+                <input type="hidden" id="ai-chart-view" value="ai">
+                <button data-choice="ai" aria-pressed="true">AI 채보</button><button data-choice="rules" aria-pressed="false">규칙 채보</button>
+              </div>
+            </div>
+            <button id="ai-revert" class="quiet" hidden>규칙 채보로 되돌리기</button>
+          </div>
+          <div id="ai-comments-panel" hidden>
+            <p class="hint">시간을 누르면 그 위치로 이동해요</p>
+            <ul id="ai-comments"></ul>
+          </div>
+        </section>
+        <div class="console">
+          <section class="glass monitor">
+            <div class="monitor-head">
+              <h3>채보 미리보기</h3>
+              <div class="tabs" role="tablist" aria-label="미리 볼 난이도">
+                <button
+                  id="tab-easy"
+                  role="tab"
+                  aria-controls="preview"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  쉬움</button
+                ><button id="tab-normal" role="tab" aria-controls="preview" aria-selected="true">
+                  보통</button
+                ><button
+                  id="tab-hard"
+                  role="tab"
+                  aria-controls="preview"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  어려움
+                </button>
+              </div>
+            </div>
+            <div id="preview" role="tabpanel" aria-labelledby="tab-normal">
+              <div class="meter">
+                <span>노트 <b id="count"></b>개</span><span>분당 타격 <b id="actual"></b>회</span
+                ><span>분당 몸 동작 <b id="moves"></b>회</span>
+              </div>
+              <div
+                class="wave-wrap"
+                title="파형을 누르면 재생 위치가 바뀌어요. 밝은 창을 끌면 보는 구간이 이동해요."
+              >
+                <canvas
+                  id="wave"
+                  role="slider"
+                  tabindex="0"
+                  aria-label="파형에서 재생 위치 선택"
+                  aria-valuemin="0"
+                  aria-valuemax="1"
+                  aria-valuenow="0"
+                ></canvas>
+              </div>
+              <div class="intensity-head"><h3>곡 전체 강약</h3><span id="recovery-key" hidden>숨 고르기</span></div>
+              <canvas id="intensity-curve" role="img" aria-label="곡 전체의 구간별 분당 타격과 숨 고르기 구간"></canvas>
+              <div class="transport">
+                <button id="play" data-icon="play">재생</button><output id="clock">0:00 / 0:00</output
+                ><div id="preview-rate" class="segments" role="group" aria-label="재생 속도" hidden>
+                  <input type="hidden" id="preview-rate-value" value="1">
+                  <button data-choice="0.5" aria-pressed="false">0.5×</button>
+                  <button data-choice="0.75" aria-pressed="false">0.75×</button>
+                  <button data-choice="1" aria-pressed="true">1×</button>
+                </div><label class="switch"
+                  ><input id="tick" type="checkbox" role="switch" /><i aria-hidden="true"></i>박자
+                  소리</label
+                >
+              </div>
+              <div id="preview-modes" class="segments" role="group" aria-label="미리보기 방식" hidden>
+                <button id="show-timeline" aria-controls="timeline-view" aria-pressed="true">타임라인</button>
+                <button id="show-vr" aria-controls="vr-view" aria-pressed="false">VR 시점</button>
+              </div>
+              <div id="timeline-view">
+              <div class="timeline-head">
+                <h3 id="timeline-heading">노트 타임라인</h3>
+                <div class="zoom" role="group" aria-label="타임라인 표시 범위">
+                  <button data-bars="2" aria-pressed="false">2마디</button
+                  ><button data-bars="4" aria-pressed="false">4마디</button
+                  ><button data-bars="8" aria-pressed="true">8마디</button
+                  ><button data-bars="16" aria-pressed="false">16마디</button
+                  ><button data-bars="all" aria-pressed="false">전체</button>
+                </div>
+              </div>
+              <div class="legend"><span>왼손</span><span>오른손</span><span>몸 동작</span></div>
+              <div id="scroll" tabindex="0" aria-label="노트 타임라인 가로 스크롤">
+                <div id="rail">
+                  <canvas id="timeline" aria-label="시간에 따른 높이별 펀치와 몸 동작"></canvas>
+                </div>
+              </div>
+              <div class="bar-nav">
+                <button id="bar-prev">‹ 이전 마디</button
+                ><output id="view-time" aria-label="표시 구간"></output
+                ><button id="bar-next" data-icon="right">다음 마디</button>
+              </div>
+              <section class="notation">
+                <button class="disclosure" aria-expanded="false" aria-controls="punch-key">펀치 방향 읽기 <span data-icon="chevron"></span></button>
+                <div class="key" id="punch-key" hidden>
+                  <span data-icon="jab">스트레이트</span><span data-icon="hook">좌우 훅</span>
+                  <span data-icon="up">올려치기</span><span data-icon="down">내려치기</span>
+                  <span data-icon="cross">대각선 올려치기</span><span data-icon="cross" class="key-down">대각선 내려치기</span>
+                </div>
+              </section>
+              </div>
+              <section id="vr-view" aria-label="VR 시점 미리보기" hidden>
+                <div id="vr-stage">
+                  <div id="vr-screen"></div>
+                  <p id="vr-status" role="status" hidden></p>
+                  <button id="vr-fullscreen" class="quiet" aria-label="전체 화면" title="전체 화면"></button>
+                  <button id="vr-play" class="quiet" aria-label="재생" title="재생"></button>
+                </div>
+                <div class="vr-controls">
+                  <div class="vr-setting" role="group" aria-labelledby="vr-speed-label">
+                    <span id="vr-speed-label">노트 속도</span>
+                    <div class="vr-speed-controls">
+                      <label class="switch"><input id="vr-speed-auto" type="checkbox" role="switch" checked><i aria-hidden="true"></i>자동(BPM)</label>
+                      <output id="vr-auto-speed"></output>
+                      <div id="vr-speed" class="stepper" hidden>
+                        <button data-preview-delta="-1" aria-label="노트 속도 0.5 m/s 줄이기"></button>
+                        <output id="vr-speed-value">8.0 m/s</output>
+                        <button data-preview-delta="1" aria-label="노트 속도 0.5 m/s 늘리기"></button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="vr-setting" role="group" aria-labelledby="vr-lead-label">
+                    <span id="vr-lead-label">미리 보이는 시간</span>
+                    <div id="vr-lead" class="stepper">
+                      <button data-preview-delta="-1" aria-label="미리 보이는 시간 0.2초 줄이기"></button>
+                      <output id="vr-lead-value">3.0초</output>
+                      <button data-preview-delta="1" aria-label="미리 보이는 시간 0.2초 늘리기"></button>
+                    </div>
+                  </div>
+                  <div class="vr-switches">
+                    <label class="switch"><input id="vr-demo" type="checkbox" role="switch" checked><i aria-hidden="true"></i>자동 시범</label>
+                    <label class="switch"><input id="vr-labels" type="checkbox" role="switch"><i aria-hidden="true"></i>이름표</label>
+                    <label class="switch"><input id="vr-grid" type="checkbox" role="switch" checked><i aria-hidden="true"></i>바닥 격자</label>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
+          <aside class="editor-side">
+            <section class="glass range-panel">
+              <div class="spread"><h2>구간 편집</h2><output id="range-span"></output></div>
+              <p class="hint" id="range-default-hint">타임라인을 끌어 박 단위로 선택하세요. Alt를 누르면 자유롭게 선택할 수 있어요.</p>
+              <div class="segments range-modes" role="group" aria-label="구간 편집 방식">
+                <input type="hidden" id="range-mode" value="auto">
+                <button data-choice="auto" aria-pressed="true">자동 생성</button>
+                <button data-choice="tap" aria-pressed="false">두드려 만들기</button>
+                <button data-choice="alternative" aria-pressed="false">대안 채보</button>
+                <button id="ai-range-choice" data-choice="ai" aria-pressed="false" hidden>AI에게 맡기기</button>
+              </div>
+              <div id="range-selection">
+              <div class="range-fields">
+                <div>
+                  <label for="range-start">시작 <small>분:초</small></label>
+                  <div class="stepper">
+                    <button data-range-step="start" data-range-delta="-1" aria-label="시작 앞당기기"></button>
+                    <input id="range-start" value="0:05">
+                    <button data-range-step="start" data-range-delta="1" aria-label="시작 늦추기"></button>
+                  </div>
+                </div>
+                <div>
+                  <label for="range-length">길이</label>
+                  <div class="stepper">
+                    <button data-range-step="length" data-range-delta="-1" aria-label="길이 줄이기"></button>
+                    <input type="number" id="range-length" min="0.01" step="any" value="4">
+                    <button data-range-step="length" data-range-delta="1" aria-label="길이 늘리기"></button>
+                  </div>
+                </div>
+              </div>
+              <div class="range-check">
+                <div class="segments" role="group" aria-label="길이 단위">
+                  <input type="hidden" id="range-unit" value="bars">
+                  <button data-choice="sec" aria-pressed="false">초</button><button data-choice="bars" aria-pressed="true">마디</button>
+                </div>
+                <label class="switch"><input id="bar-snap" type="checkbox" role="switch" checked><i aria-hidden="true"></i>마디에 맞춤</label>
+                <button id="range-loop" class="quiet" aria-pressed="false" data-icon="repeat">구간 반복</button>
+              </div>
+              </div>
+              <fieldset class="focus-fieldset">
+                <legend>집중 동작</legend>
+                <div id="focus-choices">
+                  <div><h4>펀치</h4><div class="focus-grid" id="focus-punch"></div></div>
+                  <div><h4>몸 동작</h4><div class="focus-grid" id="focus-body"></div></div>
+                </div>
+              </fieldset>
+              <div class="range-fields options">
+                <fieldset id="range-stance"><legend>자세</legend>
+                  <div class="segments" role="group" aria-label="자세">
+                    <input type="hidden" id="stance" value="orthodox">
+                    <button data-choice="orthodox" aria-pressed="true">오소독스</button>
+                    <button data-choice="southpaw" aria-pressed="false">사우스포</button>
+                  </div>
+                </fieldset>
+                <fieldset><legend>적용 난이도</legend>
+                  <div class="segments" role="group" aria-label="적용 난이도">
+                    <input type="hidden" id="range-levels" value="current">
+                    <button id="range-current-level" data-choice="current" aria-pressed="true">보통만</button>
+                    <button data-choice="all" aria-pressed="false">세 난이도 모두</button>
+                  </div>
+                </fieldset>
+              </div>
+              <label class="density-label" id="range-density-control">
+                <span>밀집도</span><output id="range-density-value">기본</output>
+                <span class="slider-row"><input id="range-density" type="range" min="-30" max="30" value="0" step="5" aria-label="구간 밀집도"></span>
+                <span class="density-scale" aria-hidden="true"><span>−30%</span><span>기본</span><span>+30%</span></span>
+              </label>
+              <div class="range-submit" id="auto-range-controls">
+                <button id="make-range" class="ice-action">이 구간 다시 만들기</button>
+              </div>
+              <div id="alternative-range-controls" hidden>
+                <p id="alternative-hint" class="hint">구간을 끌어 잡고, 따라갈 악기나 구성을 골라 바꿔요.</p>
+                <ul id="alternative-stems" aria-label="구간 악기 정보"></ul>
+                <ul id="alternative-choices" class="studio-choice-list" aria-label="대안 채보"></ul>
+                <p id="alternative-notice" class="hint" role="status" hidden></p>
+                <div id="alternative-review" class="ai-actions" hidden>
+                  <button id="alternative-discard" class="quiet">원래대로</button>
+                  <button id="alternative-apply" class="ice-action">이 대안 적용</button>
+                </div>
+              </div>
+              <div id="ai-range-controls" hidden>
+                <label class="ai-field">어떻게 바꿀지 적어 주세요
+                  <textarea id="ai-range-wish" class="ai-wish" rows="3" maxlength="1000" placeholder="예: 이 구간은 드럼처럼 내려치기 위주로"></textarea>
+                </label>
+                <button id="ai-range-make" class="ice-action">AI로 다시 만들기</button>
+                <p id="ai-range-hint" class="hint" hidden>AI 채보는 악기별 분석과 로그인이 필요해요</p>
+                <div id="ai-range-job" class="ai-actions ai-job" hidden>
+                  <output id="ai-range-time" aria-label="AI 채보 경과"></output>
+                  <span id="ai-range-job-status" class="hint" role="status"></span>
+                  <button id="ai-range-cancel" class="quiet">AI 채보 취소</button>
+                </div>
+                <div id="ai-range-review" class="ai-actions" hidden>
+                  <span class="hint">미리보기 · 아직 적용 전이에요.</span>
+                  <button id="ai-range-discard" class="quiet">버리기</button>
+                  <button id="ai-range-apply" class="ice-action">적용</button>
+                </div>
+                <div id="ai-range-interpretation" class="ai-interpretation" hidden></div>
+              </div>
+              <div id="tap-range-controls" hidden>
+                <div id="tap-capture-controls">
+                  <div class="tap-speed-choice">
+                    <span class="segment-label" id="tap-speed-label">두드리기 속도</span>
+                    <div class="segments" role="group" aria-labelledby="tap-speed-label">
+                      <input type="hidden" id="tap-speed" value="1">
+                      <button data-choice="0.5" aria-pressed="false">0.5×</button>
+                      <button data-choice="0.75" aria-pressed="false">0.75×</button>
+                      <button data-choice="1" aria-pressed="true">1×</button>
+                    </div>
+                  </div>
+                  <button id="tap-start" class="ice-action">두드리기 시작</button>
+                  <output id="tap-count-in" hidden><small id="tap-count-caption" hidden>시작까지</small><span id="tap-count-value"></span></output>
+                  <div class="tap-pads" aria-label="손으로 두드리기" role="group">
+                    <button id="tap-left" disabled>왼손 <small>F / D</small></button>
+                    <button id="tap-right" disabled>오른손 <small>J / K</small></button>
+                  </div>
+                  <p class="hint">Space를 누르면 손을 자동으로 골라요.</p>
+                </div>
+                <div id="tap-review" hidden>
+                  <p class="hint" id="tap-review-notice" role="status" hidden></p>
+                  <p class="hint" id="tap-review-warning" role="status" hidden></p>
+                  <div class="tap-sync">
+                    <span id="tap-sync-label">싱크</span>
+                    <div class="stepper" role="group" aria-labelledby="tap-sync-label" title="Shift를 누르면 50 ms씩 움직여요.">
+                      <button data-sync-step="-1" aria-label="싱크 10밀리초 앞당기기">−</button>
+                      <output id="tap-sync-value" aria-live="polite">0 ms</output>
+                      <button data-sync-step="1" aria-label="싱크 10밀리초 늦추기">+</button>
+                    </div>
+                    <button id="tap-align">싱크 자동 맞춤</button>
+                  </div>
+                  <div class="tap-review-options">
+                    <label class="switch"><input id="tap-snap" type="checkbox" role="switch"><i aria-hidden="true"></i>가까운 소리에 붙이기</label>
+                    <button id="tap-reroll">동작 다시 섞기</button>
+                  </div>
+                  <div class="tap-review-actions">
+                    <button id="tap-listen" data-icon="play">들어 보기</button>
+                    <button id="tap-retake" class="quiet">다시 두드리기</button>
+                    <button id="tap-cancel" class="quiet">버리기</button>
+                    <button id="tap-apply" class="ice-action">적용</button>
+                  </div>
+                </div>
+              </div>
+              <p role="status" id="range-status"></p>
+              <div class="history-head"><h3>구간 편집 기록</h3><button id="undo-range" class="quiet" disabled>실행 취소</button><button id="redo-range" class="quiet" disabled>다시 실행</button></div>
+              <ul id="range-history"></ul>
+            </section>
+            <section class="glass global-tuning">
+              <button class="disclosure" aria-expanded="false" aria-controls="global-fields">곡 전체 조정 <span data-icon="chevron"></span></button>
+              <section class="mix" id="global-fields" hidden>
+                <div class="fields song-fields">
+                  <label>곡 제목<input id="title" maxlength="100" required /></label
+                  ><label>아티스트<input id="artist" maxlength="100" placeholder="선택 사항" /></label>
+                </div>
+                <div class="fields">
+                  <div>
+                    <label for="bpm">빠르기(BPM)</label>
+                    <div class="stepper">
+                      <button data-step="bpm" data-delta="-.01" aria-label="빠르기(BPM) 0.01 줄이기">−</button
+                      ><input id="bpm" type="number" min="40" max="300" step=".01" /><button
+                        data-step="bpm"
+                        data-delta=".01"
+                        aria-label="빠르기(BPM) 0.01 늘리기"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="field-head">
+                      <label for="offset">첫 박 위치 <small>ms</small></label
+                      ><button
+                        id="help"
+                        aria-label="첫 박 위치 도움말"
+                        aria-controls="help-text"
+                        aria-expanded="false"
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <div class="stepper">
+                      <button data-step="offset" data-delta="-1" aria-label="첫 박 1밀리초 앞당기기">−</button
+                      ><input id="offset" type="number" step="1" min="-5000" max="5000" /><button
+                        data-step="offset"
+                        data-delta="1"
+                        aria-label="첫 박 1밀리초 늦추기"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <p class="hint" id="help-text" hidden>
+                  곡 시작이 0이에요. 첫 박이 소리보다 빠르면 +로 늦춰요. 1,000밀리초가 1초예요.
+                </p>
+                <div class="tempo-tools">
+                  <div class="tap-row">
+                    <button id="tap">박자 두드려 맞추기</button
+                    ><button id="reset" class="text-button">자동 감지값으로 되돌리기</button>
+                  </div>
+                  <p class="hint" id="tap-result" role="status">
+                    음악을 들으며 박자에 맞춰 두 번 이상 누르세요.
+                  </p>
+                </div>
+                <fieldset class="density">
+                  <legend>노트 밀집도 <small>분당 타격</small></legend>
+                  <div class="slider-row scale" aria-hidden="true">
+                    <span></span>
+                    <div><span>40</span><span>220</span><span>400</span></div>
+                  </div>
+                  <div id="sliders"></div>
+                </fieldset>
+                <fieldset>
+                  <legend id="max-run-label">연타 길이</legend>
+                  <div class="segments" role="group" aria-labelledby="max-run-label" aria-describedby="max-run-hint">
+                    <input type="hidden" id="max-run" value="all">
+                    <button data-choice="6" aria-pressed="false">6</button>
+                    <button data-choice="8" aria-pressed="false">8</button>
+                    <button data-choice="12" aria-pressed="false">12</button>
+                    <button data-choice="all" aria-pressed="true">전부</button>
+                  </div>
+                  <p class="hint" id="max-run-hint">쉬움·보통에서 빠른 연타를 몇 타까지 그대로 칠지 정해요.</p>
+                </fieldset>
+                <fieldset class="body-frequency">
+                  <legend>몸 동작 빈도 <small id="body-level">보통</small></legend>
+                  <label class="slider-row body-row"
+                    ><span>기본 대비</span
+                    ><input type="range" id="body" min="0" max="150" step="5" value="100" /><output
+                      id="body-value"
+                      >100%</output
+                    ></label
+                  >
+                </fieldset>
+                <fieldset class="preset-row">
+                  <legend>프리셋</legend>
+                  <div class="segments preset-choices" role="group" aria-label="프리셋">
+                    <input type="hidden" id="preset" value="balanced">
+                    <button data-choice="balanced" aria-pressed="true">기본</button>
+                    <button data-choice="lower-body" aria-pressed="false">하체 강조</button>
+                    <button data-choice="upper-body" aria-pressed="false">상체 집중</button>
+                    <button data-choice="endurance" aria-pressed="false">지구력</button>
+                  </div>
+                  <button id="reroll" class="quiet">다시 뽑기</button>
+                </fieldset>
+                <section class="notation tuning">
+                  <button class="disclosure" aria-expanded="false" aria-controls="tuning">세부 조절 <small id="tuning-level">보통</small><span data-icon="chevron"></span></button>
+                  <div id="tuning" hidden></div>
+                </section>
+                <fieldset>
+                  <legend>플레이 배경</legend>
+                  <div id="environment" class="scenes"></div>
+                </fieldset>
+                <p id="edit-status" role="status" class="notice"></p>
+              </section>
+            </section>
+          </aside>
+        </div>
+        <section class="export glass">
+          <div class="spread"><h2 id="export-title">저장 및 내보내기</h2><button id="nas-zip" hidden>ZIP으로 받기</button></div>
+          <div class="actions">
+            <div>
+              <button id="disk" aria-describedby="disk-hint">게임에 바로 추가</button>
+              <p id="disk-hint">이 PC에서 게임을 실행 중일 때</p>
+            </div>
+            <div>
+              <button id="zip" aria-describedby="zip-hint">ZIP으로 받기</button>
+              <p id="zip-hint">받아서 곡 폴더에 풀어 넣기</p>
+            </div>
+            <div>
+              <button id="device" aria-describedby="device-hint">이 기기에서 바로 플레이</button>
+              <p id="device-hint">퀘스트에서 만들어 바로 칠 때</p>
+            </div>
+          </div>
+          <p id="status" class="notice" role="status"></p>
+        </section>
+      </div>
+      <section class="library">
+        <div class="library-head">
+          <h2>곡 라이브러리</h2>
+          <span id="usage"></span>
+        </div>
+        <ul id="library-list"></ul>
+        <p id="library-status" class="notice" role="status"></p>
+      </section>
+    </main>
+    <dialog id="ai-remake" aria-labelledby="ai-remake-title">
+      <form method="dialog">
+        <h2 id="ai-remake-title">AI로 다시 만들기</h2>
+        <p id="ai-remake-song"></p>
+        <div class="ai-direction">
+          <label class="ai-field">AI에게 바라는 점 (선택)
+            <textarea id="ai-remake-wish" class="ai-wish" rows="3" maxlength="1000" placeholder="예: 후렴은 훅 위주로 세게, 간주는 스쿼트로 쉬어 가게 / 1분 10초부터는 드럼 따라 내려치기 연타"></textarea>
+          </label>
+        </div>
+        <div><button value="cancel" autofocus>취소</button><button value="make" class="primary">AI로 다시 만들기</button></div>
+      </form>
+    </dialog>
+    <dialog id="confirm">
+      <form method="dialog">
+        <h2 id="confirm-title"></h2>
+        <p id="confirm-message"></p>
+        <div>
+          <button id="confirm-no" value="cancel" autofocus>취소</button><button value="yes" id="confirm-yes"></button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/lab/chartMaker.ts"></script>
+  </body>
+</html>

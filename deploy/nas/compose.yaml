@@ -1,0 +1,18 @@
+services:
+  gym:
+    image: node:22-alpine
+    user: "${NAS_CONTAINER_USER:-1000:1000}"
+    working_dir: /srv
+    command: ["node", "/srv/server/server.mjs"]
+    volumes:
+      - .:/srv
+    ports:
+      - "127.0.0.1:61680:8080"
+    environment:
+      TZ: Asia/Seoul
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

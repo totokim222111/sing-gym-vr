@@ -1,0 +1,893 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "chatjip/chibi/expr/angry",
+      "source": "assets/coach/chatjip/chibi/expr/angry.png",
+      "size": [
+        269,
+        198
+      ],
+      "sourceBytes": 83170,
+      "svgBytes": 118570,
+      "paths": 460,
+      "inkPaths": 215,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.79133,
+      "deltaE00": 4.408,
+      "rasterSize": [
+        1024,
+        754
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 152720,
+          "gzipBytes": 63474,
+          "triangles": 7930,
+          "generationMs": 1270.6
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/expr/apology",
+      "source": "assets/coach/chatjip/chibi/expr/apology.png",
+      "size": [
+        261,
+        186
+      ],
+      "sourceBytes": 71636,
+      "svgBytes": 113499,
+      "paths": 476,
+      "inkPaths": 192,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.81138,
+      "deltaE00": 4.048,
+      "rasterSize": [
+        1024,
+        730
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 145160,
+          "gzipBytes": 60157,
+          "triangles": 7484,
+          "generationMs": 908.3
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/expr/deadpan",
+      "source": "assets/coach/chatjip/chibi/expr/deadpan.png",
+      "size": [
+        267,
+        201
+      ],
+      "sourceBytes": 80164,
+      "svgBytes": 114172,
+      "paths": 429,
+      "inkPaths": 137,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.81285,
+      "deltaE00": 3.88,
+      "rasterSize": [
+        1024,
+        771
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 149834,
+          "gzipBytes": 62937,
+          "triangles": 7817,
+          "generationMs": 832.7
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/expr/delight",
+      "source": "assets/coach/chatjip/chibi/expr/delight.png",
+      "size": [
+        269,
+        199
+      ],
+      "sourceBytes": 82280,
+      "svgBytes": 117158,
+      "paths": 522,
+      "inkPaths": 227,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.80958,
+      "deltaE00": 4.045,
+      "rasterSize": [
+        1024,
+        758
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 146900,
+          "gzipBytes": 62057,
+          "triangles": 7526,
+          "generationMs": 1178.5
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/expr/embarrassed",
+      "source": "assets/coach/chatjip/chibi/expr/embarrassed.png",
+      "size": [
+        264,
+        184
+      ],
+      "sourceBytes": 76262,
+      "svgBytes": 98921,
+      "paths": 466,
+      "inkPaths": 142,
+      "palette": 24,
+      "epsilonPx": 0.52,
+      "ssim": 0.79193,
+      "deltaE00": 4.304,
+      "rasterSize": [
+        1024,
+        714
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 123362,
+          "gzipBytes": 49985,
+          "triangles": 6275,
+          "generationMs": 1130.0
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/expr/idea",
+      "source": "assets/coach/chatjip/chibi/expr/idea.png",
+      "size": [
+        279,
+        185
+      ],
+      "sourceBytes": 80139,
+      "svgBytes": 114629,
+      "paths": 428,
+      "inkPaths": 157,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.79816,
+      "deltaE00": 4.335,
+      "rasterSize": [
+        1024,
+        679
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 151634,
+          "gzipBytes": 63715,
+          "triangles": 7929,
+          "generationMs": 963.6
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/expr/pout",
+      "source": "assets/coach/chatjip/chibi/expr/pout.png",
+      "size": [
+        266,
+        199
+      ],
+      "sourceBytes": 80720,
+      "svgBytes": 108087,
+      "paths": 515,
+      "inkPaths": 195,
+      "palette": 24,
+      "epsilonPx": 0.52,
+      "ssim": 0.8029,
+      "deltaE00": 4.171,
+      "rasterSize": [
+        1024,
+        766
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 132638,
+          "gzipBytes": 56547,
+          "triangles": 6753,
+          "generationMs": 1556.0
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/expr/shock",
+      "source": "assets/coach/chatjip/chibi/expr/shock.png",
+      "size": [
+        270,
+        200
+      ],
+      "sourceBytes": 84252,
+      "svgBytes": 102818,
+      "paths": 492,
+      "inkPaths": 229,
+      "palette": 24,
+      "epsilonPx": 0.52,
+      "ssim": 0.79771,
+      "deltaE00": 4.346,
+      "rasterSize": [
+        1024,
+        759
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 125540,
+          "gzipBytes": 51129,
+          "triangles": 6368,
+          "generationMs": 1074.6
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/expr/sleepy",
+      "source": "assets/coach/chatjip/chibi/expr/sleepy.png",
+      "size": [
+        267,
+        183
+      ],
+      "sourceBytes": 73616,
+      "svgBytes": 102186,
+      "paths": 454,
+      "inkPaths": 191,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.81128,
+      "deltaE00": 3.996,
+      "rasterSize": [
+        1024,
+        702
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 128714,
+          "gzipBytes": 54077,
+          "triangles": 6587,
+          "generationMs": 783.5
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/expr/smug",
+      "source": "assets/coach/chatjip/chibi/expr/smug.png",
+      "size": [
+        270,
+        201
+      ],
+      "sourceBytes": 81410,
+      "svgBytes": 100150,
+      "paths": 445,
+      "inkPaths": 140,
+      "palette": 24,
+      "epsilonPx": 0.52,
+      "ssim": 0.80748,
+      "deltaE00": 3.949,
+      "rasterSize": [
+        1024,
+        762
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 126608,
+          "gzipBytes": 53860,
+          "triangles": 6488,
+          "generationMs": 738.8
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/expr/suspicious",
+      "source": "assets/coach/chatjip/chibi/expr/suspicious.png",
+      "size": [
+        264,
+        184
+      ],
+      "sourceBytes": 75301,
+      "svgBytes": 106237,
+      "paths": 467,
+      "inkPaths": 187,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.81584,
+      "deltaE00": 3.933,
+      "rasterSize": [
+        1024,
+        714
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 133754,
+          "gzipBytes": 53718,
+          "triangles": 6841,
+          "generationMs": 608.8
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/expr/tears",
+      "source": "assets/coach/chatjip/chibi/expr/tears.png",
+      "size": [
+        268,
+        185
+      ],
+      "sourceBytes": 75771,
+      "svgBytes": 109016,
+      "paths": 376,
+      "inkPaths": 118,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.81077,
+      "deltaE00": 3.896,
+      "rasterSize": [
+        1024,
+        707
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 146108,
+          "gzipBytes": 61571,
+          "triangles": 7696,
+          "generationMs": 512.0
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/front",
+      "source": "assets/coach/chatjip/chibi/front.png",
+      "size": [
+        351,
+        405
+      ],
+      "sourceBytes": 177290,
+      "svgBytes": 140176,
+      "paths": 840,
+      "inkPaths": 230,
+      "palette": 24,
+      "epsilonPx": 0.88,
+      "ssim": 0.82479,
+      "deltaE00": 3.53,
+      "rasterSize": [
+        887,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 153770,
+          "gzipBytes": 65211,
+          "triangles": 7587,
+          "generationMs": 1527.3
+        },
+        "pillow": {
+          "bytes": 368426,
+          "gzipBytes": 199235,
+          "triangles": 20041,
+          "generationMs": 799.4
+        },
+        "bevel": {
+          "bytes": 209084,
+          "gzipBytes": 73872,
+          "triangles": 8460,
+          "generationMs": 45.7
+        },
+        "blink": {
+          "bytes": 153218,
+          "gzipBytes": 65074,
+          "triangles": 7621,
+          "generationMs": 1165.6
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/pose/cheer",
+      "source": "assets/coach/chatjip/chibi/pose/cheer.png",
+      "size": [
+        486,
+        625
+      ],
+      "sourceBytes": 324511,
+      "svgBytes": 151041,
+      "paths": 1014,
+      "inkPaths": 264,
+      "palette": 24,
+      "epsilonPx": 1.47,
+      "ssim": 0.8589,
+      "deltaE00": 3.26,
+      "rasterSize": [
+        796,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 155918,
+          "gzipBytes": 66966,
+          "triangles": 7517,
+          "generationMs": 4584.6
+        },
+        "pillow": {
+          "bytes": 372020,
+          "gzipBytes": 203460,
+          "triangles": 19952,
+          "generationMs": 2482.3
+        },
+        "bevel": {
+          "bytes": 215620,
+          "gzipBytes": 77322,
+          "triangles": 8552,
+          "generationMs": 77.5
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/pose/demoGuard",
+      "source": "assets/coach/chatjip/chibi/pose/demoGuard.png",
+      "size": [
+        492,
+        620
+      ],
+      "sourceBytes": 319848,
+      "svgBytes": 163824,
+      "paths": 1135,
+      "inkPaths": 361,
+      "palette": 24,
+      "epsilonPx": 1.47,
+      "ssim": 0.85518,
+      "deltaE00": 3.125,
+      "rasterSize": [
+        813,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 165062,
+          "gzipBytes": 69293,
+          "triangles": 7881,
+          "generationMs": 4679.3
+        },
+        "pillow": {
+          "bytes": 386112,
+          "gzipBytes": 209906,
+          "triangles": 20522,
+          "generationMs": 2738.2
+        },
+        "bevel": {
+          "bytes": 226314,
+          "gzipBytes": 79838,
+          "triangles": 8881,
+          "generationMs": 105.3
+        },
+        "blink": {
+          "bytes": 165044,
+          "gzipBytes": 69126,
+          "triangles": 7782,
+          "generationMs": 4941.4
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/pose/demoJab",
+      "source": "assets/coach/chatjip/chibi/pose/demoJab.png",
+      "size": [
+        486,
+        611
+      ],
+      "sourceBytes": 313809,
+      "svgBytes": 160169,
+      "paths": 1055,
+      "inkPaths": 336,
+      "palette": 24,
+      "epsilonPx": 1.25,
+      "ssim": 0.87107,
+      "deltaE00": 2.993,
+      "rasterSize": [
+        815,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 164894,
+          "gzipBytes": 71125,
+          "triangles": 7967,
+          "generationMs": 3814.2
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/pose/finish",
+      "source": "assets/coach/chatjip/chibi/pose/finish.png",
+      "size": [
+        490,
+        616
+      ],
+      "sourceBytes": 308196,
+      "svgBytes": 151534,
+      "paths": 982,
+      "inkPaths": 372,
+      "palette": 24,
+      "epsilonPx": 1.25,
+      "ssim": 0.87527,
+      "deltaE00": 2.871,
+      "rasterSize": [
+        815,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 158354,
+          "gzipBytes": 66757,
+          "triangles": 7733,
+          "generationMs": 4801.1
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/pose/greet",
+      "source": "assets/coach/chatjip/chibi/pose/greet.png",
+      "size": [
+        484,
+        603
+      ],
+      "sourceBytes": 309263,
+      "svgBytes": 144127,
+      "paths": 895,
+      "inkPaths": 277,
+      "palette": 24,
+      "epsilonPx": 1.1,
+      "ssim": 0.88378,
+      "deltaE00": 2.977,
+      "rasterSize": [
+        822,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 153434,
+          "gzipBytes": 66398,
+          "triangles": 7529,
+          "generationMs": 3513.0
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/pose/idle",
+      "source": "assets/coach/chatjip/chibi/pose/idle.png",
+      "size": [
+        483,
+        604
+      ],
+      "sourceBytes": 308638,
+      "svgBytes": 149577,
+      "paths": 1038,
+      "inkPaths": 278,
+      "palette": 24,
+      "epsilonPx": 1.47,
+      "ssim": 0.86665,
+      "deltaE00": 3.138,
+      "rasterSize": [
+        819,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 150962,
+          "gzipBytes": 65270,
+          "triangles": 7299,
+          "generationMs": 4954.6
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/pose/praise",
+      "source": "assets/coach/chatjip/chibi/pose/praise.png",
+      "size": [
+        486,
+        604
+      ],
+      "sourceBytes": 311421,
+      "svgBytes": 150727,
+      "paths": 935,
+      "inkPaths": 360,
+      "palette": 24,
+      "epsilonPx": 1.1,
+      "ssim": 0.87847,
+      "deltaE00": 2.925,
+      "rasterSize": [
+        824,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 160670,
+          "gzipBytes": 68806,
+          "triangles": 7879,
+          "generationMs": 4099.5
+        }
+      }
+    },
+    {
+      "id": "chatjip/chibi/pose/warn",
+      "source": "assets/coach/chatjip/chibi/pose/warn.png",
+      "size": [
+        488,
+        609
+      ],
+      "sourceBytes": 320081,
+      "svgBytes": 154096,
+      "paths": 973,
+      "inkPaths": 323,
+      "palette": 24,
+      "epsilonPx": 1.25,
+      "ssim": 0.87594,
+      "deltaE00": 3.07,
+      "rasterSize": [
+        821,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 162056,
+          "gzipBytes": 70042,
+          "triangles": 7934,
+          "generationMs": 4581.0
+        }
+      }
+    },
+    {
+      "id": "chatjip/illustration/front",
+      "source": "assets/coach/chatjip/illustration/front.png",
+      "size": [
+        252,
+        586
+      ],
+      "sourceBytes": 182543,
+      "svgBytes": 342183,
+      "paths": 1145,
+      "inkPaths": 242,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.78102,
+      "deltaE00": 4.461,
+      "rasterSize": [
+        440,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 453428,
+          "gzipBytes": 189313,
+          "triangles": 23966,
+          "generationMs": 1966.0
+        }
+      }
+    },
+    {
+      "id": "claude/chibi/front",
+      "source": "assets/coach/claude/chibi/front.png",
+      "size": [
+        386,
+        406
+      ],
+      "sourceBytes": 210576,
+      "svgBytes": 139106,
+      "paths": 803,
+      "inkPaths": 186,
+      "palette": 24,
+      "epsilonPx": 0.88,
+      "ssim": 0.84856,
+      "deltaE00": 3.44,
+      "rasterSize": [
+        974,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 154340,
+          "gzipBytes": 65774,
+          "triangles": 7594,
+          "generationMs": 2551.7
+        }
+      }
+    },
+    {
+      "id": "claude/illustration/front",
+      "source": "assets/coach/claude/illustration/front.png",
+      "size": [
+        335,
+        603
+      ],
+      "sourceBytes": 221536,
+      "svgBytes": 566315,
+      "paths": 2005,
+      "inkPaths": 528,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.80018,
+      "deltaE00": 4.092,
+      "rasterSize": [
+        569,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 729464,
+          "gzipBytes": 302937,
+          "triangles": 38344,
+          "generationMs": 2417.5
+        }
+      }
+    },
+    {
+      "id": "deepseek/chibi/front",
+      "source": "assets/coach/deepseek/chibi/front.png",
+      "size": [
+        405,
+        426
+      ],
+      "sourceBytes": 227122,
+      "svgBytes": 155280,
+      "paths": 1036,
+      "inkPaths": 295,
+      "palette": 24,
+      "epsilonPx": 1.47,
+      "ssim": 0.81064,
+      "deltaE00": 4.016,
+      "rasterSize": [
+        974,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 161492,
+          "gzipBytes": 69126,
+          "triangles": 7730,
+          "generationMs": 2844.1
+        }
+      }
+    },
+    {
+      "id": "deepseek/illustration/front",
+      "source": "assets/coach/deepseek/illustration/front.png",
+      "size": [
+        427,
+        500
+      ],
+      "sourceBytes": 293693,
+      "svgBytes": 584616,
+      "paths": 2093,
+      "inkPaths": 483,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.81451,
+      "deltaE00": 3.785,
+      "rasterSize": [
+        874,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 749234,
+          "gzipBytes": 307892,
+          "triangles": 39241,
+          "generationMs": 2324.5
+        }
+      }
+    },
+    {
+      "id": "gemhwang/chibi/front",
+      "source": "assets/coach/gemhwang/chibi/front.png",
+      "size": [
+        443,
+        420
+      ],
+      "sourceBytes": 237206,
+      "svgBytes": 136499,
+      "paths": 727,
+      "inkPaths": 103,
+      "palette": 24,
+      "epsilonPx": 0.98,
+      "ssim": 0.8317,
+      "deltaE00": 4.402,
+      "rasterSize": [
+        1024,
+        971
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 155636,
+          "gzipBytes": 65708,
+          "triangles": 7814,
+          "generationMs": 2093.3
+        }
+      }
+    },
+    {
+      "id": "gemhwang/illustration/front",
+      "source": "assets/coach/gemhwang/illustration/front.png",
+      "size": [
+        288,
+        609
+      ],
+      "sourceBytes": 198631,
+      "svgBytes": 230906,
+      "paths": 656,
+      "inkPaths": 104,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.80162,
+      "deltaE00": 3.839,
+      "rasterSize": [
+        484,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 315668,
+          "gzipBytes": 132128,
+          "triangles": 16916,
+          "generationMs": 1630.5
+        }
+      }
+    },
+    {
+      "id": "grok/chibi/front",
+      "source": "assets/coach/grok/chibi/front.png",
+      "size": [
+        435,
+        438
+      ],
+      "sourceBytes": 233911,
+      "svgBytes": 159053,
+      "paths": 1064,
+      "inkPaths": 298,
+      "palette": 24,
+      "epsilonPx": 1.1,
+      "ssim": 0.84133,
+      "deltaE00": 3.444,
+      "rasterSize": [
+        1017,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 164486,
+          "gzipBytes": 70047,
+          "triangles": 7791,
+          "generationMs": 2727.2
+        }
+      }
+    },
+    {
+      "id": "grok/illustration/front",
+      "source": "assets/coach/grok/illustration/front.png",
+      "size": [
+        364,
+        674
+      ],
+      "sourceBytes": 282822,
+      "svgBytes": 654904,
+      "paths": 2260,
+      "inkPaths": 827,
+      "palette": 24,
+      "epsilonPx": 0.42,
+      "ssim": 0.82271,
+      "deltaE00": 3.631,
+      "rasterSize": [
+        553,
+        1024
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 842768,
+          "gzipBytes": 348901,
+          "triangles": 44410,
+          "generationMs": 3256.7
+        }
+      }
+    }
+  ]
+}

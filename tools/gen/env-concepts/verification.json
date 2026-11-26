@@ -1,0 +1,69 @@
+{
+  "tool": "built-in image_gen",
+  "selected_images": [
+    {
+      "concept": "A",
+      "source": "tools/gen/env-concepts/originals/env-a-02.png",
+      "output": "docs/concepts/env-a.png",
+      "native_size": [
+        1672,
+        941
+      ],
+      "final_size": [
+        1664,
+        936
+      ],
+      "formatting": "center trim: 4px left/right, 2px top, 3px bottom; no resampling",
+      "sha256": "12a9111c48872bee7ec4d5557b919d5fba3f74528046e7d12a0ad7beb1e6a2c4"
+    },
+    {
+      "concept": "B",
+      "source": "tools/gen/env-concepts/originals/env-b-01.png",
+      "output": "docs/concepts/env-b.png",
+      "native_size": [
+        1672,
+        941
+      ],
+      "final_size": [
+        1664,
+        936
+      ],
+      "formatting": "center trim: 4px left/right, 2px top, 3px bottom; no resampling",
+      "sha256": "7e35bbf4e8f609c3b91cecf93ed67f9b525dd38a1390c11ab31e39d20f4b08b1"
+    },
+    {
+      "concept": "C",
+      "source": "tools/gen/env-concepts/originals/env-c-01.png",
+      "output": "docs/concepts/env-c.png",
+      "native_size": [
+        1672,
+        941
+      ],
+      "final_size": [
+        1664,
+        936
+      ],
+      "formatting": "center trim: 4px left/right, 2px top, 3px bottom; no resampling",
+      "sha256": "b8e1b1e73b375056f9a8082a5b327a73732dfd46489ded997ac4f6cfe4eb920c"
+    }
+  ],
+  "contact": {
+    "path": "docs/concepts/env-contact.png",
+    "size": [
+      2992,
+      692
+    ],
+    "labels": [
+      "A 새벽 호수",
+      "B 노을 해안",
+      "C 하늘섬"
+    ],
+    "background": "#ffffff"
+  },
+  "checks": [
+    "PNG decodes",
+    "each final image >=1536px wide",
+    "each final image exact 16:9",
+    "native originals preserved"
+  ]
+}

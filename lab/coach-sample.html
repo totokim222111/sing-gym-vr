@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="app-base" content="../" />
+    <link rel="icon" href="data:," />
+    <title>코치 비교 · 스카이 덱</title>
+  </head>
+  <body>
+    <main id="stage" aria-label="3D 툰 모델, 2D 치비, 2D 원화 코치 비교 무대"></main>
+    <header><a href="../index.html">실험실</a><span>스카이 덱 · 코치 비교</span><button id="vr" disabled>VR로 보기</button></header>
+    <p id="status" role="status">코치를 준비하고 있습니다…</p>
+    <section id="controls" aria-label="코치 비교 조작">
+      <div class="row">
+        <label>B · 치비 <select id="character-b" aria-label="B 치비 캐릭터"></select></label>
+        <label>C · 원화 <select id="character-c" aria-label="C 원화 캐릭터"></select></label>
+        <span class="hint">A는 지피짱 고정 · 드래그로 회전, 휠로 확대</span>
+        <label><input id="talking" type="checkbox" /> 말하는 중</label>
+        <label><input id="autoplay" type="checkbox" /> 자동 시연</label>
+      </div>
+      <div class="row" id="views" role="group" aria-label="보기"></div>
+      <div class="row" id="actions" role="group" aria-label="동작"></div>
+      <div class="row" id="expressions" role="group" aria-label="표정"></div>
+    </section>
+    <script type="module" src="/src/lab/coachSample.ts"></script>
+  </body>
+</html>

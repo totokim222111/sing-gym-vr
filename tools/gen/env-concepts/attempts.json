@@ -1,0 +1,49 @@
+{
+  "tool": "built-in image_gen",
+  "total_calls": 4,
+  "limits": "No concept exceeds three attempts.",
+  "attempts": [
+    {
+      "concept": "A",
+      "attempt": 1,
+      "operation": "generate",
+      "prompt": "prompt-a-01.txt",
+      "image": "originals/env-a-01.png",
+      "selected": false,
+      "evaluation": "새벽 호수·반사·왼쪽 폭포·새 떼·1인칭 구도 양호. 포털 하단이 열려 있어 보정 필요."
+    },
+    {
+      "concept": "B",
+      "attempt": 1,
+      "operation": "generate",
+      "prompt": "prompt-b-01.txt",
+      "image": "originals/env-b-01.png",
+      "selected": true,
+      "evaluation": "노을·초록 해안 절벽·해안 파도·갈매기·먼 등대 표현 양호. 닫힌 원형 포털과 레일 두 줄 확인."
+    },
+    {
+      "concept": "C",
+      "attempt": 1,
+      "operation": "generate",
+      "prompt": "prompt-c-01.txt",
+      "image": "originals/env-c-01.png",
+      "selected": true,
+      "evaluation": "한낮·구름 바다·떠 있는 섬·폭포·새 떼 표현 양호. 닫힌 원형 포털과 레일 두 줄 확인."
+    },
+    {
+      "concept": "A",
+      "attempt": 2,
+      "operation": "edit",
+      "prompt": "prompt-a-02.txt",
+      "reference": "originals/env-a-01.png",
+      "image": "originals/env-a-02.png",
+      "selected": true,
+      "evaluation": "포털 하단을 연결해 닫힌 원형 고리로 보정. 풍경과 갑판 구도 유지."
+    }
+  ],
+  "notes": [
+    "카메라 높이 1.6m와 포털 거리 20m는 프롬프트의 설계 기준이며 이미지 한 장만으로 계측할 수 없음.",
+    "원본 1672x941은 정확한 16:9가 아니므로 최종본은 가장자리 총 8x5px만 잘라 1664x936으로 정규화. 원본은 무손실 보존.",
+    "비교표만 축소 배치 및 라벨 조판. 콘텐츠 생성·포털 보정은 모두 내장 image_gen 사용."
+  ]
+}

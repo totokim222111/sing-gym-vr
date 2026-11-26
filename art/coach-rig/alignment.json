@@ -1,0 +1,59 @@
+{
+  "smile": {
+    "shiftPx": [
+      0.0,
+      0.0
+    ],
+    "landmarkResidualMaxPx": 0.0,
+    "rawChangedOutsidePx": 1120966,
+    "registeredPatchChangedOutsidePx": 0
+  },
+  "shock": {
+    "shiftPx": [
+      0.0,
+      0.0
+    ],
+    "landmarkResidualMaxPx": 0.0,
+    "rawChangedOutsidePx": 1122129,
+    "registeredPatchChangedOutsidePx": 0
+  },
+  "pout": {
+    "shiftPx": [
+      0.0,
+      0.0
+    ],
+    "landmarkResidualMaxPx": 1.0,
+    "rawChangedOutsidePx": 1122726,
+    "registeredPatchChangedOutsidePx": 0
+  },
+  "decodedAtlas": {
+    "smile": {
+      "changedPx": 53384,
+      "outsidePx": 0
+    },
+    "shock": {
+      "changedPx": 35928,
+      "outsidePx": 0
+    },
+    "pout": {
+      "changedPx": 54729,
+      "outsidePx": 0
+    },
+    "blink": {
+      "changedPx": 29134,
+      "outsidePx": 0
+    },
+    "sleepy": {
+      "changedPx": 33642,
+      "outsidePx": 0
+    },
+    "soft": {
+      "changedPx": 20765,
+      "outsidePx": 0
+    },
+    "small": {
+      "changedPx": 1124,
+      "outsidePx": 0
+    }
+  }
+}

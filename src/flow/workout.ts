@@ -1,0 +1,76 @@
+import { createProgress,createProgressStore,startSession,endSession,getDifficultyRecord,getSessionSummary,dailyCalories,workoutDay,type Progress } from '../progress';
+import { runFromResult,type BestRecord,type Difficulty,type RunReceipt,type RunRecord } from '../records';
+import type { LastResult } from '../game/results';
+
+const storage=createProgressStore();
+const interruptedPrefix='vrgym.unfinished.';
+async function restoreInterrupted(){
+  try{
+    const keys=Object.keys(localStorage).filter(key=>key.startsWith(interruptedPrefix));
+    for(const key of keys){
+      const raw=localStorage.getItem(key);if(!raw)continue;
+      await storage.addRun(JSON.parse(raw));
+      if(localStorage.getItem(key)===raw)localStorage.removeItem(key);
+    }
+  }catch{/* IndexedDB can still hold the archive when local storage is unavailable. */}
+}
+export const archive={...storage,async load(){await restoreInterrupted();return storage.load();}};
+let progress=createProgress(), session=startSession(), pending:Promise<unknown>=Promise.resolve();
+let store=archive;
+const writing=new Map<string,RunRecord>();
+export function periods(p:Progress,now=new Date()){
+  const today=workoutDay(now), week=today-(now.getDay()+6)%7;
+  const calories=dailyCalories(p),seconds=p.workoutSecondsByDay;
+  let weekKcal=0,weekSeconds=0;
+  for(let day=week;day<=today;day++){weekKcal+=calories[day]??0;weekSeconds+=seconds[day]??0;}
+  let streakDays=0;
+  for(let day=today-(seconds[today]?0:1);seconds[day]>0;day--)streakDays++;
+  return {todayKcal:calories[today]??0,weekKcal,todaySeconds:seconds[today]??0,weekSeconds,streakDays};
+}
+export const workout={
+  get progress(){return progress;},
+  get session(){return session;},
+  async refresh(){progress=await store.load();},
+  async begin(persistent:boolean){
+    await pending;
+    store=persistent?archive:createProgressStore({localStorage:null,indexedDB:null,requestPersistence:null});
+    if(!persistent)await store.importJSON(await archive.exportJSON());
+    session=startSession();progress=await store.load();
+  },
+  best(id:string,difficulty:Difficulty):BestRecord|undefined{
+    const record=getDifficultyRecord(progress,id,difficulty);
+    if(!record)return;
+    const run=record.best?.run;
+    return {songId:id,difficulty,score:record.best?.score??null,plays:record.plays,rank:run?.rank??null,
+      calories:run?.calories??null,accuracy:run?.accuracy??null,maxCombo:run?.maxCombo??null};
+  },
+  save(result:LastResult,coach:string){
+    const target=store,active=session,run=runFromResult(result,result.songId,result.difficulty,coach);
+    if(target===archive)writing.set(run.id,run);
+    const job=async()=>{
+      const update=await target.addRun(run,active);
+      writing.delete(run.id);
+      progress=await target.load();
+      const receipt:RunReceipt={isNewBest:update.isNewBest,best:this.best(result.songId,result.difficulty)!,
+        ...periods(progress)};
+      return {receipt,unlocked:update.unlocked};
+    };
+    const saved=pending.then(job);pending=saved.catch(()=>{});return saved;
+  },
+  preserveOnClose(result:LastResult|undefined,coach:string){
+    if(store!==archive)return;
+    if(result){
+      const run=runFromResult(result,result.songId,result.difficulty,coach);
+      if(!progress.runIds.includes(run.id))writing.set(run.id,run);
+    }
+    try{
+      for(const run of writing.values())localStorage.setItem(interruptedPrefix+run.id,JSON.stringify(run));
+    }catch{/* Storage may be disabled. */}
+  },
+  summary(){return getSessionSummary(session);},
+  async end(){const active=session;await pending;return endSession(active);}
+};
+export function workoutTime(seconds:number){
+  const whole=Math.max(0,Math.floor(seconds));
+  return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0');
+}

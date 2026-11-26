@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>VR Gym · 배경 구경</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #dff3ff; }
+      #stage { position: fixed; inset: 0; touch-action: none; cursor: grab; }
+      header {
+        position: fixed; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+        padding: 8px 12px; font: 14px system-ui, sans-serif; color: #30282e; background: #fff; border-bottom: 1px solid #30282e;
+      }
+      header a { color: inherit; }
+      select, button { font: inherit; color: inherit; background: #fff; border: 1px solid #30282e; border-radius: 0; padding: 4px 10px; }
+      button:disabled { color: #9a959a; border-color: #c9c5c9; }
+      #status { margin-left: auto; font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <main id="stage" aria-label="배경 미리보기. 끌어서 둘러봅니다."></main>
+    <header>
+      <a href="./index.html">실험실</a>
+      <span>배경 구경</span>
+      <label>배경 <select id="env" aria-label="배경 고르기"></select></label>
+      <button id="vr" disabled>VR로 보기</button>
+      <span>끌어서 둘러보기 · VR에서는 트리거로 다음 배경</span>
+      <span id="status" role="status"></span>
+    </header>
+    <script type="module" src="/src/lab/envViewer.ts"></script>
+  </body>
+</html>

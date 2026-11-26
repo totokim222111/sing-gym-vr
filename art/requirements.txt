@@ -1,0 +1,7 @@
+numpy==1.26.4
+scipy==1.16.2
+scikit-image==0.25.2
+opencv-python==4.10.0.84
+Pillow==10.4.0
+fast-simplification==0.1.13
+xatlas==0.0.10

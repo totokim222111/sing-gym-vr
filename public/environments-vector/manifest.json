@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "cliff",
+      "source": "environments/lake/cliff.webp",
+      "size": [
+        1481,
+        791
+      ],
+      "sourceBytes": 182242,
+      "svgBytes": 586712,
+      "paths": 1677,
+      "inkPaths": 0,
+      "palette": 28,
+      "epsilonPx": 1.06,
+      "ssim": 0.66413,
+      "deltaE00": 4.081,
+      "rasterSize": [
+        1024,
+        547
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 841202,
+          "gzipBytes": 359469,
+          "triangles": 44639,
+          "generationMs": 2412.4
+        }
+      }
+    },
+    {
+      "id": "islet",
+      "source": "environments/lake/islet.webp",
+      "size": [
+        1028,
+        682
+      ],
+      "sourceBytes": 217916,
+      "svgBytes": 220100,
+      "paths": 857,
+      "inkPaths": 0,
+      "palette": 28,
+      "epsilonPx": 1.06,
+      "ssim": 0.66688,
+      "deltaE00": 5.133,
+      "rasterSize": [
+        1024,
+        679
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 289658,
+          "gzipBytes": 121951,
+          "triangles": 14975,
+          "generationMs": 1675.4
+        }
+      }
+    },
+    {
+      "id": "snow",
+      "source": "environments/lake/snow.webp",
+      "size": [
+        1507,
+        408
+      ],
+      "sourceBytes": 62316,
+      "svgBytes": 171513,
+      "paths": 679,
+      "inkPaths": 0,
+      "palette": 28,
+      "epsilonPx": 1.06,
+      "ssim": 0.73422,
+      "deltaE00": 2.552,
+      "rasterSize": [
+        1024,
+        277
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 240722,
+          "gzipBytes": 102573,
+          "triangles": 12587,
+          "generationMs": 1484.2
+        }
+      }
+    },
+    {
+      "id": "cloud",
+      "source": "environments/lake/cloud.webp",
+      "size": [
+        1028,
+        327
+      ],
+      "sourceBytes": 32836,
+      "svgBytes": 73580,
+      "paths": 250,
+      "inkPaths": 0,
+      "palette": 25,
+      "epsilonPx": 1.06,
+      "ssim": 0.79539,
+      "deltaE00": 1.853,
+      "rasterSize": [
+        1024,
+        326
+      ],
+      "variants": {
+        "flat": {
+          "bytes": 109580,
+          "gzipBytes": 47355,
+          "triangles": 5790,
+          "generationMs": 766.3
+        }
+      }
+    }
+  ]
+}

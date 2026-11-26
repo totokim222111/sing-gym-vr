@@ -1,0 +1,15 @@
+Use case: stylized-concept.
+Tool: built-in image_gen (no separate API calls).
+Input reference: docs/concepts/env-a.png (style/palette/composition only).
+Asset: pure distant landscape panorama for realtime VR alpine lake, 360 degree cylindrical strip, very wide horizontal 4:1 composition, 4096x1024 or nearest supported.
+Create scenery WITHOUT deck, ring portal, rails, orbs, gloves, HUD, people, architecture or text.
+Crisp luminous cel-shaded animation background painting, large clean shapes and subtle brush detail.
+An immense tranquil high alpine lake at golden dawn. Upper 55 percent clear azure sky fading to pale warm apricot horizon, distant layered hazy blue mountain ridges.
+Front view at strip centre: open mountain valley in middle, golden dawn glow just left of centre, tall dramatic white snowy blue-lavender peaks on right, lower forest green slopes far left.
+Lower 20 percent still turquoise-blue lake, no foreground shoreline. Distant scenery, fine detail softened by aerial perspective.
+Continuous level mountain waterline at 78 percent down image. Snow peaks to 30 percent down; central ridges to 55 percent down. A few warm cumulus above right peaks.
+No sun disk/rays or close waterfall/cliff (runtime builds these).
+Far left/right ends should match in color/height, seamless rear low hazy blue ridges, no conspicuous edge object.
+Match reference bright blue, lush green, ivory snow and lavender shadow. No border/labels.
+
+Generated output: original.png, 2048x683. prepare.py converts front painting to central 140 degree sector, mirrored rear continuation and 96-pixel seam crossfade, output 4096x1024 WebP.

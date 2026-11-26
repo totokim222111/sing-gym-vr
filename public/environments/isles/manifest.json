@@ -1,0 +1,50 @@
+[
+  {
+    "name": "panorama",
+    "width": 3072,
+    "height": 1024,
+    "gpuBytesRGBA8Mipmaps": 16777216.0
+  },
+  {
+    "name": "left",
+    "width": 1122,
+    "height": 1402,
+    "gpuBytesRGBA8Mipmaps": 8389568.0
+  },
+  {
+    "name": "right",
+    "width": 1312,
+    "height": 1199,
+    "gpuBytesRGBA8Mipmaps": 8389802.666666666
+  },
+  {
+    "name": "far",
+    "width": 1536,
+    "height": 1024,
+    "gpuBytesRGBA8Mipmaps": 8388608.0
+  },
+  {
+    "name": "cloud-floor",
+    "width": 768,
+    "height": 768,
+    "gpuBytesRGBA8Mipmaps": 3145728.0
+  },
+  {
+    "name": "cloud-bank-v2",
+    "width": 1536,
+    "height": 768,
+    "gpuBytesRGBA8Mipmaps": 6291456.0
+  },
+  {
+    "name": "meadow-v2",
+    "width": 768,
+    "height": 768,
+    "gpuBytesRGBA8Mipmaps": 3145728.0
+  },
+  {
+    "name": "tufts-v2",
+    "width": 1024,
+    "height": 1024,
+    "gpuBytesRGBA8Mipmaps": 5592405.333333333
+  }
+]

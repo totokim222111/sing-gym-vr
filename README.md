@@ -1,0 +1,182 @@
+<div align="center">
+
+# VR GYM
+
+**음악에 맞춰 날아오는 타깃을 치고, 숙이고, 피하는 WebXR 복싱 피트니스 리듬 게임**
+
+[라이브 데모](https://sing-gym-vr.pages.dev) · [내 음악으로 만들기](#나만의-음악으로-게임-만들기) · [AI 에이전트에게 맡기기](#ai-에이전트에게-맡기기) · [자동 채보](tools/songs/README.md) · [악기 분석](tools/stems/README.md)
+
+![링 앞에서 주먹을 든 VR GYM 코치 다섯 명](public/assets/title/key.webp)
+
+</div>
+
+> **VR GYM** is a WebXR boxing-fitness rhythm game for Meta Quest, built with three.js, Vite and TypeScript. Punch orbs that arrive on the beat, squat through tunnels, weave under blades, step aside and guard, with five voiced coaches and 19 venues. Drop in your own music and a rule-based chart generator (optionally helped by Demucs stem separation) builds easy, normal and hard charts; the static build then deploys to your own Cloudflare Pages. The repository ships **no music**: add only tracks you have the rights to use. The docs are in Korean, and AI coding agents can follow [AGENTS.md](AGENTS.md) end to end. Try the [live demo](https://sing-gym-vr.pages.dev) in the Quest browser or on a desktop.
+
+## 특징
+
+- **설치 없이 웹에서**: 퀘스트 브라우저로 주소를 열고 **VR 입장**을 누르면 됩니다. PC에서는 **PC에서 미리보기**로 화면을 확인할 수 있습니다.
+- **박자와 힘으로 치는 펀치**: 타깃은 정면에서 일직선으로 날아옵니다. 손 색(왼손 민트, 오른손 코랄)으로 빛나는 면을 맞는 손으로 치세요. 점수에는 박자 타이밍과 펀치 세기(POWER)가 함께 들어갑니다.
+- **몸 동작**: 스쿼트 터널, 대각선 위빙, 스텝 벽, 가드 네 가지를 머리 위치로 판정합니다.
+- **코치**: 다섯 명이 통화 창에서 상황에 맞춰 말합니다. 한국어 음성 560줄이 들어 있고, 음성이 없는 대사는 자막으로 나옵니다.
+- **배경 19곳**과 낮·밤, **타깃 모양 8종**, 주먹 모양(기계팔 기본, 스포츠 장갑)을 고르거나 무작위로 정합니다.
+- **로비**: 즐겨찾기, 곡 미리듣기(대표 구간 24초), 장소·낮밤·코치·기물 빠른 선택이 있습니다.
+- **기록**: 곡 결과와 마일스톤(10종 × 20단계), 칼로리 추정(몸무게를 비워 두면 65 kg 기준)을 남깁니다.
+- **내 곡이 바로 게임이 됩니다**: 음원을 넣으면 쉬움·보통·어려움 채보가 자동으로 만들어집니다.
+
+| 산정 호수 | 고리 행성의 아침 | 멈춘 시간의 정원 | 하늘 거울 |
+|---|---|---|---|
+| ![산정 호수](public/environments/lake/thumb.webp) | ![고리 행성의 아침](public/environments/ringworld/thumb.webp) | ![멈춘 시간의 정원](public/environments/clockwork/thumb.webp) | ![하늘 거울](public/environments/mirror/thumb.webp) |
+
+## 세 가지 시스템
+
+| 시스템 | 하는 일 | 문서 |
+|---|---|---|
+| **메인 게임** | three.js와 WebXR로 만든 복싱 리듬 게임. 로비, 플레이, 코치, 기록 | 이 문서 |
+| **자동 채보** | 곡 분석 → 규칙 채보 세 난이도. 명령줄 가져오기, 채보 스튜디오(`chart-maker.html`), 선택 사항인 자체 호스팅 스튜디오와 AI 채보 | [tools/songs/README.md](tools/songs/README.md) |
+| **악기 분석** | Demucs로 드럼·베이스·반주·보컬을 나눠 악기별 타점과 구간을 분석. 로컬 도우미와 **곡 보내기** 페이지 | [tools/stems/README.md](tools/stems/README.md) |
+
+## 빠르게 시작하기
+
+### 준비물
+
+| 항목 | 언제 필요한가 | 버전 |
+|---|---|---|
+| Node.js | 항상 | 22.12 이상의 22.x, 24.x, 26 이상 (`package.json`의 `engines`) |
+| Git | 코드를 받을 때 | 아무 버전 |
+| FFmpeg | 곡 가져오기(필수), 악기 분리(7 이상), 빌드 때 코치 음성 압축(`libopus`, 없으면 WAV 그대로 복사) | 7 이상 권장 |
+| Python 3.11 64비트 | 악기 분리를 쓸 때만 | 3.11 |
+| NVIDIA GPU | 악기 분리를 빠르게 할 때만(없으면 CPU) | CUDA 12.6을 지원하는 드라이버 |
+| Meta Quest | VR로 할 때. PC와 같은 Wi-Fi | 퀘스트 브라우저 |
+
+검증은 Windows에서 했습니다. 게임·빌드·곡 가져오기는 Node와 FFmpeg만 쓰지만 macOS·Linux에서는 검증하지 않았습니다. 악기 분리 설치 스크립트(`npm run stems:setup`)와 `곡 보내기.cmd`는 Windows 전용입니다.
+
+### 실행
+
+```sh
+git clone https://github.com/totokim222111/sing-gym-vr.git
+cd sing-gym-vr
+npm ci
+npm run dev
+```
+
+- **PC**: <http://localhost:5237/>을 열고 **PC에서 미리보기**를 누르세요.
+- **퀘스트**: `npm run dev` 대신 `npm run dev:https`를 실행하세요. 같은 Wi-Fi의 퀘스트 브라우저에서 터미널에 나온 Network 주소(`https://<PC의 LAN IP>:5237/`)를 열고 개발용 인증서 경고를 넘긴 뒤 **VR 입장**을 누르세요. WebXR은 HTTPS에서만 열립니다.
+
+처음 받은 저장소에는 곡이 없어서 첫 화면에 `등록된 곡이 없어요.`가 나옵니다. 아래 순서로 곡을 넣으세요.
+
+## 나만의 음악으로 게임 만들기
+
+> **음원 권리**: 저장소에는 음악이 없습니다. 직접 만든 곡, 이용 조건이 게임 사용과 공개 배포를 허락하는 AI 생성 곡, 정식으로 이용 허락을 받은 곡만 넣으세요. 배포한 사이트는 주소를 아는 누구나 열 수 있고 음원 파일도 내려받을 수 있습니다.
+
+1. **코드 받기와 설치**: 위의 [실행](#실행)처럼 `git clone` 후 `npm ci`를 실행하세요.
+2. **FFmpeg 확인**: `ffmpeg -version`이 버전을 출력해야 합니다. 악기별 분석을 쓰려면 Windows에서 `npm run stems:setup`을 한 번 실행하세요(약 6.5 GB). 건너뛰면 원곡을 그대로 분석합니다. [악기 분석 안내](tools/stems/README.md)
+3. **곡을 한 폴더에 모으기**: MP3, OGG, M4A, WAV, FLAC 파일을 넣으세요. 파일당 25 MiB 이하, 길이는 2초~15분입니다. 하위 폴더는 읽지 않고, 파일 이름이 곡 제목이 됩니다.
+4. **가져오기**: 곡마다 분석하고 세 난이도 채보를 만들어 `public/songs/<id>/`에 저장합니다.
+
+   ```sh
+   npm run songs:import -- "D:\Music\gym"
+   ```
+
+5. **플레이해 보기**: `npm run dev`(퀘스트는 `npm run dev:https`)로 열고 곡 목록을 확인하세요. 개발 서버가 켜져 있었다면 게임 페이지를 새로고침하세요.
+6. **빌드**: `npm run build`가 `.local/dist-public/`에 정적 사이트를 만듭니다. 가져온 곡이 함께 들어갑니다. 파일이 20,000개를 넘거나 25 MiB가 넘는 파일이 있으면 빌드가 멈춥니다.
+7. **내 Cloudflare Pages에 배포**: 로그인은 브라우저에서 직접 허용합니다. 프로젝트 만들기는 처음 한 번만 합니다.
+
+   ```sh
+   npx wrangler login
+   npx wrangler pages project create <your-project> --production-branch main
+   npx wrangler pages deploy .local/dist-public --project-name <your-project> --branch main
+   ```
+
+   배포가 끝나면 출력에 나온 `https://<your-project>.pages.dev` 같은 주소를 퀘스트 브라우저에서 여세요. pages.dev는 HTTPS라 바로 **VR 입장**이 됩니다. Cloudflare 계정이 여러 개면 `CLOUDFLARE_ACCOUNT_ID`를 지정하세요. AI 에이전트가 이 명령을 실행할 때의 주의 사항은 [AGENTS.md](AGENTS.md#9-배포-사용자의-cloudflare-pages)에 있습니다.
+
+곡을 더하거나 바꿀 때는 가져오기 → 빌드 → 배포를 다시 하면 됩니다. `public/songs/`는 Git에서 제외되어 있으니 곡은 커밋되지 않습니다. 곡 하나를 다시 만들려면 그 곡 폴더를 지운 뒤 다시 가져오세요. 채보를 직접 손보려면 [채보 스튜디오](tools/songs/README.md#채보-스튜디오)를 쓰세요.
+
+## AI 에이전트에게 맡기기
+
+Claude Code, Codex 같은 코딩 에이전트에게 아래 문장 중 하나를 붙여 넣고 경로와 이름만 바꾸세요. 에이전트는 [AGENTS.md](AGENTS.md)의 순서대로 준비물을 확인하고, 음악 폴더와 음원 권리, 배포할 프로젝트 이름을 묻습니다. Cloudflare 로그인은 브라우저에서 직접 허용하면 되고, 비밀번호나 토큰을 알려 줄 필요는 없습니다.
+
+**받아서 만들고 배포하기**
+
+```text
+https://github.com/totokim222111/sing-gym-vr 를 받아서 D:\Music 폴더의 내 곡으로 게임을 만들고, 내 Cloudflare Pages(프로젝트 이름: my-vr-gym)에 배포해 줘. 순서는 AGENTS.md를 따라.
+```
+
+**배포 없이 내 PC와 퀘스트에서만**
+
+```text
+https://github.com/totokim222111/sing-gym-vr 를 받아서 D:\Music 폴더의 내 곡으로 게임을 만들고, PC와 퀘스트에서 해 볼 수 있게 개발 서버를 켜 줘. 배포는 하지 마. 순서는 AGENTS.md를 따라.
+```
+
+**악기별 분석까지**
+
+```text
+sing-gym-vr에 악기 분리(Demucs)를 설치하고 D:\Music 폴더의 곡을 악기별 분석으로 가져와 줘. 설치가 실패하면 원곡 분석으로 진행해. 순서는 AGENTS.md를 따라.
+```
+
+**나중에 곡 추가하기**
+
+```text
+sing-gym-vr에 D:\Music\new 폴더의 곡을 추가하고 다시 빌드해서 my-vr-gym에 배포해 줘. AGENTS.md의 '곡 바꾸기'를 따라.
+```
+
+## 자주 쓰는 명령
+
+| 명령 | 하는 일 |
+|---|---|
+| `npm run dev` | 개발 서버, <http://localhost:5237/> (HTTP) |
+| `npm run dev:https` | 같은 포트를 HTTPS로. 퀘스트에서 LAN 주소로 접속 |
+| `npm run songs:import -- "<파일 또는 폴더>"` | 곡 가져오기와 자동 채보. `--mix`는 원곡 분석 |
+| `npm run songs:add -- <파일> [옵션]` | 제목·BPM·시드·프리셋을 직접 지정해 가져오기. `--help` |
+| `npm run stems:setup` | 악기 분리 환경 설치(Windows) |
+| `npm run stems` | 악기 분리 도우미(127.0.0.1:8765). 채보 스튜디오의 악기별 분석에 사용 |
+| `npm run typecheck` / `npm test` | 타입 검사 / Vitest. 바쁜 PC는 `npx vitest run --maxWorkers=2` |
+| `npm run build` | 공개판 정적 빌드 → `.local/dist-public/` |
+| `npm run preview` | 빌드 결과를 <http://localhost:5173/>에서 확인 |
+| `npm run build:nas` / `npm run deploy:nas` | 자체 호스팅 스튜디오(`/note/`) 포함 빌드 / NAS 배포 |
+
+## 프로젝트 구조
+
+| 경로 | 내용 |
+|---|---|
+| `index.html` | 게임 입구. `src/app/`이 three.js·WebXR 게임을 묶습니다 |
+| `chart-maker.html` | 채보 스튜디오. 개발 서버와 NAS판에서만 열립니다 |
+| `send.html` | 곡 보내기 페이지(악기 분석 도우미가 띄움) |
+| `play.html`, `dev.html` | 개발용 입구 |
+| `coach-rig-lab.html`, `env-viewer.html`, `menu-lab.html`, `vector-lab.html`, `lab/` | 그림·UI 작업용 실험 페이지 |
+| `src/` | 게임 코드: `game`(판정·점수), `chartgen`(자동 채보), `songs`(곡 목록), `environments`(배경), `menu`, `flow`, `coach`, `objects`, `render`, `ui` 등 |
+| `public/` | 런타임 파일: 폰트, 그림, GLB 모델, 코치 음성, `songs/`(내 곡 보관, Git 제외) |
+| `tools/` | 곡 가져오기(`songs`), 악기 분석(`stems`), NAS 빌드·배포(`nas`), 음성·그림·검사 도구 |
+| `server/` | 자체 호스팅 스튜디오 서버(Node) |
+| `deploy/nas/` | Docker Compose와 NAS 설치 안내 |
+| `art/` | Blender 스크립트, 배경 모델 빌더, 코치 그림·리그 원본, 에셋 출처 |
+| `packages/rig2d/` | 코치 2D 리그 엔진 |
+| `docs/` | 기획서, 콘셉트 그림, 코치 녹음 대본 |
+| `config.example.json` | 개인 설정 예시. NAS나 곡 보내기를 쓸 때만 `.local/config.json`으로 복사 |
+| `.local/` | Git 제외. 개인 설정, 빌드 결과, 악기 분리 환경, 캐시 |
+
+## 문서
+
+| 문서 | 내용 |
+|---|---|
+| [AGENTS.md](AGENTS.md) | AI 에이전트용 작업 순서: 내 음악으로 만들고 배포하기 |
+| [자동 채보](tools/songs/README.md) | 채보 규칙, 난이도, 채보 스튜디오, 파일 형식 |
+| [악기 분석](tools/stems/README.md) | Demucs 설치, 분리·분석, 곡 보내기 |
+| [게임 기획서](docs/기획서.md) | 판정·점수·채보·코치·화면의 기준 숫자 |
+| [메뉴와 설정](src/menu/README.md) | 로비와 설정에서 바꿀 수 있는 것 |
+| [배경 추가](src/environments/README.md) | 새 장소 만들기, 성능 예산, 품질 기준 |
+| [코치 음성](docs/voice/README.md) | 대본과 음성 파일 넣기 |
+| [2D 리그 엔진](packages/rig2d/README.md) | 코치 초상 엔진 |
+| [Blender 그림](art/README.md) | 모델·반사 지도 다시 만들기(영문) |
+| [NAS 설치](deploy/nas/README.md) | 자체 호스팅 게임과 스튜디오 |
+| [NAS AI 채보 API](server/README-ai.md) | Codex 연동 서버 API(영문) |
+
+## 라이선스
+
+- **코드**: [MIT](LICENSE) © 2026 sing-gym-vr contributors
+- **코치 캐릭터 그림과 코치 음성**: [CC BY-NC 4.0](LICENSE-ASSETS.md). 위 타이틀 그림을 포함해 `public/assets/`의 로딩·타이틀·마일스톤 그림도 여기에 속합니다. 재사용할 때는 `sing-gym-vr contributors`를 표시하고, 상업적으로 이용할 수 없습니다.
+- **서드파티 에셋**: 폰트(SIL OFL 1.1), ZzFX(MIT), Kenney Nature Kit(CC0) 등은 [출처와 라이선스 목록](art/LICENSES.md)을 따릅니다.
+- **음악**: 포함하지 않습니다. 사용하고 배포할 권리가 있는 음악만 추가하세요.
+
+## 사용한 오픈소스
+
+[three.js](https://threejs.org/), [Vite](https://vite.dev/), [TypeScript](https://www.typescriptlang.org/), [Vitest](https://vitest.dev/), [Demucs](https://github.com/facebookresearch/demucs), [PyTorch](https://pytorch.org/), [ZzFX](https://github.com/KilledByAPixel/ZzFX), [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime), fflate, fft.js, sharp, glTF Transform, meshoptimizer, 폰트 Fredoka·Jua·Noto Sans KR·Oxanium. 버전과 고지는 `package.json`, `package-lock.json`, [art/LICENSES.md](art/LICENSES.md)에 있습니다.
