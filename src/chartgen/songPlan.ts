@@ -3,7 +3,7 @@ import type { BodyKind, BodyNote } from '../game/types';
 import type { Difficulty } from '../songs/library';
 import { type Analysis } from './analysis';
 import { type Span } from './pacing';
-import { levels, rates, resolveTuning, usesRuleBody, type PunchKind, type Settings } from './settings';
+import { candidateSettings, levels, rates, resolveTuning, usesRuleBody, type PunchKind, type Settings } from './settings';
 import { barActivity, lowerBound, type StemEvent, type StemFeatures } from './stemAnalysis';
 import { detectRuns, readStemPhrases, type StemRun } from './stemPhrases';
 import { STEM_ORDER, type StemName } from './stemTypes';
@@ -249,6 +249,7 @@ export function planSong(
     phraseLeads.push(lead, lead, lead, lead);
   }
   const shared = { features, end, bars, runs, rhythm: stemGrid.rhythm, period, meter };
+  const candidates = candidateSettings(s);
   const hasMeasuredLevels = order.some((k) => features.levels[k].some((level) => level > 0));
   const arrangement = {} as Record<Difficulty, LevelPlan>;
   const requested = levels.filter((d) => difficulties.includes(d) || d === 'normal' && difficulties.includes('hard'));
@@ -302,7 +303,7 @@ export function planSong(
       if (prev && prev.lead !== lead) handovers.push(start);
       const support =
         directive.support && directive.support !== 'auto' ? directive.support : ranked.find((k) => k !== lead)!;
-      const target = rates(s, d, resolveTuning(s, d)).hpm / 60;
+      const target = rates(candidates, d, resolveTuning(s, d)).hpm / 60;
       const base = d === 'hard' ? Math.min(6, Math.max(4.6, target * 1.1)) : target;
       const targetDensity =
         typeof directive.density === 'number' ? directive.density : base * (directive.density?.multiplier ?? 1);
@@ -358,7 +359,7 @@ export function planSong(
     if (d === 'hard' && arrangement.normal) {
       const normalPlan = directives.some((x) => !x.difficulties || x.difficulties.includes('normal'))
         ? planSong(a, s, [], ['normal']) : { ...shared, arrangement };
-      const normal = realizePlan(normalPlan, a, s, 'normal');
+      const normal = realizePlan(normalPlan, a, s, 'normal', true);
       if (usesRuleBody(s, 'normal') && usesRuleBody(s, d) && !relevant.length) {
         level.bodyCountTarget = normal.notes.filter((n) => n.k !== 'punch').length;
       }

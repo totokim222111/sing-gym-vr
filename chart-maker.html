@@ -7,6 +7,38 @@
     <meta name="theme-color" content="#0b1323" />
     <link rel="icon" href="data:," />
     <title>채보 스튜디오 · VR Gym</title>
+    <style>
+      #drop[hidden] ~ #beatsaver { display: none; }
+      .beatsaver { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 10px 24px; align-items: center;
+        margin-top: 16px; padding: clamp(17px, 1.7vw, 25px); }
+      .nas-pane > .beatsaver { margin: 0 0 18px; }
+      .beatsaver h2 { font-size: 19px; }
+      .beatsaver-copy .hint { margin: 6px 0 0; line-height: 1.6; }
+      .beatsaver-form { display: flex; gap: 8px; flex-wrap: wrap; }
+      .beatsaver-form input[type=text] { flex: 1 1 220px; min-width: 0; padding: 9px 12px; border-radius: 7px;
+        border: 1px solid #516981; background: #0c1729; color: var(--ink); font-size: 14px; }
+      .beatsaver-form input[type=text]::placeholder { color: #7f93aa; }
+      .beatsaver-form input:disabled { opacity: .6; }
+      .pick-map { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+      .beatsaver > .notice, .beatsaver > .hint { grid-column: 1 / -1; margin: 0; }
+      .beatsaver > .notice:empty { display: none; }
+      .beatsaver-summary { padding: clamp(15px, 1.5vw, 21px); margin-bottom: 16px; }
+      .beatsaver-summary h3 { font-size: 16px; }
+      #beatsaver-song { margin: 6px 0 10px; color: var(--ink); overflow-wrap: anywhere; }
+      .beatsaver-summary table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      .beatsaver-summary th { text-align: left; color: var(--dim); font-weight: 600; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); }
+      .beatsaver-summary td { padding: 6px 10px 6px 0; border-bottom: 1px solid #23344a; font-variant-numeric: tabular-nums; }
+      .beatsaver-summary td:nth-child(n+3):nth-child(-n+5),
+      .beatsaver-summary th:nth-child(n+3):nth-child(-n+5) { text-align: right; padding-right: 18px; }
+      .beatsaver-summary tr[data-treatment=auto] td:nth-child(6),
+      .beatsaver-summary tr:is([data-treatment=missing], [data-treatment=unused]) td { color: var(--dim); }
+      .beatsaver-summary .table-scroll { overflow-x: auto; }
+      .beatsaver-form .beatsaver-fill { flex: 1 0 100%; margin-left: 0; }
+      .beatsaver-summary .hint { margin: 10px 0 0; }
+      .nas-pane .beatsaver { margin: 18px 0 0; padding: 16px 0 0; background: none; border: 0; border-top: 1px solid var(--line);
+        border-radius: 0; box-shadow: none; }
+      @media (max-width: 760px) { .beatsaver { grid-template-columns: 1fr; } }
+    </style>
   </head>
   <body>
     <header>
@@ -195,6 +227,22 @@
         <div class="platter" aria-hidden="true"><i></i></div>
       </section>
       <p id="file-status" class="notice" role="status"></p>
+      <section id="beatsaver" class="glass beatsaver" aria-labelledby="beatsaver-title">
+        <div class="beatsaver-copy">
+          <h2 id="beatsaver-title">BeatSaver·osu! 맵 가져오기</h2>
+          <p class="hint">BeatSaver 맵은 번호·주소나 zip으로, osu! 비트맵은 사이트에서 직접 받은 .osz 파일로 가져와요.</p>
+          <p class="hint">BeatSaver는 듀얼 소드에 맵의 노트를 그대로, 복싱에 맵의 박자를 써요. osu!는 박자만 쓰고 손·방향·펀치는 우리 규칙으로 짜요. 맵에 없는 난이도는 비워 둬요.</p>
+        </div>
+        <form id="beatsaver-form" class="beatsaver-form">
+          <input id="beatsaver-key" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="200"
+            placeholder="예: 1a0b6 또는 https://beatsaver.com/maps/1a0b6" aria-label="BeatSaver 맵 번호 또는 주소" />
+          <button id="beatsaver-fetch" type="submit" class="primary">가져오기</button>
+          <label class="pick-label button">맵 zip·.osz 선택<input id="beatsaver-zip" class="pick-map" type="file" accept=".zip,.osz,application/zip" /></label>
+          <label class="switch beatsaver-fill"><input id="beatsaver-fill" type="checkbox" role="switch" /><i aria-hidden="true"></i>빈 난이도는 자동 채보로 채우기 (osu!는 더 어려운 원본을 줄여 먼저 채움)</label>
+        </form>
+        <p id="beatsaver-status" class="notice" role="status"></p>
+        <p class="hint">가져온 맵과 osu! 비트맵은 개인 플레이용입니다. 다시 배포하려면 맵 제작자의 허락이 필요합니다.</p>
+      </section>
       <section id="stem-recovery" hidden aria-labelledby="stem-error">
         <p id="stem-error" role="status"></p>
         <div>
@@ -254,6 +302,18 @@
           </div>
           <p id="save-status" role="status" hidden></p>
         </div>
+        <section id="beatsaver-summary" class="glass beatsaver-summary" aria-labelledby="beatsaver-summary-title" hidden>
+          <div class="spread">
+            <h3 id="beatsaver-summary-title">BeatSaver 맵</h3>
+            <span id="beatsaver-ai" class="state-badge" hidden>자동 생성 맵</span>
+          </div>
+          <p id="beatsaver-song"></p>
+          <div class="table-scroll"><table>
+            <thead><tr><th scope="col">모드</th><th scope="col">우리 난이도 ← 원본 난이도</th><th scope="col">노트 수</th><th scope="col">평균 초당</th><th scope="col">순간 초당</th><th scope="col">처리</th><th scope="col" id="beatsaver-extra-head">근사: 뺀 노트 · 옮긴 노트</th></tr></thead>
+            <tbody id="beatsaver-rows"></tbody>
+          </table></div>
+          <p class="hint">가져온 맵과 osu! 비트맵은 개인 플레이용입니다. 다시 배포하려면 맵 제작자의 허락이 필요합니다.</p>
+        </section>
         <section id="ai-result" aria-label="AI 채보" hidden>
           <p id="ai-result-notice" role="status"></p>
           <div id="ai-result-wish" class="ai-interpretation" hidden></div>
@@ -403,7 +463,7 @@
                   <div class="vr-switches">
                     <label class="switch"><input id="vr-demo" type="checkbox" role="switch" checked><i aria-hidden="true"></i>자동 시범</label>
                     <label class="switch"><input id="vr-labels" type="checkbox" role="switch"><i aria-hidden="true"></i>이름표</label>
-                    <label class="switch"><input id="vr-grid" type="checkbox" role="switch" checked><i aria-hidden="true"></i>바닥 격자</label>
+                    <label class="switch"><input id="vr-grid" type="checkbox" role="switch" checked><i aria-hidden="true"></i><span id="vr-grid-name">바닥 격자</span></label>
                   </div>
                 </div>
               </section>

@@ -2,7 +2,7 @@
   "name": "my-vr-gym",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "Unlicense",
   "engines": { "node": "^22.12.0 || ^24.0.0 || >=26.0.0" },
   "type": "module",
   "scripts": {
@@ -12,6 +12,8 @@
     "stems:file": "node tools/stems/run.mjs file",
     "songs:add": "tsx tools/songs/add.ts",
     "songs:import": "tsx tools/songs/import.ts",
+    "songs:beatsaver": "tsx tools/songs/beatsaver.ts",
+    "songs:osu": "tsx tools/songs/osu.ts",
     "coach:rig": "python art/coach-rig/build.py",
     "voice:check": "node tools/voice/check.mjs",
     "dev": "vite --host --port 5237 --strictPort",

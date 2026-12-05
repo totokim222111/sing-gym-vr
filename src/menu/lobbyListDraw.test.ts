@@ -1,8 +1,11 @@
+import { Scene,type Mesh,type MeshBasicMaterial,type Texture } from 'three';
+import { createMenu } from './controller';
+import { createRecordsStore } from '../records';
 import {housingOptions} from '../objects/orbs/housingRegistry';
 import {defaultSettings,stepSetting,settingRows} from './settings';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Board } from './boards';
-import { listScrollbar, listScrollFromThumb, lobbyListBounds, lobbyScrollbarId, lobbySongList } from './lobbySongs';
+import { listScrollbar, listScrollFromThumb, lobbyListBounds, lobbyRowAt, lobbyRowHeightFor, lobbyScrollbarId, lobbySongList } from './lobbySongs';
 import { quickScrollbarId } from './quickList';
 import { QuickChoices, cycleChoice, drawLobbySongList, lobbyBounds, lobbyHeight, lobbyWidth, makeLobbyListBoard } from './quickChoices';
 import type { SongEntry } from './types';
@@ -23,7 +26,7 @@ afterEach(() => vi.unstubAllGlobals());
 function stubCanvas(){
   const rect = vi.fn(), clip = vi.fn(), fillText = vi.fn();
   const gradient = { addColorStop: () => {} };
-  const ctx = new Proxy({ rect, clip, fillText, measureText: () => ({ width: 48 }), createLinearGradient: () => gradient }, {
+  const ctx = new Proxy({ rect, clip, fillText, measureText: () => ({ width: 48 }), createLinearGradient: () => gradient, createRadialGradient: () => gradient }, {
     get: (target, key) => Reflect.get(target, key) ?? (() => {}),
   });
   class Canvas {
@@ -72,6 +75,24 @@ it('draws the empty song library without selectable rows',()=>{
   expect(board.areas).toHaveLength(0);
   board.dispose();
   parent.dispose();
+});
+
+it('keeps taller favorites rows and their hit areas in the same global song order',()=>{
+  const {fillText}=stubCanvas();
+  const parent=new Board(lobbyWidth,lobbyHeight,'lobby-test',lobbyBounds);
+  const board=makeLobbyListBoard(parent);
+  const indices=[1,7,22,43];
+  const favorites={ids:new Set(indices.map(index=>songs[index].id)),only:true};
+  const list=lobbySongList(songs,favorites);
+  drawLobbySongList(board,list,{songId:songs[22].id,difficulty:'normal'},200,favorites,()=>null);
+  const height=lobbyRowHeightFor(indices.length);
+  expect(board.areas.map(({id,y,h})=>[id,y,h])).toEqual(indices.map((index,i)=>[`song/${index}`,i*height,height]));
+  for(const {id,y,h} of board.areas){
+    const row=lobbyRowAt(y+h/2,0,indices.length);
+    expect(id).toBe(`song/${list.visible[row].index}`);
+    expect(fillText.mock.calls.some(([title])=>title===list.visible[row].song.title)).toBe(true);
+  }
+  board.dispose();parent.dispose();
 });
 
 it('fits all four interactive quick choices inside the 928 px strip',()=>{
@@ -146,4 +167,66 @@ it('cycles registry titles and random in both directions in settings and the lob
     }
     expect(settings.housing).toBe('random');
   }
+});
+
+it('rebuilds settled alternate-mode pages for a changed library, selection and shown settings without switching',async()=>{
+  const {fillText}=stubCanvas();
+  vi.stubGlobal('FontFace',class{async load(){return this;}});
+  Object.assign(document,{fonts:{add(){},delete(){}}});
+  vi.stubGlobal('Image',class{decode(){return new Promise(()=>{});}});
+  vi.stubGlobal('Audio',class{pause(){} removeAttribute(){} load(){}});
+  const boxing=songs.slice(0,3).map(song=>({...song,charts:{...song.charts,hard:'hard.json'}}));
+  let sword=boxing.map(song=>({...song,stats:{normal:{notes:40,hpm:20,peakHPM:30,kcalPerKg:1}}}));
+  let weight=65;
+  let housing='steel';
+  const records=createRecordsStore(null);
+  const selectMode=vi.fn();
+  const menu=createMenu({
+    scene:new Scene(), eyeHeight:()=>1.65, songs:boxing, modeSongs:()=>sword,
+    profile:()=>({...defaultSettings,weight}), records,
+    lobbyChoices:(mode='boxing')=>({mode,venue:'lake',mood:'day',coach:'random',housing}),
+    selectMode, previewAvailable:()=>false, loadChart:()=>{throw Error('불필요한 채보 요청');}, inputs:()=>[], haptic:()=>{},
+  });
+  try{
+    await menu.ready;
+    menu.primeLobby({songId:boxing[0].id,difficulty:'normal'});
+    const initial=menu.root.getObjectByName('menu:lobby-song-list')!;
+    const currentMap=(initial as Mesh<never,MeshBasicMaterial>).material.map;
+    const uploads:string[]=[];
+    const upload=(texture:Texture)=>uploads.push(texture.name);
+    const ready=()=>menu.prepareModePanels('sword',upload,false);
+    const finish=()=>{
+      let done=false;
+      for(let i=0;!done&&i<100;i++)done=menu.prepareModePanels('sword',upload);
+      expect(done).toBe(true);
+      expect((initial as Mesh<never,MeshBasicMaterial>).material.map).toBe(currentMap);
+      expect(selectMode).not.toHaveBeenCalled();
+    };
+    expect(ready()).toBe(false);
+    finish();
+    expect(uploads).toEqual(expect.arrayContaining(['menu:lobby-song-list','menu:song-selection','menu:quick-choices']));
+    uploads.length=0;
+    const changedTitle='교체한 곡';
+    sword=sword.map((song,i)=>i===0?{...song,title:changedTitle}:song);
+    expect(ready()).toBe(false);
+    finish();
+    expect(fillText.mock.calls.some(([title])=>title===changedTitle)).toBe(true);
+    expect(uploads).toEqual(['menu:lobby-song-list','menu:song-selection']);
+    uploads.length=0;
+    weight=72;
+    housing='stone';
+    expect(ready()).toBe(false);
+    finish();
+    expect(uploads).toEqual(['menu:song-selection','menu:quick-choices']);
+    expect(fillText.mock.calls.some(([text])=>text==='72.0')).toBe(true);
+
+    uploads.length=0;
+    const controls=menu as unknown as {activate(id:string):void};
+    controls.activate('song/1');
+    controls.activate('difficulty/hard');
+    expect(menu.selected).toEqual({songId:boxing[1].id,difficulty:'hard'});
+    expect(ready()).toBe(false);
+    finish();
+    expect(uploads).toEqual(['menu:lobby-song-list','menu:song-selection']);
+  }finally{menu.dispose();}
 });

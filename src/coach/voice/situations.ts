@@ -1,8 +1,34 @@
 import type { HitEvent } from '../../game/events';
-import type { BodyNote, Chart } from '../../game/types';
+import type { BodyNote, GameMode, Hand, PlayChart as Chart, PlayNote } from '../../game/types';
 import { workoutDay, type Progress } from '../../progress';
 
 export const countSituations = ['count_ready', 'count_3', 'count_2', 'count_1', 'count_go'];
+
+/** `mode_sword` is said once when the player switches the lobby mode to dual sword (not on load, not sword→sword). */
+export function modeSwitchCue(previous: GameMode, next: GameMode) {
+  return previous !== 'sword' && next === 'sword' ? 'mode_sword' : undefined;
+}
+
+/** A clang counts as a wrong-direction cut when the right hand's blade bounced off a sword target. */
+export function directionClang(mode: GameMode, note: PlayNote | undefined, hand: Hand) {
+  return mode === 'sword' && note?.k === 'slash' && note.hand === hand;
+}
+
+/** Three wrong-direction cuts within 10 s raise `sword_direction`; after it is spoken it rests for 24 s,
+ *  the same cooldown as `perfect_streak` and `praise_power`. Times are song seconds. */
+export const directionStreakWindow = 10, directionStreakCooldown = 24;
+export class DirectionStreak {
+  private times: number[] = [];
+  private spokenAt = -Infinity;
+  /** Record one wrong-direction clang; true when the cue should be tried now. */
+  clang(time: number) {
+    this.times = this.times.filter(at => time - at <= directionStreakWindow);
+    this.times.push(time);
+    return this.times.length >= 3 && time - this.spokenAt >= directionStreakCooldown;
+  }
+  spoken(time: number) { this.spokenAt = time; this.times = []; }
+  reset() { this.times = []; this.spokenAt = -Infinity; }
+}
 
 export function greeting(progress: Progress, date = new Date()) {
   if (!progress.recent.length && !progress.updatedAt && !progress.lifetime.seconds) return 'greet_first';
@@ -60,7 +86,7 @@ export class WorkoutVoiceCues {
   private cursor = 0;
   constructor(private chart: Chart) {
     this.sections = denseSections(chart);
-    for (const note of chart.notes) if (note.k !== 'punch') {
+    for (const note of chart.notes) if (note.k !== 'punch'&&note.k!=='slash') {
       this.cues.push({...bodySituation(note), at: note.t, arrival: note.t});
     }
     for (const section of this.sections) {

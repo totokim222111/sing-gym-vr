@@ -49,7 +49,11 @@ export function hudGlyphs(): Plugin {
         const data = JSON.parse(readFileSync(join(root, file), 'utf8'));
         for (const key of ['title', 'artist']) if (typeof data[key] === 'string') collect(data[key]);
       }
-      return 'export default ' + JSON.stringify([...chars].sort().join(''));
+      // New sword glyphs occupy the end of the atlas so boxing keeps its original glyph UVs and mip samples.
+      const swordOnly='듀베';
+      const sorted=[...chars].sort();
+      const seed=sorted.filter(char=>!swordOnly.includes(char)).concat(sorted.filter(char=>swordOnly.includes(char)));
+      return 'export default ' + JSON.stringify(seed.join(''));
     },
     hotUpdate({file, modules}) {
       const name = relative(root, file).replaceAll('\\', '/');

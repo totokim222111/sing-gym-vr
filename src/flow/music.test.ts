@@ -1,7 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { AudioBank } from '../objects/orbs/audio';
 import { AUX_START, hitBufferIndex } from '../objects/orbs/hitSynthesis';
+import { CUT_CHOICES } from '../objects/swords/cutSynthesis';
 import { FlowMusic } from './music';
+import { voiceDuckGain } from '../coach/voice/settings';
 
 const buffers = vi.hoisted(() => Array.from({length:41},(_,i)=>({i,duration:120})));
 vi.mock('../objects/orbs/hitSynthesis',async importOriginal=>({
@@ -12,10 +14,12 @@ vi.mock('../objects/orbs/hitSynthesis',async importOriginal=>({
 class Parameter {
   value=1;
   setValueAtTime=vi.fn();
+  setValueCurveAtTime=vi.fn();
   linearRampToValueAtTime=vi.fn();
   exponentialRampToValueAtTime=vi.fn();
   cancelScheduledValues=vi.fn();
   cancelAndHoldAtTime=vi.fn();
+  setTargetAtTime=vi.fn();
 }
 
 class Node {
@@ -27,6 +31,8 @@ class Node {
   ratio=new Parameter();
   attack=new Parameter();
   release=new Parameter();
+  pan=new Parameter();
+  Q=new Parameter();
   buffer?:{i:number;duration:number};
   outputs:Node[]=[];
   connect(target:Node){this.outputs.push(target);return target;}
@@ -45,10 +51,46 @@ class Context {
   createDynamicsCompressor(){return new Node();}
   createBiquadFilter(){return new Node();}
   createBufferSource(){const node=new Node();this.sources.push(node);return node;}
-  decodeAudioData(){return Promise.resolve(buffers[0]);}
+  createStereoPanner(){return new Node();}
+  createBuffer(){return {getChannelData:()=>new Float32Array(7000)};}
+  decodeAudioData=vi.fn(async(data:ArrayBuffer)=>buffers[new Uint8Array(data)[0]||0]);
 }
 
 afterEach(()=>vi.unstubAllGlobals());
+
+it('샘플을 한 번씩 준비하고 선택 미리듣기와 실패 시 복싱 A를 재생한다',async()=>{
+  vi.stubGlobal('AudioContext',Context);
+  const fetchSample=vi.fn(async(url:string)=>{
+    const index=CUT_CHOICES.findIndex(choice=>choice.url===url);
+    return index===2?new Response(null,{status:404}):new Response(Uint8Array.of(index+1));
+  });
+  vi.stubGlobal('fetch',fetchSample);
+  const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
+  try{
+    const bank=new AudioBank(),ctx=bank.ctx as unknown as Context,other=new AudioBank();
+    await Promise.all([bank.prepareCutSamples(),other.prepareCutSamples(),bank.prepareCutSamples()]);
+    expect(fetchSample.mock.calls.map(([url])=>url)).toEqual(CUT_CHOICES.map(({url})=>url));
+    expect(ctx.decodeAudioData).toHaveBeenCalledTimes(2);
+    expect((other.ctx as unknown as Context).decodeAudioData).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('복싱 타격음 A');
+    bank.setHitVolume(0);
+    bank.setHitSfx('C');
+    bank.previewCut();
+    bank.setCutSfx('sliceQuick');
+    bank.previewCut();
+    bank.setCutSfx('sliceMetal');
+    bank.previewCut();
+    await bank.prepareCutSamples();
+    expect(ctx.sources.map(source=>source.buffer)).toEqual([buffers[1],buffers[2],buffers[hitBufferIndex(0,0,0)]]);
+    bank.setSwordHitVolume(0);
+    bank.previewCut();
+    await bank.prepareCutSamples();
+    expect(ctx.sources).toHaveLength(3);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(fetchSample).toHaveBeenCalledTimes(3);
+  }finally{warn.mockRestore();}
+});
 
 it('auditions the current PERFECT sound once at full strength and uses one strike gain before the limiter',async()=>{
   vi.stubGlobal('AudioContext',Context);
@@ -106,4 +148,34 @@ it('uses a separate two-second pause source and resumes from the original song p
   audio.resume();
   expect(ctx.sources[2].start).toHaveBeenCalledWith(16,12);
   expect(audio.time(0)).toBe(position);
+});
+
+it('routes background tracks and songs through the same music volume and coach duck',async()=>{
+  vi.stubGlobal('AudioContext',Context);
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(new ArrayBuffer(16))));
+  vi.useFakeTimers();
+  try{
+    const audio=new FlowMusic(new AudioBank()),ctx=audio.ctx as unknown as Context;
+    await audio.load('/song.mp3');
+    audio.start(0);
+    audio.lobbyMusic.activate(true);
+    audio.lobbyMusic.setPhase('opening');
+    await vi.runAllTimersAsync();
+    const [song,opening]=ctx.sources;
+    const [songLevel]=song.outputs[0].outputs;
+    const [lobbyLevel]=opening.outputs[0].outputs;
+    expect(20*Math.log10(lobbyLevel.gain.value/songLevel.gain.value)).toBeCloseTo(-8);
+    const [volume]=songLevel.outputs;
+    expect(lobbyLevel.outputs[0]).toBe(volume);
+    audio.setMusicVolume(50);
+    expect(volume.gain.value).toBe(.25);
+    expect(volume.outputs[0].gain).toBe(audio.voiceDuck);
+    for(const depth of ['light','normal','deep'] as const){
+      const duck=voiceDuckGain(depth);
+      audio.voiceDuck.setValueAtTime(duck,ctx.currentTime);
+      expect(volume.outputs[0].gain.setValueAtTime).toHaveBeenLastCalledWith(duck,0);
+    }
+    audio.lobbyMusic.end();
+    expect(opening.stop).toHaveBeenCalledOnce();
+  }finally{vi.useRealTimers();}
 });

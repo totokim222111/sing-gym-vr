@@ -1,20 +1,23 @@
+import {backgroundGLSL,backgroundPath} from './background';
 import * as T from 'three';
 import {finish, fogGLSL, fogUniforms, vertexWorld} from './core';
 import {imageAsset} from './assets';
 import type {EnvironmentSettings} from '../types';
 import type {Motion} from './core';
 
+import {useZenithCap} from '../zenithAssets';
+
 export function distanceView(id:string,top:string,bottom:string,rise:number,span:number) {
-  const asset=imageAsset('environments/'+id+'/distance.webp');
+  const asset=imageAsset(backgroundPath('environments/'+id+'/distance.webp'));
   asset.texture.wrapS=T.RepeatWrapping;
   const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
     uniforms:{land:{value:asset.texture},zenith:{value:new T.Color(top)},soil:{value:new T.Color(bottom)},rise:{value:rise},span:{value:span}},
     vertexShader:vertexWorld,fragmentShader:`varying vec3 vWorld; uniform sampler2D land; uniform vec3 zenith,soil; uniform float rise,span;
+      ${backgroundGLSL(id+'/distance')}
       void main(){ vec3 r=normalize(vWorld-cameraPosition);
         float v=atan(r.y,length(r.xz))/span+rise;
         vec2 uv=vec2(atan(r.x,-r.z)/6.2831853+.5,clamp(v,.002,.998));
-        vec2 dx=dFdx(uv),dy=dFdy(uv);dx.x-=round(dx.x);dy.x-=round(dy.x);
-        vec3 c=textureGrad(land,uv,dx,dy).rgb;
+        vec3 c=${useZenithCap()?'v>=1.07?zenith:':''}sampleBackground(land,uv,0.).rgb;
         c=mix(c,zenith,smoothstep(.88,1.07,v));c=mix(soil,c,smoothstep(-.06,.07,v));
         gl_FragColor=vec4(c,1.);${finish}}`});
   const object=new T.Mesh(new T.SphereGeometry(340,64,32),material);

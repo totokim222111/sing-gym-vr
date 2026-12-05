@@ -1,3 +1,4 @@
+import {backgroundGLSL} from '../kit/background';
 import * as T from 'three';
 import { color, finish } from '../kit/core';
 import type { EnvironmentPart, Motion } from '../kit/core';
@@ -17,7 +18,7 @@ export function cloudSea(clock:Motion,backdrop:EnvironmentPart):EnvironmentPart 
   const oceanGeo=new T.PlaneGeometry(1800,1800,32,32);
   const base=new T.Mesh(oceanGeo,new T.ShaderMaterial({depthWrite:false,defines:{AUTHORED_NIGHT:1},uniforms:{time:clock.time,map:{value:map},pano:{value:pano},seaBottom:color('#83b7dc'),panoHaze:color('#9dc5d8'),panoShape:{value:new T.Vector3(panoramaLayout.radius,panoramaLayout.height,panoramaLayout.centerY)}},
     vertexShader:`varying vec3 world;void main(){vec4 p=modelMatrix*vec4(position,1.);world=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader:`uniform float time;uniform sampler2D map,pano;uniform vec3 seaBottom,panoHaze,panoShape;varying vec3 world;${noise}${cloudLightGLSL}
+    fragmentShader:`uniform float time;uniform sampler2D map,pano;uniform vec3 seaBottom,panoHaze,panoShape;varying vec3 world;${noise}${cloudLightGLSL}${backgroundGLSL('isles/daylight')}
 void main(){vec2 p=world.xz*.027+vec2(time*.0017,time*.0008);float n=noise(p)+.38*noise(p*2.2);
 float d=length(world.xz);if(d>540.+noise(world.xz*.007)*120.)discard;
 vec3 c=texture2D(map,world.xz*.003+vec2(time*.0003,time*.0001)).rgb;
@@ -30,7 +31,7 @@ c*=1.-shadow*.11;c=mix(c,vec3(.44,.68,.84),smoothstep(320.,800.,d)*.45);
 vec3 ray=normalize(world-cameraPosition);float a=max(.00001,dot(ray.xz,ray.xz)),b=dot(cameraPosition.xz,ray.xz);
 float t=(-b+sqrt(b*b-a*(dot(cameraPosition.xz,cameraPosition.xz)-panoShape.x*panoShape.x)))/a;
 vec3 hit=cameraPosition+ray*t;vec2 q=vec2(fract(atan(hit.x,hit.z)/6.283185),(hit.y-panoShape.z+panoShape.y*.5)/panoShape.y);
-vec3 farCloud=mix(seaBottom,texture2D(pano,q).rgb,smoothstep(0.,.12,q.y));
+vec3 farCloud=mix(seaBottom,sampleBackground(pano,q,0.).rgb,smoothstep(0.,.12,q.y));
 c=mix(c,farCloud,smoothstep(100.,210.,d));c*=1.-shadow*.07;
 if(landscapeAmount>.5){
   // Match the painted dusk at the ocean's far edge, keeping moonlight on the nearer banks.

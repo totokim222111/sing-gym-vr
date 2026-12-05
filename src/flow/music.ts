@@ -2,14 +2,26 @@ import type { SkinAudio } from '../objects/types';
 import { audioTuning, timing } from './tuning';
 import { timingSpan } from './timingTrace';
 import { volumeGain } from '../game/audioVolume';
+import type { GameMode } from '../game/types';
+import {createLobbyMusic,LOBBY_MUSIC_GAIN,type LobbyMusic} from './lobbyMusic';
 
 const AUDITION_LENGTH=2;
 const AUDITION_FADE=.12;
+type FeedbackSkin=SkinAudio & {
+  setSwordHitVolume?(value:number):void;
+  body(kind:string,success:boolean,mode?:GameMode):void;
+  prepareMiss?():Promise<void>;
+  prepareCutSamples?():Promise<void>;
+  missCue?(mode:GameMode,x:number,levelDb:number):void;
+  stopMiss?():void;
+};
 
 /** The selected skin owns percussion. This transport owns one decoded song and its pause tail. */
 export class FlowMusic implements SkinAudio {
   readonly ctx:AudioContext;
   private voiceGain:GainNode;
+  private lobbyGain?:GainNode;
+  private lobby?:LobbyMusic;
   private gain:GainNode;
   private volume:GainNode;
   private filter:BiquadFilterNode;
@@ -18,12 +30,23 @@ export class FlowMusic implements SkinAudio {
   private source?:AudioBufferSourceNode;
   private startAt=0;
   private offset?:number;
+  private missReady?:Promise<void>;
+  private missPreview=0;
   private audition?:{source:AudioBufferSourceNode;envelope:GainNode;end:number;fading:boolean};
-  constructor(private skin:SkinAudio,private cinematic=true){
+  constructor(private skin:FeedbackSkin,private cinematic=true){
     this.ctx=skin.ctx;this.gain=this.ctx.createGain();this.filter=this.ctx.createBiquadFilter();
     this.voiceGain=this.ctx.createGain();this.volume=this.ctx.createGain();
     this.filter.type='lowpass';this.filter.frequency.value=this.ctx.sampleRate/2;this.gain.gain.value=audioTuning.music;
     this.filter.connect(this.gain).connect(this.volume).connect(this.voiceGain).connect(this.ctx.destination);
+  }
+  get lobbyMusic(){
+    if(!this.lobby){
+      this.lobbyGain=this.ctx.createGain();
+      this.lobbyGain.gain.value=audioTuning.music*LOBBY_MUSIC_GAIN;
+      this.lobbyGain.connect(this.volume);
+      this.lobby=createLobbyMusic(this.ctx,this.lobbyGain);
+    }
+    return this.lobby;
   }
   get voiceDuck(){return this.voiceGain.gain;}
   get songStart(){return this.startAt;}
@@ -72,6 +95,7 @@ export class FlowMusic implements SkinAudio {
   }
   pause(){
     if(this.offset!==undefined)return;
+    this.stopMiss();
     this.offset=this.ctx.currentTime-this.startAt;
     if(!this.cinematic){this.source?.stop();this.source?.disconnect();this.source=undefined;return;}
     const t=this.ctx.currentTime;this.filter.frequency.cancelAndHoldAtTime(t);
@@ -111,10 +135,23 @@ export class FlowMusic implements SkinAudio {
       gain.cancelAndHoldAtTime(t);gain.linearRampToValueAtTime(0,end);audition.source.stop(end);
     }
   }
-  stop(){this.stopPausedPreview(true);if(this.source){this.source.stop();this.source.disconnect();this.source=undefined;}this.offset=undefined;}
+  stop(){this.stopMiss();this.stopPausedPreview(true);if(this.source){this.source.stop();this.source.disconnect();this.source=undefined;}this.offset=undefined;}
   setMusicVolume(value:number){this.volume.gain.value=volumeGain(value);}
   setHitVolume(value:number){this.skin.setHitVolume(value);}
+  setSwordHitVolume(value:number){this.skin.setSwordHitVolume?.(value);}
   previewHit(){this.skin.previewHit();}
+  prepareCutSamples(){return this.skin.prepareCutSamples?.();}
+  prepareMiss(){return this.missReady??=this.skin.prepareMiss?.();}
+  missCue(mode:GameMode,x:number,levelDb:number){
+    if(this.source&&this.offset===undefined&&this.buffer&&this.ctx.currentTime<this.startAt+this.buffer.duration)
+      this.skin.missCue?.(mode,x,levelDb);
+  }
+  async previewMiss(mode:GameMode){
+    const preview=++this.missPreview;
+    await this.prepareMiss();
+    if(preview===this.missPreview&&this.ctx.state!=='closed')this.skin.missCue?.(mode,0,0);
+  }
+  stopMiss(){this.missPreview++;this.skin.stopMiss?.();}
   setHitSfx(...a:Parameters<SkinAudio['setHitSfx']>){this.skin.setHitSfx(...a);}
   hit(...a:Parameters<SkinAudio['hit']>){
     this.skin.hit(...a);
@@ -122,8 +159,12 @@ export class FlowMusic implements SkinAudio {
     const t=this.ctx.currentTime,g=this.gain.gain;g.cancelAndHoldAtTime(t);
     g.linearRampToValueAtTime(audioTuning.music*.631,t+.004);g.setValueAtTime(audioTuning.music*.631,t+.08);g.linearRampToValueAtTime(audioTuning.music,t+.12);
   }
-  body(...a:Parameters<SkinAudio['body']>){this.skin.body(...a);}
+  body(kind:string,success:boolean,mode?:GameMode){this.skin.body(kind,success,mode);}
   deflect(...a:Parameters<SkinAudio['deflect']>){this.skin.deflect(...a);}
-  dispose(){this.stop();this.filter.disconnect();this.gain.disconnect();this.volume.disconnect();this.voiceGain.disconnect();this.skin.dispose();}
+  setCutSfx(...a:Parameters<NonNullable<SkinAudio['setCutSfx']>>){this.skin.setCutSfx?.(...a);}
+  previewCut(){this.skin.previewCut?.();}
+  cut(...a:Parameters<NonNullable<SkinAudio['cut']>>){this.skin.cut?.(...a);}
+  clang(x:number){this.skin.clang?.(x);}
+  dispose(){this.lobby?.end();this.lobbyGain?.disconnect();this.stop();this.filter.disconnect();this.gain.disconnect();this.volume.disconnect();this.voiceGain.disconnect();this.skin.dispose();}
 }
 

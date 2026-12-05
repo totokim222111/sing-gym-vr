@@ -11,6 +11,15 @@ const venues: EnvironmentMeta[] = [
 const coaches = ['chatjip','grok'] as const;
 const random = {housing:'random',venue:'random',mood:'random',coach:'random'} as const;
 
+it('draws sword shells without repeating the last song and preserves it on retry',()=>{
+  const preferences={...random,mode:'sword',venue:'lake',coach:'chatjip'} as const;
+  const steel=resolveSongConditions(preferences,venues,coaches,undefined,false,()=>0);
+  const stone=resolveSongConditions(preferences,venues,coaches,steel,false,()=>0);
+  expect(steel.housing).toBe('steel');expect(stone.housing).toBe('rune');
+  expect(resolveSongConditions(preferences,venues,coaches,stone,true,()=>0)).toBe(stone);
+  expect(resolveSongConditions({...preferences,housing:'steel'},venues,coaches,steel).housing).toBe('steel');
+});
+
 describe('song conditions',()=>{
   it('draws in order, excluding the last venue, mood and coach',()=>{
     const previous={housing:'core',venue:'lake',mood:'day',coach:'chatjip'} as const;

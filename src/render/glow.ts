@@ -28,6 +28,7 @@ class GlowBatch {
         #include <premultiplied_alpha_fragment>
       }`});
     this.mesh=new T.InstancedMesh(geo,mat,192);this.mesh.name='emitter-halos';
+    this.mesh.setColorAt(0,new T.Color());
     this.mesh.count=0;this.mesh.frustumCulled=false;this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.mesh.renderOrder=2;stage.add(this.mesh);
   }

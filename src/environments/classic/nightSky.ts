@@ -1,9 +1,12 @@
 import * as T from 'three';
 import {finish,vertexWorld} from '../kit/core';
+import {blendSky,zenithProjection} from '../kit/zenith';
+import {useZenithCap} from '../zenithAssets';
 import {pavingGLSL} from '../kit/neogym-scenery';
 
 /** Stellar field, atmospheric haze and the lunar disk in one opaque sky draw. */
 export function nightSky(direction:readonly [number,number,number],radius:number,desert=false,cloudSea=false){
+  const capped=useZenithCap();
   const moon=new T.Vector3(...direction).normalize();
   const east=new T.Vector3(0,1,0).cross(moon).normalize();
   const north=moon.clone().cross(east);
@@ -33,6 +36,10 @@ export function nightSky(direction:readonly [number,number,number],radius:number
         return color*point*step(1.-density,seed)*(.04+1.20*pow(magnitude,8.));
       }
 
+      ${capped?zenithProjection(desert?'ruins':'classic'):''}
+      vec3 populations(vec2 grid,float density){
+        return stars(grid,density)+stars(grid*2.+.31,density*.63)*.35;
+      }
       float crater(vec2 p,vec2 center,float size){
         float d=length(p-center)/size;
         return -.15*(1.-smoothstep(.67,.95,d))+.10*exp(-pow((d-.93)*6.,2.));
@@ -62,7 +69,8 @@ export function nightSky(direction:readonly [number,number,number],radius:number
           vec2 starGrid=vec2(turn*196.,elevation*31.);
           float density=.44;
         #endif
-        vec3 field=stars(starGrid,density)+stars(starGrid*2.+.31,density*.63)*.35;
+        vec3 field=${capped?blendSky('ray','populations(starGrid,density)',
+          'populations(2.*ray.xz/(1.+ray.y)*'+(desert?'46.':'36.')+',density)'):'populations(starGrid,density)'};
         c+=field*smoothstep(-.01,.25,h)*(1.-.74*wisp);
         c+=vec3(.029,.041,.058)*wisp*(.40+.60*air);
         c+=vec3(.013,.018,.022)*air*smoothstep(-.12,.08,h);

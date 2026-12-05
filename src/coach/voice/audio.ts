@@ -95,13 +95,14 @@ export class VoiceFiles {
     return job;
   }
 
-  async preload(ctx: AudioContext, coach: RigCoachId, language: VoiceLanguage, situations: readonly string[], signal?: AbortSignal, priority: RequestPriority = 'high', maxDuration = Infinity) {
+  async preload(ctx: AudioContext, coach: RigCoachId, language: VoiceLanguage, situations: readonly string[], signal?: AbortSignal, priority: RequestPriority = 'high', maxDuration = Infinity,
+    accept: (line: VoiceLine) => boolean = () => true) {
     const scope = this.controller.signal;
     await this.manifest();
     const lines: VoiceLine[] = [];
     let bytes = 0;
     for (const situation of new Set(situations)) {
-      for (const line of voiceScripts[coach].lines.filter(line => line.situation === situation)) {
+      for (const line of voiceScripts[coach].lines.filter(line => line.situation === situation && accept(line))) {
         const recording = this.recording(language, line);
         if (!recording || this.cached(line) || (recording.duration ?? line.maxSec) > maxDuration) continue;
         const size = recording.bytes ?? line.maxSec * 96000;
@@ -118,12 +119,13 @@ export class VoiceFiles {
     }));
   }
 
-  async warm(ctx: AudioContext, coach: RigCoachId, language: VoiceLanguage, situations: readonly string[], signal: AbortSignal) {
+  async warm(ctx: AudioContext, coach: RigCoachId, language: VoiceLanguage, situations: readonly string[], signal: AbortSignal,
+    accept: (line: VoiceLine) => boolean = () => true) {
     const scope = this.controller.signal;
     await this.manifest();
     // Give each situation one cached variant before filling in alternatives.
     const groups = [...new Set(situations)].map(situation =>
-      voiceScripts[coach].lines.filter(line => line.situation === situation && this.recording(language, line)));
+      voiceScripts[coach].lines.filter(line => line.situation === situation && accept(line) && this.recording(language, line)));
     const passes = Math.max(0, ...groups.map(group => group.length));
     for (let pass = 0; pass < passes; pass++) for (const group of groups) {
       const line = group[pass];

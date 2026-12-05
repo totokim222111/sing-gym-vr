@@ -4,15 +4,25 @@ import * as T from 'three';
 
 /** Use the renderer supplied to the skin; the panorama and UI receive their authored transfer. */
 const renderers=new WeakMap<T.Scene,T.WebGLRenderer>();
+const exposureOwners=new WeakMap<T.Scene,{count:number;release:()=>void}>();
 export function objectExposure(scene:T.Scene,renderer:T.WebGLRenderer){
-  renderers.set(scene,renderer);
-  const before=scene.onBeforeRender,after=scene.onAfterRender,original=renderer.toneMapping;
-  scene.onBeforeRender=function(...args){
-    before.apply(this,args);
-    renderer.toneMapping=args[2].layers.isEnabled(4)?T.ACESFilmicToneMapping:original;
-  };
-  scene.onAfterRender=function(...args){renderer.toneMapping=original;after.apply(this,args);};
-  return ()=>{scene.onBeforeRender=before;scene.onAfterRender=after;renderer.toneMapping=original;renderers.delete(scene);};
+  let owner=exposureOwners.get(scene);
+  if(!owner){
+    renderers.set(scene,renderer);
+    const before=scene.onBeforeRender,after=scene.onAfterRender,original=renderer.toneMapping;
+    scene.onBeforeRender=function(...args){
+      before.apply(this,args);
+      renderer.toneMapping=args[2].layers.isEnabled(4)?T.ACESFilmicToneMapping:original;
+    };
+    scene.onAfterRender=function(...args){renderer.toneMapping=original;after.apply(this,args);};
+    owner={count:0,release:()=>{
+      scene.onBeforeRender=before;scene.onAfterRender=after;renderer.toneMapping=original;
+      renderers.delete(scene);exposureOwners.delete(scene);
+    }};
+    exposureOwners.set(scene,owner);
+  }
+  owner.count++;
+  return ()=>{if(--owner.count===0)owner.release();};
 }
 
 export function loadReflection(scene:T.Scene,id:string,slot:{value:T.Texture|null},owner:T.Group){

@@ -1,3 +1,4 @@
+import {skyProbe} from '../zenithAssets';
 import * as T from 'three';
 import type { EnvironmentContext, EnvironmentSettings } from '../types';
 import { assemble, birds, motion, optional, skyDome } from '../kit';
@@ -11,7 +12,7 @@ import { lighthouseBeam } from './lighthouseBeam';
 export const meta={id:'coast',thumb:'environments/coast/thumb.webp',title:'노을 해안',description:'석재 방파제와 황동 가로등을 따라 등대로 이어지는 늦은 오후의 바다'};
 const sun=[-.81,.19,-.59] as const;
 export const settings={
-  laneContrast:1,exposure:.96,probe:'environments/coast/probe.png',
+  laneContrast:1,exposure:.96,probe:skyProbe('coast'),
   lighting:{direction:sun,key:'#ffdaa3',sky:'#bdcfd8',ground:'#8d8981',rim:'#f6d29f',fog:'#c3b6a5',
     deck:{material:'hull',pigment:'#908b7d',ring:'#b09b71'}},
   lights:{direction:sun,ambient:'#d7d9d3',tint:'#ffe2ba'},

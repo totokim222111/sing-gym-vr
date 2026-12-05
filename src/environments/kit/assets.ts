@@ -4,8 +4,24 @@ import * as T from 'three';
 export function imageAsset(path:string){
   let resolve!:()=>void,reject!:(reason:unknown)=>void;
   const ready=new Promise<void>((ok,fail)=>{resolve=ok;reject=fail;});
-  const texture=new T.TextureLoader().load(new URL(path,document.baseURI).href,()=>resolve(),undefined,reject);
+  const url=new URL(path,document.baseURI).href;
+  const predecode=typeof createImageBitmap==='function';
+  let disposed=false,bitmap:ImageBitmap|undefined;
+  const texture:T.Texture<HTMLImageElement|ImageBitmap>=new T.TextureLoader().load(url,loaded=>{
+    if(!predecode||disposed||loaded.image.width*loaded.image.height<1_000_000){resolve();return;}
+    // Decode and flip away from the upload slice. Three ignores pixel-store
+    // orientation and premultiplication for ImageBitmap uploads.
+    void createImageBitmap(loaded.image,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})
+      .then(decoded=>{
+        if(disposed){decoded.close();return;}
+        bitmap=decoded;
+        texture.name=path;texture.image=bitmap;texture.needsUpdate=true;
+      },()=>{}).then(resolve);
+  },undefined,reject);
   texture.colorSpace=T.SRGBColorSpace;
+  if(predecode){
+    texture.addEventListener('dispose',()=>{disposed=true;bitmap?.close();bitmap=undefined;});
+  }
   return {texture,ready};
 }
 
@@ -31,12 +47,34 @@ export function coverageAsset(path:string,width:number,height:number){
   });
   return {texture,ready};
 }
+// Two decoded exposures with identical storage. One GPU handle is enough
+// when every material samples only the active exposure.
+export function exposurePair(dayPath:string,nightPath:string,share:boolean){
+  const day=imageAsset(dayPath),night=imageAsset(nightPath);
+  if(!share)return {day:day.texture,night:night.texture,ready:Promise.all([day.ready,night.ready]),mood:undefined};
+  let requested=false;
+  let images:(HTMLImageElement|ImageBitmap)[]|undefined;
+  function mood(nightMood:boolean){
+    requested=nightMood;
+    const image=images?.[Number(nightMood)];
+    if(image&&day.texture.image!==image){
+      day.texture.image=image;day.texture.needsUpdate=true;
+    }
+  }
+  const ready=Promise.all([day.ready,night.ready]).then(()=>{
+    images=[day.texture.image,night.texture.image];
+    mood(requested);
+  });
+  day.texture.addEventListener('dispose',()=>night.texture.dispose());
+  return {day:day.texture,night:day.texture,ready,mood};
+}
+
 export function reflectionAtlas(path:string,slot:{value:T.Texture|null},nightPath?:string){
   const {texture,ready}=imageAsset(path);
   texture.colorSpace=T.NoColorSpace;texture.wrapS=T.RepeatWrapping;
   texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
   const night=nightPath?imageAsset(nightPath):undefined;
-  let cancelled=false,dayImage:HTMLImageElement|undefined,nightImage:HTMLImageElement|undefined;
+  let cancelled=false,dayImage:HTMLImageElement|ImageBitmap|undefined,nightImage:HTMLImageElement|ImageBitmap|undefined;
   return {texture,
     ready:Promise.all([ready,night?.ready]).then(()=>{
       if(cancelled)return;

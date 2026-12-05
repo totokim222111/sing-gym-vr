@@ -5,7 +5,8 @@ import { coachNames,coachProfile,type RigCoachId } from '../../coach/rig/selecti
 import { Portrait } from '../../coach/rig/portrait';
 import { RigAnimator } from '../../coach/rig/animator';
 import { RigReactions } from '../../coach/rig/reactions';
-import { glassBob, glassDepth, glassIntro } from '../glass';
+import { glassBob, glassDepth, glassReveal, glassScale } from '../glass';
+import { POWER_COLORS, powerMultiplier, powerTier } from '../../game/punchPower';
 import type { FxLevel,StateEvent,HitEvent,GamePhase } from '../../game/events';
 import type { LastResult } from '../../game/results';
 import type { VoiceCaption } from '../../coach/voice/director';
@@ -13,7 +14,7 @@ import { animateVoice, voiceExpression } from '../../coach/voice/rig';
 import { C,ScreenAtlas } from './atlas';
 import { QuadBatch,RollingNumber,frame,screenUniforms } from './graphics';
 import type { Frame } from './graphics';
-import { coachCallLayout, callHeight, callWidth, playCall, playCallHeight, playCallVideoHeight, scoreColumn, setCallFrame, videoHeight } from './callPlacement';
+import { coachCallLayout, callHeight, callWidth, playCall, playCallHeight, scoreColumn, setCallFrame, videoHeight } from './callPlacement';
 import { ScoreFlights } from './flights';
 import { ScreenParticles } from './particles';
 import { ScreenAudio } from './audio';
@@ -24,9 +25,11 @@ export const meta={id:'screen',title:'스크린',description:'공간에 떠 있�
 const TAU=Math.PI*2;
 const noise=(n:number)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
 const stageColors=[C.cream,C.yellow,C.mint,C.coral,C.gold];
-const goDiscSize=(label:string)=>label==='GO!'?1.62:1.26;
-const openAt=(age:number)=>.025+.975*T.MathUtils.smoothstep(age,0,glassIntro);
-const glassOpacity={score:.67,power:.68,speech:.70,combo:.67,note:.67,large:.67,chip:.68};
+const openAt=glassReveal;
+const gradeInk={PERFECT:C.yellow,GREAT:'#91F8DB',GOOD:C.cream,WEAK:'#FFCBB0',MISS:'#FF9A84'};
+const powerLayout={x:.86,boostHeight:.20,speedUnitHeight:.255,rollSeconds:.035};
+const swordBoardHeight={left:1.72,right:1.8};
+const glassOpacity={score:.67,speech:.70,large:.67,chip:.68};
 
 /** World-space screens, no DOM overlay, camera changes, lights or post-processing. */
 export class ScreenUI implements GameUI {
@@ -45,12 +48,14 @@ export class ScreenUI implements GameUI {
   private calories=new RollingNumber(6,1);
   /** Song time left; hidden until a state carries it (-1). */
   private clock=new RollingNumber(4,0,true);private remaining=-1;
-  private hitAt=-100;private scoreAt=-100;private comboAt=-100;private breakAt=-100;private energyAt=-100;private powerAt=-100;private maxAt=-100;private bubbleAt=-100;private bannerAt=-100;private countAt=-100;private resultAt=-100;private failureAt=-100;
-  private popupAt=-100;private popupPoints=0;private popupScale=1;
-  private power=0;private peak=0;private peakAt=-100;private speed=0;private expression='deadpan';private speech='';private banner='';private countdown='3';private panelText='곡을 고르고 시작하세요.';private panelVisible=true;
+  private hitAt=-100;private scoreAt=-100;private comboAt=-100;private breakAt=-100;private energyAt=-100;private maxAt=-100;private bubbleAt=-100;private bannerAt=-100;private countAt=-100;private resultAt=-100;private failureAt=-100;
+  private popupAt=-100;private popupPoints=0;private popupInk:string=C.yellow;
+  private power=0;private speed=0;private expression='deadpan';private speech='';private banner='';private countdown='3';private panelText='곡을 고르고 시작하세요.';private panelVisible=true;
   private result?:LastResult;private unlock=()=>this.audio.unlock();
   private speechLines:SpeechLine[]=[];private resultLeft:string[][]=[];private resultRight:string[][]=[];
-  constructor({root,events,fx,eye,coach=currentCoach(),legacyCoachArt=true}:UiContext){
+  private sword=false;
+  constructor({root,events,fx,eye,mode,coach=currentCoach(),legacyCoachArt=true}:UiContext){
+    this.sword=mode==='sword';
     this.coach=coach;this.portrait=new Portrait(coach);this.atlas=new ScreenAtlas(legacyCoachArt);
     this.actor=new RigAnimator(coachProfile(coach));this.reactions=new RigReactions(this.actor);
     this.root=root;root.name='ui-screen';this.fx=fx;this.eye=eye;this.batch=new QuadBatch(root,this.atlas,this.uniforms);this.particles=new ScreenParticles(root);root.add(this.portrait.mesh);
@@ -58,7 +63,8 @@ export class ScreenUI implements GameUI {
     this.off.push(
       events.on('reset',()=>this.reset()),events.on('state',s=>this.state(s)),events.on('hit',h=>this.hit(h)),
       events.on('fx',v=>{this.fx=v.value;}),events.on('layout',v=>{this.eye=v.eye;this.place();}),
-      events.on('phase',v=>{if(this.phase!==v.value&&!(this.phase==='countdown'&&v.value==='playing'))this.phaseAt=v.time;this.phase=v.value;if(v.value!=='results')this.result=undefined;else if(!this.result)this.reactions.play('finish',v.time);if(v.value==='playing'||v.value==='countdown')this.panelVisible=false;}),
+      events.on('mode',v=>{this.sword=v.value==='sword';this.place();}),
+      events.on('phase',v=>{if(this.phase!==v.value)this.phaseAt=v.time;this.phase=v.value;if(v.value!=='results')this.result=undefined;else if(!this.result)this.reactions.play('finish',v.time);if(v.value==='playing'||v.value==='countdown')this.panelVisible=false;}),
       events.on('panel',v=>{if(v.visible&&(!this.panelVisible||this.phaseAt>this.panelAt))this.panelAt=this.time;this.panelText=v.text;this.panelVisible=v.visible;}),
       events.on('bodyWarning',w=>this.reactions.warning(w)),
       events.on('miss',v=>{this.failureAt=v.time;}),
@@ -78,8 +84,9 @@ export class ScreenUI implements GameUI {
   }
   get displayedScore(){return this.flights.displayed;}
   private place(){
-    Object.assign(this.left,frame(-2.4,this.eye+.2,-5,Math.atan2(2.4,5)));
-    Object.assign(this.right,frame(2.4,this.eye+.2,-5,-Math.atan2(2.4,5)));
+    const left=this.sword?4.87:2.4,right=this.sword?3.83:2.4,d=this.sword?5.55:5;
+    Object.assign(this.left,frame(-left,this.eye+(this.sword?swordBoardHeight.left:.2),-d,Math.atan2(left,d)));
+    Object.assign(this.right,frame(right,this.eye+(this.sword?swordBoardHeight.right:.2),-d,-Math.atan2(right,d)));
     Object.assign(this.middle,frame(0,this.eye+.1,-4.2));Object.assign(this.ribbon,frame(0,this.eye+2.05,-6));
     this.left.radius=10;this.right.radius=10;this.middle.radius=12;this.ribbon.radius=12;
   }
@@ -92,7 +99,7 @@ export class ScreenUI implements GameUI {
   private layoutSpeech(){
     const style=this.phase==='results'?resultBubbleText:coachBubbleText;
     const playing=this.phase==='playing'||this.phase==='countdown';
-    const width=playing?scoreColumn.width-2*playCall.padding:style.width;
+    const width=playing?playCall.captionWidth:style.width;
     const height=playing?playCall.textHeight:style.height;
     this.speechLines=wrapSpeech(this.speech,width,line=>this.textWidth(line,height));
   }
@@ -111,17 +118,16 @@ export class ScreenUI implements GameUI {
   }
   private hit(h:HitEvent){
     this.reactions.hit(h);this.hitAt=h.time;this.judgementAt=h.time;this.judgement=h.grade;if(h.grade==='MISS'){this.failureAt=h.time;return;}
-    const hand=h.noteKind==='punch'?(h.hand==='L'?0:1):2,tint=hand===0?C.mint:hand===1?C.coral:C.yellow,n=h.grade==='PERFECT'?6:h.grade==='GREAT'?5:3;
+    const hand=(h.noteKind==='punch'||h.noteKind==='slash')?(h.hand==='L'?0:1):2,tint=hand===0?C.mint:hand===1?C.coral:C.yellow,n=h.grade==='PERFECT'?6:h.grade==='GREAT'?5:3;
     this.flights.launch(h.score,h.points,h.x,h.y,h.z,hand,n,h.time);
-    this.popupAt=h.time;this.popupPoints=h.points;this.popupScale=h.grade==='PERFECT'?1.16:h.grade==='GREAT'?1.06:1;
+    this.popupAt=h.time;this.popupPoints=h.points;this.popupInk=gradeInk[h.grade];
     if(this.fx!=='low'){
       const x=scoreColumn.x,y=.25,z=.05,co=Math.cos(this.left.ry),si=Math.sin(this.left.ry);
       const tx=this.left.x+x*co+z*si,ty=this.left.y+y,tz=this.left.z-x*si+z*co;
       for(let j=0;j<n;j++)this.particles.put(h.time,.45,h.x,h.y,h.z,tx,ty,tz,(noise(j+h.index*9)-.5)*1.1,.6+noise(j+2)*.8,(noise(j+4)-.5)*.4,tint,.055+j%2*.015);
     }
-    if(h.noteKind!=='punch')return;
-    this.power=Math.min(1,Math.max(0,h.power));this.powerAt=h.time;this.speed=h.speed;this.powerNumber.set(this.power*100,h.time);
-    if(h.time-this.peakAt>1.5||this.power>=this.peak){this.peak=this.power;this.peakAt=h.time;}
+    if(h.noteKind!=='punch'&&h.noteKind!=='slash')return;
+    this.power=Math.round(Math.min(1,Math.max(0,h.power))*100)/100;this.speed=h.speed;this.powerNumber.set(this.power*100,h.time);
     if(this.power>=1){this.maxAt=h.time;this.audio.play('max');}
   }
   private energyChange(level:number,previous:number,time:number){
@@ -136,7 +142,7 @@ export class ScreenUI implements GameUI {
     // Results payloads may be reused by the sender. Consume all values here.
     this.result={...result,counts:{...result.counts},bodySuccess:{...result.bodySuccess},bodyAttempts:{...result.bodyAttempts}};
     const b=result.bodySuccess??{squat:0,weave:0,step:0,guard:0};
-    this.resultLeft=[['최대 콤보',String(result.maxCombo)],['정확도',`${result.accuracy.toFixed(1)}%`],['펀치',`${result.punches}회`],['스쿼트',`${b.squat}회·${(result.squatHoldSeconds??0).toFixed(1)}초`],['위빙',`${b.weave}회`],['스텝',`${b.step}회`],['가드',`${b.guard}타`],['운동 시간',`${Math.round(result.duration)}초`]];
+    this.resultLeft=[['최대 콤보',String(result.maxCombo)],['정확도',`${result.accuracy.toFixed(1)}%`],[result.mode==='sword'?'베기':'펀치',`${result.punches}회`],['스쿼트',`${b.squat}회·${(result.squatHoldSeconds??0).toFixed(1)}초`],['위빙',`${b.weave}회`],['스텝',`${b.step}회`],...(result.mode==='sword'?[]:[['가드',`${b.guard}타`]]),['운동 시간',`${Math.round(result.duration)}초`]];
     this.resultRight=[['PERFECT',String(result.counts.PERFECT)],['GREAT',String(result.counts.GREAT)],['GOOD',String(result.counts.GOOD)],['WEAK',String(result.counts.WEAK)],['MISS',String(result.counts.MISS)],['평균 속도',`${result.averageSpeed.toFixed(1)} m/s`],['최고 속도',`${result.maxSpeed.toFixed(1)} m/s`],['추정치',`${result.calories.toFixed(1)} kcal`]];
     this.reactions.play('finish',time);this.phase='results';this.resultAt=time;this.resultNumber.reset();this.audio.play('results');
     if(!this.menuResult&&(result.rank==='S'||result.rank==='A')&&this.fx!=='low'){
@@ -147,8 +153,8 @@ export class ScreenUI implements GameUI {
   private reset(){
     this.spoken=undefined;this.speech='';this.speechLines=[];
     this.reactions.reset();this.expression='deadpan';this.flights.reset();this.particles.reset();this.score.reset();this.powerNumber.reset();this.resultNumber.reset();this.calories.reset();this.clock.reset();this.remaining=-1;
-    this.combo=this.energy=this.power=this.peak=this.speed=this.progress=this.nextProgress=0;this.multiplier=1;this.result=undefined;
-    this.hitAt=this.scoreAt=this.comboAt=this.breakAt=this.energyAt=this.powerAt=this.maxAt=this.bubbleAt=this.bannerAt=this.countAt=this.resultAt=this.failureAt=this.popupAt=this.peakAt=-100;
+    this.combo=this.energy=this.power=this.speed=this.progress=this.nextProgress=0;this.multiplier=1;this.result=undefined;
+    this.hitAt=this.scoreAt=this.comboAt=this.breakAt=this.energyAt=this.maxAt=this.bubbleAt=this.bannerAt=this.countAt=this.resultAt=this.failureAt=this.popupAt=-100;
     this.judgementAt=this.comboGlassAt=-100;
     this.left.scale=this.right.scale=1;
   }
@@ -158,13 +164,13 @@ export class ScreenUI implements GameUI {
     for(const ch of text)width+=height*this.atlas.get(ch).aspect*.88;
     return width;
   }
-  private text(f:Frame,text:string,x:number,y:number,h:number,tint:string=C.cream,maxWidth=Infinity,z=.006,rotation=0,birth=-100,typewriter=false,shine=false,opacity=1,typewriterOffset=0){
+  private text(f:Frame,text:string,x:number,y:number,h:number,tint:string=C.cream,maxWidth=Infinity,z=.006,rotation=0,birth=-100,typewriter=false,shine=false,opacity=1,typewriterOffset=0,outlined=false){
     let width=this.textWidth(text,h);
     const scale=Math.min(1,maxWidth/Math.max(.001,width));h*=scale;width*=scale;let at=-width/2;
     const co=Math.cos(rotation),si=Math.sin(rotation);
     let i=0;
     for(const ch of text){const tile=this.atlas.get(ch),w=h*tile.aspect*.88;
-      if(ch!==' ')this.batch.quad(f,x+(at+w*.5)*co,y+(at+w*.5)*si,z,w*1.18,h,tile,tint,0,birth,0,0,opacity,rotation,tile,0,typewriter?((typewriterOffset+i)/Math.max(1,this.speech.length))*.25:0,shine?1:0);at+=w;
+      if(ch!==' ')this.batch.quad(f,x+(at+w*.5)*co,y+(at+w*.5)*si,z,w*1.18,h,tile,tint,outlined?18:0,birth,0,0,opacity,rotation,tile,0,typewriter?((typewriterOffset+i)/Math.max(1,this.speech.length))*.25:0,shine?1:0);at+=w;
       i+=ch.length;
     }
   }
@@ -177,45 +183,51 @@ export class ScreenUI implements GameUI {
   private disc(f:Frame,x:number,y:number,z:number,size:number,opacity:number){
     this.quad(f,x,y,z,size,size,'white',C.cream,15,-100,4,f.open,opacity);
   }
-  private roll(f:Frame,n:RollingNumber,x:number,y:number,h:number,width:number,tint:string=C.cream,flash=false){
+  private roll(f:Frame,n:RollingNumber,x:number,y:number,h:number,width:number,tint:string=C.cream,flash=false,quickRoll=0){
     const step=width/n.places;
     for(let i=0;i<n.places;i++){
-      const current=n.value[i]??'0',previous=n.previous[i]??current,delay=(n.places-i-1)*.02;
+      const current=n.value[i]??'0',previous=n.previous[i]??current,delay=quickRoll?0:(n.places-i-1)*.02;
+      const center=x+(i-(n.places-1)/2)*step;
+      if(current==='.'){ // Keep the decimal round and aligned with the bottom of the digits.
+        this.quad(f,center,y-h*.225,.008,.036,.036,'white',tint,16);
+        continue;
+      }
       if(current===' '&&(previous===' '||this.time-n.at>.12+delay))continue;
-      this.batch.quad(f,x+(i-(n.places-1)/2)*step,y,.008,step*1.08,h,this.atlas.get(current),tint,current===previous?0:2,n.at,flash?2:0,0,1,0,this.atlas.get(previous),delay,0,1);
+      this.batch.quad(f,center,y,.008,step*1.08,h,this.atlas.get(current),tint,current===previous?0:2,n.at,flash?2:0,quickRoll,1,0,this.atlas.get(previous),delay,0,1);
     }
   }
   private leftScreen(time:number){
     const f=this.left,scoreAge=time-this.scoreAt,energyAge=time-this.energyAt,tone=stageColors[this.energy];
     const playing=this.phase==='playing',active=playing||this.phase==='countdown',column=scoreColumn;
-    f.y=this.eye+(active?column.eyeOffset:.2)+glassBob(time);f.scale=1+(scoreAge>=0&&scoreAge<.24?.05*Math.sin(scoreAge/.24*Math.PI):0);
-    this.panel(f,column.x,.25,column.width,.68,glassOpacity.score,1);this.text(f,'SCORE',-.65,.43,.145,C.cream,.5);this.roll(f,this.score,column.x,.19,.39,1.53,C.cream,true);
+    f.y=this.eye+(active?(this.sword?swordBoardHeight.left:column.eyeOffset):.2)+glassBob(time);
+    f.scale=1+(scoreAge>=0&&scoreAge<.24?.05*Math.sin(scoreAge/.24*Math.PI):0);
+    this.panel(f,column.x,.25,column.width,.68,glassOpacity.score,1);this.text(f,'SCORE',-.52,.443,.145,C.cream,.46);this.roll(f,this.score,column.x,.17,.35,1.45,C.cream,true);
     if(playing){
-      this.panel(f,column.x,column.caloriesY,column.width,.20,glassOpacity.chip,5);
-      this.quad(f,-.72,column.caloriesY,.008,.155,.18,'white',C.coral,14);
-      this.roll(f,this.calories,.11,column.caloriesY,.175,.60);
-      this.text(f,'kcal',.59,column.caloriesY,.145,C.lavender,.23);
+      this.panel(f,column.x,column.caloriesY,column.width,.24,glassOpacity.chip,5);
+      this.quad(f,-.69,column.caloriesY,.008,.155,.18,'white',C.coral,14);
+      this.roll(f,this.calories,.02,column.caloriesY,.223,.66);
+      this.text(f,'kcal',.59,column.caloriesY,.235,C.lavender,.43);
     }
     const clock=active&&this.remaining>=0;
     if(clock){
       // Song time left, just above the score panel and clear of the multiplier disc on the right.
-      const y=.73,step=.105;
-      this.panel(f,-.22,y,1.23,.20,glassOpacity.chip,5);
-      this.text(f,'남은 시간',-.50,y,.12,C.lavender,.52);
-      this.roll(f,this.clock,.14,y,.175,step*this.clock.places,this.remaining<=10?C.coral:C.cream);
+      const y=.75,step=.101;
+      this.panel(f,-.22,y,1.34,.245,glassOpacity.chip,5);
+      this.text(f,'남은 시간',-.51,y,.224,C.lavender,.67);
+      this.roll(f,this.clock,.147,y,.205,step*this.clock.places,this.remaining<=10?C.coral:C.cream);
     }
     // Put the multiplier above the score edge without obscuring the digits.
     const spin=energyAge>=0&&energyAge<.5?TAU*(1-Math.pow(1-energyAge/.5,3)):0,pop=energyAge>=0&&energyAge<.45?1+.4*Math.sin(energyAge/.45*Math.PI):1;
-    this.disc(f,.69,.77,.015,.40*pop,glassOpacity.chip);
-    this.text(f,`×${this.multiplier}`,.69,.77,.19*pop,C.cream,.39*pop,.054,spin,-100,false,this.energy===4);
-    this.quad(f,.69,.77,.053,.47*pop,.47*pop,'white',tone,4,-100,1,.017);
-    if(this.fx!=='low'&&energyAge>=0&&energyAge<.45)for(let i=0;i<5;i++){const a=i*TAU/5,r=.23+energyAge*.2;this.quad(f,.69+Math.cos(a)*r,.77+Math.sin(a)*r,.05,.07,.07,'white',tone,11,-100,0,0,1-energyAge/.45,a);}
+    const badgeX=.80,badgeY=.866;
+    this.disc(f,badgeX,badgeY,.015,.40*pop,glassOpacity.chip);
+    this.text(f,`×${this.multiplier}`,badgeX,badgeY,.19*pop,C.cream,.39*pop,.054,spin,-100,false,this.energy===4);
+    this.quad(f,badgeX,badgeY,.053,.47*pop,.47*pop,'white',tone,4,-100,1,.017);
+    if(this.fx!=='low'&&energyAge>=0&&energyAge<.45)for(let i=0;i<5;i++){const a=i*TAU/5,r=.23+energyAge*.2;this.quad(f,badgeX+Math.cos(a)*r,badgeY+Math.sin(a)*r,.05,.07,.07,'white',tone,11,-100,0,0,1-energyAge/.45,a);}
     const pa=time-this.popupAt;
     if(pa>=0&&pa<.65){
-      const rise=1-Math.pow(1-Math.min(1,pa/.18),3),visibility=Math.min(1,(.65-pa)/.20);
+      const reveal=openAt(pa),visibility=reveal*Math.min(1,(.65-pa)/.20);
       const y=(clock?1.0:.88)+pa*.32;
-      this.panel(f,.05,y,1.03,.26*openAt(pa),glassOpacity.chip*visibility,5,openAt(pa));
-      this.text(f,`+${this.popupPoints}`,.05,y,.215*this.popupScale*rise,C.cream,.84,.008,0,-100,false,true,visibility);
+      this.text(f,`+${this.popupPoints}`,.05,y,.28*glassScale(reveal),this.popupInk,.84,.03,0,-100,false,false,visibility,0,true);
     }
     const {lobby,distance}=coachCallLayout,call=this.callFrame;
     if(active)this.callWindow(f,column.x,column.callTop,1);
@@ -237,8 +249,10 @@ export class ScreenUI implements GameUI {
       this.portrait.frameCall(width,video);
       const mesh=this.portrait.mesh,angle=f.ry;
       const z=(glassDepth(x,f.radius)+.014)*f.scale,xx=x*f.scale;
-      mesh.position.set(f.x+xx*Math.cos(angle)+z*Math.sin(angle),f.y+y*f.scale*f.open,f.z-xx*Math.sin(angle)+z*Math.cos(angle));
-      mesh.rotation.y=angle;mesh.scale.set(video*f.scale,video*f.scale*f.open,1);
+      const scale=f.scale*glassScale(f.open);
+      mesh.position.set(f.x+xx*Math.cos(angle)+z*Math.sin(angle),f.y+y*scale,f.z-xx*Math.sin(angle)+z*Math.cos(angle));
+      mesh.rotation.y=angle;mesh.scale.set(video*scale,video*scale,1);
+      mesh.material.opacity=f.open;
       mesh.visible=true;
     }else if(this.atlas.tiles.has(`expr/${this.expression}`)){
       this.quad(f,x,y,.01,.75*video,.75*video,`expr/${this.expression}`,'#ffffff');
@@ -248,20 +262,15 @@ export class ScreenUI implements GameUI {
     const age=this.time-this.bubbleAt,duration=this.spoken?.duration??0;
     const lines=age>=0&&age<duration?this.speechLines:[];
     const height=playCallHeight(lines.length),width=scoreColumn.width;
-    const video=playCallVideoHeight(lines.length);
+    const video=playCall.video;
     const opacity=Math.max(0,Math.min(1,(duration-age)/.14));
-    const headerY=top-playCall.header/2;
-    const videoY=top-playCall.header-video/2;
-    const captionTop=videoY-video/2-playCall.padding/2;
+    const textX=x+playCall.captionX;
+    const headerY=lines.length?top-.14:top-height/2;
     this.panel(f,x,top-height/2,width,height,.83,0);
-    this.callPortrait(f,x,videoY,width-.07,video);
-    this.quad(f,x-.69,headerY,.025,.052,.052,'white',C.mint,16);
-    this.text(f,coachNames[this.coach],x-.39,headerY,.155,C.cream,.47,.026);
-    if(lines.length){
-      this.quad(f,x,captionTop,.025,width-2*playCall.padding,.012,'white',C.edge,17,-100,0,0,.47);
-      lines.forEach((line,i)=>this.text(f,line.text,x,captionTop-playCall.captionHeight*(i+.61),
-        playCall.textHeight,C.cream,width-2*playCall.padding,.027,0,this.bubbleAt,true,false,opacity,line.offset));
-    }
+    this.callPortrait(f,x-.53,top-height/2,.54,video);
+    this.text(f,coachNames[this.coach],textX,headerY,.213,C.cream,.84,.026);
+    lines.forEach((line,i)=>this.text(f,line.text,textX,headerY-.219-i*playCall.captionHeight,
+      playCall.textHeight,C.cream,playCall.captionWidth,.027,0,this.bubbleAt,true,false,opacity,line.offset));
   }
   private callCaption(){
     if(!this.showCaption)return;
@@ -294,54 +303,58 @@ export class ScreenUI implements GameUI {
       const duration=this.spoken?.duration??0;
       if(age<0||age>=duration)return;
       const gap=.25;
-      const s=Math.max(.01,openAt(age))*Math.min(1,(duration-age)/.14),height=Math.max(.59,lines.length*gap+.16);
+      const opacity=openAt(age)*Math.min(1,(duration-age)/.14),s=glassScale(opacity),height=Math.max(.59,lines.length*gap+.16);
       const speech=coachCallLayout.sideSpeech;
       const sy=y+speech.y-(height-.59)/2,tx=x+speech.x;
-      this.panel(f,tx,sy,speech.width,height*s,glassOpacity.speech,3,s);
-      lines.forEach((line,i)=>this.text(f,line.text,tx,sy+((lines.length-1)/2-i)*gap*s,coachBubbleText.height*s,C.cream,Math.min(coachBubbleText.width,speech.width-.14),.008,0,this.bubbleAt,true,false,1,line.offset));
+      this.panel(f,tx,sy,speech.width*s,height*s,glassOpacity.speech,3,opacity);
+      lines.forEach((line,i)=>this.text(f,line.text,tx,sy+((lines.length-1)/2-i)*gap*s,coachBubbleText.height*s,C.cream,Math.min(coachBubbleText.width,speech.width-.14),.008,0,this.bubbleAt,true,false,opacity,line.offset));
     }
   }
   private rightScreen(time:number){
-    const f=this.right,tone=stageColors[this.energy],ca=time-this.comboAt,ba=time-this.breakAt;f.y=this.eye+.2+glassBob(time+.45);f.scale=1;
+    const f=this.right,tone=stageColors[this.energy],ca=time-this.comboAt,ba=time-this.breakAt;
+    f.y=this.eye+(this.sword&&this.phase==='playing'?swordBoardHeight.right:.2)+glassBob(time+.45);f.scale=1;
     const comboX=-.22,comboY=.28;
     if(this.combo>=5||ba>=0&&ba<.5){
       const reveal=openAt(time-this.comboGlassAt);
       const opening=f.open;
       f.open*=reveal;
-      this.panel(f,comboX,.12,1.45,1.14,glassOpacity.combo,4);
+      this.panel(f,comboX,.12,1.45,1.14,.97,4);
+      if(this.energy>=2)for(const direction of [-1,1]){
+        const x=comboX+direction*.63;
+        this.quad(f,x-direction*.046,.59,.009,.105,.016,'white',tone);
+        this.quad(f,x,.55,.009,.016,.09,'white',tone);
+      }
       if(ba>=0&&ba<.5){
         const value=String(this.breakCombo),h=.68,w=Math.min(1.34,value.length*.38),step=w/value.length;
         for(let j=0;j<4;j++)for(let i=0;i<value.length;i++)this.batch.quad(f,comboX+(i-(value.length-1)/2)*step+(j-1.5)*ba*.22,comboY-ba*ba*2.6+(j%2?1:-1)*ba*.10,.005,step*1.15,h,this.atlas.get(value[i]),C.cream,9,this.breakAt,j,0,Math.min(1,(.5-ba)/.15),(j-1.5)*ba*.20);
       }else{
-        if(this.energy>=2&&this.fx!=='low'){
-          if(this.energy===4)this.quad(f,comboX,comboY+.12,-.05,1.58,1.58,'white',C.gold,6,-100,0,0,.85);
-          this.quad(f,comboX,comboY+.24,-.048,1.62,this.energy===4?1.52:this.energy===3?1.38:1.18,'white',tone,3);
-        }
-        const pop=ca>=0&&ca<.23?1+.25*Math.sin(ca/.23*Math.PI):1,tilt=ca>=0&&ca<.23?Math.sin(ca/.23*Math.PI)*.07*(this.combo%2?1:-1):0;
-        this.text(f,String(this.combo),comboX,comboY,.68*pop,C.cream,1.37,.006,tilt,-100,false,true);
-        if(this.fx!=='low'&&this.energy>=1)for(let i=0;i<(this.energy>=3?4:3);i++){
-          const a=time*.65+i*TAU/4,x=comboX+Math.cos(a)*.71,y=comboY+.12+Math.sin(a)*.52;
-          this.quad(f,x,y,.008,this.energy>=3?.13:.12,this.energy>=3?.23:.12,'white',tone,this.energy>=3?12:11,-100,0,0,.8+Math.sin(time*8+i)*.2,Math.sin(time*2+i)*.4);
-        }
+        const pop=ca>=0&&ca<.23?1+.08*Math.sin(ca/.23*Math.PI):1;
+        this.text(f,String(this.combo),comboX,comboY,.60*pop,C.cream,1.18);
       }
-      this.text(f,'COMBO',comboX,-.17,.19,C.cream,1.05);
+      this.text(f,'COMBO',comboX,-.155,.19,C.cream,1.05);
+      for(let i=0;i<4;i++){
+        const reached=i<this.energy;
+        this.quad(f,comboX+(i-1.5)*.118,-.333,.013,.072,.072,'white',reached?tone:'#5E7C89',7);
+      }
       f.open=opening;
     }
-    if(this.phase==='playing'||this.phase==='countdown'){
-      for(let i=0;i<4;i++){
-        const ea=time-this.energyAt,on=i<this.energy,pop=on&&ea>=0&&ea<.4?1+.25*Math.sin(ea/.4*Math.PI):1;
-        this.quad(f,comboX+(i-1.5)*.23,-.48,.005,.20*pop,.20*pop,'white',on?tone:C.navy,7);
-      }
-    }
-    this.panel(f,.83,.05,.51,1.86,glassOpacity.power,2);this.text(f,'POWER',.83,.73,.145,C.cream,.42);this.roll(f,this.powerNumber,.83,.51,.26,.39);
-    this.quad(f,.83,-.06,.004,.38,.87,'white',C.cream,5);
-    this.text(f,`${this.speed.toFixed(1)}`,.83,-.62,.19,C.cream,.39);this.text(f,'m/s',.83,-.73,.12,C.lavender,.35);
+    const {x,boostHeight,speedUnitHeight,rollSeconds}=powerLayout;
+    const start=this.powerNumber.at;
+    // The bar follows whichever number occupies most of the rolling digit window.
+    const power=Number(time-start<rollSeconds*.2?this.powerNumber.previous:this.powerNumber.value);
+    const color=POWER_COLORS[powerTier(power)];
+    this.uniforms.uPower.value=power/100;
+    this.panel(f,x,.02,.65,1.95,.90,2);
+    this.text(f,'POWER',x,.77,.155,C.cream,.51);
+    this.roll(f,this.powerNumber,x,.54,.235,.43,C.cream,false,rollSeconds);
+    this.quad(f,x,.016,.004,.40,.64,'white',color,5);
+    if(this.speed>0)this.text(f,`${Math.round(powerMultiplier(power)*100)}%`,x,-.42,boostHeight,color,.50);
+    this.text(f,this.speed.toFixed(1),x,-.63,.20,C.cream,.53);
+    this.text(f,'m/s',x,-.818,speedUnitHeight,C.lavender,.55);
     const ma=time-this.maxAt;
     if(ma>=0&&ma<.62){
-      if(this.fx!=='low')this.quad(f,.83,1.22,.05,.39,.39,'white',C.gold,6,-100,0,0,1-ma/.62);
-      const opening=openAt(ma),visibility=Math.min(1,(.62-ma)/.16);
-      this.panel(f,.83,1.24,.60,.23*opening,glassOpacity.chip*visibility,5,opening);
-      this.text(f,'MAX',.83,1.24,.19*opening,C.cream,.52,.008,0,-100,false,true,visibility);
+      const opening=openAt(ma),visibility=opening*Math.min(1,(.62-ma)/.16);
+      this.text(f,'MAX',x,1.17,.19*glassScale(opening),C.gold,.52,.03,0,-100,false,false,visibility,0,true);
     }
   }
   private centerScreen(time:number){
@@ -354,10 +367,9 @@ export class ScreenUI implements GameUI {
     const age=time-this.countAt;
     if(age>=0&&age<.75&&(this.phase==='countdown'||this.phase==='playing')){
       f.open=openAt(age);
-      this.disc(f,0,0,0,goDiscSize(this.countdown),.55);
-      const go=this.countdown==='GO!',pop=age<.14?1.38-.38*Math.sin(age/.14*Math.PI/2):1,scale=go?1+age*.55:1;
+      const go=this.countdown==='GO!',scale=go?1+age*.25:1;
       this.quad(f,0,0,-.05,1.3+age*1.2,1.3+age*1.2,'white',go?C.mint:C.yellow,4,-100,0,.022,Math.max(0,1-age/.7));
-      this.text(f,this.countdown,0,0,1.03*pop*scale,C.cream,2.4,.05,0,-100,false,true);
+      this.text(f,this.countdown,0,0,1.03*scale,C.cream,2.4,.05,0,-100,false,false,1,0,true);
       f.open=1;
     }
     if(this.phase!=='playing'&&this.phase!=='countdown'&&this.phase!=='results'&&this.panelVisible){
@@ -373,10 +385,9 @@ export class ScreenUI implements GameUI {
   private judgementScreen(time:number){
     const age=time-this.judgementAt;
     if(this.phase!=='playing'||age<0||age>=.62)return;
-    const f=this.middle,y=.54+age*.055,visible=Math.min(1,(.62-age)/.16);
+    const f=this.middle,y=(this.sword?1.34:.54)+age*.055,visible=Math.min(1,(.62-age)/.16);
     f.open=openAt(age);
-    this.panel(f,0,y,1.24,.28,glassOpacity.note*visible,this.judgement==='MISS'?6:5);
-    this.text(f,this.judgement,0,y,.205,C.cream,1.09,.008,0,-100,false,false,visible);
+    this.text(f,this.judgement,0,y,.35,gradeInk[this.judgement],1.72,.03,0,-100,false,false,visible,0,true);
     f.open=1;
   }
   private resultsScreen(time:number){
@@ -416,8 +427,18 @@ export class ScreenUI implements GameUI {
     this.portrait.apply(this.actor.update(time));
     this.showCaption=false;this.portrait.mesh.visible=false;
     if(this.flights.update(time)){this.scoreAt=this.flights.arrivalAt;this.score.set(this.displayedScore,this.scoreAt);this.uniforms.uHand.value.set(this.flights.arrivalHand===0?C.mint:this.flights.arrivalHand===1?C.coral:C.yellow);}
-    const u=this.uniforms;u.uTime.value=time;u.uEnergy.value=this.energy;u.uProgress.value=this.progress;u.uNext.value=this.nextProgress;u.uFailure.value=this.failureAt;u.uScoreAt.value=this.scoreAt;u.uPower.value=this.power;u.uPowerAt.value=this.powerAt;u.uPeak.value=time-this.peakAt<1.5?this.peak:0;u.uFx.value=this.fx==='low'?0:1;
-    this.batch.begin();if(this.phase==='results')this.resultsScreen(time);else{this.left.open=this.right.open=openAt(time-this.phaseAt);this.middle.y=this.eye+.1+glassBob(time);this.middle.open=1;this.leftScreen(time);this.rightScreen(time);this.centerScreen(time);this.judgementScreen(time);}this.callCaption();this.batch.end();this.particles.update(time,this.fx!=='low');
+    const u=this.uniforms;u.uTime.value=time;u.uEnergy.value=this.energy;u.uProgress.value=this.progress;u.uNext.value=this.nextProgress;u.uFailure.value=this.failureAt;u.uScoreAt.value=this.scoreAt;u.uFx.value=this.fx==='low'?0:1;
+    this.batch.begin();
+    if(this.phase==='results')this.resultsScreen(time);
+    else{
+      this.middle.y=this.eye+.1+glassBob(time);this.middle.open=1;
+      if(this.phase!=='countdown'){
+        this.left.open=this.right.open=openAt(time-this.phaseAt);
+        this.leftScreen(time);this.rightScreen(time);
+      }
+      this.centerScreen(time);this.judgementScreen(time);
+    }
+    this.callCaption();this.batch.end();this.particles.update(time,this.fx!=='low');
   }
   diagnostics(){return {id:this.id,rig:this.portrait.status,rigTriangles:this.portrait.triangles,motion:this.actor.motion,voiceLevel:this.actor.level,loaded:this.loaded,disposed:this.disposed,atlas:{...this.atlas.stats,textureVersion:this.atlas.texture.version,artTextureVersion:this.atlas.artTexture.version},quads:this.batch.count,peakQuads:this.batch.peak,quadCapacity:this.batch.capacity,particleCapacity:this.particles.capacity,fx:this.fx,energy:this.energy,power:this.power,combo:this.combo,displayedScore:this.displayedScore,calories:this.calories.value.trim(),clock:this.remaining>=0?this.clock.value.trim():undefined,phase:this.phase,result:this.result?{rank:this.result.rank,score:this.result.score}:undefined};}
   dispose(){if(this.disposed)return;this.disposed=true;for(const fn of this.off)fn();this.off.length=0;document.removeEventListener('pointerdown',this.unlock);document.removeEventListener('keydown',this.unlock);this.portrait.dispose();this.audio.dispose();this.atlas.dispose();this.batch.dispose();this.particles.dispose();}

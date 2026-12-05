@@ -78,7 +78,7 @@ function replayAi(chart: GeneratedChart, range: Span, patch: AiSlice) {
 }
 
 function replayAuto(chart: GeneratedChart, op: Edit, guide: GeneratedChart, analysis?: Analysis) {
-  const features = analysis?.source === 'stems' ? analysis : chart;
+  const features = analysis?.source === 'stems' ? analysis : { ...chart, loudness: analysis?.loudness };
   const generate = (source: GeneratedChart) => regenerateRange(source, features, op.range, op.focus, op.options, op.seed);
   try {
     const result = generate(chart);

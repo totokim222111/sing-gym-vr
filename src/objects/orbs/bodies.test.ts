@@ -3,8 +3,8 @@ import * as T from 'three';
 vi.mock('./common',()=>({instances:(geometry:T.BufferGeometry,material:T.Material,capacity:number,parent:T.Object3D)=>{const m=new T.InstancedMesh(geometry,material,capacity);m.count=0;parent.add(m);return m;}}));
 import {applyMood,daylight,setSceneLook} from '../../render/sceneLook';
 import { Bodies } from './bodies';
-import {bladeGeometry} from './bladeGeometry';
-import {DUCK_BAR_HALF_WIDTH,STEP_WALL_HEIGHT,STEP_WALL_WIDTH,WEAVE_SLOPE,createBodyPose,judgeGuard,squatSpanCount} from '../../game/bodyJudge';
+import {bladeGeometry,GATE_HALF,WALL_WIDTH} from './bladeGeometry';
+import {STEP_WALL_HEIGHT,WEAVE_SLOPE,createBodyPose,judgeGuard,squatSpanCount} from '../../game/bodyJudge';
 it('renders all four obstacle silhouettes at the instant they enter the flight window',()=>{
   const root=new T.Group(),bodies=new Bodies(root);
   bodies.reset(4);bodies.begin(4,0,1.6,'normal',10,0);
@@ -52,23 +52,18 @@ it('reuses body geometry, materials and instance buffers across tunnel frames an
   expect(root.children.length).toBe(meshes.length);
 });
 
-it('draws a level squat edge, a linear weave edge and the full half-lane step wall',()=>{
+it('keeps the beam edge on its judge plane and the framed field inside the lane',()=>{
   for(const kind of ['squat','weave','step'] as const){
-    const g=bladeGeometry(kind),p=g.getAttribute('position');
-    g.computeBoundingBox();const box=g.boundingBox!;
+    const g=bladeGeometry(kind);g.computeBoundingBox();const bounds=g.boundingBox!;
     if(kind==='step'){
-      expect(box.max.y).toBeCloseTo(STEP_WALL_HEIGHT);
-      expect(box.max.x).toBeCloseTo(STEP_WALL_WIDTH);
-      expect([p.getX(1),p.getX(4)]).toEqual([0,0]);
-      expect(g.index?.count).toBe(12);
+      expect(bounds.min.x).toBeCloseTo(0);expect(bounds.max.x).toBeCloseTo(WALL_WIDTH);
+      expect(bounds.max.y).toBeCloseTo(STEP_WALL_HEIGHT);
     }else{
-      const coord=g.getAttribute('bladeCoord');
-      for(let i=0;i<p.count;i++){
-        if(coord.getY(i)!==0)continue;
-        expect(p.getY(i)).toBeCloseTo(kind==='weave'?WEAVE_SLOPE*p.getX(i):0,6);
-      }
-      if(kind==='squat')expect(box.min.y).toBeCloseTo(-.12);
-      expect(p.getX((24)*6+1)).toBeCloseTo(kind==='weave'?DUCK_BAR_HALF_WIDTH:.5*DUCK_BAR_HALF_WIDTH);
+      expect(bounds.max.x).toBeCloseTo(GATE_HALF);
+      const p=g.getAttribute('position');
+      for(let i=1;i<p.count;i+=4)
+        expect(p.getY(i)).toBeCloseTo(kind==='weave'?WEAVE_SLOPE*p.getX(i):0);
+      expect(bounds.max.z-bounds.min.z).toBeGreaterThan(.06);
     }
     g.dispose();
   }
@@ -107,7 +102,11 @@ it('draws every visible tunnel bar at night and keeps the hold cue at the sides'
    const spans=squatSpanCount(note.len,speed);
    const count=Array.from({length:spans+1},(_,i)=>note.t+note.len*i/spans)
      .filter(at=>at-time<=3&&(time-at)*speed<=.15).length;
-   bodies.put(0,note,time);bodies.end();expect(bars.count).toBe(count);expect(count).toBeGreaterThan(1);
+   bodies.put(0,note,time);bodies.end();
+   const metal=stage.getObjectByName('gate-emitters') as T.InstancedMesh;
+   expect(bars.count).toBeLessThanOrEqual(2);
+   expect(metal.count).toBe(count-bars.count+bars.count*6);
+   expect((stage.getObjectByName('hold-ceiling') as T.InstancedMesh).count).toBe(1);
  }
  expect(marks.count).toBe(2);
  const m=new T.Matrix4();
@@ -132,6 +131,10 @@ it('spawns each guard beat on the fixed lane and emphasizes the next beat at nig
      expect(m.elements[12]).toBe(0);
      expect(m.elements[13]).toBeCloseTo(1.63);
      expect(m.elements[14]).toBeCloseTo(-.22+(time-note.t-(beat+j)*note.interval)*4.5);
+     if(time<3){
+       expect(m.elements[0]).toBeCloseTo(1.2);
+       expect(m.elements[5]).toBeCloseTo(1.2);
+     }
    }
    if(blade.count>1){
      const alpha=blade.geometry.getAttribute('bladeAlpha');

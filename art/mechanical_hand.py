@@ -119,7 +119,7 @@ for x,w,z,y in [(-38,9,-32,10),(-16,10,-38,13),(7,10.4,-40,15),(30,9.9,-38,14)]:
            (x,y+7,z-1,w,5.3),(x,y-1,z-5,w*.80,3.4)],chamfer,STEEL,.96)
     # Crown inset rolls over the leading face of each brushed strike shoe.
     sweep([(x,y+17,z+9,w*.45,1),(x,y+17.9,z+5,w*.60,1.1),
-           (x,y+10,z-3.2,w*.56,1.3),(x,y+4,z-5.2,w*.39,1.0)],link_section,HULL,.91)
+           (x,y+10,z-3.2,w*.56,1.3),(x,y+4,z-5.2,w*.39,1.0)],link_section,ANODISED,.91)
 # A contoured bridge behind all four shoes, and its inset anodised brow.
 guard=[(-48,20,-20,6,6),(-36,24,-23,8,8),(-16,28,-29,8,8),
        (7,30,-30,8,8),(30,28,-28,8,7),(41,25,-24,6,5)]
@@ -132,8 +132,8 @@ for side in [-1,1]:
     sweep([(side*39,7,-18,4,8),(side*40,6,-12,5,12),
            (side*39,5,2,4.3,12),(side*30,5,24,3.6,9),
            (side*27,6,31,2.8,5)],chamfer,ARMOR,across=(1,0,0))
-    sweep([(side*43,7,-13,1,2),(side*43,6,-3,1.4,2.1),
-           (side*34,6,18,1,1.6)],link_section,HULL)
+    sweep([(side*44,7,-13,1.7,3.2),(side*44,6,-3,2.0,3.2),
+           (side*35,6,18,1.4,2.2)],link_section,LIGHT)
 # Opposing thumb runs from the radial heel diagonally across two finger shells.
 thumb=[(29,-7,18),(40,-16,-1),(35,-29,-21),(8,-34,-33)]
 sweep([(*p,6,5) for p in thumb],link_section,RUBBER,.62)
@@ -154,7 +154,7 @@ for side in [-1,1]:
     plate(wing,deck,4.2,HULL)
     # Short bright leading edge fading into a long cut panel line.
     stripe=[(side*x,z) for x,z in [(33,-11),(35,-9),(31,5),(18,24),(21,15),(29,2)]]
-    plate(stripe,lambda x,z:deck(x,z)+4,1,ANODISED,.96)
+    plate(stripe,lambda x,z:deck(x,z)+4,1,LIGHT,.96)
 for x,z in [(-17,-12),(17,-12),(-9,16),(9,16)]:
     y=deck(x,z)+4.8
     rod((x,y-.6,z),(x,y+.6,z),2.3,STEEL,8)
@@ -187,7 +187,7 @@ for s in [-1,1]:
     pin_x(s*30,7,36,3.8,2.6)
 
 # An inset dark pressure sleeve fills the rear opening and the actual side vents.
-collar([(66,24,19),(74,28,23),(144,33,27),(154.2,33,27)],CUFF_LINER,.52)
+collar([(66,24,19),(74,28,23),(142,32,26),(148,32,26)],CUFF_LINER,.52)
 def cuff_point(theta,z,offset=0):
     t=(z-68)/87
     return Vector(((30+9*t+offset)*math.cos(theta),
@@ -210,15 +210,20 @@ panel(218,322,71,150,HULL)
 for a,b in [(-37,34),(146,217)]:
     for lo,hi in [(72,86),(89,99),(102,112),(115,125),(128,149)]:
         panel(a,b,lo,hi,HULL,slant=3)
-collar([(148,38,31),(151,40,33),(154,39.5,32.5),(155,37,30)],HULL,.95)
-# Ring above is open at the rear: replace cap with an annulus, leaving rubber visible.
-faces.pop()
-end=len(verts)-16
-inside=len(verts)
-for x,y in oval(16,.88):
-    verts.append((x*.031,-.155,y*.025));colors.append((0,0,0,.60))
-for j in range(16):
-    faces.append((end+j,end+(j+1)%16,inside+(j+1)%16,inside+j))
+# Closed pressure bulkhead. The outer chamfer catches the probe and a recessed
+# service cap sits between the dim annular indicator and the soft wrist seal.
+def turned(profile,role,ao=1,n=20,cap=False):
+    rows=[[(x*w,y*h,z) for x,y in oval(n,.92)] for z,w,h in profile]
+    rings(rows,role,ao,closed=False)
+    if cap:
+        faces.append(tuple(range(len(verts)-n,len(verts))))
+
+turned([(146,38.3,31.8),(147.2,38.8,32.2),(148.3,38.8,32.2)],LIGHT,.70)
+turned([(148,38,31),(150,40,33),(153,40,33),(155,37,30),(155,34,27)],STEEL,.86)
+turned([(155,34,27),(153,32,25),(153,23,17.5)],ARMOR,.94)
+turned([(153,23,17.5),(153.4,22,16.6),(153.4,20,15)],LIGHT,.55)
+turned([(153.4,20,15),(152.8,19,14),(154,16,11.5)],HULL,.95,cap=True)
+turned([(154,14,10.5),(157,13,9.5),(161,11,8),(166,9,6)],7,.86,cap=True)
 # Slender, fork-ended dorsal spine, flanked by panel grooves; one light guide.
 def cuff_top(x,z):
     return cuff_point(math.pi/2,z,1.5).y-.011*x*x

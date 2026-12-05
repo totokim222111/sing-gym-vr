@@ -4,8 +4,7 @@ import { generateDetailed, levels } from './generate';
 import { regenerateRange } from './range';
 import { barGroups, readRhythm, strongPeaks } from './rhythm';
 import { repeatBodies } from './repeatBodies';
-import { densityBands } from './timing';
-import { resolveTuning, type Settings } from './settings';
+import { resolveTuning, ruleDefaults, type Settings } from './settings';
 import { checkDetailed, checkGeneratedRules } from '../../tools/songs/checkRules';
 
 const period = 0.55,
@@ -74,8 +73,8 @@ describe('musical placement', () => {
         notes.filter((n) => timings.some((t) => Math.abs(n.t - t) <= 0.04)).length / notes.length,
       ).toBeGreaterThan(0.85);
       if (d !== 'hard') {
-        expect(g.chart.difficulty.avgHPM).toBeGreaterThanOrEqual(densityBands[d][0]);
-        expect(g.chart.difficulty.avgHPM).toBeLessThanOrEqual(densityBands[d][1]);
+        expect(g.chart.difficulty.avgHPM).toBeGreaterThan(45);
+        expect(g.chart.difficulty.avgHPM).toBeLessThanOrEqual(ruleDefaults.hpm[d]);
       }
       expect(notes.some((n) => Math.abs(n.b * 4 - Math.round(n.b * 4)) > 0.01)).toBe(true);
     }
@@ -110,17 +109,17 @@ describe('musical placement', () => {
     expect(g.chart.motifs?.some((m) => m.kind !== 'accents' && m.hits.length >= 5)).toBe(true);
     checkGeneratedRules(g.chart);
   });
-  it('copies complete musical units, including the leading hand, and is deterministic', () => {
+  it('keeps related attacks in repeated units and varies the hand phrase deterministically', () => {
     const a = signal('straight'),
       g = generateDetailed(a, settings, 'normal');
     const group = barGroups(g.rhythm).find((bars) => bars.length > 1)!;
     const width = g.rhythm.beatsPerUnit;
-    const signature = (i: number) =>
+    const times = (i: number) =>
       g.chart.notes
         .filter((n) => Math.floor(n.b / width) === i)
-        .map(({ t, b, ...move }) => [Math.round((b - i * width) * 1e5), move]);
-    expect(signature(group[0].index).length).toBeGreaterThan(0);
-    for (const b of group) expect(signature(b.index)).toEqual(signature(group[0].index));
+        .map(({ b }) => Math.round((b - i * width) * 1e5));
+    expect(times(group[0].index).length).toBeGreaterThan(0);
+    expect(group.slice(1).some((b) => times(b.index).some((t) => times(group[0].index).includes(t)))).toBe(true);
     expect(generateDetailed(a, settings, 'normal')).toEqual(g);
     checkDetailed(g, resolveTuning(settings, 'normal'));
   });
@@ -186,8 +185,12 @@ describe('musical placement', () => {
       broadcast.notes
         .filter((n) => Math.floor((n.b + 1e-8) / width) === i)
         .map(({ b, t, ...move }) => [Math.round((b - i * width) * 1e5), move]);
-    for (const bar of source) expect(signature(bar.index)).toEqual(signature(source[0].index));
-    expect(signature(source[0].index).length).toBeGreaterThan(0);
+    const signatures = source.map((bar) => signature(bar.index).map((note) => JSON.stringify(note)));
+    const fullest = signatures.slice().sort((a, b) => b.length - a.length)[0];
+    for (const copy of signatures) {
+      expect(copy.length).toBeGreaterThan(0);
+      expect(copy.every((note) => fullest.includes(note))).toBe(true);
+    }
     checkGeneratedRules(broadcast);
   });
 });

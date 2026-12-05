@@ -39,7 +39,7 @@ export class PunchPowerDisplay {
   reset(){this.time=-Infinity;this.power=-1;}
 
   hit(event:HitEvent){
-    if(event.noteKind!=='punch'||event.grade==='MISS')return;
+    if((event.noteKind!=='punch'&&event.noteKind!=='slash')||event.grade==='MISS')return;
     const power=Math.round(event.power*100),tier=powerTier(power),color=POWER_COLORS[tier];
     const boost=Math.round(POWER_MULTIPLIERS[tier]*100);
     this.time=event.time;

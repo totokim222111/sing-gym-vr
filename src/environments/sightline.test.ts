@@ -5,6 +5,7 @@ import {isSquatPunch,squatPoseEye} from '../game/bodyJudge';
 import {allowedDirection,DIRECTIONS} from '../game/judge';
 import {DUCK_DEPTHS,fallbackEye} from '../game/playerHeight';
 import {DEFAULT_ORB_SCALE,directionAtHeight,layoutPunches,MAX_PUNCH_X,SHELL_RADIUS} from '../game/punchLayout';
+import {slashPoint,slashRadius} from '../game/swordLayout';
 import type {Direction,PunchNote,SquatNote} from '../game/types';
 import {localScenery} from './kit/testSceneryLoader';
 import {environments,loadEnvironment} from './registry';
@@ -59,10 +60,19 @@ function laneTargets() {
 }
 
 const lanes = laneTargets();
+const swordRim=slashRadius(scale);
+for(const col of [-2,-1,0,1,2] as const)for(const row of [0,1,2] as const){
+  const center=slashPoint({k:'slash',t:2,b:4,col,row,hand:'L',dir:'any'},eye,scale);
+  lanes.push(center);
+  for(let i=0;i<8;i++){
+    const angle=i*Math.PI/4;
+    lanes.push({...center,x:center.x+Math.cos(angle)*swordRim,y:center.y+Math.sin(angle)*swordRim});
+  }
+}
 const eyeHeights = [...new Set([eye,...levels.flatMap(level=>DUCK_DEPTHS.map(depth=>squatPoseEye(eye,level,depth)))])];
 const corridor = new T.Box3(
-  new T.Vector3(Math.min(...lanes.map(p=>p.x)),Math.min(...lanes.map(p=>p.y)),-CLEAR_DISTANCE-.8*reach),
-  new T.Vector3(Math.max(...lanes.map(p=>p.x)),eye,0),
+  new T.Vector3(Math.min(...lanes.map(p=>p.x)),Math.min(...lanes.map(p=>p.y)),-CLEAR_DISTANCE+Math.min(...lanes.map(p=>p.z))),
+  new T.Vector3(Math.max(...lanes.map(p=>p.x)),Math.max(eye,...lanes.map(p=>p.y)),0),
 );
 const overlays = new Set([
   'baked-contact-footprints', // Soft ground shadows.
@@ -121,7 +131,7 @@ function occluders(root:T.Group) {
   return meshes;
 }
 
-it.each(environments)('$id keeps all opening orb lanes visible from standing and crouched eyes',async ({id})=>{
+it.each(environments)('$id keeps all opening punch and sword lanes visible from standing and crouched eyes',async ({id})=>{
   loadLocalAssets(id);
   const scene = new T.Scene(), camera = new T.PerspectiveCamera();
   const env = loadEnvironment(id,{scene,quality:'high'});

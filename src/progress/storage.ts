@@ -201,7 +201,7 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
   return {
     load: () => exclusive(async () => structuredClone((await loadLatest()).progress)),
     addRun: (run, session) => {
-      const input = structuredClone(run);
+      const input = structuredClone(run);input.mode??='boxing';
       return exclusive(async () => {
         const { progress, copies } = await loadLatest();
         const update = recordRun(progress, input, session);

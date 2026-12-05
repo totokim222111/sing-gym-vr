@@ -5,7 +5,7 @@ import './style.css';
 
 const page = location.pathname.split('/').pop();
 const query = new URLSearchParams(location.search);
-const hasDeveloperOptions = Array.from(query.keys()).some(key=>key!=='env'&&key!=='mood'&&key!=='coach');
+const hasDeveloperOptions = Array.from(query.keys()).some(key=>key!=='env'&&key!=='mood'&&key!=='coach'&&key!=='hitdebug'&&key!=='mode');
 export const developerPage = page === 'dev.html' || query.has('demo') ||
   (page === 'play.html' && (import.meta.env.DEV || hasDeveloperOptions));
 document.title = developerPage ? GAME_NAME + ' · 개발자 모드' : GAME_NAME;

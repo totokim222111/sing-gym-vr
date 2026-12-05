@@ -1,5 +1,7 @@
 import { localLibrary, libraryEvent } from './local';
 
+import {modes} from '../game/modes';
+import type { GameMode } from '../game/types';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export interface SongEntry {
   id: string;
@@ -14,12 +16,15 @@ export interface SongEntry {
   difficulties: Difficulty[];
   chartUrl: Record<Difficulty, string | undefined>;
   stats?: Partial<Record<Difficulty, { notes: number; hpm: number; bodyMoves?: number; peakHPM?: number; kcalPerKg?: number }>>;
+  mode?: GameMode;
+  sword?: Pick<SongEntry,'difficulties'|'chartUrl'|'stats'>;
   source: 'bundled' | 'local';
 }
 
 interface ManifestRow
   extends Pick<SongEntry, 'id' | 'title' | 'artist' | 'bpm' | 'duration' | 'stats' | 'environment'> {
   charts: Partial<Record<Difficulty, string>>;
+  sword?: Pick<ManifestRow,'charts'|'stats'>;
   audio?: string;
   analysis?: string;
   cover?: string;
@@ -30,19 +35,38 @@ async function bundledLibrary(): Promise<SongEntry[]> {
   const response = await fetch(new URL('index.json', base), { cache: 'no-cache' });
   if (!response.ok) throw new Error('곡 목록을 불러올 수 없습니다 (' + response.status + ')');
   const rows: ManifestRow[] = await response.json();
-  return rows.map(({ charts, audio, analysis, cover, ...meta }) => {
+  function paths(charts:ManifestRow['charts']) {
     const chartUrl: SongEntry['chartUrl'] = { easy: undefined, normal: undefined, hard: undefined };
     const difficulties = (Object.keys(chartUrl) as Difficulty[]).filter((d) => charts[d]);
     for (const d of difficulties) chartUrl[d] = new URL(charts[d]!, base).href;
-    return {
+    return {chartUrl,difficulties};
+  }
+  return rows.map(({charts,sword,audio,analysis,cover,...meta})=>({
       ...meta,
       audioUrl: new URL(audio ?? meta.id + '/audio.mp3', base).href,
       analysis: analysis && new URL(analysis, base).href,
       coverUrl: cover && new URL(cover, base).href,
-      difficulties,
-      chartUrl,
-      source: 'bundled',
-    };
+      ...paths(charts),
+      ...(sword && {sword:{...paths(sword.charts),stats:sword.stats}}),
+      source:'bundled',
+  }));
+}
+export function modeLibrary(library: readonly SongEntry[], mode: GameMode): SongEntry[] {
+  return library.flatMap(song => {
+    const entry = modes[mode].catalog(song);
+    return entry?.difficulties.length ? [{...song,...entry,mode}] : [];
+  });
+}
+const noCharts = (): Pick<SongEntry,'difficulties'|'chartUrl'|'stats'> =>
+  ({ difficulties: [], chartUrl: { easy: undefined, normal: undefined, hard: undefined }, stats: {} });
+/**
+ * Every song for the song list of one mode: a song with no level in this mode is still listed,
+ * with no difficulties (shown greyed out and never started). Playable songs are `modeLibrary`.
+ */
+export function modeListing(library: readonly SongEntry[], mode: GameMode): SongEntry[] {
+  return library.map(song => {
+    const entry = modes[mode].catalog(song);
+    return {...song,...(entry?.difficulties.length ? entry : noCharts()),mode};
   });
 }
 /** Re-read on this window event when rendering a persistent selection screen. */

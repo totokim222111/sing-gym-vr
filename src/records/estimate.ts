@@ -1,12 +1,12 @@
 import { bodyUnits } from '../game/bodyJudge';
 import { guardTime } from './chartStats';
-import type { MenuChart } from './chartStats';
+import type { PlayChart as MenuChart } from '../game/types';
 
 /** Same 10 s load/MET model as RunStats, with chart contacts and fixed effort 1. */
 export function estimateKcal(chart: MenuChart, weight = 0): number {
   const contacts: { time: number; units: number }[] = [];
   for (const note of chart.notes) {
-    if (note.k === 'punch') {
+    if (note.k === 'punch' || note.k === 'slash') {
       // RunStats counts each actual swing as one unit in format 2.
       contacts.push({ time: note.t, units: 1 });
     } else if (note.k === 'guard') {

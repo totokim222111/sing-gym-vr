@@ -5,7 +5,9 @@ export const glassColor = {
   tint: '#0C2230', dark: '#071923',
 };
 
-export const glassIntro = .18;
+export const glassIntro = .15;
+export const glassReveal = (age: number) => 1 - (1 - T.MathUtils.clamp(age / glassIntro, 0, 1)) ** 3;
+export const glassScale = (reveal: number) => .92 + .08 * reveal;
 export const glassBob = (time: number) => .003 * Math.sin(time * Math.PI / 2);
 export const boardRadius = 5.5;
 

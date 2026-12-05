@@ -7,11 +7,12 @@ import { GRADES } from '../game/judge';
 import { POWER_COLORS } from '../game/punchPower';
 import { calorieShares, type LastResult, type ResultRank } from '../game/results';
 import type { BodyKind } from '../game/types';
-import { C, Surface, accentPill, arrow, box, ellipsis, flame, outline, rule, sticker, textWidth, wrap, write } from './graphics';
+import { C, Surface, controlCell, arrow, box, ellipsis, flame, outline, rule, textWidth, wrap, write } from './graphics';
 import type { Ink, Rect } from './graphics';
-import { settingRows,settingPages,settingPageLabels,type SettingPage } from './settings';
+import { settingRows,settingRowsPage,settingPages,settingPageLabels,type SettingsTab } from './settings';
 import { SpriteAtlas, Sprites } from './sprites';
 import type { MenuSettings, Selection, SongEntry } from './types';
+import {modeIcon} from './modeIcon';
 
 export const labels = { easy: '쉬움', normal: '보통', hard: '어려움' };
 export const rankColors: Record<ResultRank, string> = { S: C.gold, A: C.coral, B: C.mint, C: C.lavender, D: '#aab1c2' };
@@ -20,6 +21,8 @@ const gradeColors = [C.gold, C.mint, C.lavender, C.coral, '#aab1c2'];
 
 export const leftRect = { x: 9, y: 10, w: 522, h: 523 };
 export const centerRect = { x: 15, y: 10, w: 769, h: 523 };
+export const settingsSize = { w: 800, h: 736 };
+export const settingsRect = { ...centerRect, h: 716 };
 export const pauseRect = { x: 10, y: 10, w: 389, h: 472 };
 export const listSize = 5;
 const rowX = 47, rowW = 446, rowH = 65, firstRow = 100, rowStep = 73;
@@ -44,12 +47,32 @@ export class Board {
     this.cacheSize=cacheSize;
     this.root.add(this.surface.mesh);
   }
-  mark(id: string, area: Rect) { this.areas.push({ id, ...area }); }
+  private preparingAreas?:Area[];
+  mark(id: string, area: Rect) { (this.preparingAreas??this.areas).push({ id, ...area }); }
   private cacheSize:number;
   reservePages(count:number){this.cacheSize=count;this.surface.reservePages(count);}
   private hits=new Map<string,Area[]>();
   private lastKey?:string;
-  paint(draw: (c: Ink) => void,key='',bounds=this.defaultBounds) {
+  private *prepare(draw:(c:Ink)=>void|Generator<void>,key:string,bounds:Rect):Generator<void,T.Texture>{
+    const cached=this.hits.has(key)&&this.surface.pageTexture(key);
+    if(cached)return cached;
+    const areas:Area[]=[];
+    const page=this.surface.preparePage(key,c=>{if(this.framed)outline(c,bounds);return draw(c);});
+    try{
+      for(;;){
+        this.preparingAreas=areas;
+        let step;
+        try{step=page.next();}finally{this.preparingAreas=undefined;}
+        if(step.done){
+          this.cacheHits(key,areas);
+          return step.value;
+        }
+        yield;
+      }
+    }finally{page.return(undefined as never);}
+  }
+  paint(draw: (c: Ink) => void|Generator<void>,key='',bounds=this.defaultBounds,prepare=false) {
+    if(prepare)return this.prepare(draw,key,bounds);
     this.bounds=bounds;
     const same=key===this.lastKey;
     const cached=this.surface.usePage(key);
@@ -61,8 +84,12 @@ export class Board {
     this.lastKey=key;
 
     this.areas.length = 0;
-    this.surface.paint(c => { if(this.framed)outline(c, this.silhouette); draw(c); });
-    if(key){this.hits.set(key,[...this.areas]);while(this.hits.size>this.cacheSize+1)this.hits.delete(this.hits.keys().next().value!);}
+    this.surface.paint(c => { if(this.framed)outline(c, this.silhouette); return draw(c); });
+    if(key)this.cacheHits(key,[...this.areas]);
+  }
+  private cacheHits(key:string,areas:Area[]){
+    this.hits.delete(key);this.hits.set(key,areas);
+    while(this.hits.size>this.cacheSize+1)this.hits.delete(this.hits.keys().next().value!);
   }
   dispose() { this.surface.dispose(); }
 }
@@ -99,30 +126,35 @@ export class SongRows {
     const visible=songs.slice(first,first+this.mounted);
     const scores=visible.map(s=>scoreFor?.(s.id));
     const ranks=visible.map(song=>rankFor(song.id));
-    const key=JSON.stringify(visible.map((s,i)=>[s.id,s.title,s.bpm,s.duration,s.source,ranks[i],scores[i]]));
+    const playable=visible.map(s=>difficulties.some(d=>s.charts[d]));
+    const key=JSON.stringify(visible.map((s,i)=>[s.id,s.title,s.bpm,s.duration,s.source,ranks[i],scores[i],playable[i]]));
     this.board.paint(c => {
       write(c, '곡 선택', rowX + 10, 62, 47, C.cream, 'left', undefined, C.dark, 700);
       write(c, (first + 1 <= songs.length ? first + 1 : 0) + '–' + Math.min(first + listSize, songs.length) + ' / ' + songs.length,
         489, 62, 22, C.lavender, 'right');
       for (let i = 0; i < this.mounted; i++) {
         rule(c, rowX + 12, rowY(i) + rowH + 5, rowW - 24);
-        this.board.mark('song/' + (first + i), { x: rowX, y: rowY(i), w: rowW, h: rowH });
+        // A song with no level in this mode stays listed but cannot be picked.
+        if (difficulties.some((d) => visible[i].charts[d])) this.board.mark('song/' + (first + i), { x: rowX, y: rowY(i), w: rowW, h: rowH });
       }
       if (!this.mounted) write(c, '선택할 곡이 없어요', 275, 269, 34, C.lavender, 'center');
       if (first > 0) this.scrollButton(c, 'up', 87);
       if (first + listSize < songs.length) this.scrollButton(c, 'down', 482);
-    },'rows/'+first+'/'+songs.length);
+    },'rows/'+first+'/'+songs.length+'/'+playable.join());
     this.idle = false;if(this.contentKey===key)return;this.contentKey=key;
     for(const [i,song] of visible.entries()){
       for(const selected of [false,true]){
         const tile=this.tile(i,selected);
         this.atlas.paint(tile,c=>{
-          if(selected)accentPill(c,{x:2,y:2,w:rowW-4,h:rowH-4},'selected');
+          c.save();
+          if(!playable[i])c.globalAlpha*=.46;
+          if(selected)controlCell(c,{x:2,y:2,w:rowW-4,h:rowH-4},'selected');
           const ink=selected?C.navy:C.cream,stroke=selected?'':C.dark;
           write(c,ellipsis(c,song.title,341,31,700),24,20,31,ink,'left',341,stroke,700);
-          const meta=`BPM ${Math.round(song.bpm)} · ${durationText(song.duration)}`+(song.source==='local'?'  ·  기기 곡':'')+(scores[i]!==undefined?'  ·  '+scores[i]!.toLocaleString()+'점':'');
+          const meta=!playable[i]?'이 모드 채보 없음':`BPM ${Math.round(song.bpm)} · ${durationText(song.duration)}`+(song.source==='local'?'  ·  기기 곡':'')+(scores[i]!==undefined?'  ·  '+scores[i]!.toLocaleString()+'점':'');
           write(c,meta,24,47,24,ink,'left',338,stroke);
           badge(c,ranks[i],rowW-36,32,22);
+          c.restore();
         },1.5);
       }
     }
@@ -169,14 +201,12 @@ export class SongRows {
 }
 
 export function button(board: Board, c: Ink, id: string, label: string, r: Rect, emphasis = false, enabled = true, fontSize = emphasis ? 34 : 27, primary = false) {
-  if ((primary||id === 'resume'||id==='prompt/measure'||id==='prompt/retry') && enabled) {
-    accentPill(c, r, 'primary');
-    write(c, label, r.x + r.w / 2, r.y + r.h / 2, fontSize, C.navy, 'center', r.w - 12, '', 700);
-  } else {
-    if (!enabled) c.globalAlpha = .48;
-    sticker(c, label, r, C.yellow, fontSize, !emphasis);
-    c.globalAlpha = 1;
-  }
+  const filled=enabled&&(primary||id==='resume'||id==='prompt/measure'||id==='prompt/retry');
+  c.save();
+  if(!enabled)c.globalAlpha*=.46;
+  controlCell(c,r,filled?'primary':'secondary');
+  write(c,label,r.x+r.w/2,r.y+r.h/2,fontSize,filled?C.navy:C.cream,'center',r.w-12,'',700);
+  c.restore();
   if (enabled) board.mark(id, r);
 }
 
@@ -242,9 +272,13 @@ export function drawSelect(board: Board, song: SongEntry | undefined, selection:
       const enabled = !!song.charts[difficulty];
       const r = { x: 48 + i * 150, y: 172, w: 135, h: 44 };
       const selected = selection.difficulty === difficulty && enabled;
-      if (selected) accentPill(c, r, 'selected');
-      else box(c, r.x, r.y, r.w, r.h, 21, enabled ? '#383e60' : '#272b44', '#484e6c', 2);
-      write(c, labels[difficulty], r.x + r.w / 2, r.y + r.h / 2, 29, selected ? C.navy : enabled ? C.cream : '#9299b5', 'center', r.w-12, selected?'':C.dark);
+      // A level this song lacks in the current mode: greyed out, named "없음", not selectable.
+      c.save();
+      if (!enabled) c.globalAlpha *= .46;
+      controlCell(c,r,selected?'selected':'secondary');
+      write(c, enabled ? labels[difficulty] : labels[difficulty] + ' 없음', r.x + r.w / 2, r.y + r.h / 2, enabled ? 29 : 23,
+        selected ? C.navy : enabled ? C.cream : '#9299b5', 'center', r.w-12, selected?'':C.dark);
+      c.restore();
       if (enabled) board.mark('difficulty/' + difficulty, r);
     });
 
@@ -292,53 +326,85 @@ export function drawSelect(board: Board, song: SongEntry | undefined, selection:
   },JSON.stringify(['song',song?.id,song?.title,song?.charts,selection.difficulty,chart,best,archive,environmentTitle]));
 }
 
-function settingTabs(board:Board,c:Ink,page:SettingPage,x:number,y:number,w:number,paused=false){
-  const pages=paused?settingPages.filter(item=>item!=='other'):settingPages,gap=5,tab=(w-gap*(pages.length-1))/pages.length;
+function settingTabs(board:Board,c:Ink,page:SettingsTab,x:number,y:number,w:number,paused=false,sword=false){
+  const gap=5,tab=(w-gap*(settingPages.length-1))/settingPages.length;
   const size=paused?21:25,h=paused?37:44;
-  pages.forEach((item,i)=>{
+  settingPages.forEach((item,i)=>{
     const r={x:x+i*(tab+gap),y,w:tab,h};
-    if(item===page)accentPill(c,r,'selected');
-    else box(c,r.x,r.y,r.w,r.h,h/2,'#2D819B22',C.edge);
-    write(c,settingPageLabels[item],r.x+r.w/2,y+h/2,size,item===page?C.navy:C.cream,'center',r.w-16,'',650);
+    controlCell(c,r,item===page?'selected':'secondary');
+    const label=sword&&item==='hands'?'검':settingPageLabels[item];
+    write(c,label,r.x+r.w/2,y+h/2,size,item===page?C.navy:C.cream,'center',r.w-16,'',650);
     board.mark('settingPage/'+item,r);
   });
 }
 
-export function drawSettings(board: Board, profile: MenuSettings, page:SettingPage, environmentTitle:string,lobby=false,hand=0) {
-  board.paint(c => {
-    write(c, '설정', 48, 64, 49, C.cream, 'left', undefined, C.dark, 700);
-    button(board, c, 'practice', '연습', { x: 477, y: 44, w: 131, h: 38 });
-    button(board, c, 'back', '곡 선택', { x: 617, y: 44, w: 133, h: 38 });
-    settingTabs(board,c,page,48,111,702);
-    settingsGrid(board,c,profile,page,false,environmentTitle,lobby,hand);
-  },JSON.stringify(['settings',page,profile,environmentTitle,lobby,hand]));
+export function drawSettings(board:Board,profile:MenuSettings,page:SettingsTab,environmentTitle:string,lobby=false,hand=0,rowPage=0){
+  board.paint(c=>{
+    write(c,'설정',48,64,49,C.cream,'left',undefined,C.dark,700);
+    settingTabs(board,c,page,48,101,702,false,profile.mode==='sword');
+    const rows=settingRowsPage(settingRows(page,profile,false,lobby,hand),rowPage);
+    settingsGrid(board,c,profile,rows.rows,false,environmentTitle);
+    settingsPager(board,c,rows,48,653,false);
+    button(board,c,'practice','연습',{x:437,y:653,w:147,h:52},false,true,32);
+    button(board,c,'back','곡 선택',{x:596,y:653,w:154,h:52},false,true,32);
+  },JSON.stringify(['settings',page,profile,environmentTitle,lobby,hand,rowPage]));
 }
-function settingsGrid(board:Board,c:Ink,profile:MenuSettings,page:SettingPage,paused:boolean,environmentTitle?:string,lobby=false,hand=0){
-  const rows=settingRows(page,profile,paused,lobby,hand);
-  const x=paused?31:48,w=paused?351:702,top=paused?154:167;
-  const step=page==='voice'?Math.min(62,Math.floor((paused?264:338)/rows.length)):Math.floor((paused?264:338)/rows.length);
+
+function settingsPager(board:Board,c:Ink,{count,index}:ReturnType<typeof settingRowsPage>,x:number,y:number,paused:boolean){
+  if(count<=1)return;
+  const h=paused?35:52,w=paused?48:58,gap=paused?57:74,size=paused?22:32;
+  button(board,c,'settingsRows/-1','‹',{x,y,w,h},false,index>0,size);
+  write(c,`${index+1} / ${count}`,x+w+gap/2,y+h/2,size,C.cream,'center');
+  button(board,c,'settingsRows/1','›',{x:x+w+gap,y,w,h},false,index+1<count,size);
+}
+
+function settingsGrid(board:Board,c:Ink,profile:MenuSettings,rows:ReturnType<typeof settingRows>,paused:boolean,environmentTitle?:string){
+  const x=paused?31:48,w=paused?351:702,top=paused?154:153,step=paused?29:54;
+  const controlHeight=paused?step-5:48;
   rows.forEach((row,i)=>{
-    const y=top+i*step,mid=y+step/2;
+    const y=top+i*step,mid=y+step/2,controlY=mid-controlHeight/2;
     rule(c,x,y+step-1,w);
     if(row.key==='environments'&&environmentTitle!==undefined){
-      write(c,row.label,x+4,mid,26,C.cream);
-      button(board,c,row.key,environmentTitle+'  ›',{x:x+280,y:y+2,w:w-280,h:step-5},false,true,26);
+      write(c,row.label,x+4,mid,44,C.cream);
+      button(board,c,row.key,environmentTitle+'  ›',{x:x+280,y:controlY,w:w-280,h:controlHeight},false,true,38);
       return;
     }
-    if(!('step' in row)){button(board,c,row.key,row.label,{x,y:y+2,w,h:step-5},false,true,paused?17:22);return;}
-    const slot=paused?36:52,buttons=x+w-2*slot-6,valueX=x+w*(paused?.55:.58);
-    write(c,row.label,x+4,mid,paused?18:Math.min(26,step-7),C.cream,'left',w*.38);
-    write(c,row.format(profile),valueX,mid,paused?18:Math.min(25,step-7),C.mint,'center',w*.27);
+    if(!('step' in row)){
+      button(board,c,row.key,row.label,{x,y:controlY,w,h:controlHeight},false,true,paused?20:36);
+      return;
+    }
+    const size=paused?18:48;
+    const slot=paused?38:66,buttons=x+w-2*slot-6;
+    const labelX=x+4,valueX=buttons-12,labelWidth=textWidth(c,row.label,size);
+    const room=valueX-labelX;
+    const maxLabel=row.toggle?buttons-labelX-10:Math.min(w*.53,room*.7);
+    write(c,row.label,labelX,mid,size,C.cream,'left',maxLabel);
+    if(row.toggle){
+      const on=Boolean(profile[row.key]);
+      for(const [value,label,i] of [[false,'끔',0],[true,'켬',1]] as const){
+        const r={x:buttons+i*(slot+6),y:controlY,w:slot,h:controlHeight};
+        controlCell(c,r,value===on?'selected':'secondary');
+        write(c,label,r.x+r.w/2,mid,paused?size:38,value===on?C.navy:C.cream,'center',undefined,'',700);
+        if(value!==on)board.mark('setting/'+row.key+'/1',r);
+      }
+      return;
+    }
+    const maxValue=room-Math.min(labelWidth,maxLabel)-12;
+    write(c,row.format(profile),valueX,mid,paused?size:41,C.mint,'right',maxValue);
     for(const d of [-1,1]){
-      const r={x:buttons+(d>0?slot+6:0),y:y+3,w:slot,h:step-7};
-      button(board,c,'setting/'+row.key+'/'+d,d<0?'−':'+',r,false,Object.keys(row.step(profile,d)).length>0,paused?22:27);
+      const r={x:buttons+(d>0?slot+6:0),y:controlY,w:slot,h:controlHeight};
+      button(board,c,'setting/'+row.key+'/'+d,d<0?'−':'+',r,false,Object.keys(row.step(profile,d)).length>0,paused?22:42);
     }
   });
 }
 
 export function drawResult(board: Board, result: LastResult,postgame=false) {
   board.paint(c => {
-    write(c, ellipsis(c, result.title+' · '+labels[result.difficulty], 695, 35, 700), 400, 59, 35, C.lavender, 'center', undefined, C.dark, 700);
+    if(result.mode==='sword'){
+      write(c,ellipsis(c,result.title,444,35,700),50,59,35,C.lavender,'left',444,C.dark,700);
+      modeIcon(c,'sword',526,59,34,C.mint);
+      write(c,'듀얼 소드 · '+labels[result.difficulty],747,59,27,C.mint,'right',201,C.dark,700);
+    }else write(c, ellipsis(c, result.title+' · 복싱 · '+labels[result.difficulty], 695, 35, 700), 400, 59, 35, C.lavender, 'center', undefined, C.dark, 700);
     rule(c, 48, 85, 702);
     const total = GRADES.reduce((sum, grade) => sum + result.counts[grade], 0);
     const rate=total?100*(total-result.counts.MISS)/total:0;
@@ -364,27 +430,21 @@ export function drawResult(board: Board, result: LastResult,postgame=false) {
       write(c, grade, x, 312, 25, gradeColors[i], 'center');
       write(c, result.counts[grade], x, 338, 28, C.cream, 'center');
     });
-    bodyKinds.forEach((kind, i) => {
+    const actions=result.mode==='sword'?bodyKinds.filter(kind=>kind!=='guard'):bodyKinds;
+    actions.forEach((kind, i) => {
       const value = result.bodyAttempts[kind] ? Math.round(result.bodySuccess[kind] * 100 / result.bodyAttempts[kind]) + '%' : '—';
-      bodyChip(c, 48 + i * 178, 368, 168, kind, value);
+      bodyChip(c, 48 + i * (result.mode==='sword'?237:178), 368, result.mode==='sword'?227:168, kind, value);
     });
-    rule(c,48,408,702);
-    const counts=result.powerCounts??[];
-    write(c,'평균 POWER',48,425,24,C.lavender);
-    write(c,counts.some(Boolean)?result.averagePower.toFixed(1):'—',48,452,30,C.cream);
-    for(const [i,color] of POWER_COLORS.entries()){
-      const x=240+i*92;
-      write(c,i===5?'100':`${i*20}–${i*20+19}`,x,425,23,color,'center');
-      write(c,counts[i]??'—',x,452,27,C.cream,'center');
-    }
+    rule(c,48,411,702);
+    if(result.hitSummary)write(c,result.hitSummary,748,441,22,C.lavender,'right',700);
     if(postgame){
-      const footer={x:260,y:476,w:280,h:46};
+      const footer={x:260,y:459,w:280,h:50};
       button(board,c,'afterResult','다음으로',footer,true,true,30,true);
       return;
     }
-    button(board, c, 'toSelect', '곡 선택', { x: 48, y: 476, w: 145, h: 46 },true);
+    button(board, c, 'toSelect', '곡 선택', { x: 48, y: 459, w: 145, h: 50 },true,true,29,true);
 
-    button(board,c,'exit','그만하기',{x:205,y:476,w:145,h:46});
+    button(board,c,'exit','그만하기',{x:205,y:459,w:145,h:50});
 
   });
 }
@@ -394,39 +454,55 @@ export function drawWorkout(board: Board, result: LastResult, receipt: RunReceip
     write(c, '소모 칼로리', 43, 64, 39, C.cream, 'left', undefined, C.dark, 700);
     write(c, '추정치', 496, 63, 26, C.lavender, 'right');
     const shares = calorieShares(result);
-    box(c, 42, 90, 456, shares && result.defaultWeight ? 134 : 123, 12, C.dark);
-    write(c, 'kcal', 446, 134, 30, C.yellow, 'right');
-    if (shares) write(c, shares, 270, 183, 24, C.lavender, 'center', 416);
-    if (result.defaultWeight) write(c, '몸무게를 넣으면 더 정확해요', 270, shares ? 207 : 186, 24, C.lavender, 'center');
+    box(c, 42, 86, 456, 114, 12, C.dark);
+    if (shares) write(c, shares, 270, 163, 21, C.lavender, 'center', 416);
+    if (result.defaultWeight) write(c, '몸무게를 넣으면 더 정확해요', 270, shares ? 185 : 173, 21, C.lavender, 'center');
     const rows = [
-      ['운동 시간', durationText(result.duration)], ['평균 펀치 속도', result.averageSpeed.toFixed(1) + ' m/s'],
-      ['최고 펀치 속도', result.maxSpeed.toFixed(1) + ' m/s'], ['총 타격 수', result.punches + '회'],
+      ['운동 시간', durationText(result.duration)], [result.mode==='sword'?'총 베기 수':'총 타격 수', result.punches + '회'],
+      [result.mode==='sword'?'평균 베기 속도':'평균 펀치 속도', result.averageSpeed.toFixed(1) + ' m/s'], [result.mode==='sword'?'최고 베기 속도':'최고 펀치 속도', result.maxSpeed.toFixed(1) + ' m/s'],
     ];
     rows.forEach(([label, value], i) => {
-      const y = 234 + i * 41;
-      write(c, label, 53, y+10, 25, C.lavender, 'left',undefined,'',600,'alphabetic');
-      write(c, value, 487, y+10, 32, C.cream, 'right',undefined,'',650,'alphabetic');
-      rule(c, 53, y + 20, 434);
+      const x=53+i%2*227,y=221+Math.floor(i/2)*71;
+      write(c,label,x,y,24,C.lavender,'left',210,'',600);
+      write(c,value,x,y+31,33,C.cream,'left',210,'',700);
     });
+    rule(c,48,347,444);
+    const counts=result.powerCounts??[];
+    const average=counts.some(Boolean)?result.averagePower.toFixed(1):'—';
+    write(c,`POWER  ·  평균 ${average}`,53,373,26,C.cream,'left',undefined,'',700);
+    for(const [i,color] of POWER_COLORS.entries()){
+      const x=84+i*74;
+      box(c,x-32,394,64,55,6,'#102A3C');
+      c.fillStyle=color;c.fillRect(x-21,394,42,3);
+      write(c,i===5?'100':`${i*20}–${i*20+19}`,x,410,23,C.lavender,'center',60);
+      write(c,counts[i]??'—',x,435,28,C.cream,'center',60,'',700);
+    }
     if(!showTotals)return;
+    rule(c,48,461,444);
     const totals = [
       ['오늘 누적', receipt.todayKcal.toFixed(1) + ' kcal'], ['이번 주', receipt.weekKcal.toFixed(1) + ' kcal'], ['연속', receipt.streakDays + '일'],
     ];
     totals.forEach(([label, value], i) => {
       const x = 116 + i * 154;
-      write(c, label, x, 424, 21, C.lavender, 'center');
-      write(c, value, x, 465, 31, C.mint, 'center');
+      write(c, label, x, 480, 20, C.lavender, 'center',140,'',600,'alphabetic');
+      write(c, value, x, 512, 29, C.mint, 'center',140,'',700,'alphabetic');
     });
   },'workout/'+result.createdAt+'/'+showTotals);
 }
 
-export function drawPause(board:Board,profile:MenuSettings,page:SettingPage,aligned=false,settings=false,hand=0){
+export function drawPause(board:Board,profile:MenuSettings,page:SettingsTab,aligned=false,settings=false,hand=0,rowPage=0){
   board.paint(c=>{
-    write(c,settings?'설정':'일시정지',207,75,42,C.cream,'center');
+    if(profile.mode==='sword'){
+      write(c,settings?'설정':'일시정지',207,53,37,C.cream,'center');
+      modeIcon(c,'sword',150,86,25,C.mint);
+      write(c,'듀얼 소드',222,86,25,C.mint,'center');
+    }else write(c,settings?'설정':'일시정지',207,75,42,C.cream,'center');
     if(settings){
-      settingTabs(board,c,page,31,104,351,true);
-      settingsGrid(board,c,profile,page,true,undefined,false,hand);
-      button(board,c,'pauseMain','돌아가기',{x:55,y:432,w:305,h:35},false,true,22);
+      settingTabs(board,c,page,31,104,351,true,profile.mode==='sword');
+      const rows=settingRowsPage(settingRows(page,profile,true,false,hand),rowPage);
+      settingsGrid(board,c,profile,rows.rows,true);
+      settingsPager(board,c,rows,31,432,true);
+      button(board,c,'pauseMain','돌아가기',{x:204,y:432,w:178,h:35},false,true,22);
     }else{
       button(board,c,'resume','계속',{x:48,y:126,w:318,h:76},true,true,40);
       button(board,c,'restart','처음부터',{x:48,y:227,w:153,h:49},false,true,25);
@@ -435,5 +511,5 @@ export function drawPause(board:Board,profile:MenuSettings,page:SettingPage,alig
       button(board,c,'pauseSettings','설정',{x:48,y:335,w:318,h:47},false,true,25);
       button(board,c,'align',aligned?'높이를 맞췄어요':'높이 정렬',{x:48,y:399,w:318,h:47},false,true,25);
     }
-  },JSON.stringify(['pause',settings,settings?page:'',settings?profile:null,aligned,hand]));
+  },JSON.stringify(['pause',settings,settings?page:'',settings?profile:null,aligned,hand,profile.mode,rowPage]));
 }

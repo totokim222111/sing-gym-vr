@@ -1,5 +1,6 @@
 import type { Analysis } from '../chartgen/analysis';
 import { ruleDefaults, type Settings } from '../chartgen/settings';
+import type { SwordSet } from '../chartgen/swordChart';
 import type { GeneratedChart } from '../chartgen/generate';
 import { STEM_ORDER, type StemPcm } from '../chartgen/stemTypes';
 import type { Difficulty } from '../songs/library';
@@ -9,7 +10,7 @@ export function makeRuleDraft(
   channels: Float32Array<ArrayBuffer>[], stems: StemPcm,
   song: Pick<Settings, 'id' | 'title' | 'audio'>, generating: () => void, signal: AbortSignal,
 ) {
-  return new Promise<{ settings: Settings; charts: Record<Difficulty, GeneratedChart>; analysis: Analysis }>((resolve, reject) => {
+  return new Promise<{ settings: Settings; charts: Record<Difficulty, GeneratedChart>; sword: { charts: SwordSet }; analysis: Analysis }>((resolve, reject) => {
     signal.throwIfAborted();
     const worker = new Worker(new URL('../chartgen/worker.ts', import.meta.url), { type: 'module' });
     let analysis: Analysis | undefined;
@@ -45,7 +46,7 @@ export function makeRuleDraft(
         worker.postMessage({ settings, revision: 1 });
       } else if (analysis && data.charts) {
         finish();
-        resolve({ settings, charts: data.charts, analysis });
+        resolve({ settings, charts: data.charts, sword: data.sword, analysis });
       }
     };
     try {
@@ -65,6 +66,6 @@ export function draftBody(draft: RuleDraft, source: string) {
   return JSON.stringify({
     id: settings.id, source, revision: 0, published: false,
     meta: { title, artist: '', bpm, offset, audio, duration: charts.normal.duration },
-    charts, analysis: saveStudioAnalysis(analysis, settings, charts.normal),
+    charts, sword: draft.sword, analysis: saveStudioAnalysis(analysis, settings, charts.normal),
   });
 }

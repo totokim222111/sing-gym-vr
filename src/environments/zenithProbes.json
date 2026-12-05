@@ -1,0 +1,46 @@
+{
+  "abyss": [
+    "day"
+  ],
+  "aurora": [
+    "day"
+  ],
+  "classic": [
+    "night"
+  ],
+  "clockwork": [
+    "day",
+    "night"
+  ],
+  "coast": [
+    "day"
+  ],
+  "geode": [
+    "day"
+  ],
+  "horizon": [
+    "day"
+  ],
+  "inverted": [
+    "day",
+    "night"
+  ],
+  "lake": [
+    "day",
+    "night"
+  ],
+  "mirror": [
+    "day",
+    "night"
+  ],
+  "ringworld": [
+    "day",
+    "night"
+  ],
+  "ruins": [
+    "night"
+  ],
+  "threemoons": [
+    "day"
+  ]
+}

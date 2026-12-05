@@ -104,7 +104,7 @@ export function mountLibrary(
       actions.className = 'song-actions';
       li.append(badge, identity, actions);
       const saved = s.source === 'bundled' && s.analysis
-        ? fetch(new URL('songs/' + s.analysis, document.baseURI)).then(async (response) => {
+        ? fetch(s.analysis).then(async (response) => {
             if (response.status === 404) return undefined;
             if (!response.ok) throw Error();
             return await response.json() as StudioAnalysis;
@@ -240,6 +240,8 @@ export function mountLibrary(
           return;
         }
         pkg.id = getId(target);
+        if(pkg.sword)pkg.sword={charts:Object.fromEntries(Object.entries(pkg.sword.charts)
+          .map(([d,c])=>[d,{...c,songId:pkg.id}]))};
         pkg.charts = Object.fromEntries(
           Object.entries(pkg.charts).map(([d, c]) => [d, { ...c, songId: pkg.id }]),
         );

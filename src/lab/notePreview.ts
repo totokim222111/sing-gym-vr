@@ -6,7 +6,8 @@ import { prepareLayout, type PreparedLayout } from '../game/engine';
 import { coreFaceDepth, DIRECTIONS, openingAxis, windowEnd } from '../game/judge';
 import { DEFAULT_ORB_SCALE, orbRadius, SHELL_RADIUS } from '../game/punchLayout';
 import { flightZ,readFlightLead } from '../game/trajectory';
-import type { BodyNote, Chart, Hand, Note, Profile } from '../game/types';
+import { slashRadius } from '../game/swordLayout';
+import type { BodyNote, Chart, Hand, Note, Profile, SwordChart } from '../game/types';
 import { Bodies } from '../objects/orbs/bodies';
 import { createDeck } from '../objects/orbs/deck';
 import { Gloves } from '../objects/orbs/gloves';
@@ -17,8 +18,13 @@ import { applyMood, daylight, setSceneLook } from '../render/sceneLook';
 import type { RangeDocument } from './chartMakerRange';
 import { PreviewGuides } from './notePreviewGuides';
 import { firstAt, PreviewMotion, previewEye, punchStrokes } from './notePreviewMotion';
+import { PreviewSwords, slashName, visibleNotes } from './notePreviewSword';
 
 type Edits = RangeDocument['edits'];
+/** A boxing chart, or a dual sword chart drawn with the game's sword art. */
+export type PreviewChart = Chart | SwordChart;
+const boxingLabel = '눈높이 1.6미터에서 본 펀치와 몸 동작 미리보기';
+const swordLabel = '눈높이 1.6미터에서 본 베기 표적과 몸 동작 미리보기';
 const reach = .44 * 1.7;
 const profile: Profile = { height: 170, weight: 0, offsetMs: 0, maxSpeed: 0, reach };
 const impactLife = .48;
@@ -142,7 +148,8 @@ export class NotePreview {
   private readonly labels = new NoteLabels();
   private readonly impactAxis = new T.Vector3();
   private readonly observer: ResizeObserver;
-  private chart?: Chart;
+  private chart?: PreviewChart;
+  private swords?: PreviewSwords;
   private edits?: Edits;
   private strokes?: ReturnType<typeof punchStrokes>;
   private layout?: PreparedLayout;
@@ -180,7 +187,7 @@ export class NotePreview {
     fadeGloves(this.gloves);
     const canvas = this.renderer.domElement;
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', '눈높이 1.6미터에서 본 펀치와 몸 동작 미리보기');
+    canvas.setAttribute('aria-label', boxingLabel);
     screen.append(canvas, this.labels.element);
     this.observer = new ResizeObserver(() => {
       if (this.resize()) redraw();
@@ -209,7 +216,7 @@ export class NotePreview {
     return true;
   }
 
-  draw(chart: Chart, time: number, speed: number | undefined, lead: number, demo: boolean, labels: boolean, grid: boolean, edits: Edits) {
+  draw(chart: PreviewChart, time: number, speed: number | undefined, lead: number, demo: boolean, labels: boolean, grid: boolean, edits: Edits) {
     if (!this.labels.width) this.resize();
     if (!this.labels.width) return;
     const changed = chart !== this.chart || edits !== this.edits;
@@ -217,11 +224,17 @@ export class NotePreview {
     const reset = rebuilt || this.demo !== demo || time < this.time || time - this.time > .22 || !Number.isFinite(this.time);
     if (!reset && !changed && time === this.time && !this.dirty && labels === this.showLabels && grid === this.showGrid) return;
     if (changed) {
-      this.leadHands = chart.notes.map((note) => leadHandAt(note.t, chart.difficulty.id, edits));
-      this.names = chart.notes.map((note, index) => nameFor(note, this.leadHands[index]));
+      if (chart.mode === 'sword') {
+        this.leadHands = [];
+        this.names = chart.notes.map((note) => note.k === 'slash' ? slashName(note) : nameFor(note, 'L'));
+      } else {
+        this.leadHands = chart.notes.map((note) => leadHandAt(note.t, chart.difficulty.id, edits));
+        this.names = chart.notes.map((note, index) => nameFor(note, this.leadHands[index]));
+      }
+      this.renderer.domElement.setAttribute('aria-label', chart.mode === 'sword' ? swordLabel : boxingLabel);
       this.bodyTail = 0;
       for (const note of chart.notes) {
-        if (note.k !== 'punch') this.bodyTail = Math.max(this.bodyTail, bodyEnd(note) - note.t);
+        if (note.k !== 'punch' && note.k !== 'slash') this.bodyTail = Math.max(this.bodyTail, bodyEnd(note) - note.t);
       }
       this.edits = edits;
     }
@@ -232,13 +245,15 @@ export class NotePreview {
       this.manualSpeed = speed;
       this.lead = lead;
     }
-    if (rebuilt || changed) this.strokes = punchStrokes(chart, this.layout!.points, this.leadHands);
+    if ((rebuilt || changed) && chart.mode !== 'sword') this.strokes = punchStrokes(chart, this.layout!.points, this.leadHands);
     if (reset) {
       this.targets.reset(chart.notes.length);
       this.bodies.reset(chart.notes.length);
       this.gloves.reset();
+      this.swords?.reset();
     }
-    this.paint(chart, time, reset ? time - impactLife : this.time, demo, labels, grid);
+    if (chart.mode === 'sword') this.paintSword(chart, time, reset ? time - impactLife : this.time, demo, labels, grid);
+    else this.paint(chart, time, reset ? time - impactLife : this.time, demo, labels, grid);
     this.time = time;
     this.demo = demo;
     this.showLabels = labels;
@@ -247,6 +262,7 @@ export class NotePreview {
   }
 
   private paint(chart: Chart, time: number, previous: number, demo: boolean, labels: boolean, grid: boolean) {
+    if (this.swords) this.swords.visible = false;
     const { points, speed, depth } = this.layout!;
     const lead = readFlightLead(this.lead);
     const { motion, camera, targets, bodies, gloves } = this;
@@ -315,6 +331,64 @@ export class NotePreview {
     this.renderer.render(this.scene, camera);
   }
 
+  /** The sword view: the same camera, backdrop and body cues, with the game's slash targets and blades. */
+  private paintSword(chart: SwordChart, time: number, previous: number, demo: boolean, labels: boolean, grid: boolean) {
+    const { points, speed, depth } = this.layout!;
+    const lead = readFlightLead(this.lead);
+    const { motion, camera, targets, bodies, gloves } = this;
+    const swords = this.swords ??= new PreviewSwords(this.stage);
+    swords.visible = true;
+    const { notes } = chart;
+    const level = chart.difficulty.id;
+    const beat = T.MathUtils.euclideanModulo((time - chart.offset) * chart.bpm / 60, 1);
+    const start = firstAt(notes, time - this.bodyTail - impactLife);
+    motion.begin();
+    if (demo) {
+      for (let i = start; i < notes.length && notes[i].t <= time + .41; i++) {
+        const note = notes[i];
+        if (note.k !== 'slash') motion.dodge(note, time, level);
+      }
+    }
+    camera.position.copy(motion.head);
+    camera.rotation.set(-.12, 0, motion.roll);
+    camera.updateMatrixWorld();
+    const { x, y, z } = motion.head;
+    this.backdrop.update(motion.head, true);
+    this.deck.update(time, beat);
+    targets.begin(time, beat, x, y, z, 0, previewEye, 0);
+    bodies.begin(time, beat, previewEye, level, speed, z, reach, depth, lead);
+    swords.begin(time, x, y, z, this.look.look.lighting);
+    this.labels.begin(labels);
+    this.guides.begin(grid, true, previewEye);
+    if (demo) {
+      for (let i = firstAt(notes, previous); i < notes.length && notes[i].t <= time; i++) {
+        const note = notes[i];
+        if (note.k === 'slash' && note.t > previous) swords.cut(note, points[i]!, previewEye);
+      }
+    }
+    const visible = visibleNotes(notes, points, speed, lead, time, start, demo, motion.head.z);
+    for (const target of visible.slashes) {
+      swords.slash(target);
+      if (grid && target.note.t >= time)
+        this.guides.path(target.x, target.y, target.z, target.z - Math.min(12, speed * (time + lead - target.note.t)));
+      if (labels) this.labels.put(this.names[target.index], target.x, target.y, target.z, camera, slashRadius(target.scale) * 1.35);
+    }
+    for (const { index, appearAt } of visible.bodies) {
+      const note = notes[index] as BodyNote;
+      bodies.put(index, note, time, 0, previewEye, depth, appearAt, time);
+      if (labels) this.labelBody(note, index, time, 0, level, speed, depth);
+    }
+    if (demo) swords.blades(notes, points, time, firstAt(notes, time - .5), previewEye);
+    swords.end(demo);
+    this.labels.end();
+    this.guides.end();
+    bodies.end();
+    targets.end();
+    targets.update(time, camera);
+    for (const root of gloves.roots) root.visible = false;
+    this.renderer.render(this.scene, camera);
+  }
+
   private labelBody(note: BodyNote, index: number, time: number, guardStep: number, level: Chart['difficulty']['id'],
     speed: number, depth: PreparedLayout['depth']) {
     let at = note.t, arrival = 0, x = 0, y = bodyFlightY(note, previewEye, level, depth) - .14;
@@ -345,6 +419,7 @@ export class NotePreview {
     this.look.release();
     this.backdrop.dispose();
     this.guides.dispose();
+    this.swords?.dispose();
     releaseMeshes(this.stage);
     this.stage.clear();
     this.renderer.dispose();

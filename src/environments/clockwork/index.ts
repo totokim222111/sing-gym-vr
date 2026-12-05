@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { assemble, finish, motion, pairedRow, vertexWorld } from '../kit';
 import type { EnvironmentPart, Motion, Placement } from '../kit';
+import {skyProbe,useZenithCap} from '../zenithAssets';
+import {vaultCapGLSL,vaultPlatesGLSL,type vaultCap} from '../kit/zenith';
 import { nightProps, paintedVault } from '../kit/paintedVault';
 import type { EnvironmentContext, EnvironmentSettings } from '../types';
 import { parterres } from './parterres';
@@ -11,7 +13,7 @@ const direction=[.69,.35,-.63] as const;
 const settings:EnvironmentSettings={lights:{direction,ambient:'#a2b4b4',tint:'#ffe7c2'},
   lighting:{direction,key:'#ffdc9f',sky:'#abc0c3',ground:'#8b8780',rim:'#ffe3a6',fog:'#cfb58b',
     deck:{material:'timber',pigment:'#82715e',ring:'#b39d70'}},
-  fog:{color:'#b3a997',near:46,far:270},laneContrast:.56,probe:'environments/clockwork/probe.png',
+  fog:{color:'#b3a997',near:46,far:270},laneContrast:.56,probe:skyProbe('clockwork'),
   floor:(x,z)=>Math.abs(x)<12.5&&z>-66&&z<26?-.29:undefined,
 };
 
@@ -117,17 +119,20 @@ function escapement(part:EnvironmentPart){
     }
   };
 }
-function basinWater(clock:Motion,fountains:Placement[],sky:T.Texture,night:T.Texture):EnvironmentPart{
-  const material=new T.ShaderMaterial({uniforms:{time:clock.time,sky:{value:sky},night:{value:night}},
+function basinWater(clock:Motion,fountains:Placement[],sky:T.Texture,night:T.Texture,cap?:ReturnType<typeof vaultCap>):EnvironmentPart{
+  const material=new T.ShaderMaterial({uniforms:{time:clock.time,sky:{value:sky},night:{value:night},...cap?.uniforms},
     defines:{AUTHORED_NIGHT:1},vertexShader:`varying vec3 world;varying vec2 bowl;
       void main(){bowl=position.xz;vec4 w=instanceMatrix*vec4(position,1.);world=w.xyz;
         gl_Position=projectionMatrix*modelViewMatrix*w;}`,
     fragmentShader:`varying vec3 world;varying vec2 bowl;uniform float time;uniform sampler2D sky,night;
+      ${cap?vaultCapGLSL('clockwork'):vaultPlatesGLSL('clockwork')}
       void main(){float l=length(bowl);
         vec2 waves=bowl/max(l,.01)*.028*cos(l*19.-time*.9);
         vec3 v=normalize(world-cameraPosition),r=reflect(v,normalize(vec3(waves.x,1.,waves.y)));
         vec2 uv=vec2(.5+atan(r.x,-r.z)*.159155,.477+asin(clamp(r.y,-1.,1.))/2.68);
-        vec3 reflected=landscapeAmount>.5?texture2D(night,uv).rgb:texture2D(sky,uv).rgb;
+        vec3 reflected=landscapeAmount>.5?
+          ${cap?'skySample(night,nightCap,uv,r,0.,true)':'nightSample(night,uv,0.)'}.rgb:
+          ${cap?'skySample(sky,dayCap,uv,r,0.,false)':'daySample(sky,uv,0.)'}.rgb;
         vec3 c=mix(vec3(.034,.051,.046),reflected,.17+.54*pow(1.-abs(v.y),3.));
         gl_FragColor=vec4(c,1.);${finish}}`});
   const object=new T.InstancedMesh(new T.CircleGeometry(1.94,36).rotateX(-Math.PI/2),material,fountains.length);
@@ -249,12 +254,12 @@ export function createEnvironment(context:EnvironmentContext){
     }`+brass.fragmentShader;
   escapement(props);
   const vault=paintedVault(meta.id,settings,clock,{
-    horizon:.477,verticalSpan:2.68,plateColor:`
-    if(landscapeAmount<.5){
+    zenith:true,horizon:.477,verticalSpan:2.68,plateColor:`
+    if(landscapeAmount<.5 ${useZenithCap()?'&&ray.y<.44':''}){
       float az=atan(ray.x,-ray.z),elev=asin(clamp(ray.y,-1.,1.));
       // A distant photographed cloud shelf supplies the internal shadow and billows.
       vec2 sampleUV=vec2(.291+az*.23,.275+elev*.66);
-      vec3 billows=texture2D(dayPlate,sampleUV).rgb;
+      vec3 billows=daySample(dayPlate,sampleUV,0.).rgb;
       float cloud=dot(billows,vec3(.2126,.7152,.0722));
       float crest=.159+.038*sin(az*10.1+.7)+.029*sin(az*21.-.6)+.086*(cloud-.25);
       float breadth=1.-smoothstep(.28,.86,abs(az+.035));
@@ -265,8 +270,8 @@ export function createEnvironment(context:EnvironmentContext){
       c=mix(c,shade,bank*.97);
     }`});
   const {dayPlate,nightPlate}=vault.object.material.uniforms;
-  const water=basinWater(clock,places.filter(p=>p.model==='fountain'),dayPlate.value,nightPlate.value);
-  const environment=assemble(meta,context,settings,clock,[vault,terrace(lamps),parterres(settings),water,props,fallingSand(clock)],{probe:'environments/clockwork/probe-night.png'});
+  const water=basinWater(clock,places.filter(p=>p.model==='fountain'),dayPlate.value,nightPlate.value,vault.cap);
+  const environment=assemble(meta,context,settings,clock,[vault,terrace(lamps),parterres(settings),water,props,fallingSand(clock)],{probe:skyProbe('clockwork',true)});
   const {lookProbe,useProbe}=getSceneLook(context.scene).lighting;
   brass.uniforms.gardenProbe=lookProbe;brass.uniforms.hasGardenProbe=useProbe;
   return environment;

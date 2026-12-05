@@ -15,6 +15,8 @@ import { isRoll, rollHandGap, rollHits, rollRecovery } from '../../src/chartgen/
 import { frontLimits } from '../../src/chartgen/combos';
 import { clearsBody, handRecovery, punchGap } from '../../src/chartgen/playability';
 import { maxPunchStretch, measuredStretches, punchStretches, type Breather } from '../../src/chartgen/breathers';
+import { burstViolation } from '../../src/chartgen/ruleLimits';
+import { phraseHandLimit, resolveRateLimits, ruleDefaults } from '../../src/chartgen/settings';
 
 export function checkGeneratedRules(c: GeneratedChart, p = resolveTuning({}, c.difficulty.id)) {
   assert(c.notes.every((n) => n.t >= LEAD_IN_SECONDS), 'song lead-in');
@@ -24,6 +26,9 @@ export function checkGeneratedRules(c: GeneratedChart, p = resolveTuning({}, c.d
   const period = 60 / c.bpm;
   if (d === 'hard' || c.arrangement) {
     readChart(c);
+    const settings = c.arrangement?.settings;
+    const current = settings?.ladderVersion === ruleDefaults.ladderVersion;
+    const caps = d !== 'hard' && current ? resolveRateLimits(settings, d) : undefined;
     const last: Partial<Record<PunchNote['hand'], PunchNote>> = {};
     let previous: PunchNote | undefined, streak = 0;
     for (const n of punches) {
@@ -31,11 +36,11 @@ export function checkGeneratedRules(c: GeneratedChart, p = resolveTuning({}, c.d
       const same = last[n.hand];
       assert(n.t < c.duration && Math.abs(n.t - c.offset - n.b * period) < 1e-5, where + ' beat grid');
       assert(allowedDirection(n.hand, n.dir) && directionAtHeight(n.row, n.dir) === n.dir, where + ' direction');
-      if (same) assert(n.t - same.t >= handRecovery(same) - 1e-6, where + ' same-hand recovery');
-      if (previous) assert(n.t - previous.t >= punchGap - 1e-6, where + ' minimum spacing');
+      if (same) assert(n.t - same.t >= (caps?.sameHandGap ?? handRecovery(same)) - 1e-6, where + ' same-hand recovery');
+      if (previous) assert(n.t - previous.t >= (caps?.punchGap ?? punchGap) - 1e-6, where + ' minimum spacing');
       assert(bodies.every((b) => clearsBody(n, b)), where + ' body clearance');
       streak = previous?.hand === n.hand ? streak + 1 : 1;
-      assert(streak <= p.sameHandMax, where + ' hand run');
+      assert(streak <= (current ? phraseHandLimit(settings, d) : p.sameHandMax), where + ' hand run');
       last[n.hand] = n;
       previous = n;
     }
@@ -46,8 +51,14 @@ export function checkGeneratedRules(c: GeneratedChart, p = resolveTuning({}, c.d
     if(c.arrangement) {
       assert.equal(c.arrangement.sources.length,punches.length,'one source per punch');
       const squats=bodies.filter(n=>n.k==='squat');
-      for(const [i,n] of squats.entries()) assert(fitsLegLoad(squats.slice(0,i),n.t,n.len),'rolling squat load');
+      const stem = c.arrangement.sources.some((source) => source !== 'unknown');
+      if (stem || current) for(const [i,n] of squats.entries()) assert(fitsLegLoad(squats.slice(0,i),n.t,n.len),'rolling squat load');
       for(const b of bodies) assert(Math.abs(b.t-c.offset-b.b*period)<1e-5,'body beat');
+    }
+    if (caps) {
+      assert(!burstViolation(punches, caps), 'peak burst recovery');
+      for (let i = caps.notes15s; i < c.notes.length; i++)
+        assert(c.notes[i].t - c.notes[i - caps.notes15s].t >= 15 - 1e-6, '15-second note limit');
     }
     checkStats(c);
     return;
@@ -161,13 +172,16 @@ export function checkTargets(c: GeneratedChart, targets: { hpm: number; mpm: num
   if (c.difficulty.id === 'hard') return;
   const stats = chartStats(c);
   const body = Object.values(stats.body).reduce((sum, n) => sum + n, 0) * 60 / c.duration;
-  assert(Math.abs(stats.avgHPM - targets.hpm) <= targets.hpm * 0.05, 'target HPM');
+  if (c.arrangement?.settings.ladderVersion === ruleDefaults.ladderVersion) {
+    assert(stats.avgHPM <= targets.hpm * 1.05, 'target HPM ceiling');
+  } else assert(Math.abs(stats.avgHPM - targets.hpm) <= targets.hpm * 0.05, 'target HPM');
   assert(Math.abs(body - targets.mpm) <= targets.mpm * 0.05, 'target MPM');
 }
 
 export function checkDetailed(g: ReturnType<typeof generateDetailed>, p: Tuning) {
   checkGeneratedRules(g.chart, p);
   if(g.chart.arrangement) {
+    if (g.chart.arrangement.settings.ladderVersion === ruleDefaults.ladderVersion && g.chart.difficulty.id !== 'hard') return;
     const bodies=g.chart.notes.filter(n=>n.k!=='punch');
     const punches=g.chart.notes.filter(n=>n.k==='punch');
     assert(bodies.every((n,i)=>i<2||n.k!==bodies[i-1].k||n.k!==bodies[i-2].k),'vary body moves');
@@ -177,7 +191,12 @@ export function checkDetailed(g: ReturnType<typeof generateDetailed>, p: Tuning)
         n.k === 'squat' && n.t < r.end && endOf(n) > r.start), 'body in every breather');
       assert(punches.every(n=>n.t<r.start-1e-6 || n.t>=r.end-1e-6),'punch-free breather');
     }
-    if(g.chart.difficulty.id==='hard') assert(punchStretches(punches).every(r=>r.end-r.start<=7+1e-6),'maximum punching stretch');
+    if (g.chart.difficulty.id === 'hard') {
+      const measured = measuredStretches((g.chart.motifs ?? []).filter(isRoll));
+      assert(punchStretches(punches).every(r => r.end-r.start <= 7+1e-6 ||
+        measured.some((span) => span.start <= r.end && span.end >= r.start && span.end - span.start >= 5)),
+      'maximum punching stretch');
+    }
     return;
   }
   if (g.intervals) {

@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import { DUCK_DEPTHS,EyeSamples,shoulderHeight,standingEye } from './playerHeight';
 import { HEAD_CLEARANCE,WEAVE_SLOPE,bodyFlightY,squatLine,weaveLine } from './bodyJudge';
-import { DEFAULT_ORB_SCALE,ORB_SCALES,formatOrbScale,orbRadius,migrateOrbProfile,punchHeightFloor,punchPoint,readOrbHeightCm } from './punchLayout';
+import { DEFAULT_ORB_SCALE,ORB_SCALES,directionAtHeight,formatOrbScale,orbRadius,migrateOrbProfile,punchHeightFloor,punchPoint,readOrbHeightCm } from './punchLayout';
 import { defaultSettings,settingRows,stepSetting } from '../menu/settings';
 import { GameEngine,prepareLayout } from './engine';
 import { GameEvents } from './events';
@@ -65,8 +65,8 @@ it('places uppercuts by the chin and down strikes by the stomach within both cle
     expect(punchPoint({...punch,dir,row:'high'},eye,.68,.5).y-shoulder).toBeCloseTo(.055);
   }
   for(const dir of ['D','DL','DR'] as const){
-    expect(punchPoint({...punch,dir},eye,.68,1.2).y-shoulder).toBeCloseTo(-.22);
-    expect(punchPoint({...punch,dir,row:'low'},eye,.68,1.2).y-shoulder).toBeCloseTo(-.26);
+    expect(punchPoint({...punch,dir},eye,.68,1.2).y-shoulder).toBeCloseTo(-.42);
+    expect(punchPoint({...punch,dir,row:'low'},eye,.68,1.2).y-shoulder).toBeCloseTo(-.46);
   }
   const shortEye=.65;
   const down=punchPoint({...punch,dir:'D'},shortEye,.45,2);
@@ -78,6 +78,22 @@ it('places uppercuts by the chin and down strikes by the stomach within both cle
   expect(up.scale).toBe(2);
   expect(up.y+orbRadius(2)).toBeCloseTo(shortEye-.03);
   expect(punchPoint(punch,shortEye,.45,2).scale).toBe(2);
+});
+
+it('places down strikes low: the top edge is 0.18 m under the shoulder, or the orb rests on its floor',()=>{
+  const rows:string[]=[];
+  for(let cm=120;cm<=190;cm+=5){
+    const eye=cm/100,shoulder=shoulderHeight(eye);
+    for(const dir of ['D','DL','DR'] as const)for(const row of ['low','mid'] as const)for(const hand of ['L','R'] as const){
+      const point=punchPoint({...punch,dir,row,hand},eye,.68,DEFAULT_ORB_SCALE);
+      const top=point.y+orbRadius(point.scale),floored=Math.abs(point.y-punchHeightFloor(dir,eye))<1e-9;
+      expect(shoulder-top>=.18-1e-9||floored,`eye ${eye} ${dir} ${row}: ${(shoulder-top).toFixed(3)} m`).toBe(true);
+      if(dir==='D'&&hand==='L')rows.push(`${cm} ${row} ${(shoulder-top).toFixed(3)}${floored?' floor':''}`);
+    }
+    // A high row never carries a down strike.
+    for(const dir of ['D','DL','DR'] as const)expect(directionAtHeight('high',dir)).toBe('F');
+  }
+  console.info('내려치기 윗면 − 어깨 아래 거리 (m)',rows.join(' · '));
 });
 
 it('locks visible pads and duck bars and applies calibration to upcoming ones',()=>{

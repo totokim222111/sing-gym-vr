@@ -30,7 +30,9 @@ const LABEL = {
   finish_s: '완주 S 등급', finish_a: '완주 A 등급', finish_b: '완주 B 등급', finish_cd: '완주 C·D 등급',
   new_record: '신기록', full_combo: '풀콤보', next_song: '다음 곡 권유', next_random: '무작위 곡', session_result: '오늘 결과 보기',
   milestone: '마일스톤 달성', milestone_big: '등급 승급', water_break: '물 마시기 권유', goodbye: '종료 인사', signature: '고유 개그',
+  sword_direction: '소드: 방향 틀림 반복', mode_sword: '듀얼 소드로 바꿈',
 };
+const MODES = { boxing: '복싱만', sword: '소드만' };
 
 const errors = [];
 const warnings = [];
@@ -77,6 +79,7 @@ for (const doc of docs) {
     if (line.pace && !PACES.includes(line.pace)) err(`${at}: pace "${line.pace}"는 쓸 수 없습니다`);
     if (line.intensity !== undefined && ![1, 2, 3].includes(line.intensity)) err(`${at}: intensity는 1~3이어야 합니다`);
     if (line.priority !== undefined && ![1, 2, 3].includes(line.priority)) err(`${at}: priority는 1~3이어야 합니다`);
+    if (line.mode !== undefined && !(line.mode in MODES)) err(`${at}: mode는 boxing 또는 sword여야 합니다 (없으면 두 모드)`);
     if (line.maxSec !== undefined && !(typeof line.maxSec === 'number' && line.maxSec > 0)) err(`${at}: maxSec는 양수여야 합니다`);
     if (typeof line.direction === 'string' && [...line.direction].length > 30) warn(`${at}: 한국어 연기 지시가 30자를 넘습니다`);
     for (const lang of ['ko', 'en']) {
@@ -133,11 +136,11 @@ for (const lang of ['ko', 'en']) {
 fs.mkdirSync(outDir, { recursive: true });
 fs.copyFileSync(new URL('README.template.md', import.meta.url), path.join(outDir, 'README.md'));
 for (const doc of docs) fs.writeFileSync(path.join(outDir, `${doc.coach}-script.md`), sheet(doc)); // <coach>.md로 두면 claude.md가 Windows에서 CLAUDE.md로 읽힌다
-const header = ['file', 'coach', 'situation', 'text', 'emotion', 'intensity', 'pace', 'direction', 'maxSec', 'priority'];
+const header = ['file', 'coach', 'situation', 'text', 'emotion', 'intensity', 'pace', 'direction', 'maxSec', 'priority', 'mode'];
 for (const lang of ['ko', 'en']) {
   const rows = [header];
   for (const doc of docs) for (const l of doc.lines)
-    rows.push([l.id, doc.coach, l.situation, l[lang], l.emotion, l.intensity, l.pace, lang === 'ko' ? l.direction : l.directionEn, l.maxSec, l.priority]);
+    rows.push([l.id, doc.coach, l.situation, l[lang], l.emotion, l.intensity, l.pace, lang === 'ko' ? l.direction : l.directionEn, l.maxSec, l.priority, l.mode ?? '']);
   fs.writeFileSync(path.join(outDir, `lines-${lang}.csv`), '﻿' + rows.map(r => r.map(csv).join(',')).join('\r\n') + '\r\n');
 }
 
@@ -169,7 +172,7 @@ function sheet(doc) {
     if (!group.length) continue;
     out.push(`## ${titles[n]}`, '');
     out.push('| 파일 이름 | 상황 | 한국어 | English | 감정·세기·속도 | 연기 지시 |', '|---|---|---|---|---|---|');
-    for (const l of group) out.push(`| \`${l.id}\` | ${md(LABEL[l.situation] ?? l.situation)} | ${md(l.ko)} | ${md(l.en)} | ${l.emotion} · ${l.intensity} · ${l.pace} · ${l.maxSec}초 이내 | ${md(l.direction)}<br>${md(l.directionEn)} |`);
+    for (const l of group) out.push(`| \`${l.id}\` | ${md(LABEL[l.situation] ?? l.situation)}${l.mode ? ` (${MODES[l.mode]})` : ''} | ${md(l.ko)} | ${md(l.en)} | ${l.emotion} · ${l.intensity} · ${l.pace} · ${l.maxSec}초 이내 | ${md(l.direction)}<br>${md(l.directionEn)} |`);
     out.push('');
   }
   return out.join('\n');

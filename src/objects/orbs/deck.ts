@@ -71,7 +71,7 @@ export function createDeck(stage:THREE.Object3D,radius=5.1,deckCenterZ=1.5){
   const graphite=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.35,120),new THREE.ShaderMaterial({
     uniforms,toneMapped:false,vertexShader:`varying vec3 local,world;void main(){local=position;world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 local,world;uniform vec3 horizon,pigment,impactTint[2];uniform float timber,metal;uniform vec2 impact[2],hitAge;
-      uniform float pulse,radius,centreZ;
+      uniform float pulse,radius,centreZ,landscapeAmount,nightGain; uniform vec3 nightTint;
       ${paintedLightingGLSL}${alloyGLSL}${hullPlatesGLSL}
       float reflectionFlash(vec2 delta,float age){
         if(age>.65)return 0.;
@@ -121,6 +121,10 @@ export function createDeck(stage:THREE.Object3D,radius=5.1,deckCenterZ=1.5){
         float width=mix(.008,.006,metal);
         float edge=(1.-smoothstep(width,width+aa,d))*(mix(.69,.65,metal)+.06*pulse)+.08*exp(-d*32.);
         c+=horizon*edge*top;
+        // Match the moonlit walkway through its circular inlay cutout.
+        float luma=dot(c,vec3(.2126,.7152,.0722));
+        vec3 moon=(.15*c+.85*luma)*mix(lookSky,nightTint,.38)*nightGain*.88;
+        c=mix(c,moon+lookSky*.016,landscapeAmount);
         c+=top*(1.30*impactTint[0]*reflectionFlash(floorXZ-impact[0],hitAge.x)
                +.70*impactTint[1]*reflectionFlash(floorXZ-impact[1],hitAge.y));
         gl_FragColor=vec4(c,1.);${lookFinish}
@@ -146,7 +150,7 @@ export function createDeck(stage:THREE.Object3D,radius=5.1,deckCenterZ=1.5){
     if(next!==night){night=next;graphite.visible=night;standing.visible=stanceRing.visible=coral.visible=!night;setArt(art);}
     const pulse=Math.pow(1-beatPhase,3);
     if(night){uniforms.pulse.value=pulse;uniforms.timber.value=Number(hint?.material==='timber');uniforms.metal.value=Number(hint?.material==='hull');
-      if(uniforms.metal.value)copyLighting(uniforms,look);
+      copyLighting(uniforms,look);
       uniforms.pigment.value.set(hint?.pigment??'#000000');
       if(hint)uniforms.horizon.value.set(hint.ring);else uniforms.horizon.value.copy(look.nightHorizon.value);uniforms.hitAge.value.set(Math.max(0,time-hitAt[0]),Math.max(0,time-hitAt[1]));}
     else{coral.material.emissiveIntensity=standing.material.emissiveIntensity=.04+.12*pulse;}

@@ -19,7 +19,7 @@ export function recommendNext(
   const bpm = (typeof last === 'object' && last ? last.bpm : library.find(song => song.id === id)?.bpm) ?? NaN;
   const played = new Map<string, number>();
   for (const record of progress.records) {
-    if (!record.plays) continue;
+    if (!record.plays || (record.mode??'boxing')!==(library[0]?.mode??'boxing')) continue;
     const time = record.lastPlayedAt === null ? -Infinity : Date.parse(record.lastPlayedAt);
     played.set(record.songId, Math.max(played.get(record.songId) ?? -Infinity, time));
   }
@@ -45,7 +45,7 @@ export function randomNext(
   const preferred = favorites?.only ? presentFavorites(playable, favorites.ids) : [];
   const candidates = preferred.length >= 2 ? preferred : playable;
   const id = lastId(last);
-  const recent = [...new Set([id, ...progress.recent.map(run => run.songId)].filter(value => value !== undefined))].slice(0, 2);
+  const recent = [...new Set([id, ...progress.recent.filter(run=>(run.mode??'boxing')===(library[0]?.mode??'boxing')).map(run => run.songId)].filter(value => value !== undefined))].slice(0, 2);
   const fresh = candidates.filter(song => !recent.includes(song.id));
   const alternatives = candidates.filter(song => song.id !== recent[0]);
   const pool = fresh.length ? fresh : alternatives.length ? alternatives : candidates;

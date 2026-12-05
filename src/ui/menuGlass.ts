@@ -1,20 +1,19 @@
 import * as T from 'three';
-import { boardRadius, glassBob, glassFragment, glassIntro, GlassPanorama } from './glass';
+import { boardRadius, glassBob, glassFragment, GlassPanorama } from './glass';
 
-type BoardGlass = { radius: number; time: number; opening: number; bob: number };
+type BoardGlass = { radius: number; time: number; opacity: number; bob: number; readonly opening: 1 };
 const boards = new WeakMap<T.Object3D, BoardGlass>();
 export const boardGlass = (group: T.Object3D | null) => group ? boards.get(group) : undefined;
 
 export function registerGlassBoard(group: T.Object3D, width: number) {
-  if (!boards.has(group)) boards.set(group, { radius: width >= 500 ? boardRadius : 0, time: 0, opening: 1, bob: 0 });
+  if (!boards.has(group)) boards.set(group, { radius: width >= 500 ? boardRadius : 0, time: 0, opacity: 1, bob: 0, opening: 1 });
 }
 
-export function updateGlassBoards(root: T.Object3D, time: number, age: number) {
+export function updateGlassBoards(root: T.Object3D, time: number) {
   for (const child of root.children) {
     const state = boards.get(child);
     if (!state) continue;
     state.time = time;
-    state.opening = .025 + .975 * T.MathUtils.smoothstep(age, 0, glassIntro);
     state.bob = glassBob(time);
   }
 }
@@ -26,7 +25,7 @@ export function menuGlass(mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>, p
     uArBounds: { value: new T.Vector4() }, // center x/y, half width/height in metres
     uArMode: { value: punchLabel ? 3 : 0 }, // rectangle, portrait, or atlas labels
     uArOpacity: { value: punchLabel ? .72 : .55 }, uArTime: { value: 0 },
-    uArBoard: { value: new T.Vector3(0, 1, 0) }, // radius, opening, bob
+    uArBoard: { value: new T.Vector3(0, 1, 0) }, // radius, opacity, bob
     uArOffset: { value: mesh.position }, uArScale: { value: mesh.scale },
     uArArtScale: { value: new T.Vector2(1, 1) },
     uArStarted: { value: -100 },
@@ -47,8 +46,7 @@ export function menuGlass(mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>, p
         float x=transformed.x*uArScale.x+uArOffset.x;
         transformed.z+=uArBoard.x-sqrt(max(0.,uArBoard.x*uArBoard.x-x*x));
       }
-      float y=transformed.y*uArScale.y+uArOffset.y;
-      transformed.y+=(y*(uArBoard.y-1.)+uArBoard.z)/max(.00001,uArScale.y);
+      transformed.y+=uArBoard.z/max(.00001,uArScale.y);
       vArWorld=(modelMatrix*vec4(transformed,1.)).xyz;
     `);
     shader.fragmentShader = `
@@ -62,16 +60,18 @@ export function menuGlass(mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>, p
     ` + shader.fragmentShader.replace('#include <map_fragment>', `
       #ifdef USE_MAP
         vec2 uvAr=vMapUv;
-        float opening=uArBoard.y;
-        if(uArStarted>=0.)opening=.025+.975*smoothstep(0.,.18,uArTime-uArStarted);
+        float reveal=uArBoard.y;
+        if(uArStarted>=0.){
+          reveal*=smoothstep(0.,.15,uArTime-uArStarted);
+          uvAr=(uvAr-.5)/(.92+.08*reveal)+.5;
+        }
         if(uArMode==2.)uvAr=(vMapUv-.5)*uArArtScale+.5;
-        if(uArStarted>=0.)uvAr.y=(uvAr.y-.5)/opening+.5;
         vec4 sampled=texture2D(map,uvAr);
         if(any(lessThan(uvAr,vec2(0.)))||any(greaterThan(uvAr,vec2(1.))))sampled.a=0.;
         if(uArMode>0.){
           vec2 q=(vArLocal-uArBounds.xy)*uArScale.xy;
           vec2 size=uArBounds.zw*uArScale.xy;
-          if(uArStarted>=0.)q.y/=opening;
+          if(uArStarted>=0.)q/=.92+.08*reveal;
           if(uArMode==3.){
             size=vec2(.115,.039);
             q=(vArUv-.5)*vec2(.252,.092);
@@ -79,10 +79,10 @@ export function menuGlass(mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>, p
           float radius=uArMode==3.?size.y:min(.023,size.y*.6);
           float sd=uArMode==2.?length(q)-min(size.x,size.y):arRoundBox(q,size,radius);
           vec4 glass=vec4(0.);
-          if(sd<.048)glass=arGlass(q,size,sd,vArWorld,uArTime,opening,uArOpacity,uArMode==2.?0.:1.,arEdge);
+          if(sd<.048)glass=arGlass(q,size,sd,vArWorld,uArTime,1.,uArOpacity,uArMode==2.?0.:1.,arEdge);
           sampled=arOver(sampled,glass);
         }
-        diffuseColor*=sampled;
+        diffuseColor*=vec4(sampled.rgb,sampled.a*reveal);
       #endif
     `);
   };
@@ -90,7 +90,7 @@ export function menuGlass(mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>, p
     const state = boardGlass(mesh.parent);
     const time = state?.time ?? performance.now() / 1000;
     uniforms.uArTime.value = time;
-    uniforms.uArBoard.value.set(state?.radius ?? 0, state?.opening ?? 1, state?.bob ?? 0);
+    uniforms.uArBoard.value.set(state?.radius ?? 0, state?.opacity ?? 1, state?.bob ?? 0);
     if (uniforms.uArMode.value) panorama.update(scene);
   };
   mesh.material.addEventListener('dispose', () => panorama.dispose());

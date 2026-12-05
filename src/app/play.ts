@@ -1,16 +1,18 @@
 import { readFlightLead } from '../game/trajectory';
-import { defaultSettings,gloveAngleKeys,gloveCalibrationRows,glovePositionKeys,gloveSettingKeys } from '../menu/settings';
+import { bladeSettingKeys,defaultSettings,defaultSwordHitVolume,gloveAngleKeys,gloveCalibrationRows,glovePositionKeys,gloveSettingKeys,readSettingsVolumes,resetBladeSettings } from '../menu/settings';
 import { heightPrompt, handsPrompt, loadErrorPrompt } from '../flow/prompt';
 import type { CoachVoice, VoiceCaption } from '../coach/voice/director';
+import type { VoiceFiles } from '../coach/voice/audio';
 import { readVoiceSettings, voiceDefaults, voiceDuckGain } from '../coach/voice/settings';
-import { defaultAudioVolumes, readAudioVolumes, readVolumeSetting, type AudioVolumes } from '../game/audioVolume';
-import { countSituations, greeting, greetingTime, warningClearance, WorkoutVoiceCues } from '../coach/voice/situations';
+import { defaultAudioVolumes, readVolumeSetting, type AudioVolumes } from '../game/audioVolume';
+import { initialMissCue,MISS_DOUBLE_SECONDS,stepMissCue } from '../game/missCue';
+import { countSituations, DirectionStreak, directionClang, greeting, greetingTime, modeSwitchCue, warningClearance, WorkoutVoiceCues } from '../coach/voice/situations';
 import { finishSituation } from '../menu/lines';
 import { readEnvironmentMood as readMood } from '../render/mood';
 import * as T from 'three';
 import { loadUI,uis,uiId } from '../ui/registry';
 import type { GameUI } from '../ui/types';
-import { loadObjects,objectSets,objectsId } from '../objects/registry';
+import { buildObjects,loadObjects,objectSets,objectsId } from '../objects/registry';
 import { housingOptions,housingChoice,housingId } from '../objects/orbs/housingRegistry';
 import {preloadModels,preloadGlove,readGloveShape,readArtMode,type ArtMode} from '../render/models';
 import { readHitImpact } from '../game/hitImpact';
@@ -27,27 +29,41 @@ import type { HapticPattern } from '../objects/types';
 import { PunchPowerDisplay } from '../objects/punchPowerDisplay';
 import type { GameEngine } from '../game/engine';
 import { readSongChart } from '../game/chart';
-import { aimedStrikeDirection, coreFaceDepth, FistHistory, grade, openingAxis, readContactMargin, strikeFaceAxis, timedPunchScore, windowStart, withinOpening, sweepContact } from '../game/judge';
+import { aimedStrikeDirection, coreFaceDepth, FistHistory, grade, openingAxis, readContactMargin, timedPunchScore, windowStart, withinOpening, sweepContact } from '../game/judge';
 import { EYE_ALIGNMENT_SECONDS,EyeSamples,PRE_COUNTDOWN_SECONDS,fallbackEye,readDuckDepth,standingEye } from '../game/playerHeight';
 import { DEFAULT_ORB_SCALE, ORB_PROFILE_VERSION, ORB_SCALES, formatOrbScale, migrateOrbProfile, orbRadius, readOrbHeightCm, readOrbScale } from '../game/punchLayout';
-import { DEFAULT_FORWARD,gloveDefaults,gloveScale,gloveTuning,fistRadius,migrateGloveCalibration,readGloveAngles,readGlovePosition,readGloveSize } from '../game/gloveCalibration';
+import { DEFAULT_FORWARD,gloveDefaults,gloveScale,gloveTuning,fistRadius,migrateGloveCalibration,mirrorGlovePosition,readGloveAngles,readGlovePosition,readGloveSize,solveGloveCalibration } from '../game/gloveCalibration';
 import { GlovePose } from '../game/glovePose';
 import { ORB_SPEED_MAX,ORB_SPEED_MIN,ORB_SPEED_STEP,orbSpeedAtBpm,readOrbSpeed,readOrbSpeedMode,resolveOrbSpeed } from '../game/punchSpeed';
-import { ControllerPowerHistory,POWER_SPEED_MIN,POWER_SPEED_MAX,POWER_SPEED_STEP,readPowerSpeed } from '../game/punchPower';
-import { GloveGuide,controllerOutline } from '../ui/gloveGuide';
+import { TrackedHand } from '../game/trackedHand';
+import { POWER_SPEED_MIN,POWER_SPEED_MAX,POWER_SPEED_STEP,punchPower,readPowerSpeed } from '../game/punchPower';
+import { GloveGuide,TriggerAlignGuide,controllerOutline,type AlignmentNotice } from '../ui/gloveGuide';
 import { MenuInputs } from './menuInput';
 import { createMenu } from '../menu';
+import { LobbyHitGuard } from '../menu/lobbyHitGuard';
 import type { Difficulty,MenuController,MenuHand,MenuSettings,MenuView,PunchTarget,Selection } from '../menu';
 import { createRecordsStore } from '../records';
 import type { Grade } from '../game/judge';
 import type { LastResult } from '../game/results';
-import type { Chart, Profile, Hand, HitSfx, PunchNote } from '../game/types';
-import { loadLibrary, type SongEntry } from '../songs/library';
+import type { PlayChart as Chart, Profile, Hand, HitSfx, PunchNote,SlashNote } from '../game/types';
+import {bladePose,modes,readMode,SWORD_FEEDBACK_SPEED,SWORD_PROFILE_VERSION,swordSettings,type BladePose} from '../game/modes';
+import {slashRadius} from '../game/swordLayout';
+import {bladeFrame,solveBladeCalibration} from '../objects/swords/grips';
+import {BLADE_RADIUS,readBladeStyle} from '../objects/swords/blades';
+import {setSwordBlade,swordBladeMeshes} from '../objects/swords';
+import {PreviewStroke} from '../game/swordPreview';
+import {TrackedBlade,sweepBlade} from '../game/bladeSweep';
+import {readCutSfx} from '../objects/swords/cutSynthesis';
+import {readBeadStyle,readShellChoice,readShellStyle} from '../objects/swords/shells';
+import {isHandNote,type GameMode} from '../game/types';
+import { modeLibrary,modeListing,loadLibrary, type SongEntry } from '../songs/library';
 import { createFavorites } from '../songs/favorites';
 import { FlowMachine,type FlowState } from '../flow/machine';
 import { FlightLoader } from '../flow/flightLoader';
 import { warmScene } from '../flow/warm';
-import { readMoodChoice, resolveSongConditions, type LobbyChoices, type SongConditions } from '../flow/songConditions';
+import { preparationFrame,prepareInFrames } from '../flow/modePreparation';
+import { warmModeMeshes } from '../render/modeWarm';
+import { readMoodChoice, resolveSongConditions, type LobbyChoices,type LobbyChoiceKind, type SongConditions } from '../flow/songConditions';
 import { availableCoaches } from '../flow/coachSelection';
 import { selectedCoach } from '../coach/rig/selection';
 import { LobbyPrefetch } from '../flow/lobbyPrefetch';
@@ -62,6 +78,7 @@ import { prepareArtwork } from '../flow/achievements';
 import { randomNext,recommendNext,workoutDay,type MilestoneStage } from '../progress';
 import { enableLanding,refreshLanding,entryProgress } from '../flow/landing';
 import { labels } from '../menu/boards';
+import { nearestLevel } from '../menu/levelChoice';
 import { orbSpeedLabel } from '../menu/settings';
 import { estimateKcal,runFromResult } from '../records';
 
@@ -85,7 +102,8 @@ function flowMetrics(){
   return {loads:loadMetrics,frames};
 }
 let preferredEnvironment:string;
-let lobbyBackdrop=false,lastConditions:SongConditions|undefined,pendingConditions:SongConditions|undefined;
+let lobbyBackdrop=false,pendingConditions:SongConditions|undefined;
+const lastConditions:Partial<Record<GameMode,SongConditions>>={};
 let lobbySelected:Selection|undefined;
 const lobbyPrefetch=new LobbyPrefetch();
 let countUnit=1,countSteps=4,goUntil=0;
@@ -96,9 +114,12 @@ const remember=(key:string)=>{try{localStorage.setItem('vrgym.flow.'+key,'1');}c
 
 
 const params=new URLSearchParams(location.search);
+const visualQA=import.meta.env.DEV&&cinematic&&params.get('qa')==='1'
+  ? (await import('./visualQA')).startVisualQA() : undefined;
 const measureLobby=params.has('lobby2Trace'),measureVoice=params.has('voice3Trace');
+const emulatedXR=import.meta.env.DEV&&params.get('emulate')==='quest';
 if(measureLobby)performance.setResourceTimingBufferSize(1500);
-if(import.meta.env.DEV&&params.get('emulate')==='quest'){
+if(emulatedXR){
   const {XRDevice,metaQuest2}=await import('iwer');const device=new XRDevice(metaQuest2);
   // The game clears the shared eye buffer before each draw. Skip IWER's extra synchronous GL state reads.
   device.frameClearEnabled=false;
@@ -112,26 +133,46 @@ const testDuration=import.meta.env.DEV?Math.max(0,Math.min(131,Number(params.get
 const legacyDirect=import.meta.env.DEV&&params.get('direct')==='1';
 const queryAutoplay=(!cinematic||import.meta.env.DEV)&&params.has('autoplay')&&params.get('autoplay')!=='0';
 auto.checked=queryAutoplay;
-const profile:Profile & AudioVolumes={profileVersion:ORB_PROFILE_VERSION,orbHeightCm:0,duckDepth:'normal',height:0,weight:0,offsetMs:0,maxSpeed:4.5,reach:0,orbSpeedMode:'auto',orbSpeed:defaultSettings.orbSpeed,powerSpeed:defaultSettings.powerSpeed,orbScale:DEFAULT_ORB_SCALE,hitSfx:'A',hitImpact:'normal',contactMargin:defaultSettings.contactMargin,...migrateGloveCalibration({}),gloveSize:100,gloveShape:'mechanical',...defaultAudioVolumes};
+const profile:Profile & AudioVolumes & Pick<MenuSettings,'missCueEnabled'|'swordHitVolume'|'lobbyMusicEnabled'>={profileVersion:ORB_PROFILE_VERSION,orbHeightCm:0,duckDepth:'normal',height:0,weight:0,offsetMs:0,maxSpeed:4.5,reach:0,orbSpeedMode:'auto',orbSpeed:defaultSettings.orbSpeed,powerSpeed:defaultSettings.powerSpeed,orbScale:DEFAULT_ORB_SCALE,hitSfx:'A',hitImpact:'normal',contactMargin:defaultSettings.contactMargin,...migrateGloveCalibration({}),gloveSize:100,gloveShape:'mechanical',missCueEnabled:defaultSettings.missCueEnabled,lobbyMusicEnabled:defaultSettings.lobbyMusicEnabled,...defaultAudioVolumes,swordHitVolume:defaultSwordHitVolume};
 let coach=defaultSettings.coach, voiceSettings={...voiceDefaults};
 const hitSounds=['A','B','C'] as const;
 const gloveKeys=['gloveLeft','gloveRight'] as const;
 let savedChoices:LobbyChoices={venue:cinematic?'lake':'classic',mood:defaultSettings.mood,coach,housing:'core'};
 let savedEnvironment='lake',savedUI='screen',savedObjects='orbs',savedFx:FxLevel='high',savedArt:ArtMode='new';
-try{const stored=localStorage.getItem('vrgym.profile'),p=JSON.parse(stored||'{}');savedEnvironment=environmentId(p.environment??(cinematic?'lake':'classic'));savedUI=uiId(p.ui);savedObjects=objectsId(p.objects);savedArt=readArtMode(p.art);savedFx=['high','mid','low'].includes(p.fx)?p.fx:'high';for(const key of ['height','weight','offsetMs','maxSpeed','reach'] as const)if(Number.isFinite(p[key]))profile[key]=p[key];Object.assign(profile,migrateOrbProfile(p));profile.duckDepth=readDuckDepth(p.duckDepth);profile.hitSfx=hitSounds.includes(p.hitSfx)?p.hitSfx:'A';profile.hitImpact=readHitImpact(p.hitImpact);profile.contactMargin=readContactMargin(p.contactMargin);
+try{const stored=localStorage.getItem('vrgym.profile'),p=JSON.parse(stored||'{}');savedEnvironment=environmentId(p.environment??(cinematic?'lake':'classic'));savedUI=uiId(p.ui);savedObjects=objectsId(p.objects);savedArt=readArtMode(p.art);savedFx=['high','mid','low'].includes(p.fx)?p.fx:'high';for(const key of ['height','weight','offsetMs','maxSpeed','reach'] as const)if(Number.isFinite(p[key]))profile[key]=p[key];Object.assign(profile,migrateOrbProfile(p),swordSettings(p),{mode:readMode(p.mode)});profile.duckDepth=readDuckDepth(p.duckDepth);profile.hitSfx=hitSounds.includes(p.hitSfx)?p.hitSfx:'A';profile.hitImpact=readHitImpact(p.hitImpact);profile.contactMargin=readContactMargin(p.contactMargin);
   savedChoices={housing:housingChoice(p.housing),venue:p.venue==='random'?'random':environmentId(p.venue??savedEnvironment),
     mood:readMoodChoice(p.mood),coach:p.coach==='random'?'random':selectedCoach(p.coach)};
   const obsoleteSettings='jump' in p;
   Object.assign(profile,migrateGloveCalibration(p));
-  Object.assign(profile,readAudioVolumes(p));
+  Object.assign(profile,readSettingsVolumes(p));
+  profile.missCueEnabled=p.missCueEnabled!==false;
+  profile.lobbyMusicEnabled=p.lobbyMusicEnabled!==false;
+  profile.swordShell=readShellChoice(p.swordShell);profile.swordBead=readBeadStyle(p.swordBead);profile.cutSfx=readCutSfx(p.cutSfx);
+  // Blade angles are now measured from the fist's thumb axis, so the old pitch no longer applies.
+  const oldSword=p.swordProfileVersion!==SWORD_PROFILE_VERSION;
+  if(oldSword)delete p.bladePitch;
   profile.flightLead=readFlightLead(p.flightLead);voiceSettings=readVoiceSettings(p);
   profile.gloveShape=readGloveShape(p.gloveShape);profile.gloveSize=readGloveSize(p.gloveSize);profile.orbSpeed=readOrbSpeed(p.orbSpeed);profile.orbSpeedMode=readOrbSpeedMode(p.orbSpeedMode);
-  if(stored&&(obsoleteSettings||p.gloveCalibrationVersion!==profile.gloveCalibrationVersion||p.profileVersion!==profile.profileVersion||p.orbSpeed!==profile.orbSpeed||p.orbSpeedMode!==profile.orbSpeedMode||p.flightLead!==profile.flightLead||p.orbScale!==profile.orbScale||p.powerSpeed!==profile.powerSpeed||p.musicVolume!==profile.musicVolume||p.hitVolume!==profile.hitVolume)){
+  if(!stored||p.swordBlade!==profile.swordBlade||obsoleteSettings||oldSword||p.cutSpeed!==profile.cutSpeed||p.cutSfx!==profile.cutSfx||p.lobbyMusicEnabled!==profile.lobbyMusicEnabled||p.gloveCalibrationVersion!==profile.gloveCalibrationVersion||p.profileVersion!==profile.profileVersion||p.orbSpeed!==profile.orbSpeed||p.orbSpeedMode!==profile.orbSpeedMode||p.flightLead!==profile.flightLead||p.orbScale!==profile.orbScale||p.powerSpeed!==profile.powerSpeed||p.musicVolume!==profile.musicVolume||p.hitVolume!==profile.hitVolume||p.swordHitVolume!==profile.swordHitVolume){
     if(p.profileVersion!==profile.profileVersion){delete p.gloveTilt;delete p.gloveTiltBase;delete p.approachEasy;delete p.approachNormal;delete p.judgement;}
     delete p.jump;
     try{localStorage.setItem('vrgym.profile',JSON.stringify({...p,...profile,environment:savedEnvironment,ui:savedUI,objects:savedObjects,housing:savedChoices.housing,fx:savedFx,art:savedArt,venue:savedChoices.venue,mood:savedChoices.mood,coach:savedChoices.coach}));}catch{/* storage unavailable */}
   }
 }catch{/* fresh profile */}
+profile.mode=readMode(params.get('mode')??profile.mode);
+profile.swordShell=readShellChoice(params.get('shell')??profile.swordShell);
+profile.swordBead=readBeadStyle(params.get('bead')??profile.swordBead);
+profile.cutSfx=readCutSfx(profile.cutSfx);
+Object.assign(profile,swordSettings(profile));
+let bladeSettings=bladePose(profile);
+/** The six blade settings, rebuilt only when one of them changes (menus and review shots edit the profile). */
+function currentBlade(){
+  const [x,y,z]=bladeSettings.angles,[px,py,pz]=bladeSettings.offset;
+  if(x!==profile.bladeAngleX||y!==profile.bladeAngleY||z!==profile.bladeAngleZ||px!==profile.bladeOffsetX||py!==profile.bladeOffsetY||pz!==profile.bladeOffsetZ)
+    bladeSettings=bladePose(profile);
+  return bladeSettings;
+}
+const bladeRotation=new T.Quaternion(),bladeOffset=new T.Vector3();
 const venueParam=params.get('env'),coachParam=params.get('coach');
 const choices:LobbyChoices={
   housing:housingChoice(params.get('housing')??savedChoices.housing),
@@ -140,6 +181,13 @@ const choices:LobbyChoices={
   coach:coachParam===null?savedChoices.coach:coachParam==='random'?'random':selectedCoach(coachParam),
 };
 if(choices.coach!=='random')coach=choices.coach;
+const swordChoices:LobbyChoices={...choices,mode:'sword'};
+function lobbyChoices(mode=profile.mode){
+  if(mode!=='sword')return choices;
+  swordChoices.venue=choices.venue;swordChoices.mood=choices.mood;swordChoices.coach=choices.coach;
+  swordChoices.housing=profile.swordShell!;
+  return swordChoices;
+}
 profile.orbScale=readOrbScale(params.get('orbScale'),profile.orbScale);
 profile.height=profile.height>=100&&profile.height<=230?profile.height:0;profile.reach=profile.reach>.2&&profile.reach<1.3?profile.reach:0;
 profile.weight=Math.max(0,Math.min(250,profile.weight));profile.offsetMs=Math.max(-200,Math.min(200,profile.offsetMs));profile.maxSpeed=Math.max(1.5,Math.min(15,profile.maxSpeed));
@@ -148,20 +196,34 @@ const scene=new T.Scene(),world=new T.Group();scene.add(world);
 let mood=readMood(choices.mood);scene.userData.mood=mood;
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(1);renderer.xr.setFoveation(1);
-stage.append(renderer.domElement);renderer.domElement.setAttribute('aria-label','빛나는 타격 면과 하우징 타깃이 있는 복싱 트랙');renderer.domElement.tabIndex=0;
+const labelCourse=()=>renderer.domElement.setAttribute('aria-label',profile.mode==='sword'
+  ?'양손 검과 베기 타깃이 있는 듀얼 소드 트랙':'빛나는 타격 면과 하우징 타깃이 있는 복싱 트랙');
+stage.append(renderer.domElement);labelCourse();renderer.domElement.tabIndex=0;
 const camera=new T.PerspectiveCamera(72,1,.03,1000);
-const events=new GameEvents(),uiRoot=new T.Group(),objectRoot=new T.Group();world.add(uiRoot);scene.add(objectRoot);
+const events=new GameEvents(),uiRoot=new T.Group();let objectRoot=new T.Group();world.add(uiRoot);scene.add(objectRoot);
+const debugRoot=new T.Group();world.add(debugRoot);
+const hitDebug=params.get('hitdebug')==='1'?(await import('./hitDebug')).startHitDebug(debugRoot,events):undefined;
 let fx:FxLevel=['high','mid','low'].includes(params.get('fx')||'')?params.get('fx') as FxLevel:savedFx;
 let selectedUIId=uiId(params.get('ui')??savedUI);
-const createHUD=(id:string)=>loadUI(id,{root:uiRoot,events,fx,eye:fallbackEye((profile.height||170)/100),coach,legacyCoachArt:!cinematic});
+const createHUD=(id:string)=>loadUI(id,{root:uiRoot,events,fx,mode:profile.mode,eye:fallbackEye((profile.height||170)/100),coach,legacyCoachArt:!cinematic});
 let ui:GameUI|undefined=!cinematic||params.get('demo')==='ui'?createHUD(selectedUIId):undefined;
 // All cosmetic shells use the existing pressed-core contact model.
 profile.housing='core';
-let housing=housingId(choices.housing);
+let housing=profile.mode==='sword'?readShellStyle(profile.swordShell):housingId(choices.housing);
 let art=readArtMode(params.get('art')??savedArt);
-let objects=loadObjects(objectsId(params.get('objects')??savedObjects),{scene,stage:objectRoot,renderer,events});
+const skinContext=(stage:T.Group)=>({scene,stage,renderer,events,active:()=>objectRoot===stage,deferShaders:cinematic});
+let objects=loadObjects(modes[profile.mode].objects,skinContext(objectRoot));
+setSwordBlade(objects,profile.swordBlade!);
+const residentObjects=new Map([[objects.id,objects]]);
+const lobbyHitGuard=new LobbyHitGuard(),modeLifetime=new AbortController();
+let modePreparation:Promise<void>|undefined,modePrepared=false,modeChanging=false,modeRevealPending=false,modeNetworkAfter=-Infinity;
+let resumeLobbyNetwork=false;
+let lobbyVoiceRequests=new AbortController();
+const modeFrameWaiters:(()=>void)[]=[];
+const nextModeFrame=()=>renderer.xr.isPresenting
+  ?new Promise<void>(resolve=>modeFrameWaiters.push(resolve)):preparationFrame();
 objects.targets.setScale(profile.orbScale);
-events.emit('housing',{id:housing});events.emit('hitImpact',{value:profile.hitImpact!});
+events.emit('housing',{id:housing});applySwordBead();events.emit('hitImpact',{value:profile.hitImpact!});
 const layeredRenderer=new LayerRenderer(renderer,scene,camera);
 const metrics=new LayerMetrics(renderer);metrics.track(uiRoot,'ui');metrics.track(objectRoot,'objects');
 const housingSelect=$<HTMLSelectElement>('housing');for(const meta of housingOptions){const o=document.createElement('option');o.value=meta.id;o.textContent=meta.title;housingSelect.append(o);}housingSelect.value=choices.housing;
@@ -182,7 +244,7 @@ function applyHousing(id:string){
 }
 function selectHousing(id:string){
   choices.housing=housingChoice(id);
-  if(choices.housing!=='random')applyHousing(choices.housing);
+  if(profile.mode!=='sword'&&choices.housing!=='random')applyHousing(choices.housing);
   housingSelect.value=choices.housing;
   saveProfile();
   const url=new URL(location.href);url.searchParams.set('housing',choices.housing);history.replaceState(null,'',url);
@@ -211,8 +273,95 @@ function selectUI(id:string){
   if(engine){events.emit('reset',{count:engine.states.length});engine.hud();}
   refreshPanel();
 }
-function selectObjects(id:string){if(id===objects.id)return;objects.dispose();objects=loadObjects(objectsId(id),{scene,stage:objectRoot,renderer,events});objects.targets.setScale(profile.orbScale!);syncGradeLabels();events.emit('hitImpact',{value:profile.hitImpact!});applyArt();objectSelect.value=objects.id;saveProfile();}
-uiSelect.addEventListener('change',()=>{selectUI(uiSelect.value);const url=new URL(location.href);url.searchParams.set('ui',selectedUIId);history.replaceState(null,'',url);});objectSelect.addEventListener('change',()=>{selectObjects(objectSelect.value);const url=new URL(location.href);url.searchParams.set('objects',objects.id);history.replaceState(null,'',url);});fxSelect.addEventListener('change',()=>selectFx(fxSelect.value as FxLevel));
+function selectObjects(id:string){
+  if(id===objects.id)return;
+  const resident=residentObjects.get(id);
+  if(resident){
+    for(const root of objects.gloves.roots)root.visible=false;
+    objects.root.visible=false;
+    resident.root.position.copy(objectRoot.position);
+    objects=resident;objectRoot=resident.root;objectRoot.visible=true;
+    objects.targets.setScale(menu?.view?1:profile.orbScale!);syncGradeLabels();
+  }else{
+    objects.dispose();residentObjects.delete(objects.id);
+    objects=loadObjects(objectsId(id),skinContext(objectRoot));residentObjects.set(objects.id,objects);
+    setSwordBlade(objects,profile.swordBlade!);
+    objects.targets.setScale(profile.orbScale!);syncGradeLabels();events.emit('hitImpact',{value:profile.hitImpact!});applyArt();
+  }
+  objectSelect.value=objects.id;
+}
+uiSelect.addEventListener('change',()=>{selectUI(uiSelect.value);const url=new URL(location.href);url.searchParams.set('ui',selectedUIId);history.replaceState(null,'',url);});objectSelect.addEventListener('change',()=>{if(flow.active&&flow.state!=='lobby'){objectSelect.value=objects.id;return;}const id=objectSelect.value,mode=id==='swords'?'sword':'boxing';if(mode!==profile.mode){if(renderer.xr.isPresenting)selectMenuMode(mode);else{selectMode(mode);menu?.showSelect();}}const url=new URL(location.href);url.searchParams.set('objects',id);history.replaceState(null,'',url);});fxSelect.addEventListener('change',()=>selectFx(fxSelect.value as FxLevel));
+function selectMode(mode:GameMode){
+  if(profile.mode===mode || (flow.active&&flow.state!=='lobby'))return;
+  profile.mode=mode;
+  labelCourse();
+  pendingConditions=undefined;
+  housing=mode==='sword'?readShellStyle(profile.swordShell):housingId(choices.housing);
+  if(mode==='sword'&&!modePrepared)audio?.setCutSfx(profile.cutSfx!);
+  events.emit('mode',{value:mode});
+  rebuildSongList();
+  selectObjects(modes[mode].objects);
+  for(let h=0;h<2;h++){
+    const i=gripIndexFor(h);if(i<0)continue;
+    grips[i].add(objects.gloves.roots[h]);objects.gloves.roots[h].visible=!modeChanging;
+  }
+  objects.stage.showDeck?.(!lobbyBackdrop);glovePoseChanged();saveProfile();
+  const url=new URL(location.href);if(url.searchParams.has('mode'))url.searchParams.set('mode',mode);
+  history.replaceState(null,'',url);
+}
+const uploadModePanel=(texture:T.Texture)=>renderer.initTexture(texture);
+/** The lobby menu's mode switch; only a change to dual sword is announced. */
+function selectMenuMode(mode:GameMode){
+  const previous=profile.mode??'boxing';
+  if(cinematic&&renderer.xr.isPresenting&&flow.state==='lobby'){
+    if(modeChanging||mode===previous)return true;
+    lobbyHitGuard.request();
+    resetLobbyMotion();
+    modeNetworkAfter=Infinity;
+    resumeLobbyNetwork=true;
+    lobbyPrefetch.cancel();voice?.stopWarm();flowStage.holdLobby();
+    lobbyVoiceRequests.abort();lobbyVoiceRequests=new AbortController();
+    if(modePrepared&&menu?.prepareModePanels(mode,uploadModePanel,false)){
+      selectMode(mode);menu.showMode();
+      modeRevealPending=true;
+      announceMode(previous,mode);
+    }else{
+      modeChanging=true;menu?.setModeChanging(true);
+      for(const root of objects.gloves.roots)root.visible=false;
+      void showMode(mode,previous,flow.signal);
+    }
+    return true;
+  }
+  selectMode(mode);
+  announceMode(previous,profile.mode??'boxing');
+}
+async function showMode(mode:GameMode,previous:GameMode,signal:AbortSignal){
+  try{
+    if(!modePrepared)await prepareModes();
+    signal.throwIfAborted();
+    while(menu&&!menu.prepareModePanels(mode,uploadModePanel)){
+      await nextModeFrame();signal.throwIfAborted();
+    }
+    selectMode(mode);menu?.showMode();
+  }catch{
+    if(!signal.aborted){menu?.showMode();status.textContent='모드를 준비하지 못했어요.';}
+  }finally{
+    modeChanging=false;menu?.setModeChanging(false);
+    for(const root of objects.gloves.roots)root.visible=root.parent!==null;
+    resetLobbyMotion();modeRevealPending=true;
+  }
+  if(!signal.aborted)announceMode(previous,profile.mode??previous);
+}
+function announceMode(previous:GameMode,mode:GameMode){
+  const cue=modeSwitchCue(previous,mode);
+  if(!cue||!voice)return;
+  const valid=()=>flow.state==='lobby'&&menu?.view==='select'&&profile.mode===mode;
+  if(cinematic&&renderer.xr.isPresenting)voice.defer(cue,voice.time+.12,{
+    show:showMenuVoice,priority:'transition',expires:voice.time+.7,valid,
+    requireAudio:voiceSettings.voiceEnabled&&voiceSettings.voiceVolume>0,
+  });
+  else voice.say(cue,{show:showMenuVoice,priority:'transition',valid});
+}
 function panel(text:string,visible=true){events.emit('panel',{text,visible});}
 
 preferredEnvironment=choices.venue==='random'?savedEnvironment:choices.venue;
@@ -260,18 +409,22 @@ function setLobbyBackdrop(visible:boolean){
   else flowStage.arena();
 }
 function refreshPrefetch(){
-  if(!cinematic||!lobbySelected||flow.state!=='lobby'||params.get('prefetch')==='off'){lobbyPrefetch.cancel();return;}
+  if(!cinematic||!lobbySelected||flow.state!=='lobby'||performance.now()<modeNetworkAfter||params.get('prefetch')==='off'){lobbyPrefetch.cancel();return;}
   lobbyPrefetch.select(songs.find(song=>song.id===lobbySelected?.songId),lobbySelected.difficulty,choices);
 }
 function refreshLobbyCoach(){
   const id=choices.coach==='random'?undefined:choices.coach;
   void menu?.setCoach(id,choices.coach==='random');
-  if(id){coach=id;voice?.configure(coach,voiceSettings);}
+  if(id){coach=id;voice?.configure(coach,voiceSettings);if(renderer.xr.isPresenting)void preloadModeVoice(modeLifetime.signal);}
   else voice?.stopWarm();
 }
-function changeLobbyChoice(kind:keyof LobbyChoices,id:string){
+function changeLobbyChoice(kind:LobbyChoiceKind,id:string){
   if(kind==='venue'){selectEnvironment(id);return;}
-  if(kind==='housing'){selectHousing(id);return;}
+  if(kind==='housing'){
+    if(profile.mode==='sword')selectSwordShell(id);
+    else selectHousing(id);
+    return;
+  }
   if(kind==='mood')selectMood(id);
   else{
     choices.coach=id==='random'?'random':selectedCoach(id);
@@ -280,16 +433,24 @@ function changeLobbyChoice(kind:keyof LobbyChoices,id:string){
   }
   refreshPrefetch();
 }
+// In sword mode the housing event also carries the bead id (bead and cone ids never overlap).
+function applySwordBead(){if(profile.mode==='sword')events.emit('housing',{id:profile.swordBead!});}
+function selectSwordBead(id:string){profile.swordBead=readBeadStyle(id);applySwordBead();saveProfile();}
+function selectSwordShell(id:string){
+  profile.swordShell=readShellChoice(id);
+  if(profile.swordShell!=='random')applyHousing(profile.swordShell);
+  saveProfile();
+}
 background.addEventListener('change',()=>selectEnvironment(background.value));
 function applyArt(){
-  objects.setArt?.(art,profile.gloveShape);
+  for(const skin of residentObjects.values())skin.setArt?.(art,profile.gloveShape);
   environment.setArt?.(art);
-  events.emit('housing',{id:housing});
+  events.emit('housing',{id:housing});applySwordBead();
   metrics.track(objectRoot,'objects');
   for(const root of objects.gloves.roots)metrics.track(root,'objects');
 }
 function refreshHandArt(){
-  objects.gloves.setArt?.(art,profile.gloveShape);
+  for(const skin of residentObjects.values())skin.gloves.setArt?.(art,profile.gloveShape);
   for(const root of objects.gloves.roots)metrics.track(root,'objects');
 }
 function loadHandArt(){
@@ -310,7 +471,8 @@ applyArt();
 const grips=[renderer.xr.getControllerGrip(0),renderer.xr.getControllerGrip(1)],controllers=[renderer.xr.getController(0),renderer.xr.getController(1)];
 for(let i=0;i<2;i++)scene.add(grips[i],controllers[i]);
 const gloveGuide=new GloveGuide(),controllerOutlines=[controllerOutline(0),controllerOutline(1)];
-scene.add(gloveGuide.mesh);
+const triggerAlignGuide=new TriggerAlignGuide();
+scene.add(gloveGuide.mesh,triggerAlignGuide.mesh);
 const menuAnchor=new T.Group(),menuInputs=new MenuInputs(camera,controllers,grips);scene.add(menuAnchor);
 const powerDisplay=new PunchPowerDisplay(world,menuAnchor);
 events.on('hit',hit=>powerDisplay.hit(hit));
@@ -321,23 +483,35 @@ const pauseButtons=new Float64Array(2).fill(-1);
 const chartCache=new Map<string,Promise<Chart>>();
 const records=createRecordsStore(),trialRecords=createRecordsStore(null);
 let menu:MenuController|undefined,shownMenu:MenuView|null=null,anchorMenu=false,menuPunching=false;
+const emptyMenuInputs=[] as const;
 let selection:Selection|undefined,preparation:AbortController|undefined,recordWorkout=false;
-const histories=[new FistHistory(),new FistHistory()],fists=[new T.Vector3(),new T.Vector3()],head=new T.Vector3(),midpoint=new T.Vector3();
+const blades=[new TrackedBlade(),new TrackedBlade()];
+const bladeBase=new T.Vector3(),bladeTip=new T.Vector3(),bladeAxis=new T.Vector3();
+const trackedHands=[new TrackedHand(),new TrackedHand()],fists=[new T.Vector3(),new T.Vector3()],head=new T.Vector3(),midpoint=new T.Vector3();
 const energyHead=new T.Vector3(),energyGrips=[new T.Vector3(),new T.Vector3()];
 let xrHeadPosition:DOMPointReadOnly|undefined;
-const powerHistories=[new ControllerPowerHistory(),new ControllerPowerHistory()];
+
 const glovePoses=[new GlovePose(0),new GlovePose(1)];
+const gloveNeutral=glovePoses.map(pose=>pose.base.clone());
 const gloveForward=new T.Vector3(),practiceOrb=new T.Vector3(),practiceAnchor=new T.Vector3(),menuHead=new T.Vector3(),practiceFront=new T.Vector3();
 const practiceNote:PunchNote={t:0,b:0,k:'punch',hand:'L',dir:'F',row:'mid',col:0};
+const practiceSlash:SlashNote={t:0,b:0,k:'slash',hand:'L',dir:'any',row:1,col:0};
+const practiceBlades=[new TrackedBlade(),new TrackedBlade()];
+const practiceCourse=new T.Vector3(),practiceHit=new T.Vector3(),practicePath=new T.Vector3(),practicePlane=new T.Vector3();
+const practiceBladeFrom=new T.Vector3(),practiceBladeTo=new T.Vector3();
 const rightMenuNote:PunchNote={...practiceNote,hand:'R'};
 const practiceFists=[new FistHistory(),new FistHistory()];
 let practiceAt=0,practicePlaced=false;
 let gloveGuideFrom:'ready'|'settings'|'pause'|undefined,gloveItem=0,gloveHand=0;
 let gloveNextDown=true,gloveBackDown=true,gloveStickDirection=0,gloveRepeatAt=0;
-let audio:FlowMusic|undefined,chart:Chart|undefined,engine:GameEngine|undefined,songs:SongEntry[]=[],lastResult:LastResult|undefined;
+type TriggerHold={hand:number;slot:number;root:T.Group;pressedAt:number;lost:boolean;completed:boolean};
+let triggerAlignment:{sword:boolean;hold?:TriggerHold;undo?:()=>void;notice:AlignmentNotice}|undefined;
+const alignmentTick={strength:.25,duration:18},frozenKnuckles=new T.Vector3();
+let audio:FlowMusic|undefined,chart:Chart|undefined,engine:GameEngine<Chart>|undefined,songs:SongEntry[]=[],lastResult:LastResult|undefined;
 type Phase=GamePhase|'loading'|'paused';
 let session:XRSession|null=null,recalibrate=false,busy=false,automatic=false;
 let pauseAt:number|undefined,pausedTotal=0,pausedFrom:'countdown'|'playing'='playing',resuming=false;
+let missCueState=initialMissCue;
 let countdownAt=0,originX=0,originZ=0,lastFrame=0,lastCount=-1;
 let frameCount=0,peakCalls=0,peakTriangles=0,peakAdditive=0,peakEnvironmentCalls=0,peakEnvironmentTriangles=0,songTime=-5;
 const desktopBody=new DesktopBodyInput(),bodyPose=createBodyPose(),guardHistory=[new GuardHistory(),new GuardHistory()];
@@ -346,16 +520,33 @@ const selectionCue={song:0,difficulty:0};
 let lobbyVoiceAt=0, warmedVoiceWindow=-Infinity;
 const introVoice=['combo_10','combo_25','perfect_streak'];
 const workoutVoice=['warn_squat','warn_step_left','warn_step_right','warn_weave_left','warn_weave_right','warn_guard','warn_fast',
-  'combo_50','combo_100','miss_streak','idle_check','praise_guard','praise_power','finish_s','finish_a','finish_b','finish_cd',
+  'combo_50','combo_100','miss_streak','sword_direction','idle_check','praise_guard','praise_power','finish_s','finish_a','finish_b','finish_cd',
   'pause','resume','new_record','full_combo','water_break','milestone','milestone_big','next_song','next_random','session_result','signature'];
 let perfectCueAt=-Infinity,powerCueAt=-Infinity;
+const directionStreak=new DirectionStreak();
 const motionHead=new T.Vector3();let motionChecked=-Infinity,movedAt=0,idleChecked=false;
 const voiceTrace:{id:string; situation:string; phase:string; at:number; songTime:number; planned?:number}[]=[];
 let voice:CoachVoice|undefined;
 let voiceReady:Promise<CoachVoice>|undefined;
+let voiceFiles:VoiceFiles|undefined;
+let modeVoice:{key:string;ready:Promise<void>}|undefined;
+function preloadModeVoice(signal:AbortSignal){
+  if(!audio||!voiceSettings.voiceEnabled||!voiceSettings.voiceVolume)return Promise.resolve();
+  if(!voiceFiles)return Promise.resolve();
+  const key=coach+'/'+voiceSettings.voiceLanguage;
+  if(modeVoice?.key!==key)modeVoice={key,ready:voiceFiles.preload(audio.ctx,coach,voiceSettings.voiceLanguage,['mode_sword'],signal)};
+  return modeVoice.ready;
+}
 function ensureVoice(){
   return voiceReady??=Promise.all([import('../coach/voice/director'),import('../coach/voice/audio')]).then(([{CoachVoice},{VoiceFiles}])=>{
-    voice=new CoachVoice(new VoiceFiles(new URL('voice/',document.baseURI)),coach,voiceSettings,undefined,
+    voiceFiles=new VoiceFiles(new URL('voice/',document.baseURI),(file,options)=>{
+      if(renderer.xr.isPresenting&&flow.state==='lobby'&&options?.priority==='low'){
+        const signals=options.signal?[options.signal,lobbyVoiceRequests.signal]:[lobbyVoiceRequests.signal];
+        return fetch(file,{...options,signal:AbortSignal.any(signals)});
+      }
+      return fetch(file,options);
+    });
+    voice=new CoachVoice(voiceFiles,coach,voiceSettings,undefined,
       import.meta.env.DEV||measureVoice?({line,...event})=>{
         const row={id:line.id,situation:line.situation,phase:flow.state,songTime,...event};
         if(measureVoice)performance.mark('voice3/'+event.event,{detail:row});
@@ -363,7 +554,7 @@ function ensureVoice(){
           if(voiceTrace.length>=500)voiceTrace.shift();
           voiceTrace.push(row);
         }
-      }:undefined);
+      }:undefined,()=>profile.mode??'boxing');
     if(audio)voice.attach(audio.ctx,audio.voiceDuck);
     return voice;
   }).catch(error=>{voiceReady=undefined;throw error;});
@@ -372,7 +563,7 @@ if(!cinematic)await ensureVoice();
 if(import.meta.hot)import.meta.hot.on('voice:changed',()=>voice?.refreshFiles());
 const swingReady=[true,true],lastSwing=[-100,-100],swingIndex=[-1,-1],tracking=[false,false],repeatHapticAt=new Float64Array(2).fill(-1);
 const noop=()=>{};
-function now(){return (pauseAt??audio?.ctx.currentTime??0)-pausedTotal;}
+function now(){return visualQA?.time??((pauseAt??audio?.ctx.currentTime??0)-pausedTotal);}
 function flightPreviewTime(){
   // Start with the audible song. A positive sync offset still shifts movement and hits.
   return songTime+profile.offsetMs/1000>=0?Math.max(0,songTime):-Infinity;
@@ -399,16 +590,19 @@ const speedLabel=speedModeSelect.labels?.[0]?.firstChild;
 if(speedLabel?.nodeType===Node.TEXT_NODE)speedLabel.textContent=orbSpeedLabel;
 scaleSelect.value=String(profile.orbScale);soundSelect.value=profile.hitSfx!;speedModeSelect.value=profile.orbSpeedMode!;speedInput.value=String(profile.orbSpeed);speedInput.disabled=profile.orbSpeedMode==='auto';
 function chooseScale(scale:number){profile.orbScale=scale;scaleSelect.value=String(scale);if(!menu?.view)objects.targets.setScale(scale);const url=new URL(location.href);url.searchParams.set('orbScale',String(scale));history.replaceState(null,'',url);saveProfile();refreshPanel();}
-function chooseSound(sound:HitSfx,preview=false){profile.hitSfx=sound;soundSelect.value=sound;audio?.setHitSfx(sound);if(preview)audio?.previewHit();saveProfile();refreshPanel();}
+function chooseSound(sound:HitSfx){profile.hitSfx=sound;soundSelect.value=sound;audio?.setHitSfx(sound);saveProfile();refreshPanel();}
 scaleSelect.addEventListener('change',()=>chooseScale(readOrbScale(scaleSelect.value)));
 soundSelect.addEventListener('change',()=>chooseSound(soundSelect.value as HitSfx));
 const eyeSamples=new EyeSamples(),standingSamples=new EyeSamples(),alignmentOrigin=new T.Vector3();
-let eyeSampleTime=0,liveEye=0;
+let eyeSampleTime=0,liveEye=0,alignedEye=0;
 let alignmentRequested=false,alignmentFrom=-1,alignmentNotice=false,rightAlignAt=-1;
 let resetReference:XRReferenceSpace|null=null;
 const profileEye=()=>fallbackEye((profile.height||170)/100);
+// Outside a song the eye height is the one measured at the last recentre; a song measures its own at the start.
+const currentEye=()=>alignedEye||(engine?.eye??profileEye());
+const inSong=()=>flow.phase==='playing'||flow.phase==='paused'||flow.phase==='countdown';
 function place(){
-  const eye=engine?.eye??profileEye();
+  const eye=currentEye();
   if(!renderer.xr.isPresenting){camera.position.set(originX,eye,originZ);camera.quaternion.identity();}
   events.emit('layout',{eye});
 }
@@ -417,11 +611,20 @@ function placeOrigin(x:number,z:number){
   world.position.set(x,0,z);objectRoot.position.set(x,0,z);
 }
 function finishHeightAlignment(eye:number,x:number,z:number,notice:boolean){
-  if(!engine)return;
+  if(!engine||!inSong()){
+    // Lobby and menus: a recentre re-measures the player too. The eye height is saved as the player's height and
+    // the menu goes back to the aligned front at that height.
+    if(eye<.9||eye>2.2)return;
+    alignedEye=eye;profile.height=Math.round(eye/.936*1000)/10;input('height').value=String(profile.height);saveProfile();
+    place();anchorMenu=true;
+    if(notice){status.textContent='높이를 맞췄어요.';if(menu?.view)cueMenu('setup_done');}
+    return;
+  }
+  alignedEye=0;
   engine.setEyeHeight(eye,flow.phase==='countdown'&&!notice?-Infinity:flightPreviewTime());
   engine.motionCalories?.interrupt(audio?.time(0)??0,eye);
   placeOrigin(x,z);place();engine.contacts.fill(0);
-  for(let hand=0;hand<2;hand++){histories[hand].reset();powerHistories[hand].reset();guardHistory[hand].reset();swingReady[hand]=true;swingIndex[hand]=-1;}
+  for(let hand=0;hand<2;hand++){blades[hand].reset();trackedHands[hand].reset();guardHistory[hand].reset();swingReady[hand]=true;swingIndex[hand]=-1;}
   syncBodyAfterPause=true;
   if(notice){
     status.textContent='높이를 맞췄어요.';
@@ -430,8 +633,8 @@ function finishHeightAlignment(eye:number,x:number,z:number,notice:boolean){
   }
 }
 function requestHeightAlignment(notice=true){
-  if(!engine)return;
   if(!renderer.xr.isPresenting){
+    if(!engine)return;
     readHead();finishHeightAlignment(profileEye(),head.x,head.z,notice);return;
   }
   eyeSamples.clear();alignmentOrigin.set(originX,profileEye(),originZ);
@@ -458,9 +661,11 @@ function sampleHeightAlignment(ms:number){
   finishHeightAlignment(eyeSamples.median(profileEye()),alignmentOrigin.x,alignmentOrigin.z,alignmentNotice);
 }
 function handleReferenceReset(){
+  cancelTriggerHold();
   standingSamples.clear();
   engine?.motionCalories?.interrupt(audio?.time(0)??0);
-  if(flow.phase==='playing'||flow.phase==='paused'||flow.phase==='countdown')requestHeightAlignment();
+  // Recentring the headset re-measures eye height in every phase, not only during a song.
+  requestHeightAlignment();
 }
 place();panel('곡을 고르고 시작하세요.');
 for(const key of ['height','weight','offsetMs'] as const){input(key).value=profile[key]||key==='offsetMs'?String(profile[key]):'';input(key).addEventListener('change',()=>{if(!input(key).checkValidity())return;profile[key]=Number(input(key).value);if(key==='height')profile.reach=0;saveProfile();place();refreshPanel();});}
@@ -483,7 +688,9 @@ function controlsState(){const running=flow.active||flow.phase!=='select';docume
   $('exit').hidden=!running;$('exit').textContent=menu?.view==='select'?'나가기':'곡 선택';
 }
 function move(next:FlowState){
-  flow.move(next);document.body.dataset.flow=next;controlsState();
+  flow.move(next);
+  if(next!=='lobby'||!cinematic)audio?.lobbyMusic.setPhase(next);
+  document.body.dataset.flow=next;controlsState();
 }
 function setPhase(next:Phase,text=''){
   if(next==='height'||next==='reach'||next==='ready'){flow.setup=next;move('setup');}
@@ -493,9 +700,14 @@ function setPhase(next:Phase,text=''){
   if(next!=='paused')events.emit('phase',{value:uiPhase(),time:now()});
   panel(text,!!text&&next!=='playing');
 }
+// In VR the front is the aligned one: the reference space's -Z, where the notes fly in from. The gaze at the
+// moment a menu or stage card opens is usually off to a side or down, so it never decides the front.
+function frontDirection(target:T.Vector3,view:T.Camera=camera){
+  return renderer.xr.isPresenting?target.set(0,0,-1):view.getWorldDirection(target);
+}
 function anchorFlow(){
   readHead();
-  (renderer.xr.isPresenting?renderer.xr.getCamera():camera).getWorldDirection(menuForward);
+  frontDirection(menuForward);
   flowStage.alignRing(originX,originZ);
   flowStage.place(head.x,head.y||profileEye(),head.z,Math.atan2(-menuForward.x,-menuForward.z),environment.id,mood,environment.settings.lighting);
 }
@@ -515,18 +727,56 @@ const gloveHeight=()=>profile.height?profile.height/100:(engine?.eye??(liveEye||
 function updateGloves(){
   const scale=gloveScale(gloveHeight(),profile.gloveSize);
   for(let h=0;h<2;h++){
+    const outline=controllerOutlines[h];
+    outline.root.visible=!!gloveGuideFrom;
+    outline.dot.visible=!triggerAlignment;
+    if(triggerAlignment?.hold?.hand===h)continue;
     const {angles,position}=handTuning(h),pose=glovePoses[h];
     pose.update(gloveForward.fromArray(profile[gloveKeys[h]]??DEFAULT_FORWARD),angles,scale,position,profile.gloveLegacyAxes);
     const root=objects.gloves.roots[h];
     root.position.copy(pose.position);root.quaternion.copy(pose.rotation);root.scale.setScalar(scale);
-    const outline=controllerOutlines[h];
-    outline.root.visible=!!gloveGuideFrom;
-    if(gloveGuideFrom)outline.dot.position.copy(pose.knuckles);
+    objects.blades?.fit(h,currentBlade(),profile.bladeLength!);
+    if(gloveGuideFrom&&!triggerAlignment)outline.dot.position.copy(pose.knuckles);
   }
 }
-function gripFist(index:number,hand:number,destination:T.Vector3){return grips[index].localToWorld(destination.copy(glovePoses[hand].knuckles));}
+function gripFist(index:number,hand:number,destination:T.Vector3){
+  return triggerAlignment?.hold?.hand===hand?destination.copy(frozenKnuckles):grips[index].localToWorld(destination.copy(glovePoses[hand].knuckles));
+}
+const previewGrips=[new T.Group(),new T.Group()];
+const previewStrokes=[new PreviewStroke(),new PreviewStroke()];
+const previewOffset=new T.Vector3();
+function animatePreviewBlades(time:number){
+  if(!objects.blades||renderer.xr.isPresenting||!automatic||!engine||!chart||flow.phase!=='playing'){
+    for(const grip of previewGrips)grip.visible=false;
+    return;
+  }
+  for(let h=0;h<2;h++){
+    const hand=h===0?'L':'R',root=objects.gloves.roots[h],grip=previewGrips[h],stroke=previewStrokes[h];
+    if(!grip.parent)scene.add(grip);
+    if(root.parent!==grip)grip.add(root);
+    grip.visible=root.visible=true;
+    let closest=-1,best=.5;
+    // Include recently finished notes so the blade follows through after scoring.
+    for(let i=Math.max(0,engine.first-12);i<chart.notes.length;i++){
+      const n=chart.notes[i],dt=n.t-songTime;if(dt>.5)break;
+      if(n.k==='slash'&&n.hand===hand&&Math.abs(dt)<best){closest=i;best=Math.abs(dt);}
+    }
+    const n=chart.notes[closest];
+    if(n?.k==='slash')stroke.place(n,hand,engine.x(closest),engine.y(closest),engine.beatAt(closest),engine.eye,
+      profile.bladeLength!,engine.radiusAt(closest)+.03,SWORD_FEEDBACK_SPEED,songTime-n.t);
+    else {stroke.grip.set(h ? .25 : -.25,engine.eye-.46,-.27);stroke.axis.set(h ? .18 : -.18,.38,-1).normalize();}
+    const pose=glovePoses[h];
+    // The blade axis and grip offset in controller space, from the same frame the sabers use.
+    bladeFrame(h,currentBlade(),bladeRotation,bladeOffset);
+    bladeAxis.set(0,1,0).applyQuaternion(bladeRotation).applyQuaternion(pose.rotation);
+    grip.quaternion.setFromUnitVectors(bladeAxis,stroke.axis);
+    previewOffset.copy(bladeOffset).applyQuaternion(pose.rotation).add(pose.position).applyQuaternion(grip.quaternion);
+    grip.position.copy(stroke.grip).sub(previewOffset).add(objectRoot.position);
+  }
+}
 function beginReady(){
   for(const history of practiceFists)history.reset();
+  for(const blade of practiceBlades)blade.reset();
   staticContacts.clear();practiceAt=now();practicePlaced=false;
   setPhase('ready',readyText());
   if(renderer.xr.isPresenting)openGloveGuide('ready');
@@ -602,15 +852,17 @@ function standingStartEye(){
   const eye=renderer.xr.isPresenting?standingSamples.percentile(profileEye(),.9,eyeSampleTime-PRE_COUNTDOWN_SECONDS):profileEye();
   return standingEye(eye,profile.height/100);
 }
-function startCount(cached=false){if(!chart||!audio||!engine)return;readHead();placeOrigin(head.x,head.z);
+function startCount(cached=false){if(!chart||!audio||!engine)return;alignedEye=0;readHead();placeOrigin(head.x,head.z);
   menu?.stopAudioPreview(true);
+  missCueState=initialMissCue;
   desktopBody.reset();guardHistory[0].reset();guardHistory[1].reset();voice?.clear();
   warmedVoiceWindow=-Infinity;
   workoutCues??=new WorkoutVoiceCues(chart);
-  workoutCues.planWarnings(situation=>voice?.length(situation)??1);motionHead.copy(head);motionChecked=perfectCueAt=powerCueAt=-Infinity;movedAt=0;idleChecked=false;
+  workoutCues.planWarnings(situation=>voice?.length(situation)??1);motionHead.copy(head);motionChecked=perfectCueAt=powerCueAt=-Infinity;directionStreak.reset();movedAt=0;idleChecked=false;
   if(cinematic){engine.hud();}
   else engine.reset();
-  lastResult=undefined;tailFading=false;lastSwing[0]=lastSwing[1]=-100;swingReady[0]=swingReady[1]=true;swingIndex[0]=swingIndex[1]=-1;histories[0].reset();histories[1].reset();for(const history of powerHistories)history.reset();repeatHapticAt.fill(-1);
+  hitDebug?.reset();
+  lastResult=undefined;tailFading=false;lastSwing[0]=lastSwing[1]=-100;swingReady[0]=swingReady[1]=true;swingIndex[0]=swingIndex[1]=-1;for(const hand of [...trackedHands,...blades])hand.reset();repeatHapticAt.fill(-1);
   syncBodyAfterPause=false;peakCalls=peakTriangles=peakAdditive=peakEnvironmentCalls=peakEnvironmentTriangles=0;lastCount=-1;setPhase('countdown');
   // A cinematic run already has its standing layout. Keep the legacy ready-room measurement at trigger time.
   finishHeightAlignment(cinematic?engine.eye:standingStartEye(),head.x,head.z,false);
@@ -629,12 +881,12 @@ function startCount(cached=false){if(!chart||!audio||!engine)return;readHead();p
     song:chart.songId,difficulty:chart.difficulty.id}});
   visibilityChanged();
 }
-function trigger(){if(gloveGuideFrom){finishGloveGuide();return;}if(skipScene()||busy||menu?.view)return;if(flow.phase==='height'){readHead();if(head.y<.9||head.y>2.2){panel('바닥 높이를 확인하고\n똑바로 서서 트리거');return;}profile.height=Math.round(head.y/.936*1000)/10;input('height').value=String(profile.height);place();setPhase('reach','양팔을 앞으로 쭉 뻗고 트리거');}
+function trigger(){if(triggerAlignment)return;if(gloveGuideFrom){finishGloveGuide();return;}if(skipScene()||busy||menu?.view)return;if(flow.phase==='height'){readHead();if(head.y<.9||head.y>2.2){panel('바닥 높이를 확인하고\n똑바로 서서 트리거');return;}profile.height=Math.round(head.y/.936*1000)/10;input('height').value=String(profile.height);place();setPhase('reach','양팔을 앞으로 쭉 뻗고 트리거');}
   else if(flow.phase==='reach'){const l=gripIndexFor(0),r=gripIndexFor(1);if(l<0||r<0||!grips[l].visible||!grips[r].visible){panel('두 컨트롤러를 켜고\n양팔을 앞으로 쭉 뻗고 트리거');return;}readHead();gripFist(l,0,fists[0]);gripFist(r,1,fists[1]);midpoint.copy(fists[0]).add(fists[1]).multiplyScalar(.5);const reach=Math.hypot(midpoint.x-head.x,midpoint.z-head.z);if(reach<.2||reach>1.3){panel('팔을 앞으로 뻗어 주세요.\n트리거로 다시 측정');return;}profile.reach=reach;saveProfile();place();recalibrate=false;beginReady();voice?.say('setup_done',{show:showHudVoice,priority:'transition'});}
   else if(flow.phase==='ready')startCount();
 }
 for(let i=0;i<2;i++){
-  controllers[i].addEventListener('selectstart',()=>{if(skipScene())return;menuInputs.select(i,true);if(menu?.view)menu.unlockAudio();else trigger();});
+  controllers[i].addEventListener('selectstart',()=>{if(triggerAlignment||skipScene())return;menuInputs.select(i,true);if(menu?.view)menu.unlockAudio();else trigger();});
   controllers[i].addEventListener('selectend',()=>menuInputs.select(i,false));
 }
 
@@ -651,7 +903,7 @@ async function loadChart(id:string,level:Difficulty){
     void pending.catch(()=>{if(chartCache.get(url)===pending)chartCache.delete(url);});
   }
   const chart=await pending;
-  if(chart.songId!==id||chart.difficulty.id!==level)throw Error('선택한 곡과 채보가 일치하지 않습니다.');
+  if((chart.mode??'boxing')!==profile.mode||chart.songId!==id||chart.difficulty.id!==level)throw Error('선택한 곡과 채보가 일치하지 않습니다.');
   return chart;
 }
 function songCard(song:SongEntry,chart:Chart){
@@ -674,9 +926,9 @@ function menuProfile():MenuSettings{
   const left=handTuning(0),right=handTuning(1);
   const [gloveX,gloveY,gloveZ]=left.angles,[rightGloveX,rightGloveY,rightGloveZ]=right.angles;
   const [glovePositionX,glovePositionY,glovePositionZ]=left.position,[rightGlovePositionX,rightGlovePositionY,rightGlovePositionZ]=right.position;
-  return {coach,...voiceSettings,musicVolume:profile.musicVolume,hitVolume:profile.hitVolume,flightLead:readFlightLead(profile.flightLead),mood,housing:choices.housing,contactMargin:profile.contactMargin!,environment:choices.venue,fx,art,gloveShape:profile.gloveShape!,hitSound:profile.hitSfx!,hitImpact:profile.hitImpact!,duckDepth:profile.duckDepth!,objectScale:profile.orbScale!,orbHeightCm:profile.orbHeightCm!,
+  return {mode:profile.mode!,...swordSettings(profile),swordShell:profile.swordShell!,swordBead:profile.swordBead!,cutSfx:profile.cutSfx!,coach,...voiceSettings,musicVolume:profile.musicVolume,lobbyMusicEnabled:profile.lobbyMusicEnabled,hitVolume:profile.hitVolume,swordHitVolume:profile.swordHitVolume,flightLead:readFlightLead(profile.flightLead),mood,housing:choices.housing,contactMargin:profile.contactMargin!,environment:choices.venue,fx,art,gloveShape:profile.gloveShape!,hitSound:profile.hitSfx!,hitImpact:profile.hitImpact!,duckDepth:profile.duckDepth!,objectScale:profile.orbScale!,orbHeightCm:profile.orbHeightCm!,
     gloveX,gloveY,gloveZ,rightGloveX,rightGloveY,rightGloveZ,glovePositionX,glovePositionY,glovePositionZ,rightGlovePositionX,rightGlovePositionY,rightGlovePositionZ,
-    separateHands:!!profile.separateHands,gloveSize:profile.gloveSize!,
+    separateHands:!!profile.separateHands,gloveSize:profile.gloveSize!,missCueEnabled:profile.missCueEnabled,
     offsetMs:profile.offsetMs,orbSpeed:profile.orbSpeed!,orbSpeedMode:profile.orbSpeedMode!,powerSpeed:readPowerSpeed(profile.powerSpeed),weight:profile.weight};
 }
 function gloveSettings(patch:Partial<MenuSettings>){
@@ -702,7 +954,7 @@ function gloveSettings(patch:Partial<MenuSettings>){
 }
 function glovePoseChanged(){
   updateGloves();
-  for(const history of [...histories,...powerHistories,...menuHistories,...practiceFists,...guardHistory,...skipFists])history.reset();
+  for(const history of [...blades,...trackedHands,...menuHistories,...practiceFists,...guardHistory,...skipFists])history.reset();
   staticContacts.clear();objects.gloves.reset();
 }
 function resetGlove(){
@@ -714,11 +966,18 @@ function menuSettings(patch:Partial<MenuSettings>){
   if(patch.voiceEnabled!==undefined||patch.voiceLanguage!==undefined||patch.voiceVolume!==undefined||patch.voiceDuck!==undefined){
     voiceSettings=readVoiceSettings({...voiceSettings,...patch});
     voice?.configure(coach,voiceSettings);
+    if(renderer.xr.isPresenting)void preloadModeVoice(modeLifetime.signal);
   }
   if(patch.coach){
     coach=patch.coach;choices.coach=coach;voice?.configure(coach,voiceSettings);void ui?.setCoach?.(coach);void menu?.setCoach(coach);metrics.track(uiRoot,'ui');warmedArena=undefined;
+    if(renderer.xr.isPresenting)void preloadModeVoice(modeLifetime.signal);
     const url=new URL(location.href);if(url.searchParams.has('coach')){url.searchParams.set('coach',coach);history.replaceState(null,'',url);}
   }
+  if(bladeSettingKeys.some(key=>patch[key]!==undefined)){
+    Object.assign(profile,swordSettings({...profile,...patch}));updateGloves();
+    for(const blade of [...blades,...practiceBlades])blade.reset();
+  }
+  if(patch.swordSpread!==undefined)profile.swordSpread=swordSettings({...profile,...patch}).swordSpread;
   if(patch.flightLead!==undefined)profile.flightLead=readFlightLead(patch.flightLead);
   if(patch.environment!==undefined)selectEnvironment(patch.environment);
   if(patch.fx!==undefined)selectFx(patch.fx);
@@ -726,21 +985,44 @@ function menuSettings(patch:Partial<MenuSettings>){
   if(patch.art!==undefined)selectArt(patch.art);
   if(patch.mood)selectMood(patch.mood);
   if(patch.housing!==undefined)selectHousing(patch.housing);
+  if(patch.swordShell!==undefined)selectSwordShell(patch.swordShell);
+  if(patch.swordBlade!==undefined){
+    profile.swordBlade=readBladeStyle(patch.swordBlade);
+    const sword=residentObjects.get(modes.sword.objects);
+    if(sword)setSwordBlade(sword,profile.swordBlade);
+  }
+  if(patch.swordBead!==undefined)selectSwordBead(patch.swordBead);
   if(patch.contactMargin!==undefined)profile.contactMargin=patch.contactMargin;
   if(patch.duckDepth!==undefined){engine?.setDuckDepth(patch.duckDepth,flightPreviewTime());profile.duckDepth=patch.duckDepth;}
   if(patch.hitImpact!==undefined){profile.hitImpact=patch.hitImpact;events.emit('hitImpact',{value:patch.hitImpact});}
-  if(patch.hitSound!==undefined)chooseSound(patch.hitSound,true);
+  if(patch.hitSound!==undefined)chooseSound(patch.hitSound);
+  if(patch.cutSfx!==undefined){
+    profile.cutSfx=readCutSfx(patch.cutSfx);audio?.setCutSfx(profile.cutSfx);
+  }
   if(patch.musicVolume!==undefined){
     profile.musicVolume=readVolumeSetting(patch.musicVolume);
     musicVolumeInput.value=String(profile.musicVolume);
     audio?.setMusicVolume(profile.musicVolume);
   }
+  if(patch.lobbyMusicEnabled!==undefined)profile.lobbyMusicEnabled=patch.lobbyMusicEnabled;
+  if(patch.lobbyMusicEnabled!==undefined||patch.musicVolume!==undefined)
+    audio?.lobbyMusic.configure(profile.lobbyMusicEnabled,profile.musicVolume);
+  const previousHitVolume=profile.hitVolume,previousSwordHitVolume=profile.swordHitVolume;
   if(patch.hitVolume!==undefined){
-    const volume=readVolumeSetting(patch.hitVolume),changed=volume!==profile.hitVolume;
-    profile.hitVolume=volume;
-    hitVolumeInput.value=String(volume);
-    audio?.setHitVolume(volume);
-    if(changed&&volume>0)audio?.previewHit();
+    profile.hitVolume=readVolumeSetting(patch.hitVolume);
+    hitVolumeInput.value=String(profile.hitVolume);
+    audio?.setHitVolume(profile.hitVolume);
+  }
+  if(patch.swordHitVolume!==undefined){
+    profile.swordHitVolume=readVolumeSetting(patch.swordHitVolume);
+    audio?.setSwordHitVolume(profile.swordHitVolume);
+  }
+  if(profile.hitVolume>0&&(patch.hitSound!==undefined||previousHitVolume!==profile.hitVolume))audio?.previewHit();
+  if(profile.swordHitVolume>0&&(patch.cutSfx!==undefined||previousSwordHitVolume!==profile.swordHitVolume))audio?.previewCut();
+  if(patch.missCueEnabled!==undefined&&patch.missCueEnabled!==profile.missCueEnabled){
+    profile.missCueEnabled=patch.missCueEnabled;
+    if(profile.missCueEnabled)void prepareAudio().previewMiss(profile.mode!).catch(()=>{});
+    else audio?.stopMiss();
   }
   if(patch.objectScale!==undefined)chooseScale(patch.objectScale);
   if(patch.orbHeightCm!==undefined){
@@ -756,14 +1038,22 @@ function menuSettings(patch:Partial<MenuSettings>){
   if(patch.weight!==undefined){profile.weight=patch.weight;input('weight').value=patch.weight?String(patch.weight):'';}
   saveProfile();
 }
+let songPreviewEngaged=false,revealingLobby=false;
 function ensureMenu(){
   if(menu)return menu;
   const favorites=cinematic?createFavorites():undefined;
-  const instance=createMenu({scene:menuAnchor,eyeHeight:()=>engine?.eye??profileEye(),songs:songs.map(s=>({...s,charts:s.chartUrl,audio:s.audioUrl})),loadChart:loadMenuChart,
-    previewAvailable:()=>flow.state==='lobby'&&isVisible()&&(!session||renderer.xr.isPresenting),
+  const instance=createMenu({scene:menuAnchor,eyeHeight:currentEye,get songs(){return menuSongs;},selectMode:selectMenuMode,loadChart:loadMenuChart,
+    lobbyHitsBlocked:()=>renderer.xr.isPresenting&&flow.state==='lobby'&&lobbyHitGuard.blocked,
+    lobbyFrameGap:()=>renderer.xr.isPresenting&&flow.state==='lobby'&&lobbyHitGuard.gap,
+    previewAvailable:()=>flow.state==='lobby'&&isVisible()&&(!session||renderer.xr.isPresenting)
+      &&(!revealingLobby||!profile.lobbyMusicEnabled||profile.musicVolume===0),
     previewPausedMusic:()=>{if(flow.state==='paused'&&isVisible()&&!resuming)audio?.previewPaused();},
     stopPausedMusicPreview:immediate=>audio?.stopPausedPreview(immediate),
-    get audioContext(){return audio?.ctx;},get coachId(){return coach;},cue:cueMenu,musicScale:()=>voice?.diagnostics().playing?voiceDuckGain(voiceSettings.voiceDuck):1,profile:menuProfile,inputs:()=>{
+    get audioContext(){return audio?.ctx;},get coachId(){return coach;},cue:cueMenu,musicScale:()=>{
+      songPreviewEngaged=true;
+      return voice?.diagnostics().playing?voiceDuckGain(voiceSettings.voiceDuck):1;
+    },profile:menuProfile,inputs:()=>{
+      if(triggerAlignment)return emptyMenuInputs;
       const inputs=menuInputs.read(renderer.xr.isPresenting);
       if(consumePress){
         if(!inputs.some(input=>input.trigger||input.buttonB))consumePress=false;
@@ -772,7 +1062,9 @@ function ensureMenu(){
       return inputs;
     },
     haptic(hand,intensity,ms){menuHaptic.strength=intensity;menuHaptic.duration=ms;pulse(hand==='left'?'L':'R',menuHaptic);},
-    ...(cinematic?{workout,favorites,lobbyChoices:()=>choices,changeLobbyChoice,
+    ...(cinematic?{workout,favorites,lobbyChoices,changeLobbyChoice,
+      modeSongs:(mode:GameMode)=>prepareSongList(mode).menuSongs,
+      modeCaptions:(language:MenuSettings['voiceLanguage'])=>voice?.modeCaptions(language)??[],
       warmCoach: async(root:T.Object3D,signal:AbortSignal)=>{
         if(flow.state!=='lobby')return;
         const lobbySignal=flow.signal;
@@ -783,7 +1075,7 @@ function ensureMenu(){
       unlocks:()=>recentUnlocks,recommend:(selected:Selection)=>{
       return recommendNext(songs,workout.progress,selected.songId,selected);
     },random:(selected:Selection)=>randomNext(songs,workout.progress,selected.songId,{...selected,favorites})}:{}),
-    records:{...records,best:(id,difficulty)=>cinematic?workout.best(id,difficulty):records.best(id,difficulty),addRun:run=>(recordWorkout?records:trialRecords).addRun(run)},
+    records:{...records,best:(id,difficulty)=>cinematic?workout.best(id,difficulty,profile.mode):records.best(id,difficulty,profile.mode),addRun:run=>(recordWorkout?records:trialRecords).addRun(run)},
   });
   menu=instance;metrics.track(menu.root,'menu');
   menu.on('start',selected=>void startSelection(selected));
@@ -843,9 +1135,14 @@ function ensureMenu(){
   });
   menu.on('settingsChanged',menuSettings);
   menu.on('resetGlove',resetGlove);
-  menu.on('practice',()=>{if(!menuPunching)audio?.hit('PERFECT');});
+  menu.on('triggerAlign',()=>{
+    if(!renderer.xr.isPresenting){status.textContent='VR에서 컨트롤러를 움직여 맞출 수 있어요.';return;}
+    const from=instance.view==='pause'?'pause':'settings';
+    instance.hide();openGloveGuide(from,true);
+  });
+  menu.on('practice',()=>{if(!menuPunching){if(profile.mode==='sword')audio?.previewCut();else audio?.hit('PERFECT');}});
   menu.on('recalibrateGlove',()=>{
-    if(!renderer.xr.isPresenting){status.textContent='주먹 설정에서 위치와 각도를 조정하세요.';return;}
+    if(!renderer.xr.isPresenting){status.textContent=profile.mode==='sword'?'검 탭에서 위치와 각도를 조정하세요.':'주먹 탭에서 위치와 각도를 조정하세요.';return;}
     const from=instance.view==='pause'?'pause':'settings';
     instance.hide();openGloveGuide(from);
   });
@@ -864,8 +1161,12 @@ async function showSelect(selected=selection,primed=false){
   selection=selected;
   if(selected)mirrorSelection(selected);
   setPhase('select');
-  if(primed){menu?.revealLobby();refreshPrefetch();}
-  else menu?.showSelect(selected);
+  // Let the lobby music take the first turn. Song selection still previews on demand.
+  revealingLobby=true;
+  try{
+    if(primed){menu?.revealLobby();refreshPrefetch();}
+    else menu?.showSelect(selected);
+  }finally{revealingLobby=false;}
   anchorMenu=true;
   lobbyVoiceAt=(voice?.time??0)+1.2;
   if(cinematic)refreshLobbyCoach();
@@ -874,6 +1175,7 @@ async function showSelect(selected=selection,primed=false){
 }
 function unfreeze(){if(pauseAt!==undefined){pausedTotal+=(audio?.ctx.currentTime??pauseAt)-pauseAt;pauseAt=undefined;}}
 function stopRun(){
+  hitDebug?.finish();
   goUntil=0;voice?.clear();
   const quit=!!engine&&!!chart&&!lastResult&&songTime>0;
   if(cinematic&&engine&&chart&&quit){
@@ -897,8 +1199,9 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
   lobbyPrefetch.cancel();
   const request=new AbortController();preparation=request;
   const signal=request.signal,check=()=>signal.throwIfAborted();
-  const developerChoices=cinematic?choices:{...choices,venue:choices.venue==='random'?choices.venue:song.environment??preferredEnvironment};
-  const conditions=resolved??resolveSongConditions(developerChoices,environments,availableCoaches,lastConditions,retry);
+  const selectedChoices=lobbyChoices();
+  const developerChoices=cinematic?selectedChoices:{...selectedChoices,venue:choices.venue==='random'?choices.venue:song.environment??preferredEnvironment};
+  const conditions=resolved??resolveSongConditions(developerChoices,environments,availableCoaches,lastConditions[profile.mode!],retry);
   pendingConditions=conditions;
   const venue=environments.find(item=>item.id===conditions.venue)!;
   const warmLoadingCoach=cinematic&&!flowStage.loadingCoachIsWarm(conditions.coach);
@@ -939,7 +1242,7 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
     if(cinematic){
       anchorFlow();
       const random=(['venue','mood','coach'] as const).filter(key=>developerChoices[key]==='random'&&(key!=='mood'||!venue.fixedMood));
-      flowStage.showLoading(song.title,labels[selected.difficulty]+'  ·  '+Math.round(song.bpm)+' BPM',{venue,mood,coach,random});
+      flowStage.showLoading(song.title,labels[selected.difficulty]+'  ·  '+Math.round(song.bpm)+' BPM',{venue,mood,coach,random,mode:profile.mode});
       const card=()=>timingMark('song/card',{venue:venue.id,mood,coach,random});
       if(warmLoadingCoach){
         const reveal=flowStage.coverLoading();
@@ -1032,12 +1335,14 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
       check();timingSpan('song/flight',flight);progress('flight');return layout;
     });
     // Picture delivery is independent of audio and flight preparation.
-    void (cinematic?flowStage.loadingCard.preparePicture(coach,signal):Promise.resolve()).then(()=>progress('picture'));
+    void (cinematic?flowStage.loadingCard.preparePicture(coach,signal,profile.mode):Promise.resolve()).then(()=>progress('picture'));
     const [{GameEngine},loaded,layout]=await Promise.all([
       import('../game/engine'),chartReady,layoutReady,loadVenue,loadModels,loadCoach,loadVoice,audioReady,
+      audio!.prepareCutSamples(),
     ]);
     check();
     chart=loaded;engine=new GameEngine(loaded,profile,events,layout);
+    if(hitDebug)engine.trace=hitDebug.trace;
     if(introCue==='next_random')await loadingLine;
     loadingVoiceOpen=false;
     if(cinematic){
@@ -1073,9 +1378,9 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
       flowStage.showSong(card);
       const reveal=performance.now();
       await director.reveal(retry);check();timingSpan('song/reveal',reveal);
-      lastConditions=conditions;pendingConditions=undefined;startCount(cached);timingMark('song/countdown');
+      lastConditions[profile.mode!]=conditions;pendingConditions=undefined;startCount(cached);timingMark('song/countdown');
     }else{
-      lastConditions=conditions;pendingConditions=undefined;
+      lastConditions[profile.mode!]=conditions;pendingConditions=undefined;
       if(renderer.xr.isPresenting&&(!profile.height||recalibrate)){setPhase('height','똑바로 서서 트리거');voice?.say('setup_height',{show:showHudVoice,priority:'transition'});}
       else if(renderer.xr.isPresenting&&!profile.reach)setPhase('reach','양팔을 앞으로 쭉 뻗고 트리거');
       else if(skipReady&&!renderer.xr.isPresenting)startCount();
@@ -1096,8 +1401,12 @@ function prepareAudio(){
   if(!audio){
     const skin=objects.createAudio();
     audio=new FlowMusic(skin,cinematic);voice?.attach(audio.ctx,audio.voiceDuck);
+    void audio.prepareCutSamples()?.catch(()=>{});
+    void audio.prepareMiss()?.catch(()=>{});
     audio.setHitSfx(profile.hitSfx!);
-    audio.setMusicVolume(profile.musicVolume);audio.setHitVolume(profile.hitVolume);
+    if(profile.mode==='sword')audio.setCutSfx(profile.cutSfx!);
+    audio.setMusicVolume(profile.musicVolume);audio.setHitVolume(profile.hitVolume);audio.setSwordHitVolume(profile.swordHitVolume);
+    audio.lobbyMusic.configure(profile.lobbyMusicEnabled,profile.musicVolume);
     accents=new TransitionSound(audio.ctx);
   }
   return audio;
@@ -1106,7 +1415,7 @@ async function begin(useVR:boolean){
   if(busy||flow.active||(!cinematic&&!songs.length))return;
   const song=songs.find(s=>s.id===document.querySelector<HTMLInputElement>('input[name=song]:checked')?.value)??songs[0];
   const initial:Selection=song
-    ? {songId:song.id,difficulty:song.chartUrl[difficulty()]?difficulty():song.difficulties[0]}
+    ? {songId:song.id,difficulty:nearestLevel({charts:song.chartUrl},difficulty())??song.difficulties[0]}
     : {songId:'',difficulty:'normal'};
   automatic=auto.checked||(cinematic&&!useVR);recordWorkout=useVR&&!automatic&&!legacyDirect;
   timingMark('entry/start',{xr:useVR});
@@ -1121,9 +1430,14 @@ async function begin(useVR:boolean){
     if(cinematic)flowStage.fade(1);
     const transport=prepareAudio();transport.setHitSfx(profile.hitSfx!);
     const resume=transport.ctx.resume(),instance=ensureMenu();instance.unlockAudio();
+    transport.lobbyMusic.setPhase('entering');
+    transport.lobbyMusic.setVisible(isVisible());
+    transport.lobbyMusic.activate(cinematic);
+    const lobbyTrack=useVR&&cinematic?transport.lobbyMusic.warmLobby():undefined;
     if(request){
       const opened=await request;timingSpan('entry/session-request',xrStart);if(entrySignal.aborted){await opened.end();return;}
       session=opened;session.addEventListener('visibilitychange',visibilityChanged);
+      transport.lobbyMusic.setVisible(isVisible());
     }
     await Promise.all([resume,instance.ready,workout.begin(useVR)]);entrySignal.throwIfAborted();
     timingSpan('entry/session-audio-profile',xrStart);
@@ -1133,17 +1447,23 @@ async function begin(useVR:boolean){
     const openingVoice=ensureVoice().then(async speaker=>{
       if(entrySignal.aborted)return;
       speaker.configure(coach,voiceSettings);
-      await speaker.preload([welcome],entrySignal);
+      await Promise.all([speaker.preload([welcome],entrySignal),useVR&&cinematic?preloadModeVoice(modeLifetime.signal):undefined,
+        useVR&&cinematic&&returning?speaker.preload([greetingTime(new Date())],entrySignal):undefined]);
     });
     void openingVoice.catch(noop);
+    let lobbyAmbient:Promise<void>|undefined;
     if(cinematic){
       setLobbyBackdrop(true);
+      if(useVR)lobbyAmbient=flowStage.prepareLobbyAmbient(choices.venue,renderer,entrySignal);
       await prepareEntry(entrySignal);
     }
     entrySignal.throwIfAborted();
     if(session&&useVR){
       const bind=performance.now();
-      standingSamples.clear();liveEye=0;camera.position.set(0,0,0);camera.quaternion.identity();await renderer.xr.setSession(session);renderer.xr.setFoveation(1);
+      standingSamples.clear();liveEye=0;alignedEye=0;camera.position.set(0,0,0);camera.quaternion.identity();await renderer.xr.setSession(session);renderer.xr.setFoveation(1);
+      session.addEventListener('selectstart',triggerAlignmentInput);
+      session.addEventListener('select',triggerAlignmentInput);
+      session.addEventListener('selectend',triggerAlignmentInput);
       timingSpan('entry/session-bind',bind);anchorMenu=true;
       resetReference=renderer.xr.getReferenceSpace();resetReference?.addEventListener('reset',handleReferenceReset);
     }
@@ -1158,6 +1478,7 @@ async function begin(useVR:boolean){
           timingSpan('entry/lobby-gpu',firstDraw);entryLobbyWarmed=true;
         }
       }
+      if(useVR)void prepareModes().catch(noop);
       if(useVR){await director.timeline.step(timing.inputRelease,()=>{},false);entrySignal.throwIfAborted();}
       move('opening');const openingSignal=flow.signal;anchorFlow();
       const opening=performance.now();
@@ -1173,7 +1494,12 @@ async function begin(useVR:boolean){
       if(needsSetup){
         flow.setup='height';move('setup');anchorMenu=true;
         instance.showPrompt(heightPrompt);
-      }else showSelect(initial,true);
+      }else{
+        await Promise.all([lobbyAmbient,lobbyTrack]);
+        openingSignal.throwIfAborted();
+        if(useVR){modeNetworkAfter=performance.now()+3500;resumeLobbyNetwork=true;}
+        showSelect(initial,true);
+      }
     }else{
       move('lobby');busy=false;
       if(automatic||legacyDirect)await startSelection(initial,true);
@@ -1222,7 +1548,7 @@ async function exit(){
 vr.addEventListener('click',()=>void begin(true));desktop.addEventListener('click',()=>void begin(false));
 $('recalibrate').addEventListener('click',()=>{recalibrate=true;status.textContent='다음 VR 시작에서 키와 리치를 다시 잽니다.';});
 $('exit').addEventListener('click',()=>{if(menu?.view==='select'||!menu||['exit','entering','opening','setup'].includes(flow.state))void exit();else showSelect();});
-renderer.xr.addEventListener('sessionend',()=>{resetReference?.removeEventListener('reset',handleReferenceReset);resetReference=null;session?.removeEventListener('visibilitychange',visibilityChanged);session=null;resetEntry();resize();});
+renderer.xr.addEventListener('sessionend',()=>{resetReference?.removeEventListener('reset',handleReferenceReset);resetReference=null;session?.removeEventListener('visibilitychange',visibilityChanged);session?.removeEventListener('selectstart',triggerAlignmentInput);session?.removeEventListener('select',triggerAlignmentInput);session?.removeEventListener('selectend',triggerAlignmentInput);session=null;resetEntry();resize();});
 type VibrationGamepad=Gamepad & {vibrationActuator?:{playEffect(type:string,options:{duration:number;strongMagnitude:number;weakMagnitude:number}):Promise<unknown>}};
 const menuHaptic={strength:0,duration:0};
 const hitHapticUntil=new Float64Array(2).fill(-1),hitHapticTimers=new Int32Array(2);
@@ -1244,34 +1570,36 @@ function pulse(hand:Hand,pattern:HapticPattern,repeat=false){if(!pattern.strengt
   }
   if(!repeat&&pattern.repeat===2)repeatHapticAt[hand==='L'?0:1]=now()+(pattern.duration+(pattern.gap||0))/1000;
 }
-function feedback(i:number,g:Grade,speed:number,recordSwing:boolean,hand?:Hand){if(!engine||!chart)return;const n=chart.notes[i];if(n.k!=='punch')return;audio?.hit(g,speed/(2*readPowerSpeed(profile.powerSpeed)),engine.x(i)-engine.head.x);if(g!=='MISS'){pulse(hand??n.hand,objects.haptics[g]);if(recordSwing)engine.swing(Math.max(0,songTime),speed);}
+function feedback(i:number,g:Grade,speed:number,recordSwing:boolean,hand?:Hand){
+  if(!engine||!chart||g==='MISS')return;
+  const n=chart.notes[i];if(!isHandNote(n))return;
+  const x=engine.x(i)-engine.head.x;
+  if(n.k==='slash')audio?.cut(g,punchPower(speed,profile.cutSpeed!)/100,x,hand??n.hand,false);
+  else audio?.hit(g,speed/(2*readPowerSpeed(profile.powerSpeed)),x);
+  pulse(hand??n.hand,objects.haptics[g]);if(recordSwing)engine.swing(Math.max(0,songTime),speed);
 }
-const strikeAxis=new T.Vector3(),lastStrikeHead=new T.Vector3();
-function aimedStrike(i:number,hand:Hand,vx:number,vy:number,vz:number,sampleTime=engine!.time,metal=false,peakSpeed=Math.hypot(vx,vy,vz)){
+const strikeAxis=new T.Vector3();
+function aimedStrike(i:number,hand:Hand,vx:number,vy:number,vz:number,sampleTime=engine!.time,peakSpeed=Math.hypot(vx,vy,vz)){
   const e=engine!,n=e.chart.notes[i];
   if(n.k!=='punch')return null;
-  const baseZ=e.z(i,sampleTime);
-  recoilNow.set(0,0,0);
-  if(e.core)objects.targets.recoil?.(i,now(),recoilNow);
-  const cx=e.x(i,sampleTime)+recoilNow.x,cy=e.y(i,sampleTime)+recoilNow.y,z=baseZ+recoilNow.z;
-  strikeFaceAxis(profile.housing,n.dir,-cx,e.punchEyeAt(i)-cy,-z,strikeAxis,-e.beatAt(i));
+  const cx=e.x(i,sampleTime),cy=e.y(i,sampleTime),z=e.z(i,sampleTime);
   const radius=e.radiusAt(i);
   // A simulated fist still has to reach the same playable area shown by the orb.
   if(z<windowStart(e.reach,radius,e.beatAt(i))-1e-9)return null;
-  const r=e.core&&!metal?coreFaceDepth(radius):radius;strikeAxis.multiplyScalar(metal?-r:r);
+  const r=coreFaceDepth(radius);strikeAxis.set(-vx,-vy,-vz).normalize().multiplyScalar(r);
   const result=e.strike(i,hand,r+e.fistRadius,vx,vy,vz,now(),z,strikeAxis.x,strikeAxis.y,strikeAxis.z,cx,cy,e.head,undefined,sampleTime,peakSpeed);
   if(result===-1)pulse(hand,objects.haptics.deflect);
   else if(result!==null)feedback(i,grade(timedPunchScore(sampleTime-n.t)),peakSpeed,true,hand);
   return result;
 }
-const automaticHit=(i:number,score:number,vx:number,vy:number,vz:number,miss:boolean)=>{if(automatic&&!miss){const n=chart!.notes[i];if(n.k==='punch')aimedStrike(i,n.hand,vx,vy,vz,n.t,false,readPowerSpeed(profile.powerSpeed));}else{engine!.break(i,score,vx,vy,vz,now(),miss);feedback(i,'MISS',0,false);}};
+const automaticHit=(i:number,score:number,vx:number,vy:number,vz:number,miss:boolean)=>{if(automatic&&!miss){const n=chart!.notes[i];if(n.k==='slash'){const hit=engine!.syntheticCut(i,n.hand,now());if(hit&&hit!==-1)feedback(i,hit.grade,hit.speed,true,n.hand);}else if(n.k==='punch')aimedStrike(i,n.hand,vx,vy,vz,n.t,readPowerSpeed(profile.powerSpeed));}else engine!.break(i,score,vx,vy,vz,now(),miss);};
 function keyboard(hand:Hand,wrong=false,speed=Number(input('testSpeed').value),angle=Number(input('testAngle').value)){
-  if(flow.phase!=='playing'||!engine||!chart||automatic||renderer.xr.isPresenting&&!legacyDirect)return;let nearest=-1,dist=Infinity;for(let i=engine.first;i<chart.notes.length;i++){if(songTime<engine.appearAt(i))break;const n=chart.notes[i];if(n.k!=='punch')continue;const z=engine.z(i),distance=Math.abs(z-engine.beatAt(i));if(!engine.states[i]&&n.hand===hand&&distance<dist){nearest=i;dist=distance;}}
-  if(nearest<0)return null;const note=chart.notes[nearest];if(note.k!=='punch')return null;
+  if(flow.phase!=='playing'||!engine||!chart||automatic||renderer.xr.isPresenting&&!legacyDirect)return;let nearest=-1,dist=Infinity;for(let i=engine.first;i<chart.notes.length;i++){if(songTime<engine.appearAt(i))break;const n=chart.notes[i];if(!isHandNote(n))continue;const z=engine.z(i),distance=Math.abs(z-engine.beatAt(i));if(!engine.states[i]&&n.hand===hand&&distance<dist){nearest=i;dist=distance;}}
+  if(nearest<0)return null;const note=chart.notes[nearest];if(note.k==='slash'){const hit=engine.syntheticCut(nearest,wrong?(hand==='R'?'L':'R'):hand,now(),speed,engine.time);if(hit&&hit!==-1)feedback(nearest,hit.grade,hit.speed,true,hand);return hit;}if(note.k!=='punch')return null;
   // Each key press represents a fresh swing after withdrawing the virtual hand.
   engine.contacts[nearest*2+Number(hand==='R')]=0;
-  const [vx,vy,vz]=aimedStrikeDirection(note.dir,wrong?180:angle);
-  return aimedStrike(nearest,hand,vx*speed,vy*speed,vz*speed,engine.time,wrong);
+  const [vx,vy,vz]=aimedStrikeDirection(wrong?'F':note.dir,wrong?0:angle);
+  return aimedStrike(nearest,hand,vx*speed,vy*speed,vz*speed,engine.time);
 }
 const canvas=renderer.domElement;
 let pointerDown=false;
@@ -1303,7 +1631,7 @@ window.addEventListener('keydown',e=>{
     else if(menu?.view==='select'){if(!menu.backToSongs())void exit();}
     else if(menu?.view==='results')showSelect();
     else if(flow.phase==='playing'||flow.phase==='countdown')pauseGame();
-    else if(flow.state==='opening'){flow.skip();}
+    else if(flow.state==='opening'){skipScene();}
     else if(flow.state==='setup'&&cinematic)void exit();
     else if(flow.active&&flow.state!=='exit'&&flow.state!=='entering')showSelect();
     return;
@@ -1325,19 +1653,23 @@ window.addEventListener('keyup',e=>{desktopBody.key(e.code,false,songTime);});wi
 
 function refreshPanel(){if(flow.phase==='ready'){const text=readyText();status.textContent=text;panel(text);}}
 function skipScene(){
-  if(!cinematic)return false;
+  if(!cinematic||triggerAlignment)return false;
   if(flow.state==='results'){
     if(resultAge>=timing.results)return false;
     resultAge=timing.results;consumePress=true;punchAfter=performance.now()+timing.inputRelease*1000;menu?.finishTally();return true;
   }
-  return flow.skip();
+  const skipped=flow.skip();
+  if(skipped&&flow.state==='opening')audio?.lobbyMusic.skipOpening();
+  return skipped;
 }
 async function finish(){
   if(!chart||!engine||!menu||flow.state!=='playing')return;
   const duration=Math.min(chart.duration,testDuration||chart.duration,songTime);
   move('finish');const signal=flow.signal;voice?.clear();
+  audio?.stopMiss();
   if(cinematic){if(!tailFading)audio?.fade(timing.finish*.7);}else audio?.stop();
   engine.hud(duration);lastResult=engine.result(duration);
+  if(hitDebug){hitDebug.finish();lastResult.hitSummary=hitDebug.summary;}
   const saved=cinematic?await workout.save(lastResult,coach):undefined;
   if(signal.aborted)return;
   recentUnlocks=saved?.unlocked??[];
@@ -1387,8 +1719,12 @@ async function finish(){
 
 function isVisible(){return !document.hidden&&(!session||session.visibilityState==='visible');}
 function visibilityChanged(){
-  if(isVisible())return;
+  const visible=isVisible();
+  audio?.lobbyMusic.setVisible(visible);
+  if(visible)return;
+  cancelTriggerHold();
   menu?.stopAudioPreview(true);
+  audio?.lobbyMusic.setPreview(false);
   if(flow.state==='exit'){if(session)void session.end().catch(noop);else resetEntry();return;}
   if(flow.state==='paused'&&resuming){
     director.timeline.cancel();flowStage.cardFade(0);menu?.showPause();anchorMenu=true;return;
@@ -1424,7 +1760,7 @@ async function resumeGame(){
       flowStage.clear();
     }
     audio.resume();unfreeze();warmedVoiceWindow=-Infinity;
-    for(let hand=0;hand<2;hand++){histories[hand].reset();powerHistories[hand].reset();guardHistory[hand].reset();swingReady[hand]=true;swingIndex[hand]=-1;}
+    for(let hand=0;hand<2;hand++){blades[hand].reset();trackedHands[hand].reset();guardHistory[hand].reset();swingReady[hand]=true;swingIndex[hand]=-1;}
     syncBodyAfterPause=true;pauseButtons.fill(-2);
     setPhase(pausedFrom,pausedFrom==='countdown'?String(Math.max(0,lastCount)):automatic?'자동 플레이':'');
     if(pausedFrom==='countdown')scheduleCount();
@@ -1450,14 +1786,24 @@ function alignControls(time:number){
   else if(rightAlignAt>=0&&time-rightAlignAt>=.5){rightAlignAt=-2;requestHeightAlignment();}
 }
 
-function openGloveGuide(from:NonNullable<typeof gloveGuideFrom>){
-  gloveGuideFrom=from;gloveItem=0;gloveHand=0;
+function openGloveGuide(from:NonNullable<typeof gloveGuideFrom>,align=false){
+  gloveGuideFrom=from;gloveItem=align?2:0;gloveHand=0;
   gloveNextDown=gloveBackDown=true;gloveStickDirection=0;gloveRepeatAt=0;
-  readHead();renderer.xr.getCamera().getWorldDirection(menuForward);
-  gloveGuide.place(head,menuForward);gloveGuide.mesh.visible=true;
-  gloveGuide.draw(menuProfile(),gloveItem,gloveHand,from==='ready');
+  readHead();frontDirection(menuForward,renderer.xr.getCamera());
+  gloveGuide.place(head,menuForward);
+  if(align){
+    triggerAlignment={sword:profile.mode==='sword',notice:''};
+    triggerAlignGuide.mesh.position.copy(gloveGuide.mesh.position);
+    triggerAlignGuide.mesh.rotation.copy(gloveGuide.mesh.rotation);
+    triggerAlignGuide.mesh.visible=true;
+    triggerAlignGuide.draw(triggerAlignment.sword,gloveItem,-1,false,'');
+  }else{
+    gloveGuide.mesh.visible=true;
+    gloveGuide.draw(menuProfile(),gloveItem,gloveHand,from==='ready');
+  }
 }
 function hideGloveGuide(){
+  cancelTriggerHold();triggerAlignment=undefined;triggerAlignGuide.mesh.visible=false;
   gloveGuideFrom=undefined;gloveGuide.mesh.visible=false;
   for(const outline of controllerOutlines)outline.root.visible=false;
 }
@@ -1473,6 +1819,73 @@ function horizontalStick(pad:Gamepad|null|undefined,deadzone:number){
   const x=pad?.axes[2]??pad?.axes[0]??0,y=pad?.axes[3]??pad?.axes[1]??0;
   return Math.abs(x)>=deadzone&&Math.abs(x)>Math.abs(y)?Math.sign(x):0;
 }
+function cancelTriggerHold(){
+  const hold=triggerAlignment?.hold;
+  if(!hold||!triggerAlignment)return;
+  triggerAlignment.hold=undefined;
+  grips[hold.slot].add(hold.root);updateGloves();
+}
+function bladeAlignmentPatch({angles:[bladeAngleX,bladeAngleY,bladeAngleZ],offset:[bladeOffsetX,bladeOffsetY,bladeOffsetZ]}:BladePose){
+  return {bladeAngleX,bladeAngleY,bladeAngleZ,bladeOffsetX,bladeOffsetY,bladeOffsetZ};
+}
+function triggerAlignmentInput(event:XRInputSourceEvent){
+  const alignment=triggerAlignment;
+  if(!alignment)return;
+  const source=event.inputSource;
+  if(source.handedness!=='left'&&source.handedness!=='right')return;
+  const hand=source.handedness==='left'?0:1,slot=gripIndexFor(hand);
+  if(slot<0||gripSource(hand)!==source)return;
+  const hold=alignment.hold;
+  // An interrupted action fires selectend without select.
+  if(event.type==='select'){if(hold?.slot===slot)hold.completed=true;return;}
+  const grip=grips[slot],space=renderer.xr.getReferenceSpace();
+  const eventPose=grip.visible&&isVisible()&&space&&source.gripSpace&&event.frame.getPose(source.gripSpace,space);
+  const tracked=eventPose&&(emulatedXR||!eventPose.emulatedPosition);
+  if(event.type==='selectstart'){
+    const root=objects.gloves.roots[hand];
+    if(hold||!tracked||root.parent!==grip)return;
+    gripFist(slot,hand,frozenKnuckles);
+    scene.attach(root);
+    alignment.hold={hand,slot,root,pressedAt:event.timeStamp,lost:false,completed:false};
+    pulse(hand===0?'L':'R',alignmentTick);
+    return;
+  }
+  if(hold?.slot!==slot)return;
+  pulse(hand===0?'L':'R',alignmentTick);
+  if(!hold.completed||hold.lost||!tracked||event.timeStamp-hold.pressedAt<150){cancelTriggerHold();return;}
+
+  const inverse=grip.getWorldQuaternion(new T.Quaternion()).invert();
+  const rotation=hold.root.getWorldQuaternion(new T.Quaternion()).premultiply(inverse);
+  const position=grip.worldToLocal(hold.root.getWorldPosition(new T.Vector3()));
+  alignment.hold=undefined;grip.add(hold.root);
+  if(alignment.sword){
+    const previous=currentBlade(),pose=glovePoses[hand];
+    // Express the frozen blade in the glove frame at release. Blade offsets are in unscaled metres.
+    bladeFrame(hand,previous,bladeRotation,bladeOffset);
+    bladeOffset.applyQuaternion(rotation).add(position).sub(pose.position);
+    inverse.copy(pose.rotation).invert();
+    const result=solveBladeCalibration(hand,bladeRotation.premultiply(rotation).premultiply(inverse),bladeOffset.applyQuaternion(inverse),previous);
+    alignment.undo=()=>menuSettings(bladeAlignmentPatch(previous));
+    alignment.notice=result.clamped?'limit':'saved';
+    menuSettings(bladeAlignmentPatch(result));
+  }else{
+    const {gloveAngles,gloveRightAngles,glovePosition,gloveRightPosition,gloveLeft,gloveRight,separateHands,gloveLegacyAxes}=profile;
+    const result=solveGloveCalibration(hand,rotation.multiply(gloveNeutral[hand]),position,glovePoses[hand].base,
+      !!gloveLegacyAxes,handTuning(hand).angles);
+    alignment.undo=()=>{
+      Object.assign(profile,{gloveAngles,gloveRightAngles,glovePosition,gloveRightPosition,gloveLeft,gloveRight,separateHands,gloveLegacyAxes});
+      glovePoseChanged();saveProfile();
+    };
+    alignment.notice=result.clamped?'limit':'saved';
+    profile.gloveAngles=result.angles;
+    profile.glovePosition=hand===0?result.position:mirrorGlovePosition(result.position);
+    if(separateHands){
+      profile.gloveRightAngles=result.angles;
+      profile.gloveRightPosition=mirrorGlovePosition(profile.glovePosition);
+    }
+    glovePoseChanged();saveProfile();
+  }
+}
 function gloveGuideControls(time:number){
   if(!gloveGuideFrom)return;
   const left=gripSource(0)?.gamepad,right=gripSource(1)?.gamepad;
@@ -1480,6 +1893,27 @@ function gloveGuideControls(time:number){
   const back=!!(left?.buttons[5]?.pressed||right?.buttons[5]?.pressed);
   if(back&&!gloveBackDown&&gloveGuideFrom!=='ready'){finishGloveGuide();return;}
   gloveBackDown=back;
+  const alignment=triggerAlignment;
+  if(alignment){
+    const hold=alignment.hold;
+    if(hold&&!grips[hold.slot].visible)hold.lost=true;
+    const deadzone=gloveStickDirection ? .35 : .55;
+    const direction=horizontalStick(right,deadzone)||horizontalStick(left,deadzone);
+    if(direction&&direction!==gloveStickDirection)gloveItem=Math.max(0,Math.min(2,gloveItem+direction));
+    gloveStickDirection=direction;
+    if(next&&!gloveNextDown){
+      if(gloveItem===2){finishGloveGuide();return;}
+      if(!hold){
+        if(gloveItem===1){
+          if(alignment.sword)menuSettings(resetBladeSettings());else resetGlove();
+        }else{alignment.undo?.();alignment.undo=undefined;}
+        alignment.notice='';
+      }
+    }
+    gloveNextDown=next;
+    triggerAlignGuide.draw(alignment.sword,gloveItem,hold?.hand??-1,!!alignment.undo,alignment.notice);
+    return;
+  }
   const settings=menuProfile();
   const handDirection=horizontalStick(left,.55);
   if(profile.separateHands&&handDirection)gloveHand=handDirection>0?1:0;
@@ -1503,12 +1937,17 @@ function gloveGuideControls(time:number){
 function updatePractice(time:number){
   const view=renderer.xr.isPresenting?renderer.xr.getCamera():camera;view.getWorldDirection(practiceFront);
   if(!practicePlaced){
-    const depth=Math.max(.70,(profile.reach||.68)+.16),yawX=practiceFront.x,yawZ=practiceFront.z,yawLength=Math.hypot(yawX,yawZ)||1;
+    frontDirection(menuForward,view);
+    const depth=Math.max(.70,(profile.reach||.68)+.16),yawX=menuForward.x,yawZ=menuForward.z,yawLength=Math.hypot(yawX,yawZ)||1;
     practiceAnchor.copy(head);practiceOrb.set(head.x+yawX/yawLength*depth,head.y-.50,head.z+yawZ/yawLength*depth);practicePlaced=true;
   }
   const radius=orbRadius(profile.orbScale);
   for(let h=0;h<2;h++){
     const index=gripIndexFor(h),v=practiceFists[h],hand=h===0?'L':'R';
+    if(objects.blades){
+      if(samplePracticeBlade(h,index,time)&&time>=practiceAt&&slicePractice(h,practiceOrb,profile.orbScale!,time))practiceAt=time+.6;
+      continue;
+    }
     if(index<0||!grips[index].visible){v.reset();objects.gloves.sample(hand,0,0,0,0,time,false);continue;}
     const f=gripFist(index,h,fists[h]);
     v.sample(f.x,f.y,f.z,time);
@@ -1527,17 +1966,19 @@ function syncMenuView(view:T.Camera){
   const active=menu?.view??null;
   if(active!==shownMenu){
     shownMenu=active;menuRespawn.clear();staticContacts.clear();for(const history of menuHistories)history.reset();
+    for(const blade of practiceBlades)blade.reset();
+    if(flow.state==='lobby')lobbyHitGuard.resetContacts();
     objects.targets.setScale(active?1:profile.orbScale!);
     if(!renderer.xr.isPresenting)camera.rotation.x=active?cinematic?-.174:-.15:0;
   }
   if(active&&anchorMenu&&isVisible()){
     anchorMenu=false;readHead();menuHead.copy(head);menuAnchor.position.set(head.x,0,head.z);
-    view.getWorldDirection(menuForward);
+    frontDirection(menuForward,view);
     menuAnchor.rotation.y=Math.atan2(-menuForward.x,-menuForward.z);menuAnchor.updateMatrixWorld(true);
   }
   uiRoot.visible=!active&&!gloveGuideFrom&&flow.state!=='songIntro'&&flow.phase!=='loading'&&flow.phase!=='paused'&&flow.phase!=='results';
   powerDisplay.update(now(),engine?.eye??profileEye(),selectedUIId,
-    !active&&flow.phase==='playing',false);
+    !active&&flow.phase==='playing'&&selectedUIId!=='screen',false);
 
 }
 function hitMenuTarget(target:PunchTarget,hand:MenuHand,time:number,vx:number,vy:number,vz:number){
@@ -1585,37 +2026,142 @@ function stationaryStrike(v:FistHistory,center:T.Vector3,radius:number,hand:Hand
   audio?.deflect(true);pulse(hand,objects.haptics.deflect);
   return false;
 }
+function resetLobbyMotion(){
+  for(const history of menuHistories)history.reset();
+  for(const blade of practiceBlades)blade.reset();
+  staticContacts.clear();
+}
+const lobbyBladeLine=new T.Line3(),lobbyBladeClosest=new T.Vector3();
+const lobbyTracked=[false,false];
+function sampleLobbyTracking(hand:number){
+  const slot=gripIndexFor(hand);
+  if(slot<0||!grips[slot].visible)return false;
+  if(emulatedXR)return true;
+  const space=gripSource(hand)?.gripSpace,frame=renderer.xr.getFrame(),reference=renderer.xr.getReferenceSpace();
+  const pose=space&&frame&&reference&&frame.getPose(space,reference);
+  return !!pose&&!pose.emulatedPosition;
+}
 function sampleMenuPunches(time:number){
-  if(!renderer.xr.isPresenting||!menu?.view||!isVisible()||performance.now()<punchAfter)return;
+  if(triggerAlignment||!renderer.xr.isPresenting||!menu?.view||!isVisible()||performance.now()<punchAfter)return;
+  const guarded=flow.state==='lobby';
+  if(guarded&&lobbyHitGuard.blocked)return;
   readHead();
   for(let hand=0;hand<2;hand++){
     const index=gripIndexFor(hand),history=menuHistories[hand],side=hand===0?'left':'right';
+    if(guarded&&!lobbyTracked[hand]){history.reset();practiceBlades[hand].reset();continue;}
+    if(objects.blades){
+      const moving=samplePracticeBlade(hand,index,time);
+      if(index<0||!grips[index].visible)continue;
+      const pose=practiceBlades[hand].current;
+      lobbyBladeLine.set(pose.base,pose.tip);
+      for(const target of menu.punchTargets()){
+        if(target.id!=='start')continue;
+        menuWorldPosition.copy(target.position);menuAnchor.localToWorld(menuWorldPosition);
+        if(guarded){
+          practiceCourse.copy(menuWorldPosition).sub(objectRoot.position);
+          lobbyBladeLine.closestPointToPoint(practiceCourse,true,lobbyBladeClosest);
+          const inside=lobbyBladeClosest.distanceToSquared(practiceCourse)<=(slashRadius(target.scale??1)+BLADE_RADIUS+.0301)**2;
+          if(!lobbyHitGuard.contact(hand,target.id,inside))continue;
+        }
+        if(!moving||(menuRespawn.get(target.id)??-1)>time)continue;
+        if(!slicePractice(hand,menuWorldPosition,target.scale??1,time))continue;
+        menuRespawn.set(target.id,time+.6);
+        menuPunching=true;try{menu.punch(target.id,side);}finally{menuPunching=false;}
+        return;
+      }
+      continue;
+    }
     if(index<0||!grips[index].visible){history.reset();continue;}
     const fist=gripFist(index,hand,fists[hand]);history.sample(fist.x,fist.y,fist.z,time);
     const moving=Math.hypot(history.vx,history.vy,history.vz)>=1.2;
     for(const [slot,target] of menu.punchTargets().entries()){
-      if((target.hand&&target.hand!==side)||(menuRespawn.get(target.id)??-1)>time)continue;
+      if(target.hand&&target.hand!==side)continue;
       menuWorldPosition.copy(target.position);menuAnchor.localToWorld(menuWorldPosition);
-      if(stationaryStrike(history,menuWorldPosition,orbRadius(target.scale??1),side==='left'?'L':'R',32+slot,time)&&moving){
+      const radius=orbRadius(target.scale??1);
+      if(guarded){
+        sampleRecoil(32+slot,time,time);
+        const inside=staticNormal.copy(fist).sub(menuWorldPosition).sub(recoilNow).lengthSq()<=(radius+fistRadius(gloveHeight(),profile.gloveSize)+.00001)**2;
+        if(!lobbyHitGuard.contact(hand,target.id,inside))continue;
+      }
+      if((menuRespawn.get(target.id)??-1)>time)continue;
+      if(stationaryStrike(history,menuWorldPosition,radius,side==='left'?'L':'R',32+slot,time)&&moving){
         hitMenuTarget(target,side,time,history.vx,history.vy,history.vz);break;
       }
     }
   }
 }
+function samplePracticeBlade(hand:number,index:number,time:number){
+  const blade=practiceBlades[hand];
+  if(index<0||!grips[index].visible){blade.missing(time);return false;}
+  objects.blades!.segment(hand,profile.bladeLength!,bladeBase,bladeTip);
+  bladeBase.sub(objectRoot.position);bladeTip.sub(objectRoot.position);
+  blade.sample(bladeBase,bladeTip,time,0,0);
+  return blade.count>1&&!blade.pending;
+}
+function slicePractice(h:number,center:T.Vector3,scale:number,time:number){
+  const blade=practiceBlades[h],p=blade.previous,q=blade.current;
+  practiceCourse.copy(center).sub(objectRoot.position);
+  const {x,y,z}=practiceCourse,radius=slashRadius(scale),contact=sweepBlade(p,q,x,y,z,z,radius+BLADE_RADIUS+.03);
+  if(!contact)return false;
+  const {t,u}=contact;
+  practicePath.lerpVectors(q.base,q.tip,u).sub(practiceHit.lerpVectors(p.base,p.tip,u));
+  const speed=practicePath.length()/(q.time-p.time);
+  if(speed<1.2)return false;
+  practiceBladeFrom.lerpVectors(p.base,q.base,t);practiceBladeTo.lerpVectors(p.tip,q.tip,t);
+  practiceHit.lerpVectors(practiceBladeFrom,practiceBladeTo,u);
+  if(practiceHit.distanceToSquared(practiceCourse)>(.8*radius)**2)
+    practiceHit.sub(practiceCourse).setLength(.8*radius).add(practiceCourse);
+  practicePlane.subVectors(practiceBladeTo,practiceBladeFrom).cross(practicePath).normalize();
+  const hand=h===0?'L':'R';
+  objects.targets.cutPractice?.(practiceCourse,practiceHit,practicePlane,practicePath,scale,hand,time);
+  audio?.cut('PERFECT',punchPower(speed,profile.cutSpeed!)/100,x,hand,false);
+  pulse(hand,objects.haptics.GREAT);
+  return true;
+}
 function drawMenuTargets(time:number){
-  if(!menu?.view)return;
+  if(!menu?.view||modeChanging)return;
   for(const [index,target] of menu.punchTargets().entries()){
     const readyAt=menuRespawn.get(target.id)??time-.18;
     if(time<readyAt)continue;
     menuOrbPosition.copy(target.position);menuAnchor.localToWorld(menuOrbPosition).sub(objectRoot.position);
-    objects.targets.put(32+index,target.hand==='right'?rightMenuNote:practiceNote,menuOrbPosition.x,menuOrbPosition.y,menuOrbPosition.z,time-readyAt,0,0,1,true,target.scale??1);
+    if(objects.blades&&target.id==='start')objects.targets.slash?.(practiceSlash,menuOrbPosition.x,menuOrbPosition.y,menuOrbPosition.z,target.scale??1);
+    else objects.targets.put(32+index,target.hand==='right'?rightMenuNote:practiceNote,menuOrbPosition.x,menuOrbPosition.y,menuOrbPosition.z,time-readyAt,0,0,1,true,target.scale??1);
   }
 }
 const hapticAt=new Float64Array(16).fill(-1),hapticHand=new Uint8Array(16),hapticStrength=new Float32Array(16),hapticDuration=new Uint16Array(16);let hapticCursor=0;
 function scheduleHaptic(hand:number,strength:number,duration:number,time:number){const i=hapticCursor++%16;hapticAt[i]=time;hapticHand[i]=hand;hapticStrength[i]=strength;hapticDuration[i]=duration;}
 const queuedHaptic={strength:0,duration:0};
 let comboChain=0,comboCue=0;
-events.on('deflect',v=>audio?.deflect(v.metal));
+function updateMissCue(event:Parameters<typeof stepMissCue>[1]){
+  const next=stepMissCue(missCueState,event);
+  missCueState=next.state;
+  if(next.cue&&profile.missCueEnabled&&engine)audio?.missCue(profile.mode!,next.cue.x-engine.head.x,next.cue.levelDb);
+}
+function flushMissCue(){
+  const pending=missCueState.pending;
+  if(!pending||!engine||!chart||songTime>=Math.min(chart.duration,testDuration||chart.duration))return;
+  if(pending.count===1&&songTime<pending.deadline){
+    for(let i=engine.first;i<chart.notes.length;i++){
+      const note=chart.notes[i];
+      if(note.t>pending.beat+MISS_DOUBLE_SECONDS+1e-9)break;
+      if(!engine.states[i]&&isHandNote(note)&&note.t>=pending.beat-MISS_DOUBLE_SECONDS-1e-9)return;
+    }
+  }
+  updateMissCue({kind:'flush',time:songTime});
+}
+events.on('hit',hit=>{
+  if(flow.phase!=='playing'||!engine||!chart||songTime>=Math.min(chart.duration,testDuration||chart.duration))return;
+  const note=chart.notes[hit.index];
+  if(hit.noteKind!=='punch'&&hit.noteKind!=='slash'||!note)return;
+  if(hit.grade==='MISS')updateMissCue({kind:'miss',time:songTime,beat:note.t,x:hit.x});
+  else updateMissCue({kind:'hit',time:songTime});
+});
+events.on('deflect',v=>{if(v.kind==='clang')audio?.clang(v.cut?.point.x??v.x);else audio?.deflect(v.metal);});
+events.on('deflect',v=>{
+  // Wrong-direction cuts (right hand, wrong side) raise sword_direction like miss_streak: normal priority, play only.
+  if(v.kind!=='clang'||flow.phase!=='playing'||!engine||!chart||automatic||!directionClang(profile.mode??'boxing',chart.notes[v.index],v.hand))return;
+  if(directionStreak.clang(songTime)&&cuePlay('sword_direction'))directionStreak.spoken(songTime);
+});
 events.on('guardComplete',()=>cuePlay('praise_guard'));
 events.on('hit',hit=>{
   if(flow.phase!=='playing'||!engine)return;
@@ -1630,12 +2176,12 @@ events.on('hit',hit=>{
   else if(engine.consecutiveMiss===3)cuePlay('miss_streak');
   else if(hit.streak>0&&hit.streak%8===0&&songTime-perfectCueAt>=24){
     if(cuePlay('perfect_streak'))perfectCueAt=songTime;
-  }else if(!automatic&&hit.noteKind==='punch'&&hit.grade!=='MISS'&&hit.power===1&&songTime-powerCueAt>=24){
+  }else if(!automatic&&(hit.noteKind==='punch'||hit.noteKind==='slash')&&hit.grade!=='MISS'&&hit.power===1&&songTime-powerCueAt>=24){
     if(cuePlay('praise_power'))powerCueAt=songTime;
   }
   if(hit.grade!=='MISS'){movedAt=songTime;idleChecked=false;}
 });
-events.on('hit',v=>{if(v.noteKind==='punch')return;const success=v.grade!=='MISS';audio?.body(v.noteKind,success);if(!success||v.noteKind==='guard')for(let hand=0;hand<2;hand++)scheduleHaptic(hand,success?.8:.45,success?60:45,v.time);});
+events.on('hit',v=>{if(v.noteKind==='punch'||v.noteKind==='slash')return;const success=v.grade!=='MISS';audio?.body(v.noteKind,success,profile.mode);if(!success||v.noteKind==='guard')for(let hand=0;hand<2;hand++)scheduleHaptic(hand,success?.8:.45,success?60:45,v.time);});
 events.on('energy',v=>{if(v.level>v.previous)for(let hand=0;hand<2;hand++)for(let j=0;j<3;j++)scheduleHaptic(hand,.35+j*.25,40,v.time+.120+j*.085);});
 events.on('comboBreak',v=>{comboChain++;for(let hand=0;hand<2;hand++)for(let j=0;j<2;j++)scheduleHaptic(hand,.22,35,v.time+j*.10);});
 const frameValue={time:0,beatPhase:0,headX:0,headY:1.6,headZ:0};
@@ -1662,7 +2208,7 @@ function drawBehindFade(signal:AbortSignal,lobby=false){
     }};
   });
 }
-function drawLobbyBehindFade(){
+function drawLobbyBehindFade(warmImpact=true){
   const time=now(),pitch=camera.rotation.x;
   if(!renderer.xr.isPresenting)camera.rotation.x=-.174;
   readHead();
@@ -1670,7 +2216,7 @@ function drawLobbyBehindFade(){
   drawMenuTargets(time);
   objects.targets.end();
   const target=menu?.punchTargets()[0];
-  if(target){
+  if(target&&warmImpact){
     menuOrbPosition.copy(target.position);menuAnchor.localToWorld(menuOrbPosition).sub(objectRoot.position);
     objects.targets.hit(menuOrbPosition.x,menuOrbPosition.y,menuOrbPosition.z,0,0,-4.5,'L','PERFECT',time,0,false,target.color);
   }
@@ -1679,6 +2225,40 @@ function drawLobbyBehindFade(){
   objects.targets.reset(0);
   camera.rotation.x=pitch;
   pendingWarmDraw?.complete();
+}
+let modeStereoWarmed=false;
+function warmOtherModeStereo(){
+  if(modeStereoWarmed||!modePrepared||!renderer.xr.isPresenting||menu?.view!=='select')return;
+  const alternate=residentObjects.get(modes[profile.mode==='sword'?'boxing':'sword'].objects);
+  if(!alternate||alternate===objects)return;
+  const original=objects,rootVisible=objectRoot.visible;
+  const alternateVisible=alternate.root.visible;
+  const hands=original.gloves.roots.map(root=>root.visible);
+  const alternateHands=alternate.gloves.roots.map(root=>({parent:root.parent,visible:root.visible}));
+  original.root.visible=false;
+  for(const hand of original.gloves.roots)hand.visible=false;
+  objects=alternate;objectRoot=alternate.root;
+  objectRoot.position.copy(original.root.position);objectRoot.visible=true;
+  try{
+    for(const [hand,root] of alternate.gloves.roots.entries()){
+      const index=gripIndexFor(hand);
+      if(index>=0)grips[index].add(root);
+      root.visible=index>=0&&grips[index].visible;
+    }
+    updateGloves();scene.updateMatrixWorld(true);
+    drawLobbyBehindFade(false);
+    modeStereoWarmed=true;
+  }finally{
+    alternate.root.visible=alternateVisible;
+    for(const [hand,root] of alternate.gloves.roots.entries()){
+      const {parent,visible}=alternateHands[hand];
+      if(parent)parent.add(root);else root.removeFromParent();
+      root.visible=visible;
+    }
+    objects=original;objectRoot=original.root;objectRoot.visible=rootVisible;
+    for(const [hand,root] of original.gloves.roots.entries())root.visible=hands[hand];
+    updateGloves();
+  }
 }
 function arenaVariant(){return [art,housing,fx,coach,mood].join('/');}
 function needsArenaWarm(){
@@ -1692,16 +2272,72 @@ async function warmArena(signal:AbortSignal,progress:(value:number)=>void){
   signal.throwIfAborted();return resources;
 }
 let entryWarmed=false,entryLobbyWarmed=false;
+function prepareModes(){
+  if(modePreparation)return modePreparation;
+  const signal=modeLifetime.signal;
+  const veil=menu?.prepareModeVeil();
+  const handsReady=art==='new'?Promise.all([preloadGlove(profile.gloveShape!),preloadGlove('mechanical')]):undefined;
+  const sampleReady=audio?.prepareCutSamples();
+  function* steps(){
+    if(veil)yield* warmModeMeshes(renderer,scene,[veil]);
+    if(handsReady){
+      yield handsReady;
+      refreshHandArt();
+    }
+    prepareSongList(profile.mode==='boxing'?'sword':'boxing');
+    yield;
+    audio?.setCutSfx(profile.cutSfx!);
+    if(sampleReady)yield sampleReady;
+    const id=modes[profile.mode==='boxing'?'sword':'boxing'].objects;
+    if(!residentObjects.has(id)){
+      const root=new T.Group();root.visible=false;scene.add(root);
+      const skin=yield* buildObjects(id,skinContext(root));
+      residentObjects.set(id,skin);
+      setSwordBlade(skin,profile.swordBlade!);
+      skin.targets.setHousing?.(id==='swords'?readShellStyle(profile.swordShell):housingId(choices.housing));
+      if(id==='swords')skin.targets.setHousing?.(profile.swordBead!);
+      skin.stage.showDeck?.(!lobbyBackdrop);
+      skin.setArt?.(art,profile.gloveShape);
+      metrics.track(root,'objects');
+      for(const hand of skin.gloves.roots)metrics.track(hand,'objects');
+      events.emit('fx',{value:fx});events.emit('hitImpact',{value:profile.hitImpact!});
+    }
+    for(const skin of residentObjects.values()){
+      yield* warmModeMeshes(renderer,scene,[...skin.lobbyMeshes,...skin.gloves.roots]);
+    }
+    if(modeVoice)yield modeVoice.ready;
+  }
+  modePreparation=prepareInFrames(steps(),signal,nextModeFrame).then(()=>{modePrepared=true;}).catch(error=>{
+    modePreparation=undefined;
+    throw error;
+  });
+  return modePreparation;
+}
 async function prepareEntry(signal:AbortSignal){
   if(entryWarmed)return;
   await flowStage.warmOpening(renderer,camera,signal);
+  if(objects.blades)await prepareInFrames(warmModeMeshes(renderer,scene,swordBladeMeshes(objects)),signal,nextModeFrame);
   signal.throwIfAborted();
   entryWarmed=true;
 }
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;if(!renderer.xr.isPresenting)renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}const observer=new ResizeObserver(resize);observer.observe(stage);resize();
 const skipFists=[new FistHistory(),new FistHistory()];
 let lastFlow:FlowState='landing',buttonDown=false,previousMs=0,gestureReadyMs=0,previousBlack=false,lobbyReady=false;
-renderer.setAnimationLoop(ms=>{
+function renderFrame(drawFlow:()=>void){
+  const pausePanel=menu?.view==='pause'||gloveGuideFrom==='pause';
+  if(cinematic&&lobbyBackdrop)layeredRenderer.render(undefined,drawFlow);
+  else if(cinematic&&flowStage.opacity>=.999){
+    // Shader linking and texture uploads can finish on the first real stereo draw.
+    if(pendingWarmDraw&&!pendingWarmDraw.lobby){layeredRenderer.render();pendingWarmDraw.complete();}
+    renderer.info.reset();renderer.clear();
+  }
+  else if(cinematic&&pausePanel)layeredRenderer.render(drawFlow);
+  else if(cinematic&&menu?.view==='unlock')layeredRenderer.render(noop);
+  else layeredRenderer.render();
+  if(cinematic&&!lobbyBackdrop&&!pausePanel&&!flowStage.blackOnly)drawFlow();
+}
+function animate(ms:number){
+  if(modeFrameWaiters.length)for(const ready of modeFrameWaiters.splice(0))ready();
   if(cinematic&&!flow.active){previousMs=0;lastFrame=0;return;}
   const cpuStart=performance.now(),measured=flow.state;
   const stat=frameMetrics[measured]??={worstMs:0,visibleMs:0,blackMs:0,cpuMs:0,frames:0,extraDraws:0};
@@ -1717,8 +2353,13 @@ renderer.setAnimationLoop(ms=>{
   stat.frames++;previousMs=ms;previousBlack=flowStage.blackOnly;
   updateGloves();
   const changed=lastFlow!==measured;
+  if(measured==='lobby'&&renderer.xr.isPresenting){
+    if(changed)lobbyHitGuard.resetContacts();
+    lobbyTracked[0]=sampleLobbyTracking(0);lobbyTracked[1]=sampleLobbyTracking(1);
+    if(!lobbyHitGuard.frame(ms,lobbyTracked[0],lobbyTracked[1]))resetLobbyMotion();
+  }
   if(changed){for(const h of skipFists)h.reset();lastFlow=measured;gestureReadyMs=ms+timing.inputRelease*1000;lobbyReady=false;}
-  if(cinematic && (measured==='opening'||measured==='songIntro'||measured==='finish'||measured==='results'&&resultAge<timing.results)){
+  if(!triggerAlignment&&cinematic && (measured==='opening'||measured==='songIntro'||measured==='finish'||measured==='results'&&resultAge<timing.results)){
     let pressed=false;
     for(let h=0;h<2;h++){
       const index=gripIndexFor(h);if(index<0||!grips[index].visible)continue;
@@ -1733,6 +2374,8 @@ renderer.setAnimationLoop(ms=>{
   director.timeline.update();
   if(cinematic&&(measured==='entering'||measured==='opening')){
     if(pendingWarmDraw?.lobby)drawLobbyBehindFade();
+    // The clear below keeps the alternate mode's first stereo submission behind the opening.
+    if(measured==='opening')warmOtherModeStereo();
     renderer.info.reset();renderer.clear();
     if(measured==='opening'){readHead();flowStage.render(renderer,camera,head);}
     lastFrame=ms;stat.cpuMs=Math.max(stat.cpuMs,performance.now()-cpuStart);
@@ -1747,18 +2390,21 @@ renderer.setAnimationLoop(ms=>{
     menu.update(ms/1000,cinematic?lastElapsed:dt);menuInputs.clearDesktop();syncMenuView(view);
     sampleMenuPunches(time);syncMenuView(view);if(menu.view)metrics.track(menu.root,'menu');
   }else if(isVisible())menu?.update(ms/1000,0);
+  audio?.lobbyMusic.setPreview(songPreviewEngaged);
+  if(cinematic&&flow.state==='lobby'&&menu?.isUnfolded)audio?.lobbyMusic.setPhase('lobby');
+  songPreviewEngaged=false;
   for(let i=0;i<16;i++)if(flow.phase!=='paused'&&hapticAt[i]>=0&&time>=hapticAt[i]){hapticAt[i]=-1;if(time<hitHapticUntil[hapticHand[i]])continue;queuedHaptic.strength=hapticStrength[i];queuedHaptic.duration=hapticDuration[i];pulse(hapticHand[i]===0?'L':'R',queuedHaptic,true);}for(let h=0;h<2;h++){if(flow.phase!=='paused'&&repeatHapticAt[h]>=0&&time>=repeatHapticAt[h]){repeatHapticAt[h]=-1;pulse(h===0?'L':'R',objects.haptics.deflect,true);}}
-  if(flow.phase==='countdown'){songTime=audio?.time(profile.offsetMs)??songTime;chartVoice();
+  if(flow.phase==='countdown'){songTime=visualQA?.songTime??audio?.time(profile.offsetMs)??songTime;chartVoice();
     const steps=countSteps,left=steps-(time-countdownAt)/countUnit,count=Math.min(4,Math.ceil(left));
     if(time>=countdownAt&&count!==lastCount){lastCount=count;
       if(measureVoice)performance.mark('voice3/count-display',{detail:{count,at:audio?.ctx.currentTime,
         latency:audio?.ctx.outputLatency??0}});
       events.emit('countdown',{value:Math.max(0,count),time,external:cinematic});if(cinematic){flowStage.title(count===4?'READY':count>0?String(count):'GO');accents?.play('kick');if(count<=0)goUntil=time+.33;}else panel(count===4?'READY':count>0?String(count):'GO!');}
     if(cinematic)flowStage.progress(Math.max(0,(steps-left)/steps));
-    if(left<=0)setPhase('playing',automatic?'자동 플레이':'F/J 펀치 · S 앉기 · A/D 스텝 · Q/E 위빙 · G 가드');}
+    if(left<=0)setPhase('playing',automatic?'자동 플레이':chart?.mode==='sword'?'F/J 베기 · S 앉기 · A/D 스텝 · Q/E 위빙':'F/J 펀치 · S 앉기 · A/D 스텝 · Q/E 위빙 · G 가드');}
   if(flow.phase==='playing'&&goUntil){flowStage.cardFade(Math.min(1,Math.max(0,(goUntil-time)/.23)));if(time>=goUntil)goUntil=0;}
-  if(flow.phase==='playing'&&engine&&chart&&audio){const previousSongTime=engine.time;readHead();lastStrikeHead.copy(engine.head);
-    engine.head.x=head.x-originX;engine.head.y=head.y;engine.head.z=head.z-originZ;songTime=audio.time(profile.offsetMs);chartVoice();engine.advance(songTime,time,automatic,automaticHit,renderer.xr.isPresenting&&!automatic);
+  if(flow.phase==='playing'&&engine&&chart&&(audio||visualQA?.songTime!==undefined)){readHead();
+    engine.head.x=head.x-originX;engine.head.y=head.y;engine.head.z=head.z-originZ;songTime=visualQA?.songTime??audio!.time(profile.offsetMs);chartVoice();engine.advance(songTime,time,automatic,automaticHit,renderer.xr.isPresenting&&!automatic);
     for(let h=0;h<2;h++){
       const gripIndex=gripIndexFor(h);
       if(renderer.xr.isPresenting&&gripIndex>=0&&grips[gripIndex].visible){tracking[h]=true;gripFist(gripIndex,h,fists[h]);fists[h].x-=originX;fists[h].z-=originZ;
@@ -1766,35 +2412,41 @@ renderer.setAnimationLoop(ms=>{
           const p=grips[gripIndex].position;
           energyGrips[h].set(p.x-originX,p.y,p.z-originZ);
         }
-        const v=histories[h];
-        if(!powerHistories[h].sample(fists[h].x,fists[h].y,fists[h].z,time))v.reset();
-        v.sample(fists[h].x,fists[h].y,fists[h].z,time);const speed=Math.hypot(v.vx,v.vy,v.vz);objects.gloves.sample(h===0?'L':'R',fists[h].x,fists[h].y,fists[h].z,speed,time,true);
-        const peak=powerHistories[h].peakAt(time);
+        const input=trackedHands[h],v=input.pose;
+        input.sample(fists[h].x,fists[h].y,fists[h].z,ms/1000,songTime,engine.head.z);
+        if(objects.blades){
+          objects.blades.segment(h,profile.bladeLength!,bladeBase,bladeTip);
+          bladeBase.x-=originX;bladeBase.z-=originZ;bladeTip.x-=originX;bladeTip.z-=originZ;
+          blades[h].sample(bladeBase,bladeTip,ms/1000,songTime,engine.head.z);
+          continue;
+        }
+        const speed=Math.hypot(v.vx,v.vy,v.vz);objects.gloves.sample(h===0?'L':'R',fists[h].x,fists[h].y,fists[h].z,speed,time,true);
+        const peak=input.power.peakAt(ms/1000);
         if(speed<.8)swingReady[h]=true;
         if(speed>=1.2&&peak>=1.2&&swingReady[h]&&songTime-lastSwing[h]>.25){swingIndex[h]=engine.swing(Math.max(0,songTime),peak);swingReady[h]=false;lastSwing[h]=songTime;}
         if(!swingReady[h]&&swingIndex[h]>=0)engine.updateSwing(swingIndex[h],peak);
-      }else{tracking[h]=false;histories[h].reset();powerHistories[h].reset();objects.gloves.sample(h===0?'L':'R',0,0,0,0,time,false);}
+      }else{tracking[h]=false;blades[h].missing(ms/1000);trackedHands[h].missing(ms/1000);if(!automatic||!objects.blades)objects.gloves.sample(h===0?'L':'R',0,0,0,0,time,false);}
     }
     if(engine.motionCalories){
       const p=alignmentRequested?undefined:xrHeadPosition;
-      engine.motionCalories.sample(audio.time(0),p?energyHead.set(p.x-originX,p.y,p.z-originZ):null,
+      engine.motionCalories.sample(audio!.time(0),p?energyHead.set(p.x-originX,p.y,p.z-originZ):null,
         tracking[0]?energyGrips[0]:null,tracking[1]?energyGrips[1]:null,ms/1000);
     }
     readHead();bodyPose.hx=head.x-originX;bodyPose.hy=head.y;bodyPose.hz=head.z-originZ;
     bodyPose.leftTracked=tracking[0];bodyPose.rightTracked=tracking[1];bodyPose.lx=fists[0].x;bodyPose.ly=fists[0].y;bodyPose.lz=fists[0].z;bodyPose.rx=fists[1].x;bodyPose.ry=fists[1].y;bodyPose.rz=fists[1].z;
     if(!renderer.xr.isPresenting)desktopBody.apply(bodyPose,songTime);
-    if(automatic)for(let i=engine.first;i<chart.notes.length;i++){const n=chart.notes[i];if(n.t-songTime>1)break;if(n.k!=='punch'&&!engine.states[i]&&songTime>=n.t-.8&&songTime<=bodyEnd(n)+.3){virtualBodyPose(n,songTime,engine.bodyEyeAt(i,songTime),bodyPose,chart.difficulty.id,engine.duckDepthAt(i));break;}}
+    if(automatic)for(let i=engine.first;i<chart.notes.length;i++){const n=chart.notes[i];if(n.t-songTime>1)break;if(!isHandNote(n)&&!engine.states[i]&&songTime>=n.t-.8&&songTime<=bodyEnd(n)+.3){virtualBodyPose(n,songTime,engine.bodyEyeAt(i,songTime),bodyPose,chart.difficulty.id,engine.duckDepthAt(i));break;}}
     bodyPose.leftSpeed=bodyPose.leftTracked?guardHistory[0].sample(bodyPose.lx,bodyPose.ly,bodyPose.lz,time):0;bodyPose.rightSpeed=bodyPose.rightTracked?guardHistory[1].sample(bodyPose.rx,bodyPose.ry,bodyPose.rz,time):0;
     if(!bodyPose.leftTracked)guardHistory[0].reset();if(!bodyPose.rightTracked)guardHistory[1].reset();
     if(syncBodyAfterPause){engine.syncPose(bodyPose);syncBodyAfterPause=false;}
     engine.advanceBodies(songTime,time,bodyPose,automatic);
-    if(renderer.xr.isPresenting&&!automatic)for(let i=engine.first;i<chart.notes.length;i++){const note=chart.notes[i];if(songTime<engine.appearAt(i))break;if(engine.states[i]||note.k!=='punch')continue;for(let h=0;h<2;h++){if(!tracking[h])continue;const v=histories[h],hand=h===0?'L':'R';
-      sampleRecoil(i,time,v.previousTime);
-      const result=engine.strikeTracked(i,hand,v,time,previousSongTime,lastStrikeHead,recoilNow,recoilThen,powerHistories[h]);
+    if(renderer.xr.isPresenting&&!automatic)for(let i=engine.first;i<chart.notes.length;i++){const note=chart.notes[i];if(songTime<engine.appearAt(i))break;if(engine.states[i]||!isHandNote(note))continue;for(let h=0;h<2;h++){if(!tracking[h])continue;const hand=h===0?'L':'R';
+      const result=note.k==='slash'?engine[modes.sword.judge](i,hand,blades[h],time):engine[modes.boxing.judge](i,hand,trackedHands[h],time);
       if(result===-1)pulse(hand,objects.haptics.deflect);
-      else if(result!==null)feedback(i,result.grade,result.speed,false,hand);
+      else if(result!==null)feedback(i,result.grade,result.speed,note.k==='slash',hand);
       if(engine.states[i])break;}}
-    if(renderer.xr.isPresenting&&!automatic)engine.resolveMisses(automaticHit);
+    if(renderer.xr.isPresenting&&!automatic)engine.resolveMisses(automaticHit,chart.mode==='sword'?blades:trackedHands);
+    flushMissCue();
     checkInactivity();engine.hud();if(cinematic){
       flowStage.progress(Math.min(1,Math.max(0,songTime/chart.duration)));
       const remaining=chart.duration-songTime;
@@ -1804,8 +2456,11 @@ renderer.setAnimationLoop(ms=>{
     }
     if(songTime>=Math.min(chart.duration,testDuration||chart.duration)&&(testDuration||engine.first===chart.notes.length))void finish();
   }
+  if(resumeLobbyNetwork&&measured==='lobby'&&!modeChanging&&performance.now()>=modeNetworkAfter){
+    resumeLobbyNetwork=false;refreshPrefetch();flowStage.showLobby(choices.venue);
+  }
   if(voice&&isVisible()){
-    if(flow.state==='lobby'&&menu?.view==='select'&&voice.time>=lobbyVoiceAt){
+    if(flow.state==='lobby'&&menu?.view==='select'&&voice.time>=lobbyVoiceAt&&performance.now()>=modeNetworkAfter){
       voice.warm([greetingTime(),'goodbye','song_pick','diff_easy','diff_normal','diff_hard','lobby_idle','signature',
         'setup_height','setup_done'],'lobby');
     }else if(flow.state==='playing'){
@@ -1827,32 +2482,35 @@ renderer.setAnimationLoop(ms=>{
   const targetBeat=profile.housing==='core'&&(flow.phase==='ready'||menu?.view)?(time*(chart?.bpm??120)/60)%1:beat;
   const pinnedHead=menu?.view?menuHead:flow.phase==='ready'?practiceAnchor:null;
   objects.targets.begin(time,targetBeat,head.x,head.y,head.z,pinnedHead?pinnedHead.x-originX:0,pinnedHead?.y??engine?.eye??profileEye(),pinnedHead?pinnedHead.z-originZ:0);objects.bodies.begin(time,beat,engine?.eye??profileEye(),chart?.difficulty.id??'normal',engine?.speed??orbSpeedAtBpm(130),head.z,engine?.reach||.68,profile.duckDepth,engine?.approach);
-  if(flow.phase==='ready'&&time>=practiceAt)objects.targets.put(0,practiceNote,practiceOrb.x-originX,practiceOrb.y,practiceOrb.z-originZ,time-practiceAt,undefined,undefined,undefined,true);
+  if(flow.phase==='ready'&&time>=practiceAt){
+    if(objects.blades)objects.targets.slash?.(practiceSlash,practiceOrb.x-originX,practiceOrb.y,practiceOrb.z-originZ,profile.orbScale!);
+    else objects.targets.put(0,practiceNote,practiceOrb.x-originX,practiceOrb.y,practiceOrb.z-originZ,time-practiceAt,undefined,undefined,undefined,true);
+  }
   drawMenuTargets(time);
   if(flow.phase==='playing'&&engine&&chart){
     const previewTime=flightPreviewTime();
     for(let i=engine.first;i<chart.notes.length;i++){
       const n=chart.notes[i],appearAt=engine.appearAt(i);
       if(previewTime<appearAt)break;
+      if(n.k==='slash'){
+        if(!engine.states[i])objects.targets.slash?.(n,engine.x(i),engine.y(i),engine.z(i),engine.scaleAt(i),i);
+        continue;
+      }
       if(engine.states[i])continue;
       if(n.k==='punch')objects.targets.put(i,n,engine.x(i),engine.y(i),engine.z(i),previewTime-appearAt,0,0,1,false,engine.scaleAt(i),engine.beatAt(i),engine.speed,engine.squatEyeAt(i));
       else objects.bodies.put(i,n,songTime,engine.guardStep[i],engine.bodyEyeAt(i,songTime),engine.duckDepthAt(i),appearAt,previewTime);
     }
   }
-  demo?.populate();objects.bodies.end();objects.targets.end();objects.targets.update(time,view);objects.gloves.update(time,view);for(const mesh of objects.additiveMeshes)if(mesh instanceof T.Mesh&&mesh.geometry.type==='BufferGeometry')mesh.visible=mesh.geometry.drawRange.count>0;frameValue.time=time;frameValue.beatPhase=beat;frameValue.headX=head.x;frameValue.headY=head.y;frameValue.headZ=head.z;events.emit('frame',frameValue);if(uiRoot.visible)ui?.update(time,beat);metrics.begin();
-  const pausePanel=menu?.view==='pause'||gloveGuideFrom==='pause';
-  if(cinematic&&lobbyBackdrop)layeredRenderer.render(undefined,drawFlow);
-  else if(cinematic&&flowStage.opacity>=.999){
-    // Shader linking and texture uploads can finish on the first real stereo draw.
-    if(pendingWarmDraw&&!pendingWarmDraw.lobby){layeredRenderer.render();pendingWarmDraw.complete();}
-    renderer.info.reset();renderer.clear();
-  }
-  else if(cinematic&&pausePanel)layeredRenderer.render(drawFlow);
-  else if(cinematic&&menu?.view==='unlock')layeredRenderer.render(noop);
-  else layeredRenderer.render();
-  if(cinematic&&!lobbyBackdrop&&!pausePanel&&!flowStage.blackOnly)drawFlow();
-  function drawFlow(){readHead();stat.extraDraws=Math.max(stat.extraDraws,flowStage.render(renderer,camera,head));}
+  animatePreviewBlades(time);demo?.populate();objects.bodies.end();objects.targets.end();objects.targets.update(time,view);objects.gloves.update(time,view);for(const mesh of objects.additiveMeshes)if(mesh instanceof T.Mesh&&mesh.geometry.type==='BufferGeometry')mesh.visible=mesh.geometry.drawRange.count>0;frameValue.time=time;frameValue.beatPhase=beat;frameValue.headX=head.x;frameValue.headY=head.y;frameValue.headZ=head.z;events.emit('frame',frameValue);if(uiRoot.visible)ui?.update(time,beat);metrics.begin();
+  renderFrame(()=>{readHead();stat.extraDraws=Math.max(stat.extraDraws,flowStage.render(renderer,camera,head));});
   metrics.end();
+  if(modeRevealPending){
+    modeRevealPending=false;lobbyHitGuard.shown(performance.now());
+    modeNetworkAfter=performance.now()+3000;
+  }
+  if(lobbyReady&&measured==='lobby'&&renderer.xr.isPresenting&&modePrepared&&!modeChanging&&!modeRevealPending){
+    menu?.prepareModePanels(profile.mode==='sword'?'boxing':'sword',uploadModePanel);
+  }
   if(cinematic&&measured==='lobby'&&!lobbyReady&&menu?.punchTargets().length&&menu.isUnfolded){
     lobbyReady=true;timingMark('entry/interactive');flowStage.showLobby(choices.venue);
     const signal=flow.signal;
@@ -1861,51 +2519,93 @@ renderer.setAnimationLoop(ms=>{
   if(flow.phase==='playing'){peakEnvironmentCalls=Math.max(peakEnvironmentCalls,environment.stats.calls);peakEnvironmentTriangles=Math.max(peakEnvironmentTriangles,environment.stats.triangles);peakCalls=Math.max(peakCalls,renderer.info.render.calls);peakTriangles=Math.max(peakTriangles,renderer.info.render.triangles);let additiveCount=0;for(let group=0;group<2;group++)for(const mesh of group===0?objects.additiveMeshes:environment.additiveMeshes){if(!mesh.visible||(mesh instanceof T.InstancedMesh&&mesh.count===0))continue;if(mesh instanceof T.Mesh&&(mesh.geometry.drawRange.count===0||(!Array.isArray(mesh.material)&&mesh.material.opacity<=0)))continue;additiveCount++;}peakAdditive=Math.max(peakAdditive,additiveCount);}
   stat.cpuMs=Math.max(stat.cpuMs,performance.now()-cpuStart);
   if(++frameCount%60===0)$('perf').textContent=`${renderer.info.render.calls} calls · ${renderer.info.render.triangles} triangles`;
-});
+}
+renderer.setAnimationLoop(ms=>{if(!visualQA?.frozen)animate(ms);});
 for(let i=0;i<2;i++){
   controllers[i].addEventListener('connected',e=>{
     controllers[i].userData.source=e.data;
     if(e.data.handedness==='none'||!e.data.gripSpace)return;
     const h=e.data.handedness==='left'?0:1,outline=controllerOutlines[h],root=objects.gloves.roots[h];
     outline.ring.visible=gloveDefaults(e.data.profiles).outline==='ring';
-    grips[i].add(root,outline.root);root.visible=true;metrics.track(root,'objects');
+    grips[i].add(root,outline.root);root.visible=!modeChanging;metrics.track(root,'objects');
     if(cinematic&&art==='new')void preloadGlove(profile.gloveShape!).then(refreshHandArt);
     glovePoseChanged();
   });
   controllers[i].addEventListener('disconnected',()=>{
     controllers[i].userData.source=undefined;
+    if(triggerAlignment?.hold?.slot===i)cancelTriggerHold();
     menuInputs.select(i,false);glovePoseChanged();
   });
 }
-void loadLibrary().then(async library=>{
-  entryProgress(24);songs=library.filter(song=>song.difficulties.length);
-  function updateDifficulties(song:SongEntry){
-    const radios=Array.from(controls.querySelectorAll<HTMLInputElement>('input[name=difficulty]'));
-    for(const radio of radios)radio.disabled=!song.chartUrl[radio.value as Difficulty];
-    if(!radios.some(r=>r.checked&&!r.disabled)){const first=radios.find(r=>!r.disabled);if(first)first.checked=true;}
+let catalog:SongEntry[]=[],menuSongs:import('../menu/types').SongEntry[]=[];
+const songsByMode=new Map<GameMode,{songs:SongEntry[];menuSongs:typeof menuSongs;rows:HTMLLabelElement[]}>();
+function rebuildSongList(){
+  const mode=profile.mode!;
+  const list=prepareSongList(mode);
+  songs=list.songs;menuSongs=list.menuSongs;
+  $('songs').replaceChildren(...list.rows);
+  if(list.rows[0]) (list.rows[0].firstElementChild as HTMLInputElement).checked=true;
+  if(songs[0])updateSongDifficulties(songs[0]);
+}
+function updateSongDifficulties(song:SongEntry){
+  const radios=Array.from(controls.querySelectorAll<HTMLInputElement>('input[name=difficulty]'));
+  for(const radio of radios)radio.disabled=!song.chartUrl[radio.value as Difficulty];
+  if(!radios.some(r=>r.checked&&!r.disabled)){const near=nearestLevel({charts:song.chartUrl},difficulty());const first=radios.find(r=>r.value===near);if(first)first.checked=true;}
+}
+function prepareSongList(mode:GameMode){
+  if(!songsByMode.has(mode)){
+    const songs=modeLibrary(catalog,mode);
+    // Songs without a chart in this mode remain visible but cannot be started.
+    const menuSongs=modeListing(catalog,mode).map(s=>({...s,charts:s.chartUrl,audio:s.audioUrl}));
+    const rows=songs.map(song=>{
+      const label=document.createElement('label'),radio=document.createElement('input');
+      radio.type='radio';radio.name='song';radio.value=song.id;radio.onchange=()=>updateSongDifficulties(song);
+      label.append(radio,document.createTextNode(song.title));return label;
+    });
+    songsByMode.set(mode,{songs,menuSongs,rows});
   }
-  for(const [i,song] of songs.entries()){
-    const label=document.createElement('label'),radio=document.createElement('input');
-    radio.type='radio';radio.name='song';radio.value=song.id;radio.checked=i===0;
-    radio.onchange=()=>updateDifficulties(song);
-    label.append(radio,document.createTextNode(song.title));$('songs').append(label);
-  }
+  return songsByMode.get(mode)!;
+}
+const libraryReady=loadLibrary().then(async library=>{
+  entryProgress(24);catalog=library;songsByMode.clear();rebuildSongList();
   if(!demo)setPhase('select','곡을 고르고 시작하세요.');
   if(songs[0]){
-    updateDifficulties(songs[0]);
     if(cinematic){
       const instance=ensureMenu();
       entryProgress(42);
       await Promise.all([instance.ready,flowStage.ready]);
     }
   }
-  await enableLanding(songs.length,useVR=>void begin(useVR));
-}).catch(error=>{
+  await enableLanding(catalog.length,useVR=>void begin(useVR));
+});
+void libraryReady.catch(error=>{
   status.textContent=String(error);const hint=document.querySelector('#landing-status');if(hint)hint.textContent=String(error);
   vr.disabled=desktop.disabled=true;
 });
-if(import.meta.env.DEV)Object.assign(window,{vrgym:{lobbyLab:{stage:flowStage},flowMetrics,voice:()=>({...voice?.diagnostics(),trace:[...voiceTrace]}),loadingProgress:()=>flowStage.loadingCard.root.visible?flowStage.loadingCard.displayed:null,card:()=>flowStage.currentTitle,snapshot:()=>({menuView:menu?.view??null,selected:menu?.view?menu.selected:selection,pausedAt:pauseAt,bodyPose:{...bodyPose},bodySuccess:{...engine?.stats.bodySuccess},phase:flow.phase,flow:flow.state,songTime,first:engine?.first,counts:{...engine?.stats.counts},score:engine?.stats.score,combo:engine?.stats.combo,deflects:engine?.deflects,result:lastResult,peakCalls,peakTriangles,peakAdditive,ui:selectedUIId,objects:objects.id,housing:housing,art,fx,mood,displayedScore:ui?.displayedScore,layerMetrics:metrics.snapshot(),environment:environment.id,environmentStats:{...environment.stats},peakEnvironmentCalls,peakEnvironmentTriangles,additiveMeshes:objects.additiveMeshes.length+environment.additiveMeshes.length,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,next:chart?.notes.filter((_,i)=>!engine?.states[i]).slice(0,6),origin:[originX,originZ],approach:engine?.approach,speed:engine?.speed,offsetMs:profile.offsetMs,fists:fists.map((f,i)=>({position:f.toArray(),velocity:[histories[i].vx,histories[i].vy,histories[i].vz],tracked:tracking[i]}))}),selectMood,selectHousing,selectArt,get artReady(){return warmArt();},selectEnvironment,environment:()=>environment,keyboard,trigger,scene,camera,renderer,engine:()=>engine,objects,ui:ensureHUD,events,selectFx,metrics,menu:()=>menu,menuAnchor,records,demo:()=>demo,audio:()=>audio}});
+if(visualQA)void import('./visualQAShots').then(({installVisualQAShots})=>{
+  installVisualQAShots(visualQA,{
+    libraryReady,flow,flowStage,renderer,camera,scene,objectRoot,uiRoot,events,get objects(){return objects;},
+    profile,choices,ensureMenu,ensureHUD,loadChart,warmArt,anchorFlow,setLobbyBackdrop,move,setPhase,
+    get songs(){return songs;},get coach(){return coach;},get environment(){return environment;},
+    async venue(id,value){venueModule??=await loadVenueModule();mood=value;scene.userData.mood=value;
+      installEnvironment(id);updateFlowDaylight();await environment.ready;environment.update(0,0,camera);},
+    grips,controllers,glovePoseChanged,applyHousing,
+    model(loaded,active){chart=loaded;engine=active;selection={songId:loaded.songId,difficulty:loaded.difficulty.id};
+      events.emit('reset',{count:loaded.notes.length});place();},
+    count(at,unit){countdownAt=at;countSteps=4;countUnit=unit;lastCount=-1;setPhase('countdown');},
+    paused(){pausedFrom='playing';ensureMenu().showPause();anchorMenu=true;setPhase('paused');},
+    unlocks(value){recentUnlocks=value;},
+    strike:aimedStrike,
+    frame(ms){resize();animate(ms);},
+    draw(){renderFrame(()=>{readHead();flowStage.render(renderer,camera,head);});},
+  });
+});
+if(import.meta.env.DEV)Object.assign(window,{vrgym:{lobbyLab:{stage:flowStage},flowMetrics,voice:()=>({...voice?.diagnostics(),trace:[...voiceTrace]}),loadingProgress:()=>flowStage.loadingCard.root.visible?flowStage.loadingCard.displayed:null,card:()=>flowStage.currentTitle,snapshot:()=>({menuView:menu?.view??null,selected:menu?.view?menu.selected:selection,pausedAt:pauseAt,bodyPose:{...bodyPose},bodySuccess:{...engine?.stats.bodySuccess},phase:flow.phase,flow:flow.state,songTime,first:engine?.first,counts:{...engine?.stats.counts},score:engine?.stats.score,combo:engine?.stats.combo,deflects:engine?.deflects,result:lastResult,peakCalls,peakTriangles,peakAdditive,ui:selectedUIId,objects:objects.id,housing:housing,art,fx,mood,displayedScore:ui?.displayedScore,layerMetrics:metrics.snapshot(),environment:environment.id,environmentStats:{...environment.stats},peakEnvironmentCalls,peakEnvironmentTriangles,additiveMeshes:objects.additiveMeshes.length+environment.additiveMeshes.length,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,next:chart?.notes.filter((_,i)=>!engine?.states[i]).slice(0,6),origin:[originX,originZ],approach:engine?.approach,speed:engine?.speed,offsetMs:profile.offsetMs,fists:fists.map((f,i)=>({position:f.toArray(),velocity:[trackedHands[i].pose.vx,trackedHands[i].pose.vy,trackedHands[i].pose.vz],tracked:tracking[i]}))}),selectMood,selectHousing,selectArt,get artReady(){return warmArt();},selectEnvironment,environment:()=>environment,keyboard,trigger,scene,camera,renderer,engine:()=>engine,get objects(){return objects;},ui:ensureHUD,events,selectFx,metrics,menu:()=>menu,menuAnchor,records,demo:()=>demo,audio:()=>audio}});
 function cleanup(){
+  modeLifetime.abort();
+  for(const ready of modeFrameWaiters.splice(0))ready();
+  for(const skin of residentObjects.values())if(skin!==objects)skin.dispose();
+  hitDebug?.finish();
   if(cinematic){
     if(!lastResult&&chart&&engine&&songTime>0){
       lastResult={...engine.result(Math.min(chart.duration,songTime)),partial:true};

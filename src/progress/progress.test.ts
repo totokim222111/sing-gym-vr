@@ -85,9 +85,10 @@ describe('personal progress', () => {
     expect(session.unlocked).toEqual(receipt.unlocked);
     expect(evaluate(getMilestoneValues(progress), progress.unlocked)).toEqual([]);
     expect(recordRun(progress, run('another', { duration: 1, calories: 0 })).unlocked).toEqual([]);
-    expect(milestoneIds).toHaveLength(10);
-    expect(milestones).toHaveLength(200);
-    expect(new Set(milestones.map(stage => stage.imagePath)).size).toBe(50);
+    // Ten general ladders plus four dual sword ladders.
+    expect(milestoneIds).toHaveLength(14);
+    expect(milestones).toHaveLength(280);
+    expect(new Set(milestones.map(stage => stage.imagePath)).size).toBe(70);
     expect(milestones.find(stage => stage.id === 'hits' && stage.level === 10)).toMatchObject({
       title: '타깃 파괴 · 골드 II', description: '누적 60,000개', character: 'deepseek', imagePath: 'assets/milestones/hits-3.webp',
     });

@@ -117,7 +117,7 @@ it('uses the chart warning window and directions across all five scripts',()=>{
   for(const note of notes.slice(2))timeline.advance(note.t-1.59,cue=>seen.push(cue.situation));
   expect(seen).toEqual(['warn_squat','warn_weave_right','warn_step_left','warn_step_right','warn_guard']);
   expect(bodySituation({k:'weave',t:0,b:0,dir:'RL'}).situation).toBe('warn_weave_left');
-  for(const doc of Object.values(voiceScripts))expect(new Set(doc.lines.map(line=>line.situation)).size).toBe(57);
+  for(const doc of Object.values(voiceScripts))expect(new Set(doc.lines.map(line=>line.situation)).size).toBe(59);
 });
 
 function recordedVoice(length: (id: string) => number, onset = 0) {

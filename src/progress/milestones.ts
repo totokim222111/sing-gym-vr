@@ -1,4 +1,4 @@
-const ladders = {
+const generalLadders = {
   minutes: ['운동 시간', '분', [3, 10, 30, 60, 100, 150, 250, 400, 600, 800, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500, 8000, 10000]],
   hits: ['타깃 파괴', '개', [100, 500, 1500, 3000, 6000, 10000, 15000, 25000, 40000, 60000, 80000, 100000, 150000, 200000, 300000, 400000, 500000, 650000, 800000, 1000000]],
   kcal: ['태운 칼로리', 'kcal', [25, 75, 225, 450, 750, 1100, 1900, 3000, 4500, 6000, 7500, 11250, 15000, 18750, 22500, 30000, 37500, 48750, 60000, 75000]],
@@ -11,6 +11,25 @@ const ladders = {
   days: ['운동한 날', '일', [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90, 120, 150, 180, 210, 240, 300, 330, 365]],
   streak: ['연속 운동', '일', [2, 3, 4, 5, 6, 7, 10, 14, 18, 21, 25, 30, 35, 40, 50, 60, 70, 80, 90, 100]],
 } as const;
+
+/** Sword-mode-only ladders. They reuse the thresholds of the general ladder they mirror. */
+const swordLadders = {
+  cuts: ['소드 베기', '개', generalLadders.hits[2]],
+  perfectCuts: ['퍼펙트 베기', '회', generalLadders.perfects[2]],
+  swordSongs: ['소드 완주', '곡', generalLadders.songs[2]],
+  swordFullCombos: ['소드 풀콤보', '곡', generalLadders.fullCombos[2]],
+} as const;
+
+const ladders = { ...generalLadders, ...swordLadders } as const;
+
+export type SwordMilestoneId = keyof typeof swordLadders;
+/**
+ * Art shown for a sword ladder while its own `assets/milestones/<id>-<grade>.webp` is missing.
+ * Dropping the sword files into `public/assets/milestones/` replaces the borrowed art without a code change.
+ */
+export const swordArtFallback: Readonly<Record<SwordMilestoneId, keyof typeof generalLadders>> = {
+  cuts: 'hits', perfectCuts: 'perfects', swordSongs: 'songs', swordFullCombos: 'fullCombos',
+};
 
 const grades = ['브론즈', '실버', '골드', '플래티넘', '다이아'] as const;
 const divisions = ['I', 'II', 'III', 'IV'] as const;
@@ -30,10 +49,15 @@ export interface MilestoneStage {
   readonly title: string;
   readonly description: string;
   readonly imagePath: string;
+  /** Borrowed art for a sword ladder whose own image does not exist yet. */
+  readonly fallbackImagePath?: string;
   readonly character: typeof characters[number];
 }
 
 export const milestoneIds = Object.keys(ladders) as readonly MilestoneId[];
+export const swordMilestoneIds = Object.keys(swordLadders) as readonly SwordMilestoneId[];
+const artPath = (id: MilestoneId, grade: number) => `assets/milestones/${id}-${grade}.webp`;
+const isSword = (id: MilestoneId): id is SwordMilestoneId => id in swordLadders;
 export const milestones: readonly MilestoneStage[] = milestoneIds.flatMap((id, kindIndex) => {
   const [name, unit, thresholds] = ladders[id];
   return thresholds.map((threshold, index) => {
@@ -43,7 +67,8 @@ export const milestones: readonly MilestoneStage[] = milestoneIds.flatMap((id, k
       id, name, unit, threshold, level: index + 1, grade: gradeIndex + 1,
       title: `${name} · ${grades[gradeIndex]} ${divisions[index % divisions.length]}`,
       description: `${prefix} ${format.format(threshold)}${unit === 'kcal' ? ' ' : ''}${unit}`,
-      imagePath: `assets/milestones/${id}-${gradeIndex + 1}.webp`,
+      imagePath: artPath(id, gradeIndex + 1),
+      ...(isSword(id) ? { fallbackImagePath: artPath(swordArtFallback[id], gradeIndex + 1) } : {}),
       character: characters[(kindIndex + gradeIndex) % characters.length],
     };
   });
@@ -52,4 +77,9 @@ export const milestones: readonly MilestoneStage[] = milestoneIds.flatMap((id, k
 /** Returns all newly reached stages, in definition order. */
 export function evaluate(values: MilestoneValues, unlocked: Readonly<UnlockedLevels> = {}): MilestoneStage[] {
   return milestones.filter(stage => stage.level > (unlocked[stage.id] ?? 0) && values[stage.id] >= stage.threshold);
+}
+
+/** The image a stage shows: its own file when present, otherwise the borrowed fallback. */
+export function milestoneArt(stage: MilestoneStage, exists: (path: string) => boolean): string {
+  return stage.fallbackImagePath && !exists(stage.imagePath) ? stage.fallbackImagePath : stage.imagePath;
 }

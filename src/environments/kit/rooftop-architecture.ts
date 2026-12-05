@@ -2,6 +2,7 @@ import * as T from 'three';
 import {finish,fogGLSL,fogUniforms,vertexWorld} from './core';
 import type {EnvironmentSettings} from '../types';
 import {pavingGLSL} from './neogym-scenery';
+import {windowFilterGLSL} from './windowFilter';
 
 // Shallow bevels on all twelve edges. Opaque architectural finishes share one draw.
 export class Architecture {
@@ -43,8 +44,8 @@ export class Architecture {
       geometry.setAttribute(name,new T.Float32BufferAttribute(array,size));
     const p=settings.lighting!;
     const mat=new T.ShaderMaterial({vertexColors:true,uniforms:{...fogUniforms(settings),keyDir:{value:new T.Vector3(...p.direction).normalize()},sky:{value:new T.Color(p.sky)},sun:{value:new T.Color(p.key)}},
-      vertexShader:'attribute float finishCode; varying float kind; varying vec3 pigment;'+vertexWorld.replace('vec4 world=', 'kind=finishCode; pigment=color; vec4 world='),
-      fragmentShader:`${fogGLSL}${pavingGLSL} varying vec3 pigment; varying float kind; uniform vec3 keyDir,sky,sun;
+      vertexShader:'attribute float finishCode; flat varying float kind; varying vec3 pigment;'+vertexWorld.replace('vec4 world=', 'kind=finishCode; pigment=color; vec4 world='),
+      fragmentShader:`${fogGLSL}${pavingGLSL}${windowFilterGLSL} varying vec3 pigment; flat varying float kind; uniform vec3 keyDir,sky,sun;
       void main(){vec3 n=normalize(vNormal),v=normalize(cameraPosition-vWorld);
         float lit=max(0.,dot(n,keyDir)); float grain=softNoise(vWorld.xz*3.6+vWorld.y*vec2(6.1,1.3));
         vec3 c=pigment*(vec3(.30)+sky*.48+sun*lit*.79)*(.95+.08*grain);

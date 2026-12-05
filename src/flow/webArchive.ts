@@ -1,4 +1,5 @@
-import { getTotalScore,getSongBest,milestoneIds,type Progress,type MilestoneStage } from '../progress';
+import {modes} from '../game/modes';
+import { getTotalScore,getSongBest,milestoneIds,milestones,type Progress,type MilestoneStage } from '../progress';
 import { archive,workoutTime } from './workout';
 import { countUnlocked,cumulative,drawMedal,earnedOn,gradeNames,ladder,nextStage,prepareArtwork } from './achievements';
 
@@ -37,8 +38,8 @@ function records(page:HTMLElement,p:Progress,refresh:()=>Promise<void>){
   const score=node('div','','archive-score');score.append(node('span','곡별 최고 합계'),node('strong',getTotalScore(p).toLocaleString()+'점'));page.append(score);
   const life=p.lifetime;page.append(node('p',`누적 운동 ${workoutTime(life.seconds)}　·　${life.kcal.toFixed(1)} kcal　·　타격 ${life.hits.toLocaleString()}회`,'fine'));
   const list=node('div','','record-list');
-  for(const id of new Set(p.records.map(r=>r.songId))){
-    const rows=p.records.filter(r=>r.songId===id),best=getSongBest(p,id),row=node('article');
+  for(const {songId:id,mode} of new Map(p.records.map(r=>[JSON.stringify([r.songId,r.mode??'boxing']),r])).values()){
+    const rows=p.records.filter(r=>r.songId===id&&(r.mode??'boxing')===(mode??'boxing')),best=getSongBest(p,id,mode),row=node('article');
     const rank=best?.run?.rank,score=node('div','','record-best');
     if(rank)score.append(node('span',rank,'grade grade-'+rank));
     score.append(node('strong',best?best.score.toLocaleString()+'점':'완주 전'));
@@ -49,7 +50,7 @@ function records(page:HTMLElement,p:Progress,refresh:()=>Promise<void>){
     row.append(title,score);
     const levels=node('div','','record-levels');
     for(const r of rows){
-      const detail=node('span',`${difficulties[r.difficulty]} · ${r.plays}회`);
+      const detail=node('span',`${modes[r.mode??'boxing'].title} · ${difficulties[r.difficulty]} · ${r.plays}회`);
       if(r.best&&r.best.score!==best?.score)detail.append(document.createTextNode(' · '+r.best.score.toLocaleString()+'점'));
       levels.append(detail);
     }
@@ -69,7 +70,7 @@ function records(page:HTMLElement,p:Progress,refresh:()=>Promise<void>){
   page.append(list,tools);
 }
 function gallery(page:HTMLElement,p:Progress){
-  page.append(node('p',`달성 ${countUnlocked(p)} / 200`,'gallery-count'));
+  page.append(node('p',`달성 ${countUnlocked(p)} / ${milestones.length}`,'gallery-count'));
   const dialog=node('dialog','','bracket-glass');page.append(dialog);dialog.onclick=e=>{if(e.target===dialog)dialog.close();};
   const legend=node('div','','medal-legend');legend.append(...gradeNames.map(s=>node('small',s)));page.append(legend);
   for(const id of milestoneIds){

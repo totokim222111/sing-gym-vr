@@ -1,16 +1,27 @@
+import {backgroundGLSL,backgroundPath} from '../kit/background';
 import * as T from 'three';
 import {finish,imageAsset,vertexWorld} from '../kit';
 import type {Motion} from '../kit';
 
+import {blendSky,zenithProjection} from '../kit/zenith';
+import {useZenithCap} from '../zenithAssets';
+
 const shadowRadius=Math.tan(T.MathUtils.degToRad(8.65));
 
 export function lensSky(clock:Motion){
-  const {texture,ready}=imageAsset('environments/horizon/starfield.webp');texture.wrapS=T.RepeatWrapping;
-  const disk=imageAsset('environments/horizon/accretion.webp');
+  const {texture,ready}=imageAsset(backgroundPath('environments/horizon/starfield.webp'));texture.wrapS=T.RepeatWrapping;
+  const capped=useZenithCap();
+  const disk=imageAsset(backgroundPath('environments/horizon/accretion.webp'));
   const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{diskMap:{value:disk.texture},stars:{value:texture},time:clock.time,shadow:{value:shadowRadius}},vertexShader:vertexWorld,
     fragmentShader:`varying vec3 vWorld;uniform sampler2D stars,diskMap;uniform float time,shadow;
     const float PI=3.14159265;
     float band(float against,float width){float u=against/width;return exp(-u*u);}
+    ${capped?zenithProjection('horizon'):''}
+    ${backgroundGLSL('horizon/starfield')}
+    vec3 starPlate(vec3 d){
+      vec2 uv=vec2(.5+atan(d.x,-d.z)/(2.*PI),.5+asin(clamp(d.y,-1.,1.))/PI);
+      return sampleBackground(stars,uv,0.).rgb;
+    }
     void main(){
       vec3 ray=normalize(vWorld-cameraPosition);
       vec3 axis=normalize(vec3(0.,.176,-1.));
@@ -22,10 +33,8 @@ export function lensSky(clock:Motion){
       vec2 beta=p*(1.-.026/max(.0001,r*r));
       vec3 source=normalize(axis+vec3(beta.x,0.,0.)+up*beta.y);
       vec3 lensed=normalize(mix(ray,source,smoothstep(.7,.98,forward)));
-      vec2 uv=vec2(.5+atan(lensed.x,-lensed.z)/(2.*PI),.5+asin(clamp(lensed.y,-1.,1.))/PI);
-      vec2 dx=dFdx(uv),dy=dFdy(uv);
-      dx.x=fract(dx.x+.5)-.5;dy.x=fract(dy.x+.5)-.5;
-      vec3 sky=textureGrad(stars,uv,dx,dy).rgb;
+      vec3 sky=${capped?blendSky('lensed','starPlate(lensed)',
+        'sampleBackground(stars,vec2(.59,.84)+(capUV(lensed)-.5)*vec2(.24,.27),0.).rgb'):'starPlate(lensed)'};
       if(forward>.70){
         vec2 q=p/shadow;
         float rho=length(q),phi=atan(q.y,q.x),aa=clamp(fwidth(rho),.002,.024);

@@ -1,0 +1,10 @@
+Opening and lobby music
+
+"Brain Dance" Kevin MacLeod (incompetech.com)
+"Floating Cities" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+Files: audio/bgm/brain-dance.mp3, audio/bgm/floating-cities.mp3
+Changes: loudness normalised and re-encoded to MP3 160 kbps; the lobby track is cross-faded into a loop at run time.
+Source: https://incompetech.com/music/royalty-free/

@@ -299,10 +299,12 @@ export function createEnvironment(context:EnvironmentContext){
       vec2 entry=(p-vec2(-6.3,12.4))*vec2(.64,.94);
       c+=vec3(.057,.036,.014)*exp(-dot(entry,entry));
       c+=vec3(.016,.031,.055)*clamp(mark,0.,1.);
-      return c*(1.-.52*smoothstep(17.,49.,-p.y));
+      c*=1.-.52*smoothstep(17.,49.,-p.y);
+    }else{
+      c=mix(c,vec3(.142,.158,.205),clamp(mark,0.,1.)*.54*(1.-laneDistance));
+      c*=1.-.55*smoothstep(27.,66.,-p.y);
     }
-    c=mix(c,vec3(.142,.158,.205),clamp(mark,0.,1.)*.54*(1.-laneDistance));
-    return c*(1.-.55*smoothstep(27.,66.,-p.y));}`);
+    return c;}`);
   floor.object.material.defines.AUTHORED_NIGHT=1;
   const pavementPart={...floor,mood(night:boolean){floor.object.material.uniforms.haze.value.set(night?nightHaze:settings.fog.color);}};
   return assemble(meta,context,settings,clock,[cityView(),pavementPart,hall(),...gateLighting(gates,settings,clock),routeProps(meta.id,settings,places,19)],

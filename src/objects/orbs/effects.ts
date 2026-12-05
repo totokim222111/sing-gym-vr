@@ -6,6 +6,7 @@ import { toonMat,outlineMat } from '../../render/toon';
 import { GRADES } from '../../game/judge';
 import { PAD_RADIUS } from '../../game/punchLayout';
 import type { Grade,Point3 } from '../../game/judge';
+import type { FxLevel } from '../../game/events';
 import type { HitImpact } from '../../game/hitImpact';
 import type { Hand } from '../../game/types';
 import { HAND_COLORS, instances, temp } from './common';
@@ -36,22 +37,34 @@ function gradeGeometry(grade:Grade){
 
 const soft={
   scale:1,count:1,highlight:0,
-  flashDiameter:.62,flashOpacity:.45,flashTime:.04,flashStart:.24/.62,
-  rings:[1.22,1.55],ringWidth:.046,ringOpacity:[.46,.34],ringStart:.36,ringDecay:2.1,
-  shards:[14,12,10,10],shardMin:.04,shardVar:[.03,.019],shardFront:.046,
-  sparks:[20,16,12,12],sparkMin:.08,sparkVar:[.10,.055],sparkWidth:.0045,
+  flashDiameter:.62,flashOpacity:.72,flashTime:.055,flashStart:.24/.62,
+  rings:[1.22,1.55],ringWidth:.024,ringOpacity:[.56,.22],ringStart:.36,ringDecay:1.8,
+  shards:[7,7,6,6],shardMin:.033,shardVar:[.03,.019],shardFront:.046,
+  sparks:[7,6,5,4],sparkMin:.07,sparkVar:[.055,.04],sparkWidth:.006,
 };
 const normal:typeof soft={
   scale:1,count:1,highlight:1,
-  flashDiameter:.80,flashOpacity:.55,flashTime:.05,flashStart:.42,
-  rings:[1.6,2.0],ringWidth:.067,ringOpacity:[.85,.85],ringStart:.555,ringDecay:1.42,
-  shards:[16,14,12,12],shardMin:.06,shardVar:[.03,.024],shardFront:.060,
-  sparks:[20,16,12,12],sparkMin:.12,sparkVar:[.10,.073],sparkWidth:.006,
+  flashDiameter:.88,flashOpacity:.98,flashTime:.067,flashStart:.42,
+  rings:[1.32,1.64],ringWidth:.034,ringOpacity:[.94,.34],ringStart:.555,ringDecay:1.15,
+  shards:[9,8,7,6],shardMin:.045,shardVar:[.03,.024],shardFront:.060,
+  sparks:[7,6,5,4],sparkMin:.085,sparkVar:[.068,.049],sparkWidth:.009,
 };
 const styles={soft,normal,strong:{...normal,scale:1.3,count:1.3}};
 const impactStrengths=new WeakMap<T.Group,HitImpact>();
 export function setImpactStrength(stage:T.Group,value:HitImpact){impactStrengths.set(stage,value);}
-const punchTints=['#14caa3','#f45539'];
+// Object skins receive subsequent settings events. On construction use the
+// same URL override and saved profile used for the first rendered HUD frame.
+function initialFxLevel():FxLevel{
+  if(typeof window==='undefined')return 'high';
+  const query=new URLSearchParams(window.location.search).get('fx');
+  if(query==='low'||query==='mid'||query==='high')return query;
+  try{
+    const saved=JSON.parse(window.localStorage.getItem('vrgym.profile')??'{}')?.fx;
+    if(saved==='low'||saved==='mid')return saved;
+  }catch{/* A fresh or inaccessible profile uses the high tier. */}
+  return 'high';
+}
+const punchTints=[new T.Color('#14caa3'),new T.Color('#f45539')];
 
 const masks={
   shard:'',
@@ -62,16 +75,23 @@ const masks={
     * (1.0 - smoothstep(0.10, 1.0, abs(impactUV.x)))`,
 };
 const shading={
-  flash:'outgoingLight *= 2.8;',
-  ring:`outgoingLight = mix(outgoingLight, vec3(0.90, 0.93, 0.96),
-    (1.0 - smoothstep(0.13, 0.26, min(ringBand, 1.0 - ringBand))) * impact.z);`,
+  flash:`float r=length(impactUV);
+    outgoingLight=diffuseColor.rgb*(1.5+1.65*exp(-5.*r*r))+vec3(.88,.83,.74)*exp(-29.*r*r);`,
+  ring:`float crest=1.0-smoothstep(0.08,0.45,abs(ringBand-0.5));
+    outgoingLight=diffuseColor.rgb*(1.12+0.78*crest*impact.z);`,
   spark:`outgoingLight = mix(outgoingLight, vec3(0.90, 0.93, 0.96), smoothstep(-0.72, 0.65, impactUV.y) * impact.z);
     outgoingLight *= 1.72;
     if (impact.y > .5) {
       float bevel = smoothstep(.15,.60,abs(impactUV.x));
       outgoingLight = mix(outgoingLight,vec3(.22,.28,.43),bevel*.88);
     }`,
-  shard:'outgoingLight = surfaceLight(diffuseColor.rgb,normalize(shardNormal),normalize(cameraPosition-shardWorld),.78,.32,.94) + diffuseColor.rgb*(.16+.32*facetLight);',
+  shard:`vec3 v=normalize(cameraPosition-shardWorld),n=normalize(shardNormal);
+    vec3 alloy=mix(vec3(.19,.23,.29),diffuseColor.rgb*.72,min(1.,facetLight)*.87);
+    vec3 r=reflect(-v,n);
+    float card=exp(-8.*abs(r.y-.63+.25*r.x));
+    outgoingLight=surfaceLight(alloy,n,v,.97,.28,.92)+alloy*(.06+.66*card)
+      +diffuseColor.rgb*(.055+.31*pow(1.-abs(dot(n,v)),3.));
+    outgoingLight+=diffuseColor.rgb*(facetLight>1.5?1.45:facetLight*.52);`,
 };
 
 // All three strengths share the same four instanced batches.
@@ -110,12 +130,13 @@ function shardGeometry(){
   // The two tips are one unit apart. Include the extrusion in the maximum diagonal.
   polygon.moveTo(-.50,0);polygon.lineTo(-.10,-.39);polygon.lineTo(.50,0);
   polygon.lineTo(.16,.30);polygon.lineTo(-.30,.33);polygon.closePath();
-  const depth=.06,fit=1/Math.hypot(1,depth);
-  const shard=new T.ExtrudeGeometry(polygon,{depth,bevelEnabled:false}).translate(0,0,-depth/2).scale(fit,fit,fit);
+  const depth=.25,fit=1/Math.hypot(1,depth);
+  const shard=new T.ExtrudeGeometry(polygon,{depth,bevelEnabled:true,bevelSize:.055,bevelThickness:.045,bevelSegments:1}).translate(0,0,-depth/2).scale(fit,fit,fit);
   const points=shard.getAttribute('position'),normals=shard.getAttribute('normal'),highlight=new Float32Array(points.count);
-  // Light one cut of the top of each shard. The other faces retain the hand colour.
+  // Leave a steel face and tint the fracture faces and bevels on both sides.
   for(let i=0;i<points.count;i+=3){
-    if(normals.getZ(i)>.9&&(points.getY(i)+points.getY(i+1)+points.getY(i+2))>.10)highlight.fill(1,i,i+3);
+    if(Math.abs(normals.getZ(i))<.90)highlight.fill(2,i,i+3);
+    else if(points.getY(i)+points.getY(i+1)+points.getY(i+2)>-.08)highlight.fill(1,i,i+3);
   }
   shard.setAttribute('flashFacet',new T.BufferAttribute(highlight,1));
   return shard;
@@ -127,6 +148,7 @@ function keepOutward(vector:T.Vector3,away:T.Vector3){
 
 export class HitEffects {
   private born=new Float64Array(N).fill(-100);private positions=new Float32Array(N*3);private vectors=new Float32Array(N*3);private grades=new Uint8Array(N);private hands=new Uint8Array(N);private cursor=0;private streaks=new Uint8Array(N);private onlyLabels=new Uint8Array(N);
+  private bounceTints=new Array<string|undefined>(BOUNCES);
   private bounceNormals=new Float32Array(BOUNCES*3);
   private metalShards=new Uint8Array(N);private metalBounce=new Uint8Array(BOUNCES);
   private ringAxis=new Float32Array(N*3);private ringRotation=new T.Quaternion();
@@ -142,6 +164,8 @@ export class HitEffects {
   private cameraRotation=new T.Quaternion();private inverseCamera=new T.Quaternion();private screenVector=new T.Vector3();
   private white=new T.Color('#fff');private batches:ParticleBatch[];
   readonly additiveMeshes:T.Object3D[]=[];
+  private fx=initialFxLevel();
+  setFx(level:FxLevel){this.fx=level;}
   private orbScale=1;private scales=new Float32Array(N);private tints=new Array<string|undefined>(N);
 
   constructor(private parent:T.Group){
@@ -149,7 +173,8 @@ export class HitEffects {
     this.shards=particles(shardGeometry(),new T.MeshBasicMaterial({color:'#fff'}),N*Math.round(normal.shards[0]*styles.strong.count),parent,'shard');
     this.sparks=particles(new T.PlaneGeometry(1,1),plateMaterial(),N*Math.round(normal.sparks[0]*styles.strong.count)+BOUNCES*7,parent,'spark');
     this.flash=particles(new T.PlaneGeometry(1,1),plateMaterial(),N,parent,'flash');
-    this.waves=particles(new T.PlaneGeometry(1,1),plateMaterial(),N*2,parent,'ring');
+    this.waves=particles(new T.PlaneGeometry(1,1),plateMaterial(),N*2+BOUNCES,parent,'ring');
+    this.flash.mesh.material.blending=T.AdditiveBlending;
     this.shards.mesh.name='impact-shards';this.sparks.mesh.name='impact-sparks';this.flash.mesh.name='impact-core';this.waves.mesh.name='impact-rings';
     this.batches=[this.shards,this.sparks,this.flash,this.waves];
     for(const {mesh} of this.batches)for(let i=0;i<mesh.instanceMatrix.count;i++)mesh.setColorAt(i,this.white);
@@ -171,10 +196,15 @@ export class HitEffects {
     this.away.normalize().toArray(output,offset);
   }
   deflect(x:number,y:number,z:number,time:number,metal=false,normal?:Point3){
-    const i=this.bounceCursor++%BOUNCES,o=i*3;
+    const i=this.bounceCursor++%BOUNCES,o=i*3;this.bounceTints[i]=undefined;
     this.vector.set(normal?.x??0,normal?.y??0,normal?.z??1).normalize().toArray(this.bounceNormals,o);
     this.metalBounce[i]=Number(metal);this.bounceBorn[i]=time;this.bounceXYZ[o]=x;this.bounceXYZ[o+1]=y;this.bounceXYZ[o+2]=z;
     this.rememberAway(x,y,z,this.bounceAway,o);
+    return i;
+  }
+  moveDeflectContact(i:number,born:number,p:T.Vector3,tint:string){
+    if(this.bounceBorn[i]!==born)return;
+    p.toArray(this.bounceXYZ,3*i);this.bounceTints[i]=tint;
   }
   hit(x:number,y:number,z:number,vx:number,vy:number,vz:number,hand:Hand,g:Grade,time:number,streak=0,labelOnly=false,tint?:string,core=false,axis?:T.Vector3){
     const i=this.cursor++%N,o=i*3;
@@ -204,7 +234,9 @@ export class HitEffects {
   }
   private burst(i:number,age:number,overlapGain:number,style:typeof normal){
     const o=i*3,grade=this.grades[i],perfect=grade===0,great=grade===1,variation=i*37;
-    const tint=this.tints[i]??(style.highlight&&!this.metalShards[i]?punchTints:HAND_COLORS)[this.hands[i]];
+    const hand=this.hands[i],tint=this.tints[i];
+    this.color.set(tint??HAND_COLORS[hand]);
+    if(tint===undefined)this.color.lerp(punchTints[hand],style.highlight&&!this.metalShards[i]?1:.58);
     this.origin.fromArray(this.positions,o);
     this.away.fromArray(this.outward,o);
     this.direction.fromArray(this.vectors,o);
@@ -220,18 +252,17 @@ export class HitEffects {
     const distance=this.eye.distanceTo(this.origin);
     const visualScale=Math.min(1,distance/.68);
     const streakBoost=1+Math.min(3,Math.floor(this.streaks[i]/3))*.06;
-    if(age<.4)for(let j=0;j<Math.round(style.shards[grade]*style.count);j++){
+    if(age<.25)for(let j=0;j<Math.min(this.fx==='low'?6:this.fx==='mid'?8:10,Math.round(style.shards[grade]*style.count));j++){
       const angle=j*2.39996,fan=.45+noise(variation+j)*1.2;
       const speed=(.7+noise(j*7+i)*1.3)*strength*streakBoost;
       this.vector.set(Math.sin(fan)*Math.cos(angle),Math.sin(fan)*Math.sin(angle),.48+Math.cos(fan)).applyQuaternion(this.quaternion);
       keepOutward(this.vector,this.away).normalize();
       temp.position.copy(this.origin).addScaledVector(this.vector,style.shardFront+speed*age).addScaledVector(this.gravity,2.3*age*age);
-      const size=(style.shardMin+style.shardVar[perfect?0:1]*noise(j+variation)*Math.max(0,1-age/.4))*style.scale;
-      const alpha=this.nearFade(size*.5)*(.88*strength)*Math.min(1,(.4-age)/.13);
+      const size=(style.shardMin+style.shardVar[perfect?0:1]*noise(j+variation)*Math.max(0,1-age/.25))*style.scale;
+      const alpha=this.nearFade(size*.5)*(.88*strength)*Math.min(1,(.25-age)/.09);
       if(alpha<.003)continue;
       temp.rotation.set(.7*j+age*(8+j*.5),j+age*7,.3*j+age*11);
       temp.scale.setScalar(size);
-      this.color.set(this.metalShards[i]&&j%4===0?(j%8?'#a3b1d0':'#dce8f5'):style.highlight||j%4?tint:'#fff0c4');
       this.write(this.shards,alpha,0,style.highlight);
     }
     if(age<style.flashTime){
@@ -239,39 +270,35 @@ export class HitEffects {
       temp.position.copy(this.origin).addScaledVector(this.away,.065);
       temp.quaternion.copy(this.cameraRotation);
       temp.scale.set(size,size,1);
-      this.color.set(tint).lerp(this.white,this.metalShards[i]?.59:.90);
-      const opacity=style.flashOpacity*strength*(1-p)**1.45*overlapGain;
-      // Split the existing flash opacity and diameter between the core and a Gaussian shoulder.
-      this.write(this.flash,opacity*.84);
-      this.halos.put(temp.position.x,temp.position.y,temp.position.z,size*.50,size*.50,this.color,opacity*.16);
+      const opacity=style.flashOpacity*strength*(1-p*p)*overlapGain*this.nearFade(size*.5);
+      if(opacity>=.003)this.write(this.flash,opacity*(this.fx==='low'?.60:.93));
+      if(this.fx!=='low')this.halos.put(temp.position.x,temp.position.y,temp.position.z,size*.58,size*.58,this.color,opacity*.21);
     }
-    for(let j=0;j<(perfect?2:1);j++){
-      const p=(age-j*.018)/(j?.146:.136);
-      if(p<0||p>=1)continue;
-      // Share one feathered annulus shader while keeping thickness in world metres.
-      const size=diameter*style.rings[j]*(style.ringStart+(1-style.ringStart)*p)*strength*visualScale;
-      const width=Math.min(diameter*style.ringWidth,size*.22);
+    if(age<.18){
       this.vector.fromArray(this.ringAxis,o);
-      if(this.vector.lengthSq()>.5){
-        temp.position.copy(this.origin);
-        temp.quaternion.copy(this.ringRotation.setFromUnitVectors(this.zAxis,this.vector));
-      }else{
-        temp.position.copy(this.origin).addScaledVector(this.away,.073+(j?(style.highlight?.075:.065):0)+p*.14);
-        temp.quaternion.copy(this.quaternion);
+      temp.position.copy(this.origin);
+      if(this.vector.lengthSq()>.5)temp.quaternion.copy(this.ringRotation.setFromUnitVectors(this.zAxis,this.vector));
+      else temp.quaternion.copy(this.cameraRotation);
+      for(let j=0;j<(this.fx==='low'?1:2);j++){
+        const p=age/(j?.18:.15);
+        if(p>=1)continue;
+        const size=diameter*style.rings[j]*(style.ringStart+(1-style.ringStart)*p)*strength*visualScale;
+        const width=Math.min(diameter*style.ringWidth*(j?1.65:1),size*.22);
+        const alpha=style.ringOpacity[j]*strength*(1-p)**style.ringDecay*overlapGain;
+        temp.scale.set(size,size,1);
+        if(alpha>=.003)this.write(this.waves,alpha,2*width/Math.max(size,.0001),j?0:style.highlight);
       }
-      temp.scale.set(size,size,1);
-      this.color.set(j&&!style.highlight&&!this.metalShards[i]?'#ffd66b':tint).lerp(this.white,style.highlight?.06:.20);
-      const alpha=style.ringOpacity[j]*strength*(1-p)**style.ringDecay*overlapGain;
-      if(alpha>=.003)this.write(this.waves,alpha,2*width/Math.max(size,.0001),style.highlight);
     }
-    if(age<.20)for(let j=0;j<Math.round(style.sparks[grade]*style.count);j++){
-      const angle=j*2.39996,fan=.17+noise(j+variation)*.66,travel=.04+age*(1.7+noise(j*3+variation)*2.65)*strength*streakBoost;
-      this.vector.set(Math.cos(angle)*Math.sin(fan),Math.sin(angle)*Math.sin(fan),Math.cos(fan)).applyQuaternion(this.quaternion);
+    const rays=Math.min(this.fx==='low'?0:this.fx==='mid'?5:8,Math.round(style.sparks[grade]*style.count));
+    this.color.lerp(this.white,.08);
+    if(age<.16)for(let j=0;j<rays;j++){
+      const angle=(j+.20*noise(j+variation))*Math.PI*2/rays+variation;
+      const travel=.042+age*(1.5+noise(j*3+variation)*1.4)*strength*streakBoost;
+      this.vector.set(Math.cos(angle),Math.sin(angle),-.42).applyQuaternion(this.cameraRotation);
       keepOutward(this.vector,this.away).normalize();
-      temp.position.copy(this.origin).addScaledVector(this.vector,travel).addScaledVector(this.gravity,1.05*age*age);
-      this.color.set(this.metalShards[i]||style.highlight||j%3?tint:'#ffdc81').lerp(this.white,style.highlight?.10:.28);
+      temp.position.copy(this.origin).addScaledVector(this.away,.035).addScaledVector(this.vector,travel);
       this.spark(style.sparkWidth*style.scale,(style.sparkMin+style.sparkVar[perfect?0:1]*noise(j*9+variation))*style.scale,
-        .76*strength*(1-age/.20)**1.45*overlapGain,style.highlight);
+        .94*strength*(1-age/.16)**1.15*overlapGain,style.highlight);
     }
   }
   update(time:number,camera:T.Camera){
@@ -314,9 +341,14 @@ export class HitEffects {
       this.direction.fromArray(this.bounceNormals,o);
       this.quaternion.setFromUnitVectors(this.zAxis,this.direction);
       const metal=!!this.metalBounce[i];
+      if(age<.12){
+        const p=age/.12,size=.09+.18*p;
+        temp.position.copy(this.origin);temp.quaternion.copy(this.cameraRotation);temp.rotateY(.48);temp.scale.set(size,size,1);
+        this.color.set(this.bounceTints[i]??'#a2b4ca');this.write(this.waves,1-p,.082,1);
+      }
       if(metal&&age<.065){
         temp.position.copy(this.origin).addScaledVector(this.direction,.02);
-        this.color.set('#fff0c5');
+        this.color.set(this.bounceTints[i]??'#fff0c5').lerp(this.white,.22);
         for(let j=0;j<2;j++){
           this.vector.set(j?-.4:1,j?1:.4,0).applyQuaternion(this.cameraRotation);
           this.spark(.021,j?.064:.093,1-age/.075,1,true);
@@ -332,7 +364,7 @@ export class HitEffects {
           keepOutward(this.vector,this.away).normalize();
           temp.position.copy(this.origin).addScaledVector(this.vector,.023+age*.7);
         }
-        this.color.set(metal?(j%2?'#ffb95c':'#d6ebff'):'#ffe198');
+        this.color.set(metal?(j%2?(this.bounceTints[i]??'#ffb95c'):'#d6ebff'):'#ffe198');
         this.spark(metal?.016:.004,metal?.105:.08,(metal?1:.64)*(1-age/.16)**1.7,Number(metal),metal);
       }
     }

@@ -1,3 +1,4 @@
+import {backgroundGLSL} from './background';
 import * as T from 'three';
 import type {EnvironmentSettings} from '../types';
 import {imageAsset} from './assets';
@@ -67,8 +68,8 @@ export function revisedRoute(id:string,settings:EnvironmentSettings,places:Place
   return part;
 }
 
-export function revisedSky(id:string,top:string,clock:Motion,code:string,horizon:number,span:number,functions=''){
-  return {...landscape(id,top,clock,code,horizon,span,functions),horizon,span};
+export function revisedSky(id:string,top:string,clock:Motion,code:string,horizon:number,span:number,functions='',upper=''){
+  return {...landscape(id,top,clock,code,horizon,span,functions,upper),horizon,span};
 }
 type Sky=ReturnType<typeof revisedSky>;
 
@@ -87,7 +88,7 @@ export function revisedGround(id:string,clock:Motion,settings:EnvironmentSetting
     vertexShader:vertexWorld,
     fragmentShader:`varying vec3 vWorld;
     uniform sampler2D surface,skyMap;uniform float time;uniform vec3 air;
-    ${uvVariation}${functions}
+    ${uvVariation}${backgroundGLSL(id+'/panorama')}${functions}
     void main(){
       vec2 p=vWorld.xz;float distanceXZ=length(p-cameraPosition.xz);
       vec4 grain=texture2D(surface,rotateTile(p*.227,.39)+vec2(.29,.45));
@@ -95,7 +96,7 @@ export function revisedGround(id:string,clock:Motion,settings:EnvironmentSetting
       vec3 c;{${fragment}}
       vec3 ray=normalize(vWorld);
       vec2 horizonUV=vec2(.5+atan(ray.x,-ray.z)/6.2831853,${sky.horizon}+asin(ray.y)/${sky.span});
-      vec3 skyBase=texture2D(skyMap,horizonUV).rgb;
+      vec3 skyBase=sampleBackground(skyMap,horizonUV,0.).rgb;
       ${horizonFinish}
       float mist=smoothstep(${settings.fog.near.toFixed(2)}*.7,${settings.fog.far.toFixed(2)}*.79,distanceXZ);
       c=mix(c,mix(air,skyBase,${fade?'.77':'.15'}),mist*${fade?'1.':'.84'});

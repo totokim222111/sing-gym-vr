@@ -10,12 +10,9 @@ export const coachCallLayout = {
 } as const;
 
 export const callWidth = .86, callHeight = 1.21, videoHeight = .96;
-export const scoreColumn={x:.04,width:1.75,eyeOffset:.37,caloriesY:-.23,callTop:-.40} as const;
-export const playCall={header:.21,video:.62,captionHeight:.245,textHeight:.15,padding:.12} as const;
-// Give the caption rows room without lowering the bottom edge of the call.
-export const playCallVideoHeight=(lines:number)=>playCall.video-lines*.06;
-export const playCallHeight=(lines:number)=>playCall.header+playCallVideoHeight(lines)+playCall.padding/2+
-  (lines?playCall.captionHeight*lines+playCall.padding/2:0);
+export const scoreColumn={x:.04,width:1.75,eyeOffset:.37,caloriesY:-.24,callTop:-.42} as const;
+export const playCall={header:.25,video:.46,captionHeight:.209,textHeight:.225,padding:.09,captionX:.27,captionWidth:1.10} as const;
+export const playCallHeight=(lines:number)=>Math.max(.56,playCall.header+playCall.captionHeight*lines+playCall.padding);
 
 /** Follow the calibrated eye and the board's fixed anchor, independently of score animations. */
 export function setCallFrame(target: Frame, board: Frame, eye: number, d:number=coachCallLayout.distance) {

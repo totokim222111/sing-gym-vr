@@ -1,8 +1,9 @@
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { parse, resolve } from 'node:path';
+import { generateSwordSet } from '../../src/chartgen/swordChart';
 import { analyze } from '../../src/chartgen/analysis';
 import { stemActivityBars } from '../../src/chartgen/stemAnalysis';
-import { generateDetailed, levels } from '../../src/chartgen/generate';
+import { generateRuleSet, levels } from '../../src/chartgen/generate';
 import type { Settings } from '../../src/chartgen/settings';
 import { chartStats } from '../../src/records/chartStats';
 import { detectedBpm, detectedOffsetMs, saveStudioAnalysis } from '../../src/lab/chartMakerSong';
@@ -35,11 +36,12 @@ export async function addSong(file: string, options: Options) {
       : options.studioTiming ? detectedOffsetMs(a) / 1000 : a.offset,
   };
   const settings = { ...options.settings, id, ...meta };
-  const versions = levels.map((d) => [d, generateDetailed(a, settings, d)] as const);
-  const charts = Object.fromEntries(versions.map(([d, { chart }]) => [d, chart]));
+  const drafts = generateRuleSet(a, settings);
+  const versions = levels.map((d) => [d, drafts[d]] as const);
+  const charts = Object.fromEntries(versions.map(([d, { chart }]) => [d, chart])) as Record<typeof levels[number], typeof drafts.normal.chart>;
   const analysis = saveStudioAnalysis(a, settings, charts.normal);
   if (a.stems) analysis.stems = { ...a.stems, bars: stemActivityBars(a.stems.levels, a.duration, meta.bpm, meta.offset) };
-  const pkg: SongPackage = { id, meta, charts, analysis, audio: new Blob([readFileSync(file)]) };
+  const pkg: SongPackage = { id, meta, charts, sword: {charts: generateSwordSet(a, settings, charts)}, analysis, audio: new Blob([readFileSync(file)]) };
   const root = resolve('public/songs');
   mkdirSync(root, { recursive: true });
   await saveFolder(root, id, packageFiles(pkg));

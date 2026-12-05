@@ -19,9 +19,10 @@ import {
   type ManifestRow,
   type SongMeta,
 } from '../../src/songs/format';
-import type { MenuChart } from '../../src/records/chartStats';
+import type { PlayChart as MenuChart } from '../../src/game/types';
 import type { Difficulty } from '../../src/songs/library';
 
+import {chartFile} from '../../src/game/modes';
 function json(path: string) {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
@@ -68,11 +69,13 @@ export function inspectFolder(
   const charts: ManifestRow['charts'] = {},
     stats: ManifestRow['stats'] = {};
   let reference: MenuChart | undefined;
-  for (const d of difficulties) {
-    const name = 'chart.' + d + '.json';
+  const sword: NonNullable<ManifestRow['sword']> = {charts:{},stats:{}};
+  for (const mode of ['boxing','sword'] as const) for (const d of difficulties) {
+    const name = chartFile(mode,d);
     if (!names.includes(name)) continue;
     try {
       const c: MenuChart = json(join(dir, name));
+      if((c.mode??'boxing')!==mode)fail('채보 모드가 파일 이름과 다릅니다.');
       checkedChart(c, id, d, audio);
       if (
         reference &&
@@ -80,8 +83,8 @@ export function inspectFolder(
       )
         fail('난이도별 BPM·길이·오프셋이 다릅니다.');
       reference = c;
-      charts[d] = id + '/' + name;
-      stats[d] = noteStats(c);
+      (mode==='sword'?sword.charts:charts)[d] = id + '/' + name;
+      (mode==='sword'?sword.stats:stats)[d] = noteStats(c);
     } catch (e) {
       fail(name + ' · ' + oneLine(e));
     }
@@ -117,6 +120,7 @@ export function inspectFolder(
     audio: relative(audio),
     charts,
     stats,
+    ...(Object.keys(sword.charts).length ? {sword} : {}),
     environment: meta.environment,
     cover: cover && relative(cover),
     analysis: names.includes('analysis.json') ? id + '/analysis.json' : undefined,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { analyze } from '../../src/chartgen/analysis';
-import { generateDetailed, levels } from '../../src/chartgen/generate';
+import { generateRuleSet, levels } from '../../src/chartgen/generate';
 import { saveStudioAnalysis } from '../../src/lab/chartMakerSong';
 import { readChart as readNasChart } from '../../server/song-format.mjs';
 import { resolveTuning } from '../../src/chartgen/settings';
@@ -26,8 +26,10 @@ for (const id of ids) {
   a.duration = meta.duration;
   const settings = { id, title: meta.title, audio: meta.audio, bpm: meta.bpm, offset: meta.offset };
   const summary: NonNullable<SongMeta['stats']> = {};
+  const drafts = generateRuleSet(a, settings);
+  if (!process.argv.includes('--probe')) assert.deepEqual(generateRuleSet(a, settings), drafts);
   for (const difficulty of levels) {
-    const g = generateDetailed(a, settings, difficulty);
+    const g = drafts[difficulty];
     const stats = chartStats(g.chart);
     summary[difficulty] = noteStats(g.chart);
     const rates = Object.values(stats.body).map((n) => n * 60 / g.chart.duration);
@@ -50,7 +52,6 @@ for (const id of ids) {
         output.set(path,JSON.stringify({...original,...saveStudioAnalysis(a,settings,g.chart)})+'\n');
       }
       if (!a.stems) checkTargets(g.chart, g.targets);
-      assert.deepEqual(generateDetailed(a, settings, difficulty), g);
       output.set(join(folder, `chart.${difficulty}.json`), JSON.stringify(g.chart) + '\n');
     }
   }

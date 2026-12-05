@@ -1,9 +1,22 @@
-import { readdir, rename, mkdir, rm, stat } from 'node:fs/promises';
+import { readFile, readdir, rename, mkdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { rolldown } from 'rolldown';
+import { importedRow } from '../songs/imported.mjs';
 
 const nas = process.argv[2] === 'nas';
 const root = nas ? '.local/dist-nas' : '.local/dist-public';
+if (!nas) {
+  const index = await readFile(join(root, 'songs/index.json'), 'utf8').catch((error) => {
+    if (error.code !== 'ENOENT') throw error;
+    return '[]';
+  });
+  const imported = JSON.parse(index).filter(importedRow);
+  if (imported.length) {
+    const songs = imported.map(({ id, title }) => title ? `${title} (${id})` : id);
+    throw Error('가져온 BeatSaver/osu! 채보는 개발 서버 또는 자체 호스팅 서버에서만 사용할 수 있어요.\n' +
+      songs.join('\n'));
+  }
+}
 for (const path of ['assets/coach-vector', 'environments-vector'])
   await rm(join(root, path), { recursive: true, force: true });
 // The sample portrait viewer owns the illustration and expression sheets. The HUD reads eight tiles.

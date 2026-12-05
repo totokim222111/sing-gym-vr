@@ -140,7 +140,7 @@ export function createEnvironment(context:EnvironmentContext){
     vec3 ray=reflect(normalize(vWorld-cameraPosition),vec3(0,1,0));
     vec2 uv=vec2(.5+atan(ray.x,-ray.z)/6.283,.26+asin(ray.y)/1.63);
     uv.y+=.006*sin(p.y*4.+time*.32+grain.r*3.);
-    c=mix(c,texture2D(skyMap,uv).rgb*.55+vec3(.005,.010,.020),clamp(wet,0.,1.));`,{},moonGLSL+leafMaskGLSL);
+    c=mix(c,sampleBackground(skyMap,uv,0.).rgb*.55+vec3(.005,.010,.020),clamp(wet,0.,1.));`,{},moonGLSL+leafMaskGLSL);
   (earth.object as T.Mesh<T.BufferGeometry,T.ShaderMaterial>).material.uniforms.leafMask={value:leaf.texture};
   const furnishings=revisedRoute(meta.id,settings,[...trees,...props],19,`
     if(rough>.79 && rough<.86){

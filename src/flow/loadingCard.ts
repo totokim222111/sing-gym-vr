@@ -1,14 +1,17 @@
 import * as T from 'three';
 import { drawCoachCall } from '../menu/coach';
-import { Surface, wrap } from '../menu/graphics';
+import { Surface, wrap, wrapWords } from '../menu/graphics';
 import type { RigCoachId } from '../coach/rig/selection';
 import { coachNames } from '../coach/rig/selection';
 import type { EnvironmentMeta } from '../environments/types';
 import { choiceIcon, titleLines, type ChoiceIcon } from '../menu/quickChoices';
 import type { SongConditions } from './songConditions';
 import { ink } from './tuning';
+import {modeIcon} from '../menu/modeIcon';
+import type {GameMode} from '../game/types';
+import swordPictureURL from '../objects/swordArt/loading-sabers.webp?url';
 
-export type LoadingChoices = {venue:EnvironmentMeta;mood:SongConditions['mood'];coach:RigCoachId;random:readonly ('venue'|'mood'|'coach')[]};
+export type LoadingChoices = {venue:EnvironmentMeta;mood:SongConditions['mood'];coach:RigCoachId;random:readonly ('venue'|'mood'|'coach')[];mode?:GameMode};
 const panelWidth=1.4,panelHeight=1.67,pictureWidth=1.30,pictureHeight=.947;
 const width=850,height=1014;
 const plane=(w:number,h:number,color:string,order:number)=>{
@@ -26,6 +29,7 @@ export class LoadingCard{
   private track=plane(1.18,.013,'#466673',8);
   private fill=plane(1,.013,ink.edge,9);
   private textures=new Map<RigCoachId,T.Texture>();
+  private swordPicture?:T.Texture;
   private names?:string[];
   private pictureCoach?:RigCoachId;
   private disposed=false;
@@ -63,7 +67,18 @@ export class LoadingCard{
     this.base.material.map=this.baseMap;this.frame.material.map=this.frameMap;
     this.root.visible=false;
   }
-  async preparePicture(coach:RigCoachId,signal:AbortSignal){
+  async preparePicture(coach:RigCoachId,signal:AbortSignal,mode?:GameMode){
+    if(mode==='sword'){
+      if(this.swordPicture)return;
+      try{
+        const map=await new T.TextureLoader().loadAsync(swordPictureURL);
+        if(this.disposed||signal.aborted){map.dispose();return;}
+        this.framePicture(map,.5);
+        this.swordPicture=map;
+        if(this.root.visible&&this.choices?.mode==='sword')this.setPicture(map);
+      }catch{/* Keep the loading panel visible while its picture is unavailable. */}
+      return;
+    }
     if(this.textures.has(coach))return;
     const base=new URL('assets/loading/',document.baseURI);
     if(!this.names){
@@ -81,12 +96,9 @@ export class LoadingCard{
       try{
         map=await new T.TextureLoader().loadAsync(new URL(encodeURIComponent(name),base).href);
         if(this.disposed||signal.aborted){map.dispose();return;}
-        const aspect=map.image.width/map.image.height,crop=pictureWidth/pictureHeight;
-        map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=false;map.minFilter=T.LinearFilter;
-        map.repeat.set(Math.min(1,crop/aspect),Math.min(1,aspect/crop));
-        map.offset.set((1-map.repeat.x)/2,(1-map.repeat.y)*.79);
+        this.framePicture(map,.79);
         this.textures.set(coach,map);
-        if(this.pictureCoach===coach&&this.root.visible)this.setPicture(map);
+        if(this.pictureCoach===coach&&this.root.visible&&this.choices?.mode!=='sword')this.setPicture(map);
         if(this.textures.size>2){
           const stale=this.textures.keys().next().value!;
           this.textures.get(stale)?.dispose();this.textures.delete(stale);
@@ -95,6 +107,15 @@ export class LoadingCard{
       }catch{map?.dispose();}
     }
   }
+  private framePicture(map:T.Texture<HTMLImageElement>,verticalFocus:number){
+    const aspect=map.image.width/map.image.height,crop=pictureWidth/pictureHeight;
+    map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=false;map.minFilter=T.LinearFilter;
+    map.repeat.set(Math.min(1,crop/aspect),Math.min(1,aspect/crop));
+    map.offset.set((1-map.repeat.x)/2,(1-map.repeat.y)*verticalFocus);
+  }
+  private currentPicture(){
+    return (this.choices?.mode==='sword'?this.swordPicture:this.pictureCoach?this.textures.get(this.pictureCoach):undefined)??this.placeholder;
+  }
   private setPicture(map:T.Texture){
     const material=this.picture.material;
     material.map=map;material.color.set(map===this.placeholder?'#162d42':'#ffffff');
@@ -102,14 +123,14 @@ export class LoadingCard{
   show(eye:number,title:string,meta:string,choices:LoadingChoices){
     const {coach,venue}=choices;
     this.root.position.set(.17,eye,-2.2);this.fade(1);
-    this.pictureCoach=coach;this.setPicture(this.textures.get(coach)??this.placeholder);
-    this.title=title;this.meta=meta;this.choices=choices;this.paint();
+    this.pictureCoach=coach;this.title=title;this.meta=meta;this.choices=choices;
+    this.setPicture(this.currentPicture());this.paint();
     this.prepareChip(venue.thumb);this.prepareChip('assets/coach/'+coach+'/thumb.webp');
-    this.voice(coach,'어깨 힘을 빼고 주먹을 가볍게 쥐세요');
+    this.voice(coach,choices.mode==='sword'?'어깨 힘을 빼고 손잡이를 가볍게 쥐세요':'어깨 힘을 빼고 주먹을 가볍게 쥐세요');
     this.target=this.displayed=0;this.last=performance.now();this.tick();
   }
   reveal(){
-    if(this.pictureCoach)this.setPicture(this.textures.get(this.pictureCoach)??this.placeholder);
+    this.setPicture(this.currentPicture());
     this.paint();this.fade(1);
   }
   private paint(){
@@ -132,7 +153,12 @@ export class LoadingCard{
     const titleSize=full.length>1?42:49;
     const lines=titleSize===49?full:wrap(c,this.title,745,titleSize,2,650);
     lines.forEach((line,i)=>text(line,647+i*43,titleSize,ink.text));
-    text(this.meta,lines.length===1?716:766,34,ink.edge);
+    const metaY=lines.length===1?716:766;
+    if(this.choices?.mode==='sword'){
+      const meta='듀얼 소드  ·  '+this.meta;
+      text(meta,metaY,34,ink.edge);
+      modeIcon(c,'sword',width/2-c.measureText(meta).width/2-27,metaY,34,ink.edge);
+    }else text(this.meta,metaY,34,ink.edge);
     if(this.choices){
       const {venue,mood,coach,random}=this.choices;
       const chips:[
@@ -152,11 +178,10 @@ export class LoadingCard{
           const k=Math.max(70/image.width,68/image.height),dw=image.width*k,dh=image.height*k;
           c.drawImage(image,x+44-dw/2,y+60-dh/2,dw,dh);c.restore();
         }else choiceIcon(c,icon,x+43,y+60,59);
-        const labels=wrap(c,label,w-94,42,3,700);
-        const step=labels.length>2?37:44;
+        const labels=wrapWords(c,label,w-100,34,2);
         labels.forEach((part,j)=>{
-          c.font='700 42px MenuOxanium,MenuNoto,sans-serif';c.textAlign='left';c.textBaseline='middle';c.fillStyle=ink.text;
-          c.fillText(part,x+81,y+60+(j-(labels.length-1)/2)*step);
+          c.font='700 34px MenuOxanium,MenuNoto,sans-serif';c.textAlign='left';c.textBaseline='middle';c.fillStyle=ink.text;
+          c.fillText(part,x+87,y+60+(j-(labels.length-1)/2)*40);
         });
         if(random.includes(kind)){
           c.beginPath();c.roundRect(x+w-45,y-14,38,38,7);c.fillStyle='#092438';c.fill();
@@ -196,5 +221,6 @@ export class LoadingCard{
     this.callPlate.dispose();
     for(const mesh of [this.base,this.picture,this.frame,this.track,this.fill]){mesh.geometry.dispose();mesh.material.dispose();}
     for(const map of [...this.textures.values(),this.frameMap,this.baseMap,this.placeholder])map.dispose();
+    this.swordPicture?.dispose();
   }
 }

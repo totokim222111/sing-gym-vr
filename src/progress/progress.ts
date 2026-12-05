@@ -1,3 +1,4 @@
+import type { GameMode } from '../game/types';
 import { bodyKinds } from '../records/chartStats';
 import type { Difficulty } from '../records/difficulty';
 import { validRun } from '../records/run';
@@ -31,6 +32,7 @@ export interface BestPlay {
 }
 
 export interface SongRecord {
+  mode?: GameMode;
   songId: string;
   difficulty: Difficulty;
   best: BestPlay | null;
@@ -42,6 +44,8 @@ export interface Progress {
   readonly version: 1;
   updatedAt: number;
   lifetime: WorkoutTotals;
+  /** Dual sword runs only, counted the same way as `lifetime`. Saves made before it existed are back-filled from `recent`. */
+  swordLifetime?: WorkoutTotals;
   records: SongRecord[];
   recent: RunRecord[];
   /** Retained beyond the recent history to make retrying a run idempotent. */
@@ -89,7 +93,7 @@ export function emptyTotals(): WorkoutTotals {
 
 export function createProgress(): Progress {
   return {
-    version: 1, updatedAt: 0, lifetime: emptyTotals(), records: [], recent: [], runIds: [],
+    version: 1, updatedAt: 0, lifetime: emptyTotals(), swordLifetime: emptyTotals(), records: [], recent: [], runIds: [],
     workoutSecondsByDay: {}, unlocked: {},
   };
 }
@@ -116,23 +120,24 @@ export function endSession(session: Session, now = new Date()): SessionSummary {
   return getSessionSummary(session);
 }
 
-export function getDifficultyRecord(progress: Progress, songId: string, difficulty: Difficulty): SongRecord | undefined {
-  return progress.records.find(record => record.songId === songId && record.difficulty === difficulty);
+export function getDifficultyRecord(progress: Progress, songId: string, difficulty: Difficulty,mode:GameMode='boxing'): SongRecord | undefined {
+  return progress.records.find(record => record.songId === songId && record.difficulty === difficulty && (record.mode??'boxing')===mode);
 }
 
 function bestsBySong(progress: Progress): Map<string, BestPlay> {
   const bests = new Map<string, BestPlay>();
-  for (const { songId, best } of progress.records) {
-    const previous = bests.get(songId);
+  for (const { songId, best, mode } of progress.records) {
+    const id=JSON.stringify([songId,mode??'boxing']);
+    const previous = bests.get(id);
     if (best && (!previous || best.score > previous.score || (best.score === previous.score && !previous.run && best.run))) {
-      bests.set(songId, best);
+      bests.set(id, best);
     }
   }
   return bests;
 }
 
-export function getSongBest(progress: Progress, songId: string): BestPlay | undefined {
-  return bestsBySong(progress).get(songId);
+export function getSongBest(progress: Progress, songId: string,mode:GameMode='boxing'): BestPlay | undefined {
+  return bestsBySong(progress).get(JSON.stringify([songId,mode]));
 }
 
 export function getTotalScore(progress: Progress): number {
@@ -162,6 +167,13 @@ function addTotals(totals: WorkoutTotals, run: RunRecord): void {
     totals.songs++;
     if (successes > 0 && MISS === 0 && run.maxCombo === successes) totals.fullCombos++;
   }
+}
+
+/** Sword totals rebuilt from the run history, for saves made before sword totals were stored. */
+export function swordTotalsFromHistory(recent: readonly RunRecord[]): WorkoutTotals {
+  const totals = emptyTotals();
+  for (const run of recent) if (run.mode === 'sword') addTotals(totals, run);
+  return totals;
 }
 
 export function workoutDay(date:Date){
@@ -211,7 +223,11 @@ export function getWorkoutDays(progress: Progress): { days: number; streak: numb
 
 export function getMilestoneValues(progress: Progress): MilestoneValues {
   const { seconds, hits, kcal, perfects, moves, songs, fullCombos, score } = progress.lifetime;
-  return { minutes: seconds / 60, hits, kcal, perfects, moves, songs, fullCombos, score, ...getWorkoutDays(progress) };
+  const sword = progress.swordLifetime ?? swordTotalsFromHistory(progress.recent);
+  return {
+    minutes: seconds / 60, hits, kcal, perfects, moves, songs, fullCombos, score, ...getWorkoutDays(progress),
+    cuts: sword.hits, perfectCuts: sword.perfects, swordSongs: sword.songs, swordFullCombos: sword.fullCombos,
+  };
 }
 
 export function recordRun(progress: Progress, input: RunRecord, session?: Session): ProgressUpdate {
@@ -225,9 +241,9 @@ export function recordRun(progress: Progress, input: RunRecord, session?: Sessio
   const start = end - run.duration * 1000;
   if (!Number.isFinite(new Date(start).getTime())) throw new Error('운동 시간 범위가 올바르지 않습니다.');
 
-  const existing = getDifficultyRecord(progress, run.songId, run.difficulty);
-  const record = existing ?? { songId: run.songId, difficulty: run.difficulty, best: null, plays: 0, lastPlayedAt: null };
-  const songBest = getSongBest(progress, run.songId);
+  const existing = getDifficultyRecord(progress, run.songId, run.difficulty, run.mode);
+  const record = existing ?? { mode: run.mode??'boxing', songId: run.songId, difficulty: run.difficulty, best: null, plays: 0, lastPlayedAt: null };
+  const songBest = getSongBest(progress, run.songId,run.mode);
   const isNewBest = !run.partial && (!record.best || run.score > record.best.score);
   const isNewSongBest = isNewBest && (!songBest || run.score > songBest.score);
   if (isNewBest || (!run.partial && record.best?.score === run.score && !record.best.run)) {
@@ -237,12 +253,14 @@ export function recordRun(progress: Progress, input: RunRecord, session?: Sessio
   record.plays++;
   if (!existing) progress.records.push(record);
   progress.workoutKcalByDay??=dailyCalories(progress);
+  progress.swordLifetime??=swordTotalsFromHistory(progress.recent);
   addWorkoutAmount(progress.workoutKcalByDay, end, run.duration, run.calories);
   progress.runIds.push(run.id);
   progress.recent.push(run);
   progress.recent.sort(compareRuns);
   if (progress.recent.length > RECENT_LIMIT) progress.recent.pop();
   addTotals(progress.lifetime, run);
+  if (run.mode === 'sword') addTotals(progress.swordLifetime, run);
   addWorkoutAmount(progress.workoutSecondsByDay, end, run.duration, run.duration);
   const unlocked = evaluate(getMilestoneValues(progress), progress.unlocked);
   for (const stage of unlocked) {

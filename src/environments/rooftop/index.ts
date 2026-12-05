@@ -1,3 +1,4 @@
+import {backgroundGLSL} from '../kit/background';
 import * as T from 'three';
 import {assemble,finish,motion,pairedRow,routeProps,seeded} from '../kit';
 import type {Motion,Placement} from '../kit';
@@ -165,62 +166,75 @@ function city(cards:LightCard[],signs:Billboard[]){
       a.panel(x,-.105,z+offset,.62,.125,.14,'#37424d',.022);
   }
   return a.build(settings,`
+  bool side=abs(n.x)>.65;
+  vec2 wall=vec2(side?vWorld.z:vWorld.x,vWorld.y);
+  vec3 worldDx=dFdx(vWorld),worldDy=dFdy(vWorld);
+  vec2 wallDx=vec2(side?worldDx.z:worldDx.x,worldDx.y);
+  vec2 wallDy=vec2(side?worldDy.z:worldDy.x,worldDy.y);
+  vec2 wallWidth=abs(wallDx)+abs(wallDy);
   // Only the city lies beyond the parapet. Keep the roof fixtures on their own finish.
   if(abs(vWorld.x)>10.){
-    vec2 wall=vec2(abs(n.x)>.65?vWorld.z:vWorld.x,vWorld.y);
     float rivulet=softNoise(wall*vec2(3.8,.16));
     float grazing=pow(1.-abs(dot(v,n)),3.);
     c=c*.52+vec3(.013,.025,.041)*smoothstep(.53,.85,rivulet)*(.14+.86*grazing);
   }
   if(kind>9.5&&abs(n.y)<.3){
     float style=kind-10.;
-    vec2 wall=vec2(abs(n.x)>.65?vWorld.z:vWorld.x,vWorld.y);
-    vec2 cell=wall/vec2(.87+style*.11,1.36+style*.11)+vec2(kind*.61,kind*.47);
+    vec2 pitch=vec2(.87+style*.11,1.36+style*.11);
+    vec2 cell=wall/pitch+vec2(kind*.61,kind*.47);
+    vec2 width=wallWidth/pitch;
+    float fw=max(length(wallDx/pitch),length(wallDy/pitch));
     float floorId=floor(cell.y);
     vec2 f=fract(cell);
-    vec2 edge=abs(f-.5);
-    vec2 aa=max(fwidth(cell),vec2(.007));
-    vec2 jamb=1.-smoothstep(vec2(.41,.34)-aa,vec2(.41,.34)+aa,edge);
+    vec2 jamb=boxBand(cell,max(width,vec2(.014)),vec2(.09,.16),vec2(.91,.84));
     float recess=jamb.x*jamb.y;
-    float pane=recess*(1.-stripe(f.x-.51,.025+style*.007));
+    float pane=(jamb.x-boxLine(cell.x,width.x,.51,.025+style*.007))*jamb.y;
     float suite=hash21(vec2(floor((cell.x+style*.4)/(2.+mod(style,2.))),floorId+kind*5.));
     float vacancy=hash21(floor(cell)+kind*7.);
     float floorLight=hash21(vec2(floorId,kind));
     float on=smoothstep(.45,.65,.64*suite+.13*vacancy+.23*floorLight);
-    float shade=step(.46+.22*vacancy,f.y)*step(.67,suite);
+    float shade=boxBand(cell,width,vec2(.0,.46+.22*vacancy),vec2(1.)).y*step(.67,suite);
     vec3 warm=vec3(.62,.41,.20),white=vec3(.43,.57,.65),blue=vec3(.18,.32,.53);
     vec3 lamp=mix(mix(white,blue,step(.69,suite)),warm,step(vacancy,.20+.15*mod(style,2.)));
-    c=mix(c,c*.24+vec3(.008,.017,.037)+lamp*on*(1.-.87*shade)*(.51+.24*f.y),pane);
-    c+=vec3(.031,.046,.058)*recess*stripe(f.y-.19,.021);
-    c*=1.-.29*stripe(joint(cell.yy).x,.045);
+    // Preserve the hashed lamps while individual panes resolve. Their average
+    // contributes once several windows can fall inside the same pixel.
+    vec3 glow=lamp*on*(1.-.87*shade)*(.51+.24*f.y);
+    glow=mix(glow,vec3(.125,.130,.128),smoothstep(.36,1.15,fw));
+    c=mix(c,c*.24+vec3(.008,.017,.037)+glow,clamp(pane,0.,1.));
+    c+=vec3(.031,.046,.058)*recess*boxLine(cell.y,width.y,.19,.021);
+    c*=1.-.29*boxLine(cell.y,width.y,0.,.045);
   }else if(kind>2.5&&kind<3.5&&abs(n.y)<.3){
-    vec2 wall=vec2(abs(n.x)>.65?vWorld.z:vWorld.x,vWorld.y);
     float broad=step(3.16,kind),narrow=1.-step(2.84,kind);
-    vec2 cell=wall/vec2(.50+.27*broad-.14*narrow,.88+.30*broad+.20*narrow);
+    vec2 pitch=vec2(.50+.27*broad-.14*narrow,.88+.30*broad+.20*narrow);
+    vec2 width=wallWidth/pitch;
+    float fw=max(length(wallDx/pitch),length(wallDy/pitch));
+    vec2 cell=wall/pitch;
     float story=floor(cell.y);
     cell.x+=narrow*.23*mod(story,2.);
     vec2 f=fract(cell);
-    float recess=smoothstep(.068,.100,f.x)*(1.-smoothstep(.905,.939,f.x))*smoothstep(.18,.23,f.y)*(1.-smoothstep(.86,.91,f.y));
-    float glazing=smoothstep(.13,.18,f.x)*(1.-smoothstep(.80,.87,f.x))*smoothstep(.28,.32,f.y)*(1.-smoothstep(.79,.84,f.y));
+    vec2 inset=boxBand(cell,max(width,vec2(.034,.05)),vec2(.084,.205),vec2(.922,.885));
+    vec2 glass=boxBand(cell,max(width,vec2(.05,.045)),vec2(.155,.30),vec2(.835,.815));
+    float recess=inset.x*inset.y,glazing=glass.x*glass.y;
     float h=hash21(floor(cell)+floor(vWorld.xz*.012));float sector=hash21(floor(cell/vec2(3.,2.)));
     vec3 lamp=mix(vec3(.074,.127,.22),vec3(.48,.29,.128),h);
-    float blinds=1.-.39*stripe(abs(fract(f.y*11.)-.5),.22)*step(.55,h);
-    float sill=stripe(f.y-.20,.023);
+    float blinds=1.-.39*boxLine(cell.y*11.,width.y*11.,.5,.22)*step(.55,h);
+    float sill=boxLine(cell.y,width.y,.20,.023);
     c*=1.-.66*recess;
     float occupied=smoothstep(.43,.83,h*.59+sector*.41)*(1.-.87*step(.82,fract(story*.226+broad*.43)));
-    c=mix(c,c*.42+vec3(.008,.018,.034)+lamp*occupied*(.37+.40*f.y)*blinds,glazing);
+    vec3 glow=lamp*occupied*(.37+.40*f.y)*blinds;
+    glow=mix(glow,vec3(.080,.064,.064),smoothstep(.36,1.15,fw));
+    c=mix(c,c*.42+vec3(.008,.018,.034)+glow,glazing);
     c+=vec3(.024,.038,.052)*sill*recess;
-    c*=1.-.24*stripe(joint(cell.yy).x,.055);
+    c*=1.-.24*boxLine(cell.y,width.y,0.,.055);
     }else if(kind>4.5&&kind<5.5){
-    vec2 wall=vec2(abs(n.x)>.65?vWorld.z:vWorld.x,vWorld.y);
-    float panels=max(stripe(joint(wall/vec2(1.2,1.4)).x,.011),stripe(joint(wall/vec2(1.2,1.4)).y,.012));
+    float panels=max(boxLine(wall.x/1.2,wallWidth.x/1.2,0.,.011),boxLine(wall.y/1.4,wallWidth.y/1.4,0.,.012));
     float rain=softNoise(wall*vec2(8.9,.67));
-    float spores=softNoise(wall*91.);
+    float spores=mix(softNoise(wall*91.),.5,smoothstep(.4,1.5,max(length(wallDx),length(wallDy))*91.));
     c*=.91+.09*rain+.07*spores-.41*panels;
     }else if(kind>5.5&&kind<6.5){
       c+=vec3(.051,.077,.104)*(.35+.65*pow(1.-abs(dot(v,n)),3.));
     }else if(kind>6.5&&abs(n.y)<.3){
-      float bars=stripe(abs(fract(vWorld.y*12.)-.5),.24);
+      float bars=boxLine(vWorld.y*12.,wallWidth.y*12.,.5,.24);
       c*=1.-.63*bars;
     }`);
 }
@@ -255,7 +269,7 @@ export function createEnvironment(context:EnvironmentContext){
         across:[Math.cos(angle)*.30,0,Math.sin(angle)*.30],up:[0,high?.40:.30,0],
         color:high?[.90,.51,.20]:[.46,.62,.87],shape:2});
   }
-  const ground=pavement(settings,clock,17.85,69,-20,fadeGroundGLSL+signReflectionGLSL(signs.length)+`uniform sampler2D land;uniform vec2 lightsAt[${places.length}];
+  const ground=pavement(settings,clock,17.85,69,-20,fadeGroundGLSL+signReflectionGLSL(signs.length)+`uniform sampler2D land; ${backgroundGLSL('rooftop/distance')}uniform vec2 lightsAt[${places.length}];
   vec3 surface(vec2 p){
     vec2 cell=p/vec2(1.65,2.7);cell.y+=.50*mod(floor(cell.x+.5),2.);
     vec2 j=joint(cell);float edge=max(stripe(j.x,.0045),stripe(j.y,.0035));float n=softNoise(p*1.15);
@@ -267,7 +281,7 @@ export function createEnvironment(context:EnvironmentContext){
     float micro=sin(wave)*(1.-smoothstep(.66,3.,fwidth(wave)));
     vec3 r=reflect(v,normalize(vec3(.009*micro*puddle+.012*(n-.5),1.,.035*(trough-.5))));
     vec2 uv=vec2(atan(r.x,-r.z)/6.28318+.5,.46+asin(r.y)/1.48);
-    vec3 reflection=texture2D(land,uv+vec2(.0035*sin(p.y*21.+p.x*6.),0.)*(1.-puddle)).rgb;
+    vec3 reflection=sampleBackground(land,uv+vec2(.0035*sin(p.y*21.+p.x*6.),0.)*(1.-puddle),0.).rgb;
     vec3 spill=vec3(0.);
     float localZ=(9.-p.y)/5.1;
     float iceZ=(9.-(p.y+(p.y-cameraPosition.z)*.46))/5.1;

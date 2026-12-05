@@ -1,12 +1,12 @@
 import * as T from 'three';
 import { C,ScreenAtlas } from './atlas';
 import type { Tile } from './atlas';
-import { glassDepth, glassFragment, GlassPanorama } from '../glass';
+import { glassDepth, glassFragment, glassScale, GlassPanorama } from '../glass';
 import { callBrightness } from '../../coach/rig/callBrightness';
 
 export type Frame={x:number;y:number;z:number;ry:number;scale:number;open:number;radius:number};
 export const frame=(x=0,y=0,z=0,ry=0):Frame=>({x,y,z,ry,scale:1,open:1,radius:0});
-export const screenUniforms=()=>({uTime:{value:0},uEnergy:{value:0},uProgress:{value:0},uNext:{value:0},uFailure:{value:-100},uScoreAt:{value:-100},uHand:{value:new T.Color(C.mint)},uPower:{value:0},uPowerAt:{value:-100},uPeak:{value:0},uFx:{value:1}});
+export const screenUniforms=()=>({uTime:{value:0},uEnergy:{value:0},uProgress:{value:0},uNext:{value:0},uFailure:{value:-100},uScoreAt:{value:-100},uHand:{value:new T.Color(C.mint)},uPower:{value:0},uFx:{value:1}});
 export type Uniforms=ReturnType<typeof screenUniforms>;
 const vertex=`
 attribute vec4 tile;attribute vec4 oldTile;attribute vec4 ink;attribute vec4 data;attribute vec4 extra;attribute vec2 dimensions;
@@ -16,7 +16,7 @@ const fragment=`
 #ifdef COACH_CALL
 uniform float artGain;
 #endif
-uniform sampler2D atlas,coachArt;uniform float uTime,uEnergy,uProgress,uNext,uFailure,uScoreAt,uPower,uPowerAt,uPeak,uFx;uniform vec3 uHand;
+uniform sampler2D atlas,coachArt;uniform float uTime,uEnergy,uProgress,uNext,uFailure,uScoreAt,uPower,uFx;uniform vec3 uHand;
 varying vec3 world;varying vec2 p;varying vec4 rect;varying vec4 previous;varying vec4 tint;varying vec4 d;varying vec4 e;varying vec2 size;
 const vec3 navy=vec3(.004,.016,.03),dark=vec3(.002,.008,.013),cream=vec3(.905,.965,1.),yellow=vec3(1.,.658,.102),mint=vec3(.04971,.67244,.43415),coral=vec3(1.,.19462,.0999),gold=yellow;
 ${glassFragment}
@@ -36,6 +36,16 @@ vec4 glyphColor(vec2 mask,vec4 ink,float glow){
 void main(){vec4 outColor=vec4(tint.rgb,tint.a);float age=uTime-d.y;
   vec2 dx=dFdx(p),dy=dFdy(p);
   if(d.x<.5){outColor=glyphColor(glyphMask(rect,p,dx,dy),tint,e.w);}
+  else if(d.x>17.5){
+    vec2 mask=glyphMask(rect,p,dx,dy);
+    float coverage=min(1.,mask.r+mask.g);
+    for(int i=0;i<4;i++){
+      vec2 offset=i==0?vec2(.018,0.):i==1?vec2(-.018,0.):i==2?vec2(0.,.018):vec2(0.,-.018);
+      vec2 nearMask=glyphMask(rect,p+offset,dx,dy);
+      coverage=max(coverage,min(1.,nearMask.r+nearMask.g));
+    }
+    outColor=vec4(mix(dark,tint.rgb,mask.g/max(.0001,coverage)),coverage*tint.a);
+  }
   else if(d.x>16.5){float sd=arRoundBox((p-.5)*size,size*.5-.002,size.y*.42);outColor.a*=1.-smoothstep(-fwidth(sd),fwidth(sd),sd);}
   else if(d.x>15.5){outColor.a*=1.-smoothstep(.39,.50,length(p-.5));}
   else if(d.x<1.5||d.x>14.5){ // Round or rectangular etched glass, one frost sample.
@@ -52,16 +62,19 @@ void main(){vec4 outColor=vec4(tint.rgb,tint.a);float age=uTime-d.y;
       float sweep=exp(-pow((p.x-fract(a*3.5))*14.,2.))*step(a,.3)*step(0.,a)*uFx;
       edge=mix(edge,uHand,sweep);
     }
-    outColor=arGlass(q,halfSize,sd,world,uTime,e.y,tint.a,circle?0.:1.,edge);
+    outColor=arGlass(q,halfSize,sd,world,uTime,1.,tint.a,circle?0.:1.,edge);
     if(e.x>.5&&e.x<1.5&&p.y<.17&&p.x>.065&&p.x<.935){
       float t=(p.x-.065)/.87,track=step(.116,p.y)*step(p.y,.126);
       outColor=arOver(vec4(mix(navy,mint,step(t,uProgress)),track*.8),outColor);
     }
+    outColor.a*=e.y;
   }
   else if(d.x<2.5){ // Two atlas samples in a clipped digit cell; rightmost starts first.
-    float t=clamp((age-d.w)/.12,0.,1.);float roll=1.-pow(1.-t,3.);roll+=sin(t*3.14159)*.055;
+    float duration=e.y>0.?e.y:.12;
+    float t=clamp((age-d.w)/duration,0.,1.);float roll=1.-pow(1.-t,3.);roll+=sin(t*3.14159)*.055;
     vec2 mask=glyphMask(previous,p+vec2(0.,roll),dx,dy)+glyphMask(rect,p+vec2(0.,roll-1.),dx,dy);
     outColor=glyphColor(mask,tint,e.w);
+    outColor.a*=smoothstep(.04,.075,min(p.y,1.-p.y));
     float flash=max(0.,1.-age/.18);outColor.rgb=mix(outColor.rgb,vec3(1.),flash*.7);
   }
   else if(d.x<3.5){ // Quantized flowing cel flame: split tongues, three hard color bands.
@@ -80,13 +93,10 @@ void main(){vec4 outColor=vec4(tint.rgb,tint.a);float age=uTime-d.y;
     if(e.x>.5&&e.x<1.5)outColor.rgb=angle<uNext?stage():navy;
     outColor.a*=a;
   }
-  else if(d.x<5.5){ // Twelve fixed capsule cells and the peak hold: uniforms only.
-    vec2 q=p;float cell=floor(q.y*12.);float gap=fract(q.y*12.);if(q.x<.14||q.x>.86||gap<.14||gap>.87)discard;
-    float a=max(0.,uTime-uPowerAt);float rise=uPower*clamp(a/.06,0.,1.);float fall=uPower*max(0.,1.-max(0.,a-.06)/.8);float fill=a<.06?rise:fall;
-    vec3 hot=cell<5.?mint:cell<9.?yellow:coral;float lit=step((cell+.5)/12.,fill);
-    outColor=vec4(mix(dark,hot,lit),1.);
-    if(abs(q.y-fill)<.035&&fill>.02)outColor.rgb=cream;
-    if(uTime-uPowerAt<1.5&&abs(q.y-uPeak)<.011)outColor.rgb=cream;
+  else if(d.x<5.5){
+    float phase=p.y*10.,gap=fract(phase),aa=fwidth(phase)*.5;
+    outColor.a*=smoothstep(.13-aa,.13+aa,gap)*(1.-smoothstep(.87-aa,.87+aa,gap));
+    outColor.rgb=mix(tint.rgb*.15,tint.rgb,step(p.y,uPower));
   }
   else if(d.x<6.5){ // Opaque, sparse sun rays, no full-panel additive overdraw.
     vec2 q=(p-.5)*2.;float r=length(q);float a=atan(q.y,q.x)+uTime*.18;
@@ -169,16 +179,17 @@ export class QuadBatch {
   }
   private writeQuad(f:Frame,x:number,y:number,z:number,w:number,h:number,t:Tile,kind:number,birth:number,extraX:number,extraY:number,alpha:number,old:Tile,delay:number,reveal:number,shine:number,pad:number,co:number,si:number,cz:number,sz:number,segment:number,segments:number){
     const i=this.count++;
+    const scale=f.scale*glassScale(f.open),opacity=pad?alpha:alpha*f.open;
     for(let j=0;j<4;j++){
       const u=(segment+(j===1||j===2?1:0))/segments,v=j>=2?1:0;
       const dx=(u-.5)*w,dy=(v-.5)*h;
-      const localX=x+dx*cz-dy*sz,xx=localX*f.scale,yy=(y+dx*sz+dy*cz)*f.scale*f.open;
+      const localX=x+dx*cz-dy*sz,xx=localX*scale,yy=(y+dx*sz+dy*cz)*scale;
       const zz=(z+(f.radius?glassDepth(localX,f.radius):0))*f.scale,o=i*12+j*3,a=i*16+j*4,b=i*8+j*2;
       this.uv[b]=u;this.uv[b+1]=v;
       this.pos[o]=f.x+xx*co+zz*si;this.pos[o+1]=f.y+yy;this.pos[o+2]=f.z-xx*si+zz*co;
       this.tile[a]=t.u;this.tile[a+1]=t.v;this.tile[a+2]=t.w;this.tile[a+3]=t.h;
       this.old[a]=old.u;this.old[a+1]=old.v;this.old[a+2]=old.w;this.old[a+3]=old.h;
-      this.ink[a]=this.color.r;this.ink[a+1]=this.color.g;this.ink[a+2]=this.color.b;this.ink[a+3]=alpha;
+      this.ink[a]=this.color.r;this.ink[a+1]=this.color.g;this.ink[a+2]=this.color.b;this.ink[a+3]=opacity;
       this.data[a]=kind;this.data[a+1]=birth;this.data[a+2]=pad;this.data[a+3]=delay;
       this.extra[a]=extraX;this.extra[a+1]=extraY;this.extra[a+2]=reveal;this.extra[a+3]=shine;this.dim[b]=w;this.dim[b+1]=h;
     }

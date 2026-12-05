@@ -2,11 +2,11 @@ import { integer, isDifficulty, numeric, object, string, validRun } from '../rec
 import { readRecordsArchive } from '../records/store';
 import { milestoneIds, milestones } from './milestones';
 import type { MilestoneId } from './milestones';
-import { compareRuns, createProgress, emptyTotals, getDifficultyRecord, RECENT_LIMIT, recordRun } from './progress';
+import { compareRuns, createProgress, emptyTotals, getDifficultyRecord, RECENT_LIMIT, recordRun, swordTotalsFromHistory } from './progress';
 import type { Progress, SongRecord, WorkoutTotals } from './progress';
 
 const totalFields = Object.keys(emptyTotals()) as (keyof WorkoutTotals)[];
-const key = (songId: string, difficulty: string) => JSON.stringify([songId, difficulty]);
+const key = (songId: string, difficulty: string, mode='boxing') => JSON.stringify([songId, difficulty, mode]);
 
 function timestamp(value: unknown): value is string {
   if (!string(value, 27)) return false;
@@ -24,18 +24,19 @@ function validTotals(value: unknown): value is WorkoutTotals {
 }
 
 function validRecord(value: unknown): value is SongRecord {
-  if (!object(value) || !string(value.songId) || !isDifficulty(value.difficulty) || !integer(value.plays) ||
+  if (!object(value) || (value.mode!==undefined&&value.mode!=='boxing'&&value.mode!=='sword') || !string(value.songId) || !isDifficulty(value.difficulty) || !integer(value.plays) ||
     (value.lastPlayedAt !== null && !timestamp(value.lastPlayedAt))) return false;
   if (value.best === null) return true;
   if (!object(value.best) || !numeric(value.best.score) || !value.plays) return false;
   const { run, score } = value.best;
   return run === null || (validRun(run) && !run.partial && run.score === score &&
-    run.songId === value.songId && run.difficulty === value.difficulty &&
+    run.songId === value.songId && run.difficulty === value.difficulty && (run.mode??'boxing')===(value.mode??'boxing') &&
     typeof value.lastPlayedAt === 'string' && Date.parse(run.createdAt) <= Date.parse(value.lastPlayedAt));
 }
 
 function validArchive(value: unknown): value is Progress {
   if (!object(value) || value.version !== 1 || !integer(value.updatedAt) || !validTotals(value.lifetime) ||
+    (value.swordLifetime !== undefined && !validTotals(value.swordLifetime)) ||
     !Array.isArray(value.records) || !value.records.every(validRecord) ||
     !Array.isArray(value.recent) || value.recent.length > RECENT_LIMIT || !value.recent.every(validRun) ||
     !Array.isArray(value.runIds) || !value.runIds.every(id => string(id, 2048)) ||
@@ -50,14 +51,14 @@ function validArchive(value: unknown): value is Progress {
     return false;
   }
   const ids = new Set(value.runIds);
-  const records = new Map(value.records.map(record => [key(record.songId, record.difficulty), record]));
+  const records = new Map(value.records.map(record => [key(record.songId, record.difficulty, record.mode), record]));
   if (ids.size !== value.runIds.length || records.size !== value.records.length ||
     value.lifetime.songs > ids.size || value.records.reduce((sum, record) => sum + record.plays, 0) < ids.size ||
     value.records.some(record => record.best?.run && !ids.has(record.best.run.id))) return false;
   if (new Set(value.recent.map(run => run.id)).size !== value.recent.length) return false;
   const recentCounts = new Map<SongRecord, number>();
   return value.recent.every((run, index, recent) => {
-    const record = records.get(key(run.songId, run.difficulty));
+    const record = records.get(key(run.songId, run.difficulty, run.mode));
     if (!record || !ids.has(run.id) || !record.lastPlayedAt || Date.parse(record.lastPlayedAt) < Date.parse(run.createdAt) ||
       (!run.partial && (!record.best || record.best.score < run.score)) ||
       (index > 0 && compareRuns(recent[index - 1], run) > 0)) return false;
@@ -70,7 +71,15 @@ function validArchive(value: unknown): value is Progress {
 export function readProgressJSON(raw: string): Progress | undefined {
   try {
     const value: unknown = JSON.parse(raw);
-    return validArchive(value) ? value : undefined;
+    if(!validArchive(value))return undefined;
+    for(const record of value.records){
+      record.mode??='boxing';
+      if(record.best?.run)record.best.run.mode??='boxing';
+    }
+    for(const run of value.recent)run.mode??='boxing';
+    // Older saves have no sword totals: rebuild them once from the runs still in the history.
+    value.swordLifetime??=swordTotalsFromHistory(value.recent);
+    return value;
   } catch {
     return undefined;
   }
@@ -82,9 +91,9 @@ export function migrateRecords(raw: string): Progress | undefined {
     const progress = createProgress();
     for (const run of legacy.runs.sort((a, b) => compareRuns(b, a))) recordRun(progress, run);
     for (const previous of legacy.best) {
-      const existing = getDifficultyRecord(progress, previous.songId, previous.difficulty);
+      const existing = getDifficultyRecord(progress, previous.songId, previous.difficulty,previous.mode);
       const record = existing ?? {
-        songId: previous.songId, difficulty: previous.difficulty, plays: 0, lastPlayedAt: null, best: null,
+        mode:previous.mode??'boxing', songId: previous.songId, difficulty: previous.difficulty, plays: 0, lastPlayedAt: null, best: null,
       };
       record.plays = Math.max(record.plays, previous.plays);
       if (previous.score !== null && (!record.best || previous.score > record.best.score)) {

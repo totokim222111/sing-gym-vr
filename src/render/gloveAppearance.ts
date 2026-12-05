@@ -136,7 +136,17 @@ export function mechanicalGlove(hand:number,color:string,source:T.BufferGeometry
         float tool=(local.z+.29*local.x)*8300.;
         rough+=.036*sin(tool)*(1.-smoothstep(.5,2.5,fwidth(tool)))*metal;
         vec3 lit=surfaceLight(base,normalize(n),normalize(cameraPosition-world),metal,rough,paint.a,liner?.06:1.);
-        if(role==5.)lit+=accent*(.60+3.8*strike);
+        vec3 N=normalize(n),V=normalize(cameraPosition-world);
+        float darkness=max(landscapeAmount,1.-smoothstep(.045,.28,dot(lookSky,vec3(.2126,.7152,.0722))));
+        float rim=pow(1.-abs(dot(N,V)),2.);
+        lit+=darkness*(base*(.18+.19*max(N.y,0.))+vec3(.05,.067,.089)*rim)*paint.a;
+        if(role==5.)lit+=accent*(.66+.65*darkness+3.8*strike);
+        if(role==7.){
+          float fade=smoothstep(.155,.166,local.z);
+          lit=mix(vec3(.040,.052,.063),vec3(.012,.016,.020),fade)*(.65+.35*rim);
+          // Coverage fade keeps this short sleeve in the opaque, single-draw hand.
+          if(fract(dot(floor(gl_FragCoord.xy),vec2(.754877,.56984)))<fade*fade)discard;
+        }
         float nose=1.-smoothstep(-.032,.018,local.z);
         if(!liner)lit+=accent*strike*(.045+.55*nose);
         gl_FragColor=vec4(lit,1.);${lookFinish}

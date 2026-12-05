@@ -1,3 +1,6 @@
+import {imageAsset} from '../kit/assets';
+import {backgroundPath} from '../kit/background';
+import {useZenithCap} from '../zenithAssets';
 import * as T from 'three';
 import { color, finish, fogGLSL, fogUniforms } from '../kit/core';
 import type { EnvironmentPart, Motion } from '../kit/core';
@@ -5,8 +8,8 @@ import type { EnvironmentSettings } from '../types';
 import {islesMoon} from './cloudLight';
 
 export function asset(name:string) {
-  const sized=['panorama','left','right','far','cloud-bank-v2','tufts-v2'].includes(name)?name+'-quest':name;
-  return new URL(`environments/isles/${sized}.webp`, typeof document === 'undefined' ? 'http://localhost/' : document.baseURI).href;
+  const sized=name==='tufts-v2'||(!useZenithCap()&&['left','right','far','cloud-bank-v2'].includes(name))?name+'-quest':name;
+  return new URL(backgroundPath(`environments/isles/${sized}.webp`), typeof document === 'undefined' ? 'http://localhost/' : document.baseURI).href;
 }
 export const panoramaLayout={radius:340,height:330,centerY:65};
 
@@ -21,10 +24,8 @@ export type PaintingCache=Map<string,{map:T.Texture;ready:Promise<void>}>;
 export function painting(o:CardOptions, settings:EnvironmentSettings, clock:Motion, cache:PaintingCache):EnvironmentPart {
   let loaded=cache.get(o.image);
   if(!loaded){
-    let resolve!:()=>void,reject!:(error:unknown)=>void;
-    const ready=new Promise<void>((a,b)=>{resolve=a;reject=b;});
-    const map=new T.TextureLoader().load(asset(o.image),()=>resolve(),undefined,reject);
-    map.colorSpace=T.SRGBColorSpace;map.anisotropy=2;loaded={map,ready};cache.set(o.image,loaded);
+    const {texture:map,ready}=imageAsset(asset(o.image));
+    map.anisotropy=2;loaded={map,ready};cache.set(o.image,loaded);
   }
   const {map,ready}=loaded;
   const geo=new T.PlaneGeometry(o.width,o.height,20,1),p=geo.getAttribute('position');

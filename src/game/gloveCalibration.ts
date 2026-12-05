@@ -1,3 +1,4 @@
+import { Euler, Matrix4, Quaternion, type Vector3 } from 'three';
 import type { GloveForward,Profile } from './types';
 
 export const DEFAULT_FORWARD: GloveForward = [0,-1,0];
@@ -21,6 +22,61 @@ export function readGlovePosition(value:unknown):GlovePosition|undefined{
   return [axis(value[0]),axis(value[1]),axis(value[2])];
 }
 export function mirrorGlovePosition([x,y,z]:GlovePosition):GlovePosition{return [-x||0,y,z];}
+
+function calibrationAngles(rotation:Quaternion,order:'ZYX'|'XYZ',preferred:GloveAngles):GloveAngles{
+  const m=new Matrix4().makeRotationFromQuaternion(rotation).elements,zyx=order==='ZYX';
+  const sine=zyx?-m[2]:m[8],cosine=Math.hypot(m[0],zyx?m[1]:m[4]);
+  const deg=180/Math.PI,y=Math.atan2(sine,cosine)*deg;
+  if(cosine>1e-10)return zyx
+    ?[Math.atan2(m[6],m[10])*deg,y,Math.atan2(m[1],m[0])*deg]
+    :[Math.atan2(-m[9],m[10])*deg,y,Math.atan2(-m[4],m[0])*deg];
+
+  // At ±90° only a sum or difference of the outer angles is observable.
+  const sign=Math.sign(sine),coupling=zyx?-sign:sign;
+  const wanted=preferred[0]+coupling*preferred[2];
+  let combined=Math.atan2(sign*(zyx?m[4]:m[1]),m[5])*deg;
+  if(Math.abs(Math.abs(combined)-180)<1e-9&&wanted)combined=Math.sign(wanted)*180;
+  const limit=GLOVE_ANGLE_LIMIT;
+  const nearest=preferred[0]+(combined-wanted)/2;
+  const x=Math.max(-limit,combined-limit,Math.min(limit,combined+limit,nearest));
+  return [x,y,coupling*(combined-x)];
+}
+
+export function quantizeCalibration(values:GloveAngles,limit:number,step:number){
+  const axis=(n:number)=>Math.max(-limit,Math.min(limit,Math.round(n/step)*step))||0;
+  const rounded:GloveAngles=[axis(values[0]),axis(values[1]),axis(values[2])];
+  return {values:rounded,clamped:values.some(n=>Math.abs(n)>limit+1e-8)};
+}
+
+export function quantizeCalibrationRotation(rotation:Quaternion,order:'ZYX'|'XYZ',preferred:GloveAngles,limit:number,mirror=1){
+  const [x,y,z]=calibrationAngles(rotation,order,[preferred[0],preferred[1]*mirror,preferred[2]*mirror]);
+  const raw:GloveAngles=[x,y*mirror,z*mirror],rounded=quantizeCalibration(raw,limit,1);
+  if(rounded.clamped)return rounded;
+
+  const rad=Math.PI/180,euler=new Euler(0,0,0,order),candidate=new Quaternion();
+  const match=([x,y,z]:GloveAngles)=>Math.abs(rotation.dot(candidate.setFromEuler(euler.set(x*rad,y*mirror*rad,z*mirror*rad))));
+  let best=match(rounded.values),values=rounded.values;
+  if(best>=Math.cos(rad/2))return rounded;
+  // Near ±90°, both outer rounding errors can add. Check their adjacent grid values against the pose.
+  for(const i of [0,2] as const){
+    const alternate:[number,number,number]=[...rounded.values],floor=Math.floor(raw[i]);
+    alternate[i]=(alternate[i]===floor?Math.ceil(raw[i]):floor)||0;
+    if(Math.abs(alternate[i])>limit)continue;
+    const score=match(alternate);
+    if(score>best){values=alternate;best=score;}
+  }
+  return {values,clamped:false};
+}
+
+/** The desired fist model orientation and root position, both relative to the tracked grip. */
+export function solveGloveCalibration(hand:number,rotation:Quaternion,position:Vector3,base:Quaternion,
+  legacyAxes:boolean,preferred:GloveAngles){
+  const mirror=hand===0?1:-1,inverse=base.clone().invert();
+  const adjustment=legacyAxes?inverse.multiply(rotation):rotation.clone().multiply(inverse);
+  const angles=quantizeCalibrationRotation(adjustment,'ZYX',preferred,GLOVE_ANGLE_LIMIT,mirror);
+  const offset=quantizeCalibration([position.x*100,position.y*100,position.z*100],GLOVE_POSITION_LIMIT,GLOVE_POSITION_STEP);
+  return {angles:angles.values,position:offset.values,clamped:angles.clamped||offset.clamped};
+}
 
 const GLOVE_CALIBRATION_VERSION=1;
 type Calibration=Pick<Profile,'gloveCalibrationVersion'|'gloveLegacyAxes'|'gloveAngles'|'glovePosition'|'gloveRightAngles'|'gloveRightPosition'|'separateHands'|'gloveLeft'|'gloveRight'>;

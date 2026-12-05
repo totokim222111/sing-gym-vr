@@ -1,22 +1,33 @@
+import {backgroundGLSL,backgroundPath} from './background';
 import * as T from 'three';
+import {blendSky,zenithProjection} from './zenith';
+import {useZenithCap} from '../zenithAssets';
 import {color, finish, imageAsset, vertexWorld} from './index';
 import type {EnvironmentPart, Motion} from './core';
 
 // Angular mapping keeps the horizon level in both eyes and puts the seam directly aft.
-export function landscape(id:string, top:string, clock:Motion, skyCode='', horizon=.44, verticalSpan=1.38, functions='') {
-  const {texture,ready}=imageAsset('environments/'+id+'/panorama.webp');
+export function landscape(id:string, top:string, clock:Motion, skyCode='', horizon=.44, verticalSpan=1.38, functions='',upper='') {
+  const {texture,ready}=imageAsset(backgroundPath('environments/'+id+'/panorama.webp'));
+  const capped=useZenithCap();
   texture.wrapS=T.RepeatWrapping;
   const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
     uniforms:{painting:{value:texture},zenith:color(top),time:clock.time},
     vertexShader:vertexWorld,fragmentShader:`
     varying vec3 vWorld; uniform sampler2D painting; uniform vec3 zenith; uniform float time;
+    ${backgroundGLSL(id+'/panorama')}
     ${functions}
-    void main(){
-      vec3 ray=normalize(vWorld);float az=atan(ray.x,-ray.z);
+    ${capped&&upper?zenithProjection(id)+upper:''}
+    vec3 lowSky(vec3 ray){
+      float az=atan(ray.x,-ray.z);
       float elevation=asin(clamp(ray.y,-1.,1.));
       vec2 q=vec2(.5+az/6.2831853,${horizon.toFixed(3)}+elevation/${verticalSpan.toFixed(3)});
-      vec3 c=mix(texture2D(painting,q).rgb,zenith,smoothstep(.89,1.03,q.y));
+      vec3 c=${capped?'q.y>=1.03?zenith:':''}mix(sampleBackground(painting,q,0.).rgb,zenith,smoothstep(.89,1.03,q.y));
       ${skyCode}
+      return c;
+    }
+    void main(){
+      vec3 dir=normalize(vWorld-cameraPosition);
+      vec3 c=${capped&&upper?blendSky('dir','lowSky(normalize(vWorld))','upperSky(dir)'):'lowSky(normalize(vWorld))'};
       gl_FragColor=vec4(c,1.);${finish}}`});
   const object=new T.Mesh(new T.SphereGeometry(310,80,36),material);
   object.name=id+'-landscape';object.renderOrder=-95;

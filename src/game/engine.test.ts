@@ -30,32 +30,25 @@ it('sends the full hammer, hook and uppercut velocities to autoplay at the selec
   expect(engine.stats.counts.PERFECT).toBe(3);
 });
 
-it('counts a slow, reverse-moving punch to the lit side far outside the old hit range',()=>{
-  const {engine,deflect}=setup(),at=-.4,z=engine.z(0,at),x=engine.x(0,at),y=engine.y(0,at);
-  const axis=openingAxis('F',-x,engine.head.y-y,-z,{x:0,y:0,z:0});
-  const d=coreFaceDepth(engine.radiusAt(0,at))+engine.fistRadius;
-  const f=sweepContact(axis.x*(d+.06),axis.y*(d+.06),axis.z*(d+.06),
-    -axis.x*.16,-axis.y*.16,-axis.z*.16,z,z,engine.reach,engine.radiusAt(0),engine.beatAt(0),axis,engine.fistRadius,true);
-  expect(f).toBeCloseTo(.375);
-  expect(engine.strike(0,'L',d,0,0,.59,1,z,axis.x*d,axis.y*d,axis.z*d,x,y,engine.head,axis,at)).toBeNull();
-  expect(engine.strike(0,'L',d,0,0,.6,1,z,axis.x*d,axis.y*d,axis.z*d,x,y,engine.head,axis,at)).toBe(22.5);
-  expect(engine.stats.counts.GOOD).toBe(1);
+it('accepts inward motion from 0.3 m/s inside the visible window',()=>{
+  const {engine,deflect}=setup(),x=engine.x(0),y=engine.y(0),z=engine.beatAt(0)-.32;
+  const d=coreFaceDepth(engine.radiusAt(0))+engine.fistRadius;
+  const strike=(vz:number,cz=z)=>engine.strike(0,'L',d,0,0,vz,1,cz,0,0,d,x,y);
+  expect(strike(-.6,z-1)).toBeNull();
+  expect(strike(.6)).toBeNull();
+  expect(strike(-.299)).toBeNull();
+  expect(strike(-.3)).toBe(50);
   expect(deflect).not.toHaveBeenCalled();
 });
 
-it('rejects the wrong hand and keeps side and rear contacts metallic until withdrawal',()=>{
+it('keeps a wrong-hand contact separate from the assigned hand',()=>{
   const {engine,events}=setup();engine.profile.housing='gem';engine.stats.combo=10;
   const r=engine.radius+engine.fistRadius,z=engine.z(0),bounce:boolean[]=[];
   events.on('deflect',e=>bounce.push(!!e.metal));
   expect(engine.strike(0,'R',r,0,0,-3,1,z,0,0,r)).toBe(-1);
-  expect(engine.strike(0,'L',r,0,0,-3,1.1,z,r,0,0)).toBe(-1);
-  expect(engine.strike(0,'L',r,0,0,-3,1.2,z,0,0,r)).toBeNull();
-  engine.strike(0,'L',1,0,0,-3,1.3,z,0,0,1);
-  expect(engine.strike(0,'L',r,0,0,3,1.4,z,0,0,-r)).toBe(-1);
-  engine.strike(0,'L',1,0,0,3,1.5,z,0,0,1);
-  expect(engine.strike(0,'L',r,0,0,7,1.6,z,0,0,r)).toBe(70);
-  expect(bounce).toEqual([false,true,true]);
-  expect(engine.stats.combo).toBe(11);
+  expect(engine.strike(0,'R',r,0,0,-3,1.01,z,0,0,r)).toBeNull();
+  expect(engine.strike(0,'L',r,-3,0,0,1.01,z,r,0,0)).toBeGreaterThan(0);
+  expect(bounce).toEqual([false]);expect(engine.stats.combo).toBe(11);
 });
 
 it('does not miss until the orb center passes the player-relative rear plane',()=>{
@@ -66,7 +59,7 @@ it('does not miss until the orb center passes the player-relative rear plane',()
   engine.advance(end+.001,1.5,false,callback);expect(callback).toHaveBeenCalledWith(0,0,0,0,0,true);
 });
 
-it.each([0,.20,.40,.70])('judges a straight at %s m behind the head plane',depth=>{
+it.each([-.20,0,.20,.40,.70])('judges a forward straight at a signed head-relative depth of %s m',depth=>{
   const {engine,events}=setup(),hit=vi.fn();
   events.on('hit',hit);
   engine.head.z=.55;

@@ -3,7 +3,14 @@ import type { SongEntry } from './types';
 
 export const lobbyListBounds = { x: 25, y: 92, w: 433, h: 508 };
 export const lobbyRowHeight = 30;
+// 94 board units project to roughly 56 px in the wide lobby view.
+const maxRowHeight = 94;
 export const lobbyScrollbarId = 'lobbyScrollbar';
+
+export function lobbyRowHeightFor(count: number) {
+  const fit = Math.floor(lobbyListBounds.h / Math.max(1, count));
+  return Math.max(lobbyRowHeight, Math.min(maxRowHeight, fit));
+}
 
 export function lobbySongList(songs: readonly SongEntry[], favorites: FavoritesState) {
   const entries = songs.map((song, index) => ({ song, index }));
@@ -15,7 +22,7 @@ export function lobbySongList(songs: readonly SongEntry[], favorites: FavoritesS
 
 export type LobbySongList = ReturnType<typeof lobbySongList>;
 
-export const lobbyContentHeight = (count: number) => count * lobbyRowHeight;
+export const lobbyContentHeight = (count: number) => count * lobbyRowHeightFor(count);
 const maxScroll = (content: number, view: number) => Math.max(0, content - view);
 
 export function clampListScroll(offset: number, content: number, view: number) {
@@ -33,13 +40,14 @@ export function ensureListItemVisible(offset: number, top: number, height: numbe
 }
 
 export function ensureLobbyRowVisible(offset: number, index: number, count: number) {
-  return ensureListItemVisible(offset, index * lobbyRowHeight, lobbyRowHeight, lobbyContentHeight(count), lobbyListBounds.h);
+  const height = lobbyRowHeightFor(count);
+  return ensureListItemVisible(offset, index * height, height, lobbyContentHeight(count), lobbyListBounds.h);
 }
 
 /** y is relative to the top of the list viewport. */
 export function lobbyRowAt(y: number, offset: number, count: number) {
   if (y < 0 || y >= lobbyListBounds.h) return -1;
-  const index = Math.floor((y + clampLobbyScroll(offset, count)) / lobbyRowHeight);
+  const index = Math.floor((y + clampLobbyScroll(offset, count)) / lobbyRowHeightFor(count));
   return index < count ? index : -1;
 }
 

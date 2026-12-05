@@ -1,5 +1,6 @@
 import { analyze, restoreAnalysis, type Analysis } from './analysis';
-import { generateDetailed, levels, type GeneratedChart, type Settings } from './generate';
+import { generateRuleSet, levels, type GeneratedChart, type Settings } from './generate';
+import { generateSwordSet } from './swordChart';
 import { rates, resolveTuning } from './settings';
 import type { Difficulty } from '../songs/library';
 import type { StemPcm } from './stemTypes';
@@ -36,10 +37,7 @@ self.onmessage = (
     if (settings) {
       const stored = event.data.storedCharts;
       const reference = levels.map((d) => stored?.[d]).find((chart) => chart !== undefined);
-      const versions = levels.map((d) => {
-        try {
-          return [d, generateDetailed(analysis, settings, d)] as const;
-        } catch (error) {
+      const versions = generateRuleSet(analysis, settings, (d, error) => {
           // Opening a saved chart does not require enough attacks to regenerate it.
           if (!reference) throw error;
           const chart = stored?.[d] ?? { ...reference, notes: [], motifs: [],
@@ -49,14 +47,18 @@ self.onmessage = (
             start: i * width, end: Math.min(chart.duration, (i + 1) * width), rate: 0, rest: false,
           }));
           const targets = rates(settings, d, resolveTuning(settings, d));
-          return [d, { chart, curve, targets, midRest: undefined }] as const;
-        }
+          return { chart, curve, targets, midRest: undefined, combos: [], rests: [], omissions: [],
+            rhythm: chart.editGrid ?? reference.editGrid! };
       });
-      const charts = Object.fromEntries(versions.map(([d, { chart }]) => [d, chart]));
+      const charts = Object.fromEntries(levels.map((d) => [d, versions[d].chart])) as Record<Difficulty,GeneratedChart>;
       const previews = Object.fromEntries(
-        versions.map(([d, { curve, targets, midRest }]) => [d, { curve, targets, midRest }]),
+        levels.map((d) => {
+          const { curve, targets, midRest } = versions[d];
+          return [d, { curve, targets, midRest }];
+        }),
       );
-      self.postMessage({ charts, previews, revision });
+      const sword = { charts: generateSwordSet(analysis, settings, charts) };
+      self.postMessage({ charts, sword, previews, revision });
     }
   } catch (e) {
     self.postMessage({ error: e instanceof Error ? e.message : String(e), revision });

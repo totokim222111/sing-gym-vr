@@ -1,3 +1,4 @@
+import {backgroundGLSL} from '../kit/background';
 import * as T from 'three';
 import {assemble,contactShadows,coverageAsset,finish,fogGLSL,fogUniforms,imageAsset,motion,pairedRow,seeded} from '../kit';
 import type {Motion} from '../kit';
@@ -170,7 +171,7 @@ export function createEnvironment(context:EnvironmentContext){
     places.push({model:['stone','pebble','riverStone'][i%3],x:s*x,y:base-.065,z,scale,yaw:rng()*6,contact:[.72,.49]});
   }
   const floor=pavement(settings,clock,155,155,-19,fadeGroundGLSL+lanternGLSL+`
-  uniform sampler2D stone,land,loam;
+  uniform sampler2D stone,land,loam; ${backgroundGLSL('blossom/distance')}
   vec3 surface(vec2 p){
     float n=softNoise(p*1.38),width=abs(p.x+.11*sin(p.y*.61))+.33*n;
     float path=1.-smoothstep(2.48,3.17,width);
@@ -193,7 +194,7 @@ export function createEnvironment(context:EnvironmentContext){
     float ripples=sin(wave)*(1.-smoothstep(.72,3.,fwidth(wave)));
     vec3 r=reflect(eye,normalize(vec3(.018*(n-.5),1.,.012*ripples)));
     vec2 uv=vec2(.5+atan(r.x,-r.z)/6.283,.34+asin(r.y)/1.49);
-    vec3 water=texture2D(land,uv).rgb*vec3(.37,.48,.56)*pow(1.-abs(eye.y),1.85)+vec3(.012,.019,.024);
+    vec3 water=sampleBackground(land,uv,0.).rgb*vec3(.37,.48,.56)*pow(1.-abs(eye.y),1.85)+vec3(.012,.019,.024);
     water+=vec3(.135,.074,.038)*exp(-abs(p.y+2.4)*.87)*(.29+.22*ripples);
     return meetHorizon(mix(c,water,smoothstep(.18,.91,pond)),p,32.,56.);
   }`,{stone:{value:stone.texture},land:{value:sky.texture},loam:{value:soil.texture},...lighting},base);

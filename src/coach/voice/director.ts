@@ -1,7 +1,8 @@
 import { duckMusic, VoiceFiles, VoicePlayback, voiceDuckGain } from './audio';
 import { countSituations } from './situations';
-import { VoiceVariants, voiceScripts, type VoiceLine } from './script';
+import { lineFits, VoiceVariants, voiceScripts, type VoiceLine } from './script';
 import type { RigCoachId } from '../rig/selection';
+import type { GameMode } from '../../game/types';
 
 export const voiceInterval = 6;
 export { readVoiceSettings, voiceDefaults, type VoiceSettings } from './settings';
@@ -46,7 +47,9 @@ export class CoachVoice {
   private warming?: AbortController;
   private warmKey = '';
   constructor(private files: VoiceFiles, coach: RigCoachId, settings: VoiceSettings,
-    private variants = new VoiceVariants(), private observe?: (event: Observation) => void) {
+    private variants = new VoiceVariants(), private observe?: (event: Observation) => void,
+    /** The game mode being played or chosen; lines tagged for the other mode are never picked. */
+    private mode: () => GameMode = () => 'boxing') {
     this.coach = coach;
     this.settings = settings;
     this.files.reset(coach, settings.voiceLanguage);
@@ -77,7 +80,7 @@ export class CoachVoice {
   }
 
   preload(situations: readonly string[] = countSituations, signal?: AbortSignal, priority?: RequestPriority, maxDuration?: number) {
-    return this.ctx && this.audible ? this.files.preload(this.ctx, this.coach, this.settings.voiceLanguage, situations, signal, priority, maxDuration) : Promise.resolve();
+    return this.ctx && this.audible ? this.files.preload(this.ctx, this.coach, this.settings.voiceLanguage, situations, signal, priority, maxDuration, this.fits) : Promise.resolve();
   }
 
   warm(situations: readonly string[], key: string) {
@@ -85,7 +88,7 @@ export class CoachVoice {
     this.stopWarm();
     this.warmKey = key;
     this.warming = new AbortController();
-    void this.files.warm(this.ctx, this.coach, this.settings.voiceLanguage, situations, this.warming.signal);
+    void this.files.warm(this.ctx, this.coach, this.settings.voiceLanguage, situations, this.warming.signal, this.fits);
   }
 
   stopWarm() {
@@ -94,8 +97,15 @@ export class CoachVoice {
     this.warmKey = '';
   }
 
+  modeCaptions(language:VoiceSettings['voiceLanguage']){
+    return voiceScripts[this.coach].lines.filter(line=>line.situation==='mode_sword'&&lineFits(line,'sword'))
+      .map(line=>line[language]);
+  }
+
+  private fits = (line: VoiceLine) => lineFits(line, this.mode());
+
   length(situation: string, longest = true) {
-    const lengths = voiceScripts[this.coach].lines.filter(line => line.situation === situation)
+    const lengths = voiceScripts[this.coach].lines.filter(line => line.situation === situation && this.fits(line))
       .map(line => this.recordedLength(line) ?? line.maxSec);
     return lengths.length ? (longest ? Math.max(...lengths) : Math.min(...lengths)) : 0;
   }
@@ -180,8 +190,9 @@ export class CoachVoice {
     };
     const recorded = (line: VoiceLine) => eligible(line) &&
       (!!this.files.recording(this.settings.voiceLanguage, line) || !!this.files.cached(line));
-    const line = (this.audible ? this.variants.pick(this.coach, situation, recorded) : undefined) ??
-      this.variants.pick(this.coach, situation, eligible);
+    const mode = this.mode();
+    const line = (this.audible ? this.variants.pick(this.coach, situation, recorded, mode) : undefined) ??
+      this.variants.pick(this.coach, situation, eligible, mode);
     if (!line || (cue.requireAudio && (!this.audible || this.ctx?.state !== 'running'))) return false;
     const cached = this.files.cached(line);
     const playback = this.play(cached, now, limit, strict);
@@ -219,7 +230,7 @@ export class CoachVoice {
     const now = this.time;
     const latency = this.ctx?.outputLatency ?? 0;
     const picked = beats.flatMap(beat => {
-      const line = this.variants.pick(this.coach, beat.situation);
+      const line = this.variants.pick(this.coach, beat.situation, undefined, this.mode());
       if (!line || beat.at < now - .06) return [];
       const start = Math.max(now, beat.at - latency - Math.min(.03, this.onset(line)));
       return [{...beat, line, start}];

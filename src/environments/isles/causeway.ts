@@ -116,7 +116,7 @@ export function causeway(settings:EnvironmentSettings,clock:Motion){
   places.push({model:'arch',x:-.43,z:7.59,y:top,yaw:.03,contact:[2.6,.56]});
   const rocks=[[-9.1,-1.4,-5.4,1.62],[8.1,-2.3,-7.4,1.30],[14.5,1.5,-17,2.34],[-12.5,1.3,-18.8,1.35],
     [-19,3.9,-33,3.48],[9.1,-.7,-30,1.56],[26,4.1,-43,3.33],[7.3,-2.1,5.6,1.37],[-10.6,.41,7.0,2.43],
-    [11.8,2.5,18,2.78],[-4,-3.15,-78.5,6.66],[4.5,-3.3,-79.1,5.16]];
+    [11.8,2.5,18,2.78],[-4,-3.15,-79.2,6.66],[4.5,-3.3,-79.1,5.16]];
   rocks.forEach(([x,y,z,scale],i)=>places.push({model:'floatingRock',x,y,z,scale,yaw:i*2.45}));
   const lanterns=places.filter(p=>p.model==='lantern');
   const walkway=deck.build();

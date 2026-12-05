@@ -1,9 +1,13 @@
+import {backgroundGLSL,backgroundPath} from '../kit/background';
 import * as T from 'three';
 import { color, finish, fogUniforms, heightFogGLSL, panorama } from '../kit';
 import type { EnvironmentPart, Motion } from '../kit';
 import type { EnvironmentSettings } from '../types';
 
-export const asset=(file:string)=>new URL(`environments/coast/${file}`,document.baseURI).href;
+import {blendSky,zenithProjection} from '../kit/zenith';
+import {useZenithCap} from '../zenithAssets';
+
+export const asset=(file:string)=>new URL(backgroundPath(`environments/coast/${file}`),document.baseURI).href;
 
 export function paintedTexture(file:string,repeat=false){
   let resolve!:()=>void,reject!:(e:unknown)=>void;
@@ -53,15 +57,19 @@ export function paintedSky(settings:EnvironmentSettings,clock:Motion):Environmen
   Object.assign(mat.uniforms,{zenith:color('#789db6'),violet:color('#abbbc0'),coral:color('#dbc4ac'),orange:color('#e4c296'),haze:color(settings.lighting?.fog??settings.fog.color)});
   mat.vertexShader=`varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
   mat.fragmentShader=`uniform sampler2D map;uniform vec3 zenith,violet,coral,orange,haze;uniform float time,pulse;varying vec3 direction;
-void main(){vec3 d=normalize(direction);float h=d.y,elevation=atan(h,length(d.xz));
+${useZenithCap()?zenithProjection('coast'):''}
+${backgroundGLSL('coast/afternoon')}
+vec3 sunsetPlate(vec3 d){
+float h=d.y,elevation=atan(h,length(d.xz));
 float u=.5+atan(d.x,-d.z)/6.2831853;float v=clamp(.115+elevation/.95*.885,.12,1.);
 float drift=time*.000005*smoothstep(.14,.6,v)+sin(time*.018+v*9.)*.0005*smoothstep(.15,.5,v);
-vec2 uv=vec2(u+drift,v),dx=dFdx(uv),dy=dFdy(uv);dx.x-=sign(dx.x)*step(.5,abs(dx.x));dy.x-=sign(dy.x)*step(.5,abs(dy.x));
-vec3 c=textureGrad(map,uv,dx,dy).rgb;
+return sampleBackground(map,vec2(u+drift,v),0.).rgb;
+}
+void main(){vec3 d=normalize(direction);float h=d.y;
 vec3 gradient=mix(orange,coral,smoothstep(-.08,.18,h));gradient=mix(gradient,violet,smoothstep(.08,.65,h));gradient=mix(gradient,zenith,smoothstep(.48,1.,h));
 // Match the top pigment gently over forty degrees, rather than fading to a
 // constant dome color at a hard cylindrical elevation.
-c=mix(c,gradient,smoothstep(.52,1.,h)*.92);
+vec3 c=${useZenithCap()?blendSky('d','mix(sunsetPlate(d),gradient,smoothstep(.52,1.,h)*.92)','gradient'):'mix(sunsetPlate(d),gradient,smoothstep(.52,1.,h)*.92)'};
 // The finite sea plane meets a matching painted sea haze below the horizon,
 // not the source image's flat magenta footer.
 float lower=1.-smoothstep(-.04,.012,h);c=mix(c,haze,lower);

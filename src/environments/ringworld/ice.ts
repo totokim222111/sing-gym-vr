@@ -1,3 +1,4 @@
+import {vaultPlatesGLSL} from '../kit/zenith';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { finish, vertexWorld, type Motion } from '../kit';
@@ -5,11 +6,12 @@ import { finish, vertexWorld, type Motion } from '../kit';
 export function iceField(day:T.Texture,night:T.Texture){
   const material=new T.ShaderMaterial({defines:{AUTHORED_NIGHT:1},uniforms:{day:{value:day},night:{value:night}},vertexShader:vertexWorld,
     fragmentShader:`varying vec3 vWorld;uniform sampler2D day,night;
+      ${vaultPlatesGLSL('ringworld')}
       void main(){
         vec2 p=vWorld.xz;
         vec3 ray=normalize(vWorld-vec3(0.,1.59,0.));
         vec2 uv=vec2(atan(ray.x,-ray.z)*.15915494+.5,clamp(.416+asin(ray.y)/2.9,.002,.998));
-        vec3 c=landscapeAmount>.5?texture2D(night,uv).rgb:texture2D(day,uv).rgb;
+        vec3 c=landscapeAmount>.5?nightSample(night,uv,0.).rgb:daySample(day,uv,0.).rgb;
         float coast=p.x-13.5-2.9*sin(.086*p.y)+.9*sin(.37*p.y)+.22*sin(1.3*p.y);
         float crack=abs(coast);
         float detail=1.-smoothstep(35.,92.,length(p));

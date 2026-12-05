@@ -37,11 +37,11 @@ export const workout={
     if(!persistent)await store.importJSON(await archive.exportJSON());
     session=startSession();progress=await store.load();
   },
-  best(id:string,difficulty:Difficulty):BestRecord|undefined{
-    const record=getDifficultyRecord(progress,id,difficulty);
+  best(id:string,difficulty:Difficulty,mode:import('../game/types').GameMode='boxing'):BestRecord|undefined{
+    const record=getDifficultyRecord(progress,id,difficulty,mode);
     if(!record)return;
     const run=record.best?.run;
-    return {songId:id,difficulty,score:record.best?.score??null,plays:record.plays,rank:run?.rank??null,
+    return {songId:id,difficulty,mode,score:record.best?.score??null,plays:record.plays,rank:run?.rank??null,
       calories:run?.calories??null,accuracy:run?.accuracy??null,maxCombo:run?.maxCombo??null};
   },
   save(result:LastResult,coach:string){
@@ -51,7 +51,7 @@ export const workout={
       const update=await target.addRun(run,active);
       writing.delete(run.id);
       progress=await target.load();
-      const receipt:RunReceipt={isNewBest:update.isNewBest,best:this.best(result.songId,result.difficulty)!,
+      const receipt:RunReceipt={isNewBest:update.isNewBest,best:this.best(result.songId,result.difficulty,result.mode)!,
         ...periods(progress)};
       return {receipt,unlocked:update.unlocked};
     };

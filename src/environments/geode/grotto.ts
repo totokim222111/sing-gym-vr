@@ -1,17 +1,29 @@
+import {backgroundGLSL,backgroundPath,backgroundCapPath} from '../kit/background';
 import * as T from 'three';
 import { finish, imageAsset, seeded, vertexWorld, type Motion, type Placement } from '../kit';
+
+import {blendSky,zenithProjection} from '../kit/zenith';
+import {useZenithCap} from '../zenithAssets';
 
 export const lakeY=-1.64;
 // The waterline in the painting is 62.6% from the top. Register the opening at +65°.
 export const plateUV=`vec2 plateUV(vec3 d){
   return vec2(atan(d.x,-d.z)*.15915494+.556,clamp(.374+asin(clamp(d.y,-1.,1.))/2.54,.002,.998));}`;
 
+export function galleryShader(cap?:T.Texture){
+  return plateUV+backgroundGLSL('geode/panorama')+(cap?zenithProjection('geode')+'uniform sampler2D ceiling;':'')+`
+    vec3 galleryColor(sampler2D wall,vec3 d,vec2 uv,float bias){
+      return ${cap?blendSky('d','sampleBackground(wall,uv,bias).rgb','texture2D(ceiling,capUV(d),bias).rgb'):'sampleBackground(wall,uv,bias).rgb'};
+    }`;
+}
+
 export function grotto(clock:Motion){
-  const plate=imageAsset('environments/geode/panorama.webp');plate.texture.wrapS=T.RepeatWrapping;
+  const plate=imageAsset(backgroundPath('environments/geode/panorama.webp'));plate.texture.wrapS=T.RepeatWrapping;
+  const cap=useZenithCap()?imageAsset(backgroundCapPath('environments/geode/zenith.webp')):undefined;
   const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
-    uniforms:{wall:{value:plate.texture},time:clock.time},vertexShader:vertexWorld,
+    uniforms:{wall:{value:plate.texture},...(cap?{ceiling:{value:cap.texture}}:{}),time:clock.time},vertexShader:vertexWorld,
     fragmentShader:`uniform sampler2D wall;uniform float time;varying vec3 vWorld;
-      ${plateUV}
+      ${galleryShader(cap?.texture)}
       void main(){
         vec3 ray=normalize(vWorld-cameraPosition);
         vec2 uv=plateUV(normalize(vWorld));float lat=ray.y;
@@ -20,7 +32,7 @@ export function grotto(clock:Motion){
           float fade=1.-smoothstep(22.,165.,length(water));
           uv+=fade*vec2(.00075*sin(water.y*.89+time*.21),.0012*sin(water.x*.72+water.y*1.74-time*.31));
         }
-        vec3 c=texture2D(wall,uv).rgb;
+        vec3 c=galleryColor(wall,ray,uv,0.);
         vec3 shaft=normalize(vec3(.91,.12,-.36));
         float shore=smoothstep(.80,.971,dot(ray,shaft))*smoothstep(-.08,.065,lat)*(1.-smoothstep(.11,.43,lat));
         vec2 p=vec2(atan(ray.x,-ray.z)*13.,lat*14.);
@@ -32,7 +44,7 @@ export function grotto(clock:Motion){
         gl_FragColor=vec4(c,1.);${finish}}`});
   const object=new T.Mesh(new T.SphereGeometry(185,72,40),material);
   object.name='agate-vault-and-lake';object.renderOrder=-100;
-  return {part:{object,ready:plate.ready},texture:plate.texture};
+  return {part:{object,ready:Promise.all([plate.ready,cap?.ready]).then(()=>{})},texture:plate.texture,cap:cap?.texture};
 }
 
 export function dust(clock:Motion){
@@ -55,7 +67,7 @@ export function dust(clock:Motion){
   const object=new T.Points(geo,mat);object.name='dust-in-skylight';return {object};
 }
 
-export function causeway(wall:T.Texture,pools:Placement[]){
+export function causeway(wall:T.Texture,pools:Placement[],cap?:T.Texture){
   const pos:number[]=[],idx:number[]=[],stone:number[]=[];
   function vertex(x:number,y:number,z:number,cx=0,cz=0,seed=0,water=0){
     pos.push(x,y,z);stone.push(cx,cz,seed,water);return pos.length/3-1;
@@ -113,12 +125,12 @@ export function causeway(wall:T.Texture,pools:Placement[]){
   const geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('stone',new T.Float32BufferAttribute(stone,4));
   geo.setIndex(idx);geo.computeVertexNormals();
-  const material=new T.ShaderMaterial({uniforms:{wall:{value:wall},
+  const material=new T.ShaderMaterial({uniforms:{wall:{value:wall},...(cap?{ceiling:{value:cap}}:{}),
       minerals:{value:pools.map(p=>new T.Vector4(p.x,p.z,p.scale??1,p.model==='citrine'?1:0)) }},
     vertexShader:'attribute vec4 stone;varying vec4 slab;'+vertexWorld.replace('vec4 world=', 'slab=stone;vec4 world='),
     fragmentShader:`varying vec3 vWorld,vNormal;varying vec4 slab;uniform sampler2D wall;
       uniform vec4 minerals[${pools.length}];
-      ${plateUV}
+      ${galleryShader(cap)}
       float hash(vec2 p){return fract(sin(dot(p,vec2(77.4,93.1)))*3912.3);}
       float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
         return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -156,7 +168,7 @@ export function causeway(wall:T.Texture,pools:Placement[]){
         if(slab.w>.5){
           vec3 view=normalize(vWorld-cameraPosition);
           vec3 ray=reflect(view,normalize(vec3(.006*sin(p.y*12.),1.,.010*sin(p.x*9.))));
-          vec3 mirrored=texture2D(wall,plateUV(ray),1.45).rgb;
+          vec3 mirrored=galleryColor(wall,ray,plateUV(ray),1.45);
           for(int i=0;i<${pools.length};i++){
             vec4 m=minerals[i];
             vec2 offset=m.xy-p;

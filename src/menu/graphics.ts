@@ -36,6 +36,8 @@ export const flat = (map?: T.Texture) => new T.MeshBasicMaterial({
 });
 
 const windowAreas = new WeakMap<Ink, Rect>();
+type SurfacePage = {canvas:HTMLCanvasElement;ink:Ink;texture:T.Texture;area?:Rect};
+export const pendingPageBitmaps=new WeakSet<T.Texture>();
 
 export class Surface {
   canvas = document.createElement('canvas');
@@ -58,34 +60,78 @@ export class Surface {
     this.glass = menuGlass(this.mesh);
   }
 
-  private pages=new Map<string,{canvas:HTMLCanvasElement;ink:Ink;texture:T.Texture;area?:Rect}>();
+  private pages=new Map<string,SurfacePage>();
   private page='';
   reservePages(count:number){this.cacheSize=count;}
   *textures(){yield this.texture;for(const slot of this.pages.values())yield slot.texture;}
+  pageTexture(key:string){return key===this.page?this.texture:this.pages.get(key)?.texture;}
+
+  private newPage():SurfacePage{
+    const canvas=document.createElement('canvas');canvas.width=this.canvas.width;canvas.height=this.canvas.height;
+    const ink=canvas.getContext('2d',{willReadFrequently:true})!;
+    ink.scale(canvas.width/this.w,canvas.height/this.h);
+    return {canvas,ink,texture:canvasTexture(canvas,this.mesh.name.slice(5))};
+  }
+  private trimPages(){
+    while(this.pages.size>this.cacheSize){
+      const first=this.pages.keys().next().value!;
+      this.disposePage(this.pages.get(first)!);this.pages.delete(first);
+    }
+  }
   usePage(key:string){
     if(key===this.page)return false;
     this.pages.set(this.page,{canvas:this.canvas,ink:this.ink,texture:this.texture,area:this.area});
     const cached=this.pages.get(key);
     if(cached){this.pages.delete(key);Object.assign(this,cached);this.setGlass(cached.area);}
-    else{
-      const canvas=document.createElement('canvas');canvas.width=this.canvas.width;canvas.height=this.canvas.height;
-      this.canvas=canvas;this.ink=canvas.getContext('2d',{willReadFrequently:true})!;
-      this.ink.scale(canvas.width/this.w,canvas.height/this.h);
-      this.texture=canvasTexture(canvas,this.mesh.name);
-    }
+    else Object.assign(this,this.newPage());
     this.mesh.material.map=this.texture;this.page=key;
-    while(this.pages.size>this.cacheSize){const first=this.pages.keys().next().value!;const old=this.pages.get(first)!;old.texture.dispose();old.canvas.width=1;this.pages.delete(first);}
+    this.trimPages();
     return !!cached;
   }
 
-  paint(draw: (ink: Ink) => void) {
-    windowAreas.delete(this.ink);
-    this.ink.clearRect(0, 0, this.w, this.h);
-    this.ink.save();
-    draw(this.ink);
-    this.ink.restore();
-    this.setGlass(windowAreas.get(this.ink));
-    this.texture.needsUpdate = true;
+  *preparePage(key:string,draw:(ink:Ink)=>void|Generator<void>):Generator<void,T.Texture>{
+    const page=this.newPage();
+    let complete=false;
+    try{
+      yield* this.drawPage(page,draw);
+      this.pages.set(key,page);this.trimPages();
+      complete=true;
+      if(typeof createImageBitmap==='function'){
+        yield;
+        const {texture,canvas}=page;
+        pendingPageBitmaps.add(texture);
+        void createImageBitmap(canvas,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}).then(bitmap=>{
+          if(canvas.width===1||texture===this.texture){bitmap.close();return;}
+          texture.image=bitmap;texture.needsUpdate=true;
+        }).catch(()=>{}).finally(()=>pendingPageBitmaps.delete(texture));
+      }
+      return page.texture;
+    }finally{if(!complete)this.disposePage(page);}
+  }
+
+  paint(draw: (ink: Ink) => void|Generator<void>) {
+    const page={canvas:this.canvas,ink:this.ink,texture:this.texture,area:this.area};
+    for(const _ of this.drawPage(page,draw)){ /* Paint the live page in this frame. */ }
+    this.setGlass(page.area);
+  }
+
+  private *drawPage(page:SurfacePage,draw:(ink:Ink)=>void|Generator<void>){
+    const {ink,canvas,texture}=page;
+    windowAreas.delete(ink);
+    ink.clearRect(0,0,this.w,this.h);
+    ink.save();
+    const chunks=draw(ink);
+    if(chunks)yield* chunks;
+    ink.restore();
+    page.area=windowAreas.get(ink);
+    if(texture.image!==canvas){(texture.image as ImageBitmap).close();texture.image=canvas;}
+    texture.needsUpdate=true;
+  }
+
+  private disposePage({texture,canvas}:SurfacePage){
+    texture.dispose();
+    if(texture.image!==canvas)(texture.image as ImageBitmap).close();
+    canvas.width=canvas.height=1;
   }
 
   private setGlass(area?:Rect){
@@ -95,7 +141,8 @@ export class Surface {
         (this.h / 2 - area.y - area.h / 2) / 500, area.w / 1000, area.h / 1000);
       this.glass.uArMode.value = 1;
       const board = this.mesh.renderOrder === 10 && this.mesh.parent;
-      this.glass.uArOpacity.value = !board ? .70 : this.w < 500 ? .78 : .71;
+      this.glass.uArOpacity.value = this.mesh.name==='menu:session-panel'||this.mesh.name==='menu:session-awards' ? .89
+        : !board ? .70 : this.w < 500 ? .78 : .71;
       if (board) registerGlassBoard(board, this.w);
       else if(this.unfoldStandalone)this.glass.uArStarted.value = performance.now() / 1000;
     }
@@ -105,8 +152,9 @@ export class Surface {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
-    this.texture.dispose();
-    this.canvas.width = this.canvas.height = 1;for(const slot of this.pages.values()){slot.texture.dispose();slot.canvas.width=1;}this.pages.clear();
+    this.disposePage({canvas:this.canvas,ink:this.ink,texture:this.texture});
+    for(const slot of this.pages.values())this.disposePage(slot);
+    this.pages.clear();
   }
 }
 
@@ -119,7 +167,7 @@ const plateFills: Record<string, string> = {
 
 export function box(c: Ink, x: number, y: number, w: number, h: number, r: number, fill: string, stroke?: string, line = 2) {
   c.beginPath();
-  c.roundRect(x, y, w, h, stroke ? Math.min(w, h) / 2 : r);
+  c.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
   c.fillStyle = plateFills[fill] ?? fill;
   c.fill();
   if (stroke) {
@@ -129,21 +177,9 @@ export function box(c: Ink, x: number, y: number, w: number, h: number, r: numbe
   }
 }
 
-export function accentPill(c: Ink, { x, y, w, h }: Rect, action: 'selected' | 'primary') {
-  const primary = action === 'primary';
-  const compact = h < 30;
-  const tint = c.createLinearGradient(x, y, x, y + h);
-  tint.addColorStop(0, primary ? '#FFECB0FA' : C.edge);
-  tint.addColorStop(.48, primary ? C.yellow + 'F5' : '#8DE8F1');
-  tint.addColorStop(1, primary ? '#E5AB38EF' : '#7DDEEA');
-
-  c.beginPath();
-  c.roundRect(x, y, w, h, Math.min(w, h) / 2);
-  c.fillStyle = tint;
-  c.fill();
-  c.strokeStyle = primary ? '#FFF3C5' : C.edge;
-  c.lineWidth = compact ? .75 : 1.5;
-  c.stroke();
+export function controlCell(c: Ink, { x, y, w, h }: Rect, action: 'secondary' | 'selected' | 'primary' = 'secondary') {
+  const fill = action === 'primary' ? C.yellow : action === 'selected' ? '#A2EBF2' : '#123044E8';
+  box(c, x, y, w, h, 10, fill, C.edge, 1.25);
 }
 
 export function outline(c: Ink, area: Rect) {
@@ -205,6 +241,24 @@ export function wrap(c: Ink, label: string, width: number, size: number, maxLine
   return lines;
 }
 
+export function wrapWords(c: Ink, label: string, width: number, size: number, maxLines: number, weight = 700) {
+  useFont(c, size, weight);
+  const words = label.trim().split(/\s+/u).filter(Boolean);
+  const lines: string[] = [];
+  let start = 0;
+  while (start < words.length && lines.length < maxLines) {
+    let end = start + 1;
+    if (lines.length === maxLines - 1) {
+      lines.push(ellipsis(c, words.slice(start).join(' '), width, size, weight));
+      break;
+    }
+    while (end < words.length && c.measureText(words.slice(start, end + 1).join(' ')).width <= width) end++;
+    lines.push(ellipsis(c, words.slice(start, end).join(' '), width, size, weight));
+    start = end;
+  }
+  return lines;
+}
+
 export function rule(c: Ink, x: number, y: number, w: number) {
   c.fillStyle = C.edge + '3A';
   c.fillRect(x, y, w, 1.5);
@@ -230,14 +284,6 @@ export function arrow(c: Ink, x: number, y: number, direction: 'up' | 'down' | '
   c.restore();
 }
 
-export function sticker(c: Ink, label: string, r: Rect, color = C.yellow, size = 29, muted = false) {
-  const { x, y, w, h } = r;
-  box(c, x, y, w, h, h / 2, muted ? '#2D819B22' : '#397B8D49', muted ? C.edge : color);
-  const opacity = c.globalAlpha;
-  c.globalAlpha = 1;
-  write(c, label, x + w / 2, y + h / 2, size, C.cream, 'center', w - 12, C.dark, 700);
-  c.globalAlpha = opacity;
-}
 
 export function flame(c: Ink, x: number, y: number, size: number) {
   c.save();

@@ -1,11 +1,20 @@
-import type { Chart,Hand,Profile,BodyNote } from './types';
+import {isHandNote} from './types';
+import {cutAxes} from './swordLayout';
+import {TrackedBlade,sweepBladeInto,bladeContactMotion,bladeMotion,cutAngle} from './bladeSweep';
+import {BLADE_RADIUS} from '../objects/swords/blades';
+import {PreviewStroke} from './swordPreview';
+import {modes,readCutSpeed,SWORD_FEEDBACK_SPEED,swordSpread} from './modes';
+import type { PlayChart as Chart,Hand,Profile,BodyNote } from './types';
 import { GameEvents,energyLevel,multiplierProgress } from './events';
-import type { FistHistory,Point3 } from './judge';
-import type { GameEventMap,HitEvent } from './events';
-import { capsuleNormalZ,CONTACT_MIN_SPEED,DIRECTIONS,grade,multiplier,strikeFaceAxis,SWEEP_DEPTH_TOLERANCE,sweepContact,timedPunchScore,windowEnd,withinCoreDepth,withinOpening } from './judge';
+import type { TrackedHand } from './trackedHand';
+import type { Point3 } from './judge';
+import type { BladeContact,GameEventMap,HitEvent } from './events';
+import {Vector3} from 'three';
+import { capsuleNormalZ,CONTACT_MIN_SPEED,DIRECTIONS,grade,multiplier,strikeFaceAxis,SWEEP_DEPTH_TOLERANCE,sweepContact,timedPunchScore,windowEnd,windowStart,withinFrontHalf } from './judge';
 import { fistRadius } from './gloveCalibration';
 import { resolveOrbSpeed } from './punchSpeed';
-import { powerMultiplier,punchPower,readPowerSpeed,type ControllerPowerHistory } from './punchPower';
+import { powerMultiplier,punchPower,readPowerSpeed } from './punchPower';
+import { ACTIVE_HAND_SPEED,PULLBACK_SPEED,type PunchMotionHistory } from './punchMotion';
 import { RunStats } from './results';
 import { CaloriesLive } from './caloriesLive';
 import { MotionEnergy } from './motionEnergy';
@@ -16,7 +25,12 @@ import { fallbackEye,readDuckDepth,type DuckDepth } from './playerHeight';
 import { bodyFlightY,GUARD_STRIKE_Z,bodyUnits,createBodyPose,dodgeSide,judgeGuard,squatLine,sweepDodge,virtualBodyPose,weaveLine } from './bodyJudge';
 import type { BodyPose } from './bodyJudge';
 const poseKeys=['hx','hy','hz','lx','ly','lz','rx','ry','rz','leftSpeed','rightSpeed'] as const;
-const WITHDRAW_MARGIN=.02;
+const WRONG_HAND_CONTACT=1,REAR_CONTACT=2,FRONT_CONTACT=3,REAR_PASS_ENDED=4;
+const REAR_CONTACT_STRIDE=12;
+export const SWORD_CUT_MARGIN=0.10;
+export const SWORD_BLOCK_ANGLE=120;
+export type ContactReason='outside'|'hit'|'resting'|'slow'|'outward'|'tracking'|'face'|'wrong_hand'|'reverse';
+export type ContactTrace=(i:number,hand:Hand,reason:ContactReason,vx:number,vy:number,vz:number,offset:number,x:number,y:number,z:number,measuredSpeed?:number,incidenceDeg?:number,cutAngleDeg?:number|null)=>void;
 export type PreparedLayout = {
   eye:number;
   points:ReturnType<typeof layoutPunches>;
@@ -30,12 +44,14 @@ export function prepareLayout(chart:Chart,profile:Profile,eye:number):PreparedLa
   const speed=resolveOrbSpeed(chart.bpm,profile.orbSpeedMode,profile.orbSpeed);
   const depth=readDuckDepth(profile.duckDepth);
   const difficulty=chart.difficulty?.id??'normal';
-  const points=layoutPunches(chart.notes,eye,reach,profile.orbScale??DEFAULT_ORB_SCALE,readOrbHeightCm(profile.orbHeightCm),difficulty,depth);
-  separateFlightLanes(chart.notes,points,eye,speed,difficulty,depth,0,readFlightLead(profile.flightLead));
+  const points=modes[chart.mode??'boxing'].layout(chart.notes,eye,reach,profile.orbScale??DEFAULT_ORB_SCALE,readOrbHeightCm(profile.orbHeightCm),difficulty,depth,undefined,swordSpread(profile));
+  if(chart.mode!=='sword')separateFlightLanes(chart.notes,points,eye,speed,difficulty,depth,0,readFlightLead(profile.flightLead));
   return {eye,points,speed,depth,paths:[]};
 }
-export class GameEngine {
-  states:Uint8Array;contacts:Uint8Array;deflectAt:Float64Array;guardStep:Uint8Array;
+export class GameEngine<C extends Chart=import('./types').Chart> {
+  trace?:ContactTrace;
+  states:Uint8Array;contacts:Uint8Array;guardStep:Uint8Array;
+  private readonly rearContacts:Float64Array;
   stats=new RunStats();first=0;time=-5;deflects=0;consecutiveMiss=0;consecutivePerfect=0;
   private hudValue={score:0,combo:0,multiplier:1,progress:0,nextMultiplier:0,energy:0,calories:0,remaining:0};
   private readonly calories:CaloriesLive;
@@ -49,24 +65,32 @@ export class GameEngine {
   private readonly contactAxis={x:0,y:0,z:1};
   private readonly sweepAxis={x:0,y:0,z:1};
   private readonly contactHead={x:0,y:0,z:0};
-  get core(){return (this.profile.housing??'core')==='core';}
   get fistRadius(){return fistRadius(this.profile.height?this.height:this.eye/.936,this.profile.gloveSize);}
   get speed(){return this.runSpeed;}
   private runLead:number;
   get approach(){return this.runLead;}
   private hitValue:HitEvent={index:0,noteKind:'punch',x:0,y:0,z:0,vx:0,vy:0,vz:0,hand:'L',grade:'MISS',points:0,score:0,power:0,speed:0,streak:0,time:0};
   private bounceValue={index:0,vx:0,vy:0,vz:0,hand:'L' as Hand,time:0,x:0,y:0,z:0,metal:false,normal:{x:0,y:0,z:0}};
+  private bladeContact?:BladeContact&{point:Vector3;normal:Vector3;path:Vector3};
+  private bladeAxis=new Vector3();
+  private bladeEnd=new Vector3();
+  private bladeOldPoint=new Vector3();
+  private bladeSweep={t:0,u:0};
+  private bladeSpeed={speed:0,recentPeak:0};
+  private bladePower={peak:0,dx:0,dy:0,dz:0};
+  private clangValue:GameEventMap['deflect']={kind:'clang',metal:true,index:0,hand:'L',x:0,y:0,z:0,vx:0,vy:0,vz:0,time:0};
   private breakValue={combo:0,time:0};private energyValue={level:0,previous:0,time:0};private missValue={index:0,noteKind:'punch',time:0};
   private warningValue:GameEventMap['bodyWarning']={kind:'squat',time:0};private completeValue={index:0,time:0};
   private warned:Uint8Array;private failed:Uint8Array;
   private bodyTime=-5;private previousPose=createBodyPose();private pose=createBodyPose();
-  constructor(readonly chart:Chart,readonly profile:Profile,readonly events:GameEvents,layout?:PreparedLayout){
+  constructor(readonly chart:C,readonly profile:Profile,readonly events:GameEvents,layout?:PreparedLayout){
     this.runLead=readFlightLead(profile.flightLead);
     this.calories=new CaloriesLive(chart.duration,profile);
     if(layout)this.calibratedEye=layout.eye;
     if(!layout||layout.depth!==readDuckDepth(profile.duckDepth))layout=prepareLayout(chart,profile,this.eye);
     this.punchPoints=layout.points;this.runSpeed=layout.speed;this.layoutDepth=layout.depth;
-    const n=chart.notes.length;this.states=new Uint8Array(n);this.contacts=new Uint8Array(n*2);this.deflectAt=new Float64Array(n*2).fill(-100);this.guardStep=new Uint8Array(n);this.warned=new Uint8Array(n);this.failed=new Uint8Array(n);
+    const n=chart.notes.length;this.states=new Uint8Array(n);this.contacts=new Uint8Array(n*2);this.guardStep=new Uint8Array(n);this.warned=new Uint8Array(n);this.failed=new Uint8Array(n);
+    this.rearContacts=new Float64Array(chart.mode==='sword'?0:n*2*REAR_CONTACT_STRIDE);
     this.previousPose.hy=this.eye;
   }
   get height(){return (this.profile.height||170)/100;}
@@ -79,17 +103,17 @@ export class GameEngine {
   scaleAt(i:number,_time=this.time){return this.punchPoints[i]?.scale??this.orbScale;}
   punchEyeAt(i:number){return this.punchPoints[i]?.squatEye??this.eye;}
   squatEyeAt(i:number){return this.punchPoints[i]?.squatEye;}
-  radiusAt(i:number,time=this.time){return orbRadius(this.scaleAt(i,time));}
+  radiusAt(i:number,time=this.time){return modes[this.chart.mode??'boxing'].radius(this.scaleAt(i,time));}
   leadFor(i:number){return noteFlightLead(this.chart.notes,i,this.runLead);}
   // Opening notes whose lead is extended all appear at zero, keeping this in chart order.
   appearAt(i:number){return this.chart.notes[i].t-this.leadFor(i);}
   x(i:number,_time=this.time){
     const note=this.chart.notes[i];
-    return note.k==='punch'?this.punchPoints[i]!.x:0;
+    return isHandNote(note)?this.punchPoints[i]!.x:0;
   }
   y(i:number,_time=this.time){
     const note=this.chart.notes[i];
-    return note.k==='punch'?this.punchPoints[i]!.y:bodyFlightY(note,this.bodyEyeAt(i),this.chart.difficulty.id,this.duckDepthAt(i));
+    return isHandNote(note)?this.punchPoints[i]!.y:bodyFlightY(note,this.bodyEyeAt(i),this.chart.difficulty.id,this.duckDepthAt(i));
   }
   bodyEyeAt(i:number,_time=this.time){return this.bodyReferences.get(i)?.eye??this.eye;}
   duckDepthAt(i:number){return this.bodyReferences.get(i)?.depth??this.layoutDepth;}
@@ -114,15 +138,15 @@ export class GameEngine {
     for(;start<this.chart.notes.length&&this.appearAt(start)<=time;start++){
       if(!this.punchPoints[start]&&!this.bodyReferences.has(start))this.bodyReferences.set(start,{eye:this.eye,depth:this.layoutDepth});
     }
-    const points=layoutPunches(this.chart.notes,eye,this.reach,this.orbScale,offsetCm,this.chart.difficulty.id,depth,this.bodyReferences);
+    const points=modes[this.chart.mode??'boxing'].layout(this.chart.notes,eye,this.reach,this.orbScale,offsetCm,this.chart.difficulty.id,depth,this.bodyReferences,swordSpread(this.profile));
     for(let i=this.first;i<start;i++)if(this.punchPoints[i])points[i]=this.punchPoints[i];
     this.calibratedEye=eye;this.profile.orbHeightCm=offsetCm;this.profile.duckDepth=depth;this.layoutDepth=depth;
-    separateFlightLanes(this.chart.notes,points,eye,this.speed,this.chart.difficulty.id,depth,start,this.approach);
+    if(this.chart.mode!=='sword')separateFlightLanes(this.chart.notes,points,eye,this.speed,this.chart.difficulty.id,depth,start,this.approach);
     this.punchPoints=points;
   }
   z(i:number,time=this.time,segmentOffset=0){
     const n=this.chart.notes[i];
-    const arrivalZ=n.k==='punch'?this.beatAt(i):n.k==='guard'?GUARD_STRIKE_Z:0;
+    const arrivalZ=isHandNote(n)?this.beatAt(i):n.k==='guard'?GUARD_STRIKE_Z:0;
     return flightZ(arrivalZ,n.t+segmentOffset,time,this.speed);
   }
   reset(){
@@ -130,110 +154,285 @@ export class GameEngine {
     this.runLead=readFlightLead(this.profile.flightLead);
     const layout=prepareLayout(this.chart,this.profile,this.eye);
     this.punchPoints=layout.points;this.runSpeed=layout.speed;this.layoutDepth=layout.depth;this.bodyReferences.clear();
-    this.states.fill(0);this.contacts.fill(0);this.deflectAt.fill(-100);this.guardStep.fill(0);this.warned.fill(0);this.failed.fill(0);this.stats=new RunStats();this.calories.reset();this.first=this.deflects=this.consecutiveMiss=this.consecutivePerfect=0;this.time=this.bodyTime=-5;this.previousPose=createBodyPose();this.previousPose.hy=this.eye;this.events.emit('reset',{count:this.states.length});this.hud();}
+    this.states.fill(0);this.contacts.fill(0);this.guardStep.fill(0);this.warned.fill(0);this.failed.fill(0);this.stats=new RunStats();this.calories.reset();this.first=this.deflects=this.consecutiveMiss=this.consecutivePerfect=0;this.time=this.bodyTime=-5;this.previousPose=createBodyPose();this.previousPose.hy=this.eye;this.events.emit('reset',{count:this.states.length});this.hud();}
   beginMotionCalories(duration:number){this.motionCalories=new MotionEnergy(duration,this.profile.weight,this.eye);}
   result(duration:number){return this.stats.result(this.chart,this.profile,duration,this.motionCalories);}
   swing(time:number,speed:number){const i=this.stats.swing(time,speed);if(i>=0&&!this.motionCalories?.measured)this.calories.add(time,1,this.stats.swingSpeeds[i]);return i;}
   updateSwing(i:number,speed:number){const old=this.stats.swingSpeeds[i];this.stats.updateSwing(i,speed);const delta=this.stats.swingSpeeds[i]-old;if(delta&&!this.motionCalories?.measured)this.calories.add(this.stats.swingTimes[i],0,delta);}
   hud(duration=Math.min(this.time,this.chart.duration)){const h=this.hudValue;h.score=this.stats.score;h.combo=this.stats.combo;h.multiplier=multiplier(h.combo);h.progress=Math.max(0,Math.min(1,this.time/this.chart.duration));h.remaining=Math.max(0,this.chart.duration-Math.max(0,this.time));h.nextMultiplier=multiplierProgress(h.combo);h.energy=energyLevel(h.combo);const motion=this.motionCalories;h.calories=motion?.measured?motion.value(motion.elapsed):this.calories.value(duration);this.events.emit('state',h);}
-  strikeTracked(i:number,hand:Hand,v:FistHistory,now:number,previousTime:number,previousHead:Point3,recoil:Point3,previousRecoil:Point3,power:ControllerPowerHistory){
-    const n=this.chart.notes[i];if(this.states[i]||n.k!=='punch')return null;
-    const halfDepth=n.dir==='F'?0:SWEEP_DEPTH_TOLERANCE;
-    const radius=this.radiusAt(i),fist=this.fistRadius,beat=this.beatAt(i);
-    const x=this.x(i)+recoil.x,y=this.y(i)+recoil.y,z=this.z(i)+recoil.z;
-    let fraction:number|null=null,x0=x,y0=y,z0=z,dx=0,dy=0,dz=0;
-    if(v.hasPrevious&&this.time>=previousTime&&this.time-previousTime<.15){
-      x0=this.x(i,previousTime)+previousRecoil.x;y0=this.y(i,previousTime)+previousRecoil.y;z0=this.z(i,previousTime)+previousRecoil.z;
-      dx=v.x-v.px-(x-x0);dy=v.y-v.py-(y-y0);dz=v.z-v.pz-(z-z0);
-      if(this.core){
-        strikeFaceAxis(this.profile.housing,n.dir,-(x0+x)*.5,
-          this.punchEyeAt(i)-(y0+y)*.5,-(z0+z)*.5,this.sweepAxis,-beat);
+  strikeBlade(i:number,hand:Hand,input:TrackedBlade,now:number){
+    const n=this.chart.notes[i];
+    if(n.k!=='slash'||hand!==n.hand||this.states[i]||input.pending||!input.count)return null;
+    const q=input.current,p=input.count>1?input.previous:q;
+    const x=this.x(i),y=this.y(i),z0=this.z(i,p.songTime),z1=this.z(i,q.songTime);
+    const slot=i*2+Number(hand==='R'),radius=this.radiusAt(i),travel=z1-z0,contact=this.bladeSweep;
+    const coreRadius=radius+BLADE_RADIUS;
+    const front=windowStart(this.reach,radius,this.beatAt(i)),back0=z0-windowEnd(p.headZ),back1=z1-windowEnd(q.headZ);
+    let lo=0,hi=1;
+    if(z1<front||q.songTime<this.appearAt(i)||Math.min(back0,back1)>0)hi=-1;
+    if(travel>0)lo=Math.max(lo,(front-z0)/travel,(this.appearAt(i)-p.songTime)/(q.songTime-p.songTime));
+    if(back1>0&&back0<=0)hi=Math.min(hi,-back0/(back1-back0));
+    if(back0>0&&back1<=0)lo=Math.max(lo,back0/(back0-back1));
+    if(this.contacts[slot]&&!sweepBladeInto(p,p,x,y,z0,z0,coreRadius,contact,0,0))this.contacts[slot]=0;
+    if(!sweepBladeInto(p,q,x,y,z0,z1,coreRadius+SWORD_CUT_MARGIN,contact,lo,hi)){
+      this.contacts[slot]=0;this.trace?.(i,hand,'outside',0,0,0,0,x,y,z1);return null;
+    }
+    let at:number,z:number,angle:number|undefined,clang:boolean;
+    let core=false;
+    for(;;){
+      const {t,u}=contact;
+      at=p.songTime+(q.songTime-p.songTime)*t;z=z0+travel*t;
+      if(input.count<2){this.trace?.(i,hand,'tracking',0,0,0,at-n.t,x,y,z);return null;}
+      bladeContactMotion(input,u,t,this.bladeSpeed);
+      const {speed,recentPeak}=this.bladeSpeed;
+      const moving=speed>=ACTIVE_HAND_SPEED-1e-9||recentPeak>=CONTACT_MIN_SPEED-1e-9;
+      if(!moving){
+        this.trace?.(i,hand,speed||recentPeak?'slow':'resting',0,0,0,at-n.t,x,y,z,Math.max(speed,recentPeak));
+        return null;
       }
-      fraction=sweepContact(v.px-x0,v.py-y0,v.pz-z0,dx,dy,dz,z0,z,this.reach,radius,beat,this.core?this.sweepAxis:undefined,fist,true,halfDepth);
+      bladeMotion(input,u,t,this.bladePower);
+      angle=cutAngle(n,this.bladePower.dx,this.bladePower.dy);
+      clang=angle!==undefined&&angle-SWORD_BLOCK_ANGLE>1e-9;
+      if(!clang||core)break;
+      if(!sweepBladeInto(p,q,x,y,z0,z1,coreRadius,contact,lo,hi))return null;
+      core=true;
     }
-    const t=fraction??1;
-    const nx=fraction===null?v.x-x:v.px-x0+dx*t;
-    const ny=fraction===null?v.y-y:v.py-y0+dy*t;
-    // Distance, face depth and opening all use the same nearest point on the segment.
-    const nz=capsuleNormalZ(fraction===null?v.z-z:v.pz-z0+dz*t,halfDepth);
-    const newContact=fraction!==null&&Math.hypot(v.px-x0,v.py-y0,capsuleNormalZ(v.pz-z0,halfDepth))>radius+fist+WITHDRAW_MARGIN;
-    if(newContact||!v.hasPrevious)this.contacts[i*2+Number(hand==='R')]=0;
-    const eye=this.contactHead;
-    eye.x=previousHead.x+(this.head.x-previousHead.x)*t;
-    eye.y=previousHead.y+(this.head.y-previousHead.y)*t;
-    eye.z=previousHead.z+(this.head.z-previousHead.z)*t;
-    const sampleTime=previousTime+(this.time-previousTime)*t;
-    const peak=power.peakAt(v.previousTime+(now-v.previousTime)*t);
-    // The longer contact volume can reach a fist that has just stopped while its secant still reads fast.
-    let frameSpeed=Infinity;
-    if(halfDepth){
-      const elapsed=now-v.previousTime;
-      frameSpeed=v.hasPrevious&&elapsed>0?Math.hypot(v.x-v.px,v.y-v.py,v.z-v.pz)/elapsed:0;
+    if(clang&&this.contacts[slot])return null;
+    const {t,u}=contact,{peak,dx,dy,dz}=this.bladePower,{speed,recentPeak}=this.bladeSpeed;
+    const factor=peak/(Math.hypot(dx,dy,dz)||1),vx=dx*factor,vy=dy*factor,vz=dz*factor;
+    this.trace?.(i,hand,clang?'reverse':'hit',vx,vy,vz,at-n.t,x,y,z,Math.max(speed,recentPeak),undefined,angle??null);
+    const cut=this.bladeContact??={note:n,scale:1,point:new Vector3(),normal:new Vector3(),path:new Vector3()};
+    const {point,path,normal}=cut;
+    cut.note=n;cut.scale=this.scaleAt(i);
+    const base=this.bladeAxis.lerpVectors(p.base,q.base,t),tip=this.bladeEnd.lerpVectors(p.tip,q.tip,t);
+    point.lerpVectors(base,tip,u);
+    path.lerpVectors(q.base,q.tip,u).sub(this.bladeOldPoint.lerpVectors(p.base,p.tip,u));
+    normal.subVectors(tip,base).cross(path).normalize();
+    if(normal.lengthSq()<.01)normal.set(dy,-dx,0).normalize();
+    if(normal.lengthSq()<.01){const [ax,ay]=cutAxes[n.dir];normal.set(ay,-ax,0).normalize();}
+    const ox=point.x-x,oy=point.y-y,oz=point.z-z;
+    const distance=Math.hypot(ox,oy,oz),effectRadius=clang?radius:.8*radius;
+    if(distance>effectRadius){
+      const scale=effectRadius/distance;
+      point.set(x+ox*scale,y+oy*scale,z+oz*scale);
     }
-    const result=this.strike(i,hand,Math.hypot(nx,ny,nz),v.vx,v.vy,v.vz,now,z0+(z-z0)*t,
-      nx,ny,nz,x0+(x-x0)*t,y0+(y-y0)*t,eye,this.core&&fraction!==null?this.sweepAxis:undefined,sampleTime,peak,frameSpeed);
-    return result===null||result===-1?result:this.hitValue;
+    if(clang){
+      this.contacts[slot]=1;this.deflects++;
+      const e=this.clangValue;e.index=i;e.hand=hand;e.x=x;e.y=y;e.z=z;e.vx=vx;e.vy=vy;e.vz=vz;e.time=now;e.cut=cut;
+      this.events.emit('deflect',e);return -1;
+    }
+    this.break(i,timedPunchScore(at-n.t),vx,vy,vz,now,false,false,z,true,hand,peak,cut);
+    return this.hitValue;
   }
-  /** Tracked contacts pass distance and normal relative to the nearest point on the hit shape. */
-  strike(i:number,hand:Hand,distance:number,vx:number,vy:number,vz:number,now:number,contactZ=this.z(i),nx=0,ny=0,nz=this.radiusAt(i),cx=this.x(i),cy=this.y(i),eye=this.head,shapeAxis?:Point3,sampleTime=this.time,peakSpeed=Math.hypot(vx,vy,vz),frameSpeed=Infinity){
+
+  private preview?:{stroke:PreviewStroke;input:TrackedBlade};
+  /** Desktop rehearsal uses the same paired poses and sweep judge as XR. */
+  syntheticCut(i:number,hand:Hand,now:number,speed=readCutSpeed(this.profile.cutSpeed),at=this.chart.notes[i].t){
+    const n=this.chart.notes[i];if(n.k!=='slash'||hand!==n.hand||!Number.isFinite(speed)||speed<=0)return null;
+    const {stroke,input}=this.preview??={stroke:new PreviewStroke(),input:new TrackedBlade()};
+    input.reset();
+    const x=this.x(i),y=this.y(i),z=this.z(i,at);
+    const length=this.profile.bladeLength??1;
+    const distance=this.radiusAt(i)+.03;
+    for(const delta of [-.025,0,.025]){
+      stroke.place(n,hand,x,y,z,this.eye,length,distance,SWORD_FEEDBACK_SPEED,delta);
+      // The demo keeps the same poses and song times while simulating the selected power.
+      input.sample(stroke.base,stroke.tip,now+delta*SWORD_FEEDBACK_SPEED/speed,at+delta,this.head.z);
+      const result=this.strikeBlade(i,hand,input,now);
+      if(result!==null)return result;
+    }
+    return null;
+  }
+  strikeTracked(i:number,hand:Hand,input:TrackedHand,now:number){
+    const {pose:v,fromSongTime:previousTime,fromHeadZ}=input;
+    const sampleTime=v.sampleTime;
+    if(input.pending||sampleTime===undefined)return null;
     const n=this.chart.notes[i];if(this.states[i]||n.k!=='punch')return null;
-    const radius=this.radiusAt(i);
-    const fist=this.fistRadius;
-    const contact=i*2+(hand==='L'?0:1);
-    if(distance>fist+radius+WITHDRAW_MARGIN){
+    const contact=i*2+Number(hand==='R');
+    if(this.contacts[contact]===REAR_PASS_ENDED){
+      if(this.rearContacts[contact*REAR_CONTACT_STRIDE]===sampleTime)return null;
       this.contacts[contact]=0;
-      return null;
     }
-    if(distance>fist+radius+1e-9||contactZ>windowEnd(eye.z)+1e-9||Math.min(Math.hypot(vx,vy,vz),frameSpeed)<CONTACT_MIN_SPEED-1e-9)return null;
-    const axis=shapeAxis??strikeFaceAxis(this.profile.housing,n.dir,-cx,this.punchEyeAt(i)-cy,-contactZ,this.contactAxis,-this.beatAt(i));
-    if(this.core&&!withinCoreDepth(axis,nx,ny,nz,radius,fist))return null;
-    const previous=this.contacts[contact];
-    // Metal stays metal until the fist withdraws.
-    if(previous===2)return null;
-    const hook=n.dir==='L'||n.dir==='R';
-    const metal=!withinOpening(axis,nx,ny,nz,this.profile.contactMargin,this.core&&hook);
-    if(metal||hand!==n.hand){
-      const projection=radius/(Math.hypot(nx,ny,nz)||1);
-      nx*=projection;ny*=projection;nz*=projection;
-      if(previous)return null;
-      if(metal)this.contacts[contact]=2;
-      if(now-this.deflectAt[contact]<=.08)return null;
-      this.contacts[contact]=metal?2:1;
-      this.deflectAt[contact]=now;
-      this.deflects++;
-      const bounce=this.bounceValue;
-      Object.assign(bounce.normal,{x:nx/radius,y:ny/radius,z:nz/radius});
-      bounce.index=i;bounce.hand=hand;bounce.time=now;bounce.metal=metal;
-      bounce.x=cx+nx;bounce.y=cy+ny;bounce.z=contactZ+nz;
-      bounce.vx=vx;bounce.vy=vy;bounce.vz=vz;
-      this.events.emit('deflect',bounce);
-      return -1;
+    const radius=this.radiusAt(i),fist=this.fistRadius,beat=this.beatAt(i);
+    const x=this.x(i),y=this.y(i),z=this.z(i),z0=this.z(i,previousTime);
+    const depth=n.dir==='F'?0:SWEEP_DEPTH_TOLERANCE;
+    const rx=v.hasPrevious?v.px-x:v.x-x,ry=v.hasPrevious?v.py-y:v.y-y,rz=v.hasPrevious?v.pz-z0:v.z-z;
+    const dx=v.x-x-rx,dy=v.y-y-ry,dz=v.z-z-rz;
+    // Clip both ends BEFORE solving the sweep. The head and note may cross
+    // the late boundary in the same frame as the knuckles cross the face.
+    const front=windowStart(this.reach,radius,beat),travel=z-z0;
+    const back0=z0-windowEnd(fromHeadZ),back1=z-windowEnd(this.head.z);
+    let lo=0,hi=1;
+    if(z<front||this.time<previousTime||this.time<this.appearAt(i))hi=-1;
+    else if(travel>0)lo=Math.max(0,(front-z0)/travel,(this.appearAt(i)-previousTime)/(this.time-previousTime));
+    if(back0>0&&back1>0)hi=-1;
+    else if(back1>0)hi=Math.min(hi,-back0/(back1-back0));
+    else if(back0>0)lo=Math.max(lo,back0/(back0-back1));
+    if(!v.hasPrevious)lo=1;
+    const {vx,vy,vz}=v;
+    const near=lo<=hi?sweepContact(rx,ry,rz,dx,dy,dz,z0,z,this.reach,radius,beat,undefined,fist,true,depth,lo,hi):null;
+    if(near===null){
+      const ended=this.finishPunchPass(i,hand,now);
+      this.trace?.(i,hand,'outside',vx,vy,vz,0,x,y,z);
+      return ended;
     }
-    if(now-this.deflectAt[contact]<.08)return null;
+    let ended:-1|null=null;
+    if(v.hasPrevious&&(lo>0||Math.hypot(rx,ry,capsuleNormalZ(rz,depth))>radius+fist+1e-9)){
+      ended=this.finishPunchPass(i,hand,now);
+    }
+    // All course housings use the same axis. Clip the overlap against its equator.
+    const shape=strikeFaceAxis('core',n.dir,-x,this.punchEyeAt(i)-y,-(z0+travel*near),this.sweepAxis,-beat);
+    let result=this.strikeTrackedAt(i,hand,input,now,near,x,y,z0,travel,depth,shape);
+    if(result===null&&!withinFrontHalf(shape,rx+dx*near,ry+dy*near,capsuleNormalZ(rz+dz*near,depth))){
+      const frontAt=sweepContact(rx,ry,rz,dx,dy,dz,z0,z,this.reach,radius,beat,shape,fist,true,depth,near,hi,true);
+      if(frontAt!==null)result=this.strikeTrackedAt(i,hand,input,now,frontAt,x,y,z0,travel,depth,shape);
+    }
+    if(result!==null&&result!==-1)return this.hitValue;
+    if(hi<1||Math.hypot(rx+dx,ry+dy,capsuleNormalZ(rz+dz,depth))>radius+fist+1e-9){
+      const deflected=this.finishPunchPass(i,hand,now);
+      if(deflected===-1){
+        ended=deflected;
+        // A single sweep can enter and exit. Rejudging that sample cannot replay it.
+        this.contacts[contact]=REAR_PASS_ENDED;
+        this.rearContacts[contact*REAR_CONTACT_STRIDE]=sampleTime;
+      }
+      this.trace?.(i,hand,'outside',vx,vy,vz,0,x,y,z);
+    }
+    return result??ended;
+  }
+  private strikeTrackedAt(i:number,hand:Hand,input:TrackedHand,now:number,t:number,x:number,y:number,z0:number,travel:number,depth:number,shape:Point3){
+    const {pose:v,fromSongTime:previousTime,fromHeadZ,power,motion}=input;
+    const at=previousTime+(this.time-previousTime)*t,cz=z0+travel*t;
+    const nx=(v.hasPrevious?v.px+(v.x-v.px)*t:v.x)-x;
+    const ny=(v.hasPrevious?v.py+(v.y-v.py)*t:v.y)-y;
+    const nz=capsuleNormalZ((v.hasPrevious?v.pz+(v.z-v.pz)*t:v.z)-cz,depth);
+    const elapsed=(v.sampleTime??now)-v.previousTime;
+    if(!v.hasPrevious||elapsed<=0){
+      const slot=i*2+Number(hand==='R');
+      if(this.contacts[slot]!==WRONG_HAND_CONTACT&&withinFrontHalf(shape,nx,ny,nz))this.contacts[slot]=FRONT_CONTACT;
+      this.trace?.(i,hand,'tracking',0,0,0,at-this.chart.notes[i].t,x,y,cz);return null;
+    }
+    const poseTime=v.previousTime+elapsed*t;
+    const peak=power.peakAt(poseTime);
+    const head=this.contactHead;
+    head.x=this.head.x;head.y=this.head.y;head.z=fromHeadZ+(this.head.z-fromHeadZ)*t;
+    return this.strike(i,hand,Math.hypot(nx,ny,nz),v.vx,v.vy,v.vz,now,cz,nx,ny,nz,x,y,head,shape,at,peak,motion,poseTime);
+  }
+  strike(i:number,hand:Hand,distance:number,vx:number,vy:number,vz:number,now:number,contactZ=this.z(i),nx=0,ny=0,nz=this.radiusAt(i),cx=this.x(i),cy=this.y(i),eye=this.head,shapeAxis?:Point3,sampleTime=this.time,peakSpeed=Math.hypot(vx,vy,vz),motion?:PunchMotionHistory,motionTime=now){
+    const n=this.chart.notes[i];if(this.states[i]||n.k!=='punch')return null;
+    const radius=this.radiusAt(i),fist=this.fistRadius,contact=i*2+Number(hand==='R');
+    if(distance>fist+radius+1e-9||contactZ>windowEnd(eye.z)+1e-9||contactZ<windowStart(this.reach,radius,this.beatAt(i))-1e-9){
+      return this.finishPunchPass(i,hand,now);
+    }
+    if(this.contacts[contact]===WRONG_HAND_CONTACT)return null;
+    const axis=shapeAxis??strikeFaceAxis('core',n.dir,-cx,this.punchEyeAt(i)-cy,-contactZ,this.contactAxis,-this.beatAt(i));
+    const front=withinFrontHalf(axis,nx,ny,nz);
+    if(!front&&hand===n.hand&&this.contacts[contact])return null;
+    if(front)this.contacts[contact]=FRONT_CONTACT;
+    motion?.measure(motionTime,axis);
+    const speed=motion?.currentSpeed??Math.hypot(vx,vy,vz),offset=sampleTime-n.t;
+    const backward=motion?.backwardSpeed??vz;
+    const faceInward=motion?.currentInward??-(vx*axis.x+vy*axis.y+vz*axis.z);
+    const active=motion?.active??(speed>=ACTIVE_HAND_SPEED-1e-9);
+    const contactPeak=motion?.recentPeak??speed;
+    const direction=motion?.direction;
+    const hasDirection=direction?!!(direction.x||direction.y||direction.z):speed>1e-9;
+    const ux=direction?.x??vx/(speed||1),uy=direction?.y??vy/(speed||1),uz=direction?.z??vz/(speed||1);
+    const incidence=this.trace&&hasDirection?Math.acos(Math.max(-1,Math.min(1,-(ux*axis.x+uy*axis.y+uz*axis.z))))*180/Math.PI:undefined;
+    if(motion){
+      if(hasDirection){vx=speed*ux;vy=speed*uy;vz=speed*uz;}
+      else{
+        // An unresolved direction uses the contact normal as a frontal impact.
+        const length=Math.hypot(nx,ny,nz);
+        if(length>1e-9){const scale=-speed/length;vx=nx*scale;vy=ny*scale;vz=nz*scale;}
+        else{vx=-speed*axis.x;vy=-speed*axis.y;vz=-speed*axis.z;}
+      }
+    }
+    let reason:ContactReason|undefined;
+    if(!active)reason='resting';
+    else if(front&&backward>=PULLBACK_SPEED-1e-9&&faceInward<=-PULLBACK_SPEED+1e-9&&!motion?.recentInward)reason='outward';
+    else if(contactPeak<CONTACT_MIN_SPEED-1e-9&&(speed<ACTIVE_HAND_SPEED-1e-9||(front&&faceInward< -1e-9)))reason='slow';
+    else if(hand!==n.hand)reason='wrong_hand';
+    else if(!front)reason='face';
+    if(reason){
+      if(reason==='face'){
+        if(!this.contacts[contact]){
+          this.contacts[contact]=REAR_CONTACT;
+          // Save the first eligible rear contact for the trace and effect on exit.
+          const data=this.rearContacts,base=contact*REAR_CONTACT_STRIDE;
+          data[base]=vx;data[base+1]=vy;data[base+2]=vz;data[base+3]=offset;
+          data[base+4]=cx;data[base+5]=cy;data[base+6]=contactZ;
+          data[base+7]=nx;data[base+8]=ny;data[base+9]=nz;
+          data[base+10]=speed;data[base+11]=incidence??NaN;
+        }
+        return null;
+      }
+      this.trace?.(i,hand,reason,vx,vy,vz,offset,cx,cy,contactZ,speed,incidence);
+      if(reason!=='wrong_hand')return null;
+      this.contacts[contact]=WRONG_HAND_CONTACT;
+      return this.punchDeflect(i,hand,now,false,cx,cy,contactZ,nx,ny,nz,vx,vy,vz);
+    }
+    this.trace?.(i,hand,'hit',vx,vy,vz,offset,cx,cy,contactZ,speed,incidence);
     const timing=timedPunchScore(sampleTime-n.t);
     this.break(i,timing,vx,vy,vz,now,false,false,contactZ,true,hand,peakSpeed);
     return timing*powerMultiplier(punchPower(peakSpeed,readPowerSpeed(this.profile.powerSpeed)));
   }
-  break(i:number,score:number,vx:number,vy:number,vz:number,now:number,miss=false,atBeat=false,contactZ=this.z(i),terminal=true,hand?:Hand,peakSpeed=Math.hypot(vx,vy,vz)){
+  private finishPunchPass(i:number,hand:Hand,now:number){
+    const slot=i*2+Number(hand==='R'),state=this.contacts[slot];
+    this.contacts[slot]=0;
+    if(state!==REAR_CONTACT)return null;
+    const data=this.rearContacts,base=slot*REAR_CONTACT_STRIDE;
+    const vx=data[base],vy=data[base+1],vz=data[base+2],x=data[base+4],y=data[base+5],z=data[base+6];
+    const incidence=data[base+11];
+    this.trace?.(i,hand,'face',vx,vy,vz,data[base+3],x,y,z,data[base+10],Number.isNaN(incidence)?undefined:incidence);
+    return this.punchDeflect(i,hand,now,true,x,y,z,data[base+7],data[base+8],data[base+9],vx,vy,vz);
+  }
+  private punchDeflect(i:number,hand:Hand,now:number,metal:boolean,x:number,y:number,z:number,nx:number,ny:number,nz:number,vx:number,vy:number,vz:number){
+    const radius=this.radiusAt(i),length=Math.hypot(nx,ny,nz)||1;
+    const bounce=this.bounceValue;
+    bounce.normal.x=nx/length;bounce.normal.y=ny/length;bounce.normal.z=nz/length;
+    bounce.index=i;bounce.hand=hand;bounce.time=now;bounce.metal=metal;
+    bounce.x=x+radius*bounce.normal.x;bounce.y=y+radius*bounce.normal.y;bounce.z=z+radius*bounce.normal.z;
+    bounce.vx=vx;bounce.vy=vy;bounce.vz=vz;
+    this.deflects++;
+    this.events.emit('deflect',bounce);
+    return -1 as const;
+  }
+  break(i:number,score:number,vx:number,vy:number,vz:number,now:number,miss=false,atBeat=false,contactZ=this.z(i),terminal=true,hand?:Hand,peakSpeed=Math.hypot(vx,vy,vz),cut?:BladeContact){
     if(this.states[i])return;const n=this.chart.notes[i],s=this.stats,g=miss?'MISS':grade(score),oldCombo=s.combo,oldEnergy=energyLevel(s.combo);
+    if(terminal&&n.k==='punch'){
+      if(miss){this.finishPunchPass(i,'L',now);this.finishPunchPass(i,'R',now);}
+      else{this.contacts[i*2]=0;this.contacts[i*2+1]=0;}
+    }
     if(miss)this.failed[i]=1;if(terminal)this.states[i]=this.failed[i]?2:1;s.counts[g]++;s.raw+=score;
     if(miss){s.combo=0;this.consecutiveMiss++;this.consecutivePerfect=0;}else{s.combo++;this.consecutiveMiss=0;this.consecutivePerfect=g==='PERFECT'?this.consecutivePerfect+1:0;s.maxCombo=Math.max(s.maxCombo,s.combo);}
-    const punch=n.k==='punch'&&!miss;
-    const power=punch?punchPower(peakSpeed,readPowerSpeed(this.profile.powerSpeed)):0;
+    const punch=isHandNote(n)&&!miss;
+    const power=punch?punchPower(peakSpeed,n.k==='slash'?readCutSpeed(this.profile.cutSpeed):readPowerSpeed(this.profile.powerSpeed)):0;
     if(punch)s.punchPower(power);
     const points=score*(punch?powerMultiplier(power):1)*multiplier(s.combo);
-    s.score+=points;const h=this.hitValue;h.index=i;h.noteKind=n.k;h.x=n.k==='punch'?this.x(i):0;h.y=n.k==='punch'?this.y(i):this.bodyEyeAt(i)-.35;h.z=n.k==='punch'?(atBeat?this.beatAt(i):contactZ):-.7;h.vx=vx;h.vy=vy;h.vz=vz;h.hand=hand??(n.k==='punch'?n.hand:'L');h.grade=g;h.points=points;h.score=s.score;h.speed=punch?peakSpeed:0;h.power=power/100;h.streak=this.consecutivePerfect;h.time=now;
+    s.score+=points;const h=this.hitValue;h.index=i;h.noteKind=n.k;h.x=isHandNote(n)?this.x(i):0;h.y=isHandNote(n)?this.y(i):this.bodyEyeAt(i)-.35;h.z=isHandNote(n)?(atBeat?this.beatAt(i):contactZ):-.7;h.vx=vx;h.vy=vy;h.vz=vz;h.hand=hand??(isHandNote(n)?n.hand:'L');h.grade=g;h.points=points;h.score=s.score;h.speed=punch?peakSpeed:0;h.power=power/100;h.streak=this.consecutivePerfect;h.time=now;
+    if(cut||h.cut)h.cut=cut;
     this.events.emit('hit',h);
     if(miss){const m=this.missValue;m.index=i;m.noteKind=n.k;m.time=now;this.events.emit('miss',m);if(oldCombo){this.breakValue.combo=oldCombo;this.breakValue.time=now;this.events.emit('comboBreak',this.breakValue);}}
     const energy=energyLevel(s.combo);if(energy!==oldEnergy){const e=this.energyValue;e.level=energy;e.previous=oldEnergy;e.time=now;this.events.emit('energy',e);}this.hud();return g;
   }
   advance(time:number,now:number,automatic:boolean,onHit:(i:number,score:number,vx:number,vy:number,vz:number,miss:boolean)=>void,deferMiss=false){
-    this.time=time;for(let i=this.first;i<this.states.length;i++){const n=this.chart.notes[i];if(time<this.appearAt(i))break;if(this.states[i]||n.k!=='punch')continue;
-      if(automatic&&n.t<=time){const d=DIRECTIONS[n.dir],v=readPowerSpeed(this.profile.powerSpeed);onHit(i,100,d[0]*v,d[1]*v,d[2]*v,false);}else if(!deferMiss&&this.punchPassed(i))onHit(i,0,0,0,0,true);}
+    this.time=time;for(let i=this.first;i<this.states.length;i++){const n=this.chart.notes[i];if(time<this.appearAt(i))break;if(this.states[i]||!isHandNote(n))continue;
+      if(automatic&&n.t<=time){const d=n.k==='slash'?[...cutAxes[n.dir],0]:DIRECTIONS[n.dir],v=n.k==='slash'?readCutSpeed(this.profile.cutSpeed):readPowerSpeed(this.profile.powerSpeed);onHit(i,100,d[0]*v,d[1]*v,d[2]*v,false);}else if(!deferMiss&&this.punchPassed(i))onHit(i,0,0,0,0,true);}
     this.prune();
   }
   private punchPassed(i:number){return this.z(i)>windowEnd(this.head.z)+1e-9;}
-  resolveMisses(onHit:(i:number,score:number,vx:number,vy:number,vz:number,miss:boolean)=>void){for(let i=this.first;i<this.states.length;i++){const n=this.chart.notes[i];if(this.time<this.appearAt(i))break;if(n.k==='punch'&&!this.states[i]&&this.punchPassed(i))onHit(i,0,0,0,0,true);}this.prune();}
+  resolveMisses(onHit:(i:number,score:number,vx:number,vy:number,vz:number,miss:boolean)=>void,hands?:readonly Pick<TrackedHand,'pending'|'songTime'|'headZ'>[]){
+    for(let i=this.first;i<this.states.length;i++){
+      const n=this.chart.notes[i];if(this.time<this.appearAt(i))break;
+      if(!isHandNote(n)||this.states[i]||!this.punchPassed(i))continue;
+      const hand=hands?.[Number(n.hand==='R')];
+      if(hand?.pending&&this.time-hand.songTime<.15&&this.z(i,hand.songTime)<=windowEnd(hand.headZ))continue;
+      if(n.k==='slash'&&hand&&('count' in hand && !hand.count || hand.pending))this.trace?.(i,n.hand,'tracking',0,0,0,this.time-n.t,this.x(i),this.y(i),this.z(i));
+      onHit(i,0,0,0,0,true);
+    }
+    this.prune();
+  }
   private prune(){while(this.first<this.states.length&&this.states[this.first])this.first++;}
   syncPose(current:BodyPose){
     this.bodyTime=this.time;
@@ -246,10 +445,10 @@ export class GameEngine {
     for(const key of poseKeys)p[key]=this.previousPose[key]+(current[key]-this.previousPose[key])*u;
     p.leftTracked=current.leftTracked;p.rightTracked=current.rightTracked;return p;
   }
-  private awardBody(i:number,score:number,now:number,terminal=true){const n=this.chart.notes[i];if(n.k==='punch')return;score=score>=99.9999?100:score;const units=bodyUnits(n.k,n.k==='squat'?n.len:0);this.stats.body(n.k,this.time,units,score,n.k==='squat'?n.len:0);if(score>=0&&!this.motionCalories?.measured)this.calories.add(this.time,Math.fround(units),0,Math.fround(units)*Math.fround(Math.max(.6,score/100)));this.break(i,Math.max(0,score),0,0,0,now,score<0,false,-.7,terminal);}
+  private awardBody(i:number,score:number,now:number,terminal=true){const n=this.chart.notes[i];if(isHandNote(n))return;score=score>=99.9999?100:score;const units=bodyUnits(n.k,n.k==='squat'?n.len:0);this.stats.body(n.k,this.time,units,score,n.k==='squat'?n.len:0);if(score>=0&&!this.motionCalories?.measured)this.calories.add(this.time,Math.fround(units),0,Math.fround(units)*Math.fround(Math.max(.6,score/100)));this.break(i,Math.max(0,score),0,0,0,now,score<0,false,-.7,terminal);}
   advanceBodies(time:number,now:number,current:BodyPose,automatic=false){
     this.time=time;const old=this.bodyTime;
-    for(let i=this.first;i<this.states.length;i++){const n=this.chart.notes[i];if(time<this.appearAt(i))break;if(n.k==='punch'||this.states[i])continue;
+    for(let i=this.first;i<this.states.length;i++){const n=this.chart.notes[i];if(time<this.appearAt(i))break;if(isHandNote(n)||this.states[i])continue;
       if(!this.warned[i]&&time>=n.t-1.6&&time<=n.t){this.warned[i]=1;this.warningValue.kind=n.k;
         this.warningValue.side=dodgeSide(n);
         this.warningValue.time=now;this.events.emit('bodyWarning',this.warningValue);}

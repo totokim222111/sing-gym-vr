@@ -2,34 +2,31 @@ import * as T from 'three';
 import type {BodyNote,Chart} from '../../game/types';
 import type {HitEvent} from '../../game/events';
 import type {DuckDepth} from '../../game/playerHeight';
-import {bodyFlightY,bodyZ,dodgeSign,guardBeatTime,GUARD_STRIKE_Z,squatSpanCount} from '../../game/bodyJudge';
+import {bodyFlightY,bodyZ,dodgeSign,guardBeatTime,GUARD_STRIKE_Z,STEP_WALL_HEIGHT,WEAVE_SLOPE,squatSpanCount} from '../../game/bodyJudge';
 import {BODY_PREVIEW_LEAD,FLIGHT_LEAD} from '../../game/trajectory';
-import {getSceneLook,type LightingPalette} from '../../render/sceneLook';
-import {glows} from '../../render/glow';
+import {copyLighting,getSceneLook,lightingUniforms,type LightingPalette} from '../../render/sceneLook';
 import {instances} from './common';
-import {bladeMaterial,stepWallMaterial} from './bodyMaterial';
-import {bladeGeometry} from './bladeGeometry';
+import {emitterMaterial,fieldMaterial,HAZARD_CORE,HAZARD_EDGE} from './bodyMaterial';
+import {bladeGeometry,emitterGeometry,GATE_HALF,WALL_WIDTH} from './bladeGeometry';
 import {floorCueMaterial,floorGlyph,guardMaterial} from './bodyCues';
 
-const violet='#d144ff',pink='#ff43e6',failed='#ff486d';
+const violet=new T.Color(HAZARD_EDGE),pink=new T.Color(HAZARD_CORE);
+const failed=new T.Color(HAZARD_CORE).multiplyScalar(.64),hardware=new T.Color(0xffffff);
 const matrix=new T.Object3D(),color=new T.Color();
 type Kind=BodyNote['k'];
 const kinds:Kind[]=['squat','weave','step','guard'];
 
 export class Bodies {
-  private night=0;
+  private lighting=lightingUniforms();
+  private metal:T.InstancedMesh;private roof:T.InstancedMesh;private feet:T.InstancedMesh;
   private contrast={value:0};
   private palette?:LightingPalette;
   private daylightContrast=0;
-  private profiles=kinds.map(kind=>{
-    const geometry=bladeGeometry(kind);
-    return [kind==='step'?geometry:bladeGeometry(kind,false),geometry];
-  });
   private blades:Record<Kind,T.InstancedMesh>;
   private bladeAlpha:Record<Kind,T.InstancedBufferAttribute>;
   private warning:T.InstancedMesh;private waves:T.InstancedMesh;
-  private meshes:T.InstancedMesh[];private halos:ReturnType<typeof glows>;
-  private clock={value:0};private pulse={value:0};private eyeZ={value:0};private eye=1.6;
+  private meshes:T.InstancedMesh[];
+  private clock={value:0};private pulse={value:0};private eye=1.6;
   private guardLight=guardMaterial(this.pulse);
   private floorLight=floorCueMaterial(this.contrast);
   private cueData=new T.InstancedBufferAttribute(new Float32Array(24*3),3).setUsage(T.DynamicDrawUsage);
@@ -39,27 +36,29 @@ export class Bodies {
   private failAt=new Float64Array(0);
 
   constructor(private parent:T.Group){
-    this.halos=glows(parent);
-    const glass=bladeMaterial(this.clock,this.pulse,this.eyeZ,this.contrast);
-    const wall=stepWallMaterial(this.clock,this.eyeZ,this.contrast);
+    const glass=fieldMaterial('beam',this.clock,this.contrast);
+    const wall=fieldMaterial('wall',this.clock,this.contrast);
     const ink=new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.65,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
     const pool=(name:string,geometry:T.BufferGeometry,mat:T.Material,count:number)=>{
       const mesh=instances(geometry,mat,count,parent);
-      mesh.name=name;mesh.setColorAt(0,color.set('#ffffff'));return mesh;
+      mesh.name=name;mesh.setColorAt(0,hardware);return mesh;
     };
-    this.blades=Object.fromEntries(kinds.map((k,i)=>[k,pool(k==='squat'?'duck-bars':'blade-'+k,this.profiles[i][0],k==='step'?wall:glass,k==='squat'?128:24)])) as Record<Kind,T.InstancedMesh>;
+    this.blades=Object.fromEntries(kinds.map(k=>[k,pool(k==='squat'?'duck-bars':'blade-'+k,bladeGeometry(k),k==='step'?wall:k==='guard'?this.guardLight:glass,k==='squat'?128:24)])) as Record<Kind,T.InstancedMesh>;
     this.bladeAlpha=Object.fromEntries(kinds.map(kind=>[kind,new T.InstancedBufferAttribute(
       new Float32Array(this.blades[kind].instanceMatrix.count),1).setUsage(T.DynamicDrawUsage)])) as Record<Kind,T.InstancedBufferAttribute>;
-    kinds.forEach((kind,i)=>{
-      const mesh=this.blades[kind];
-      for(const geometry of this.profiles[i])geometry.setAttribute('bladeAlpha',this.bladeAlpha[kind]);
-      mesh.addEventListener('removed',()=>{for(const g of this.profiles[i])if(g!==mesh.geometry)g.dispose();});
-    });
+    for(const k of kinds)this.blades[k].geometry.setAttribute('bladeAlpha',this.bladeAlpha[k]);
+    this.metal=pool('gate-emitters',emitterGeometry(),emitterMaterial(this.lighting),320);
+    const horizontal=(name:string,kind:'roof'|'foot',capacity:number)=>{
+      const geometry=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+      geometry.setAttribute('bladeAlpha',new T.InstancedBufferAttribute(new Float32Array(capacity).fill(1),1));
+      return pool(name,geometry,fieldMaterial(kind,this.clock,this.contrast),capacity);
+    };
+    this.roof=horizontal('hold-ceiling','roof',128);
+    this.feet=horizontal('gate-contact','foot',128);
     this.warning=pool('blade-crossing-preview',new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),this.floorLight,24);
     this.warning.geometry.setAttribute('floorCue',this.cueData);
-    this.blades.guard.addEventListener('removed',()=>{if(this.blades.guard.material!==this.guardLight)this.guardLight.dispose();});
     this.waves=pool('body-outcome',new T.RingGeometry(.975,1,64).rotateX(-Math.PI/2),ink,16);
-    this.meshes=[...Object.values(this.blades),this.warning,this.waves];
+    this.meshes=[...Object.values(this.blades),this.warning,this.waves,this.metal,this.roof,this.feet];
   }
   reset(count:number){this.failAt=new Float64Array(count).fill(-100);this.born.fill(-100);}
   private lead=FLIGHT_LEAD;
@@ -73,38 +72,58 @@ export class Bodies {
       this.daylightContrast=T.MathUtils.smoothstep(Math.max(luminance(palette.ground),luminance(palette.fog)),.07,.30);
     }
     this.contrast.value=this.daylightContrast*(1-lighting.landscapeAmount.value);
-    const next=lighting.nightAmount.value;
-    if(next!==this.night){
-      this.night=next;
-      const material=this.blades.squat.material as T.ShaderMaterial;
-      material.defines.LEGACY_BLADE=Number(!next);
-      material.needsUpdate=true;
-      this.blades.guard.material=next?this.guardLight:material;
-      kinds.forEach((kind,i)=>{this.blades[kind].geometry=this.profiles[i][next?1:0];});
-    }
+    copyLighting(this.lighting,lighting);
     this.headZ=headZ;
-    this.clock.value=time;this.pulse.value=Math.pow(1-beat,3);this.eyeZ.value=this.parent.position.z+headZ;
+    this.clock.value=time;this.pulse.value=Math.pow(1-beat,3);
     this.eye=eye;this.depth=duckDepth;this.difficulty=difficulty;this.speed=speed;
     for(const mesh of this.meshes)mesh.count=0;
   }
-  private stamp(mesh:T.InstancedMesh,x:number,y:number,z:number,hex:string,sx=1,sy=1,sz=1,ry=0){
+  private stamp(mesh:T.InstancedMesh,x:number,y:number,z:number,hex:T.Color,sx=1,sy=1,sz=1,ry=0,rz=0){
     if(mesh.count>=mesh.instanceMatrix.count)return;
-    matrix.position.set(x,y,z);matrix.rotation.set(0,ry,0);matrix.scale.set(sx,sy,sz);matrix.updateMatrix();
-    mesh.setMatrixAt(mesh.count,matrix.matrix);mesh.setColorAt(mesh.count++,color.set(hex));
+    matrix.position.set(x,y,z);matrix.rotation.set(0,ry,rz);matrix.scale.set(sx,sy,sz);matrix.updateMatrix();
+    mesh.setMatrixAt(mesh.count,matrix.matrix);mesh.setColorAt(mesh.count++,hex);
   }
-  private stampBlade(kind:Kind,y:number,z:number,hex:string,alpha:number,turn=0){
+  private stampBlade(kind:Kind,y:number,z:number,hex:T.Color,alpha:number,turn=0,scale=1){
     const blade=this.blades[kind];
     if(blade.count>=blade.instanceMatrix.count)return;
-    this.bladeAlpha[kind].setX(blade.count,alpha);
-    this.stamp(blade,0,y,z,hex,1,1,1,turn);
+    this.bladeAlpha[kind].setX(blade.count,hex===failed?.62*alpha:alpha);
+    this.stamp(blade,0,y,z,hex,scale,scale,1,turn);
   }
   private preview(kind:Kind,delta:number,direction=1){
     if(delta<0||delta>BODY_PREVIEW_LEAD)return;
     if(this.warning.count>=this.warning.instanceMatrix.count)return;
-    const daytimeGuard=kind==='guard'&&!this.night;
-    this.cueData.setXYZ(this.warning.count,daytimeGuard?floorGlyph.line:floorGlyph[kind],direction,.48+.48*(1-delta));
-    this.stamp(this.warning,kind==='step'?direction*.58:0,.014,daytimeGuard?-.48:-2.65,violet,
-      daytimeGuard?.44:1.28,1,daytimeGuard?.008:1.30);
+    this.cueData.setXYZ(this.warning.count,floorGlyph[kind],direction,.48+.48*(1-delta));
+    this.stamp(this.warning,kind==='step'?direction*.45:0,.018,-2.75,violet,1.12,1,1.14);
+  }
+  private rail(x:number,y:number,z:number,w:number,h:number,d:number,angle=0){
+    this.stamp(this.metal,x,y,z,hardware,w,h,d,0,angle);
+  }
+  private base(x:number,z:number,top:number){
+    this.rail(x,.065,z,.20,.13,.24);
+    this.rail(x,top/2+.05,z,.093,Math.max(.08,top-.10),.13);
+    this.rail(x,top,z,.145,.17,.18);
+  }
+  private frame(kind:Kind,y:number,z:number,sign:number,scale=1){
+    if(kind==='guard'){
+      this.rail(0,y,z-.036,.22*scale,.47*scale,.074,Math.PI/2);
+      for(let side=-1;side<=1;side+=2){
+        this.rail(0,y,z-.035,.085*scale,.94*scale,.075,side*.99);
+        this.rail(side*.394*scale,y,z-.033,.055*scale,.48*scale,.075);
+      }
+      this.stamp(this.feet,0,.014,z,violet,.81*scale,1,.47);
+    }else if(kind==='step'){
+      const centre=-sign*WALL_WIDTH/2;
+      this.base(0,z,STEP_WALL_HEIGHT);this.base(centre*2,z,STEP_WALL_HEIGHT);
+      this.rail(centre,.07,z,.075,WALL_WIDTH,.13,Math.PI/2);
+      this.rail(centre,STEP_WALL_HEIGHT,z,.083,WALL_WIDTH,.13,Math.PI/2);
+      this.stamp(this.feet,sign*.41,.016,z,violet,.89,1,.61);
+    }else{
+      for(let side=-1;side<=1;side+=2){
+        const x=side*GATE_HALF;
+        this.base(x,z,y+(kind==='weave'?WEAVE_SLOPE*x*sign:0));
+      }
+      this.stamp(this.feet,0,.016,z,violet,2*GATE_HALF+.19,1,.56);
+    }
   }
   put(index:number,n:BodyNote,songTime:number,guardStep=0,eye=this.eye,depth=this.depth,appearAt=n.t-this.lead,previewTime=songTime){
     if(previewTime<appearAt)return;
@@ -119,16 +138,19 @@ export class Bodies {
         const gz=bodyZ(at,songTime,this.speed,GUARD_STRIKE_Z);
         if(gz>.12)continue;
         const next=j===guardStep;
-        this.stampBlade(n.k,y,gz,hex,next?1:.5);
+        // Keep the visual seats at judging width as the plate reaches the player.
+        const scale=1+.2*T.MathUtils.smoothstep(-gz,1.5,7);
+        this.stampBlade(n.k,y,gz,hex,next?1:.5,0,scale);
+        this.frame(n.k,y,gz,1,scale);
         if(next){
           this.preview(n.k,remaining);
-          if(!this.night)this.halos.put(0,eye-.15,gz,.26,.10,color.set(hex),.18);
         }
       }
     }else if(n.k==='step'){
       if(z>this.headZ+.15)return;
       const side=dodgeSign(n);
       this.stampBlade(n.k,y,z,hex,1,side<0?0:Math.PI);
+      this.frame(n.k,y,z,side);
       this.preview(n.k,delta,side);
     }else{
       const side=dodgeSign(n);
@@ -137,20 +159,29 @@ export class Bodies {
       const spans=squatSpanCount(length,this.speed);
       if(length>0&&delta<0&&delta+length>0){
         const remaining=Math.min(4.6,(delta+length)*this.speed);
-        for(const side of [-1,1]){
+        for(let side=-1;side<=1;side+=2){
           if(this.warning.count>=this.warning.instanceMatrix.count)break;
           this.cueData.setXYZ(this.warning.count,floorGlyph.line,1,.48);
           this.stamp(this.warning,side*1.24,.012,-remaining/2,violet,.012,1,remaining);
         }
+      }
+      if(spans){
+        const front=Math.min(this.headZ+.15,z);
+        const back=Math.max(z-length*this.speed,-this.lead*this.speed);
+        if(front>back)this.stamp(this.roof,0,y+.060,(front+back)/2,violet,2*GATE_HALF,1,front-back);
       }
       for(let j=0;j<=spans;j++){
         const at=n.t+(spans?length*j/spans:0);
         if(previewTime<(j===0?appearAt:at-this.lead))break;
         const bz=bodyZ(at,songTime,this.speed);
         if(bz>this.headZ+.15)continue;
-        const alpha=j===0?1:.75;
-        this.stampBlade(n.k,y,bz,hex,alpha,side<0?Math.PI:0);
-        if(n.k==='squat'&&!this.night&&(j===0||j===spans))this.halos.put(0,y,bz+.01,1.16,.075,color.set(hex),.21*alpha);
+        if(!j||j===spans){
+          this.stampBlade(n.k,y,bz,hex,j===0?1:.75,side<0?Math.PI:0);
+          this.frame(n.k,y,bz,side);
+        }else{
+          // Physical ribs give a grazing view of the canopy depth in a single metal batch.
+          this.rail(0,y+.073,bz,.043,2*GATE_HALF,.061,Math.PI/2);
+        }
       }
     }
   }

@@ -11,32 +11,58 @@
 .title-art {
   min-height: 100svh;
   display: grid;
-  grid-template-rows: minmax(0, 30svh) 1fr auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   text-align: center;
-  background: linear-gradient(0deg, #040b14 0%, #050d18f7 10%, #07111edb 18%, #08142454 24%, transparent 35%),
-    var(--title-art) center top / cover,
-    var(--title-preview) center top / cover;
 }
-.title-art h1 { display: grid; place-items: center; margin: 0; align-self: stretch; line-height: 1; }
-.title-art h1 img { display: block; width: clamp(208px, 32vw, 475px); max-height: 18svh; object-fit: contain; filter: drop-shadow(0 3px 18px #050e22); }
-.title-footer { grid-row: 3; padding: 0 5vw max(2.8svh, env(safe-area-inset-bottom)); }
-.title-art nav, .archive-page nav, .recap-footer nav { display: flex; align-items: center; gap: clamp(16px, 4vw, 32px); }
-.title-art nav { justify-content: center; margin-top: .9rem; font-size: clamp(13px, 1.2vw, 17px); }
+.title-hero {
+  position: relative;
+  min-height: 58svh;
+  background: #091625;
+}
+.title-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--title-art) center 15% / cover,
+    var(--title-preview) center top / cover;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - clamp(80px, 12svh, 116px)), transparent 100%);
+}
+.title-lockup { position: relative; padding: clamp(34px, 7svh, 84px) 20px 0; }
+.title-art h1 {
+  margin: 0;
+  color: #f4fbff;
+  font: 700 clamp(62px, 9vw, 146px)/.94 FlowDisplay, sans-serif;
+  letter-spacing: -.085em;
+  text-shadow: 0 0 24px #8de8f165;
+}
+.title-lockup p { margin: 12px 0 0; color: #d1e9f5; font-size: clamp(15px, 1.5vw, 21px); font-weight: 650; }
+.title-footer {
+  padding: 4px 14px max(22px, env(safe-area-inset-bottom));
+  background: #091625;
+}
+.archive-page nav, .recap-footer nav { display: flex; align-items: center; gap: clamp(16px, 4vw, 32px); }
+.entry-secondary, .entry-secondary nav { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.entry-secondary { flex-wrap: wrap; }
+.title-footer .launch-actions { flex-direction: column; gap: 12px; }
+.recap-enter .entry-secondary nav { display: none; }
 #landing a { color: #e0eff7; text-underline-offset: 5px; text-decoration-color: #9ad6eb91; font-weight: 600; }
 #landing a:hover { color: #9ef3ff; }
-#landing #launch {
-  display: block;
-  padding: .59em 2.4em;
-  margin-inline: auto;
-  background: #FFD45A;
-  border: 1px solid #ffedac;
-  color: #11232e;
-  border-radius: 7px;
-  font-size: clamp(17px, 2vw, 24px);
-  box-shadow: 0 7px 30px #040911b0;
+.launch-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; justify-content: center; }
+#landing #launch { min-width: min(260px, 100%); min-height: 68px; padding: 10px 24px; font-size: clamp(20px, 2vw, 26px); }
+#landing #launch:not(.preview) { background: #ffd45a; border-color: #ffedac; color: #0c2230; }
+#landing #launch:not(.preview):hover { background: #ffe08c; }
+#landing .title-footer #launch.preview { background: #ffd45a; border-color: #ffedac; color: #0c2230; }
+#landing .title-footer #launch.preview:hover { background: #ffe08c; }
+#landing #preview-launch, #landing .title-footer nav a { min-height: 46px; padding: 8px 13px; font-size: clamp(15px, 1.35vw, 18px); }
+#landing .title-footer nav a {
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid #7eacc783;
+  background: #123044;
+  text-decoration: none;
 }
-#landing #launch:hover { background: #ffdf83; }
-#landing #launch.preview { background: #142a3bf0; color: #edfaff; border-color: #a4d1dfab; font-size: clamp(16px, 1.6vw, 20px); }
+#landing :is(#preview-launch,#launch.preview,.title-footer nav a):hover { background: #1c4256; border-color: #cff8ff; }
 #landing-status { margin: 0 0 .5rem; color: #e2f3fc; font-size: clamp(13px, 1.5vw, 16px); }
 .load-meter { width: min(360px, 85vw); margin-inline: auto; display: flex; align-items: center; gap: 15px; min-height: 45px; color: #cbf6ff; font: 650 19px FlowDisplay, sans-serif; }
 .load-meter .meter { flex: 1; }
@@ -151,7 +177,12 @@
   .medal-legend { margin-left: 0; }
   .recap-footer { align-items: center; flex-wrap: wrap; }
 }
+@media (orientation: portrait) {
+  .title-hero::before { background-position: center 38%, center top; }
+  .title-lockup { padding-top: 7svh; }
+}
 @media (max-height: 520px) {
-  .title-art nav { margin-top: .55rem; }
-  .title-footer { padding-bottom: 2svh; }
+  .title-footer { min-height: auto; padding-block: 14px; }
+  .title-lockup { padding-top: 6svh; }
+  .title-art h1 { font-size: clamp(44px, 9svh, 65px); }
 }

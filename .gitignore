@@ -90,3 +90,4 @@ wrangler.jsonc
 
 # This staging recipe selects from the owner's private NAS catalog.
 /tools/deploy/stage-pages.mjs
+/tools/deploy/stage-pages.test.mjs

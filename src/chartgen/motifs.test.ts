@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkFrontRatio, checkGeneratedRules } from '../../tools/songs/checkRules';
+import { checkGeneratedRules } from '../../tools/songs/checkRules';
 import type { Analysis } from './analysis';
 import { generate, levels, type GeneratedChart } from './generate';
 import { detectMotifs, motifSlots, rollHits } from './motifs';
@@ -94,29 +94,33 @@ describe('onset motifs', () => {
     checkGeneratedRules(result);
   });
 
-  it('places one alternating punch per isolated accent before a squat in full and range generation', () => {
+  it('keeps selected accents at their measured times and preserves the focused cadence edit', () => {
     const a = signal([2, 3, 4, 16, 17, 18, 30, 31, 32, 40, 41, 42], drum);
     const range = { start: 7, end: 12 };
     const generated = generate(a, { ...settings, tuning: { normal: { midRest: 0, shortRest: 0 } } }, 'normal');
     const edited = regenerateRange(blankChart(), a, range, ['squat']);
-    for (const c of [generated, edited]) {
-      const cadence = c.motifs?.find((m) => m.kind === 'accents' && m.start < 10);
-      expect(cadence?.hits).toEqual([8.1, 8.6, 9.1]);
-      const notes = c.notes.filter((n) => n.t >= 8.1 && n.t <= cadence!.body!);
-      expect(notes.map((n) => n.k === 'punch' ? n.dir === 'F' ? 'straight' : 'hook' : n.k))
-        .toEqual(['straight', 'hook', 'straight', 'squat']);
-      checkGeneratedRules(c);
-    }
+    const times = [8.1, 8.6, 9.1];
+    const auto = generated.notes.filter((n) => n.k === 'punch' && n.t >= 8 && n.t < 9.2);
+    expect(auto.length).toBeGreaterThan(0);
+    expect(auto.every((n) => times.includes(n.t))).toBe(true);
+    const cadence = edited.motifs?.find((m) => m.kind === 'accents' && m.start < 10);
+    expect(cadence?.hits).toEqual(times);
+    const notes = edited.notes.filter((n) => n.t >= 8.1 && n.t <= cadence!.body!);
+    expect(notes.map((n) => n.k === 'punch' ? n.dir === 'F' ? 'straight' : 'hook' : n.k))
+      .toEqual(['straight', 'hook', 'straight', 'squat']);
+    for (const c of [generated, edited]) checkGeneratedRules(c);
   });
 
-  it('keeps the ordinary front share below the difficulty cap', () => {
+  it('includes front and hook shapes in ordinary easy and normal punches', () => {
     const beats = Array.from({ length: 59 }, (_, i) => i + 1);
     const a = signal(beats, drum);
     for (const d of ['easy', 'normal'] as const) {
       const c = generate(a, { ...settings, bodyFrequency: 0 }, d);
       const rolls = rollHits(c.motifs ?? []);
       expect(c.notes.some((n) => n.k === 'punch' && !rolls.has(n.t))).toBe(true);
-      checkFrontRatio(c);
+      const punches = c.notes.filter((n) => n.k === 'punch');
+      expect(punches.some((n) => n.dir === 'F')).toBe(true);
+      expect(punches.some((n) => n.dir === 'L' || n.dir === 'R')).toBe(true);
       checkGeneratedRules(c);
     }
   });

@@ -1,6 +1,7 @@
 import FFT from 'fft.js';
 import { analyzeStems, type StemFeatures } from './stemAnalysis';
 import type { StemPcm } from './stemTypes';
+import { measureLoudness, type LoudnessCurve } from './loudness';
 
 export const sampleRate = 22050;
 const hop = 256,
@@ -27,6 +28,7 @@ export interface Analysis {
   sections: Section[];
   waveform: number[];
   energy: number[];
+  loudness?: LoudnessCurve;
 }
 export const round = (n: number, places = 6) => Number(n.toFixed(places));
 export function at(values: ArrayLike<number>, frame: number) {
@@ -236,6 +238,7 @@ export function analyze(pcm: Float32Array, notify: (fraction: number) => void = 
     chroma,
     waveform,
     energy,
+    loudness: measureLoudness(pcm, sampleRate),
     sections: makeSections(beats, energy, duration, bpm),
     onsetBands: { low: normalize(bands[0]), mid: normalize(bands[1]), high: normalize(bands[2]) },
   };
@@ -256,5 +259,6 @@ export function restoreAnalysis(saved: Analysis, pcm?: Float32Array): Analysis {
         while (section + 1 < sections.length && sections[section + 1].t <= i * source.hopSeconds) section++;
         return sections[section]?.energy ?? 0;
       });
-  return { ...source, source: source.stems ? 'stems' : 'mix', duration, energy, chroma: source.chroma ?? rebuild?.chroma };
+  const loudness = source.loudness?.db.length ? source.loudness : pcm && measureLoudness(pcm, sampleRate);
+  return { ...source, source: source.stems ? 'stems' : 'mix', duration, energy, loudness, chroma: source.chroma ?? rebuild?.chroma };
 }

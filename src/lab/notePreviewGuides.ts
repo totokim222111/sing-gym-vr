@@ -1,9 +1,32 @@
 import * as T from 'three';
 import { DUCK_BAR_HALF_WIDTH } from '../game/bodyJudge';
+import { DEFAULT_ORB_SCALE } from '../game/punchLayout';
+import { slashPoint } from '../game/swordLayout';
+import type { SlashNote } from '../game/types';
 
 const depth = 78;
 const pathLimit = 160;
 const tint = { value: new T.Color('#d1f5ff') };
+const swordLanes = [-2, -1, 1, 2] as const;
+const swordRows = [0, 1, 2] as const;
+
+/** Outlines of the four lanes × three rows around each `slashPoint` cell at the cut plane. */
+function swordCells(eye: number) {
+  const at = (col: SlashNote['col'], row: SlashNote['row']) =>
+    slashPoint({ t: 0, b: 0, k: 'slash', hand: 'L', dir: 'any', col, row }, eye, DEFAULT_ORB_SCALE);
+  const middle = at(0, 1), lane = at(1, 1).x - middle.x, row = at(0, 2).y - middle.y;
+  const edges = new Map<string, number[]>();
+  const edge = (x0: number, y0: number, x1: number, y1: number) =>
+    edges.set([x0, y0, x1, y1].map((v) => v.toFixed(4)).join(), [x0, y0, middle.z, x1, y1, middle.z]);
+  for (const col of swordLanes) for (const r of swordRows) {
+    const { x, y } = at(col, r), left = x - lane / 2, right = x + lane / 2, bottom = y - row / 2, top = y + row / 2;
+    edge(left, bottom, right, bottom);
+    edge(left, top, right, top);
+    edge(left, bottom, left, top);
+    edge(right, bottom, right, top);
+  }
+  return new T.Float32BufferAttribute([...edges.values()].flat(), 3);
+}
 
 export class PreviewGuides {
   private readonly grid = new T.Mesh(
@@ -57,8 +80,9 @@ export class PreviewGuides {
     `,
   }));
   private count = 0;
+  private cells?: T.LineSegments<T.BufferGeometry, T.LineBasicMaterial>;
 
-  constructor(scene: T.Scene) {
+  constructor(private readonly scene: T.Scene) {
     this.grid.renderOrder = -8;
     this.paths.renderOrder = -7;
     this.paths.frustumCulled = false;
@@ -68,8 +92,15 @@ export class PreviewGuides {
     scene.add(this.grid, this.paths);
   }
 
-  begin(visible: boolean) {
-    this.grid.visible = visible;
+  begin(visible: boolean, sword = false, eye = 0) {
+    this.grid.visible = visible && !sword;
+    if (sword && visible && !this.cells) {
+      this.cells = new T.LineSegments(new T.BufferGeometry().setAttribute('position', swordCells(eye)),
+        new T.LineBasicMaterial({ color: tint.value, transparent: true, opacity: .34, depthWrite: false }));
+      this.cells.renderOrder = -7;
+      this.scene.add(this.cells);
+    }
+    if (this.cells) this.cells.visible = visible && sword;
     this.count = 0;
   }
 
@@ -88,7 +119,7 @@ export class PreviewGuides {
   }
 
   dispose() {
-    for (const guide of [this.grid, this.paths]) {
+    for (const guide of [this.grid, this.paths, ...this.cells ? [this.cells] : []]) {
       guide.geometry.dispose();
       guide.material.dispose();
     }

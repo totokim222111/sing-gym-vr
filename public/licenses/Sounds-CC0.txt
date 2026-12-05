@@ -1,0 +1,15 @@
+Sword hit sounds (dual-sword mode)
+All three are CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
+Attribution is not required; the sources are credited here with thanks.
+
+audio/sfx/sword-slice-air.wav — "Sword Through the Air" by Joseph Sardin (BigSoundBank), CC0 1.0.
+Source: https://bigsoundbank.com/sword-through-the-air-s0128.html
+Edits: trim, gain, fades, sample-rate conversion, mono duplicated to stereo.
+
+audio/sfx/sword-slice-quick.wav — "Whoosh #1" by Joseph Sardin (BigSoundBank), CC0 1.0.
+Source: https://bigsoundbank.com/whoosh-1-s0572.html
+Edits: one take extracted, gain, fades, sample-rate conversion, mono duplicated to stereo.
+
+audio/sfx/sword-slice-metal.wav — "Fight sword (rubbing)" by xkeril (Freesound), CC0 1.0.
+Source: https://freesound.org/people/xkeril/sounds/815765/
+Edits: one take extracted from the public HQ MP3 preview, gain, fades, sample-rate conversion, mono duplicated to stereo.

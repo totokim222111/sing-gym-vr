@@ -64,17 +64,18 @@ export class MenuRay {
   private project(board: Board) {
     const { root, surface } = board;
     const yaw = -root.rotation.y;
-    this.boardOrigin.copy(this.origin).sub(root.position).applyAxisAngle(UP, yaw);
+    const scale=root.scale.x;
+    this.boardOrigin.copy(this.origin).sub(root.position).applyAxisAngle(UP, yaw).divideScalar(scale);
     this.boardOrigin.z -= surface.mesh.position.z;
     this.boardDir.copy(this.direction).applyAxisAngle(UP, yaw);
     const glass = boardGlass(root);
     const distance = glassRayDistance(this.boardOrigin, this.boardDir, glass?.radius ?? 0);
     if (!Number.isFinite(distance)) return distance;
     const x = this.boardOrigin.x + distance * this.boardDir.x;
-    const y = (this.boardOrigin.y + distance * this.boardDir.y) / root.scale.y;
+    const y = this.boardOrigin.y + distance * this.boardDir.y;
     this.boardX = (x - surface.mesh.position.x) * 500 + surface.w / 2;
-    this.boardY = surface.h / 2 - ((y - (glass?.bob ?? 0)) / (glass?.opening ?? 1) - surface.mesh.position.y) * 500;
-    return distance;
+    this.boardY = surface.h / 2 - (y - (glass?.bob ?? 0) - surface.mesh.position.y) * 500;
+    return distance*scale;
   }
 
   hide() {

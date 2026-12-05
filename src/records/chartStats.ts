@@ -1,4 +1,4 @@
-import type { Chart, BodyKind, Note } from '../game/types';
+import type { Chart, PlayChart, BodyKind, Note } from '../game/types';
 import type { Difficulty } from './difficulty';
 
 /** Format 2 as used by the game, with room for charts supplied by a future hard mode. */
@@ -11,11 +11,11 @@ export function guardTime(note: Extract<Note, { k: 'guard' }>, index: number) {
   return note.t + index * note.interval;
 }
 
-export function chartStats(chart: MenuChart) {
+export function chartStats(chart: PlayChart) {
   const body = bodyCounts();
   const hits: number[] = [];
   for (const note of chart.notes) {
-    if (note.k === 'punch') hits.push(note.t);
+    if (note.k === 'punch' || note.k === 'slash') hits.push(note.t);
     else {
       body[note.k]++;
       if (note.k === 'guard') {

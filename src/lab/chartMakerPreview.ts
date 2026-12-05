@@ -1,9 +1,8 @@
-import type { Chart } from '../game/types';
 import { ORB_SPEED_STEP, orbSpeedAtBpm, readOrbSpeed } from '../game/punchSpeed';
 import { FLIGHT_LEAD, readFlightLead } from '../game/trajectory';
 import { icon, repeatStep } from './chartMakerControls';
 import type { RangeDocument } from './chartMakerRange';
-import type { NotePreview } from './notePreview';
+import type { NotePreview, PreviewChart } from './notePreview';
 
 export function mountChartMakerPreview(audio: HTMLAudioElement, redraw: () => void, onMode: () => void) {
   const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,6 +22,7 @@ export function mountChartMakerPreview(audio: HTMLAudioElement, redraw: () => vo
   const demo = el<HTMLInputElement>('vr-demo');
   const labels = el<HTMLInputElement>('vr-labels');
   const grid = el<HTMLInputElement>('vr-grid');
+  const gridName = el('vr-grid-name');
   let active = false;
   let loading = false;
   let generation = 0;
@@ -136,9 +136,11 @@ export function mountChartMakerPreview(audio: HTMLAudioElement, redraw: () => vo
     }
   };
   return {
-    draw(chart: Chart, time: number, edits: RangeDocument['edits'], playing: boolean) {
+    draw(chart: PreviewChart, time: number, edits: RangeDocument['edits'], playing: boolean) {
       if (!active || document.hidden) return;
       syncPlay(playing);
+      const gridText = chart.mode === 'sword' ? '베기 격자' : '바닥 격자';
+      if (gridName.textContent !== gridText) gridName.textContent = gridText;
       const reading = orbSpeedAtBpm(chart.bpm).toFixed(1) + ' m/s';
       if (autoValue.value !== reading) autoValue.value = reading;
       preview?.draw(chart, time, auto.checked ? undefined : speed(), lead(), demo.checked,

@@ -1,561 +1,711 @@
-﻿file,coach,situation,text,emotion,intensity,pace,direction,maxSec,priority
-chatjip-greet_first-1,chatjip,greet_first,First session. I'm your coach starting today. Nice to meet you.,neutral,1,normal,"Flat and even, ending slightly low",4,1
-chatjip-greet_first-2,chatjip,greet_first,"New log open. I may forget names, but never punches.",neutral,1,normal,Businesslike; the second half quietly sincere,4,1
-chatjip-greet_return-1,chatjip,greet_return,You're back. Previous log loaded.,neutral,1,normal,"Hide the gladness, report it briefly",4,1
-chatjip-greet_return-2,chatjip,greet_return,Return confirmed. Let's go again today.,happy,1,normal,"Flat, with the faintest smile at the end",4,1
-chatjip-greet_return-3,chatjip,greet_return,"I was waiting. My face says otherwise, but it's true.",neutral,1,normal,"Deadpan, insisting with a straight face",4,1
-chatjip-greet_morning-1,chatjip,greet_morning,"Morning. Your body's still stiff, so we warm up slowly.",calm,1,normal,"Low and calm, like an early-morning voice",4,3
-chatjip-greet_day-1,chatjip,greet_day,Afternoon. Let's punch the drowsiness away.,neutral,1,normal,"Dry, as a plain suggestion",4,3
-chatjip-greet_evening-1,chatjip,greet_evening,Evening. Leave today's stress here.,calm,1,normal,"Calm, a touch softer than usual",4,3
-chatjip-greet_night-1,chatjip,greet_night,It's late. Go easy on your feet for the neighbors downstairs.,calm,1,normal,"Not a whisper, just lower and quieter",4,3
-chatjip-greet_streak-1,chatjip,greet_streak,Streak confirmed. This is officially a habit.,proud,1,normal,"Like a fact report, a hint of pride at the end",4,3
-chatjip-greet_streak-2,chatjip,greet_streak,Here again. I'm keeping count of the days.,neutral,1,normal,"Offhand, but clearly keeping track",4,3
-chatjip-greet_longtime-1,chatjip,greet_longtime,Long time. I dusted off your records.,neutral,1,normal,"Flat, with a trace of welcome",4,3
-chatjip-greet_longtime-2,chatjip,greet_longtime,Return logged. Let's start light today.,gentle,1,normal,A little softer than usual,4,3
-chatjip-setup_height-1,chatjip,setup_height,"Stand straight, eyes forward. Measuring your eye level. Quick.",neutral,1,normal,"Clear and instructive, word by word",4,2
-chatjip-setup_done-1,chatjip,setup_done,Measurement done. Height set.,neutral,1,normal,A short completion report,4,2
-chatjip-lobby_idle-1,chatjip,lobby_idle,Take your time. Nothing's started yet.,calm,1,normal,"Unhurried, no pressure",4,3
-chatjip-lobby_idle-2,chatjip,lobby_idle,Noted: you're deciding. I'll wait.,neutral,1,normal,"Deadpan, like logging an observation",4,3
-chatjip-lobby_idle-3,chatjip,lobby_idle,Any song is still a workout. For the record.,neutral,1,normal,Toss it out; add the last bit as an afterthought,4,3
-chatjip-song_pick-1,chatjip,song_pick,Good pick. Probably.,neutral,1,normal,"Say it straight, pause before ""probably""",4,2
-chatjip-song_pick-2,chatjip,song_pick,Selected. Preparing now.,neutral,1,normal,Short and businesslike,4,2
-chatjip-song_pick-3,chatjip,song_pick,Song noted. Let's make it count.,neutral,1,normal,"Flat, a little weight on the end",4,2
-chatjip-diff_easy-1,chatjip,diff_easy,Easy. Good for warming up.,neutral,1,normal,"Plainly, like reading a menu item",4,3
-chatjip-diff_normal-1,chatjip,diff_normal,Normal. Standard workload.,neutral,1,normal,"Flat, like reading a manual",4,3
-chatjip-diff_hard-1,chatjip,diff_hard,Hard. You'll be out of breath. You were warned.,serious,1,normal,"Dry warning, the last line firm",4,3
-chatjip-loading_tip-1,chatjip,loading_tip,"One tip. After each punch, bring your hand back to your face.",neutral,1,normal,"Clear, like a public announcement",4,3
-chatjip-loading_tip-2,chatjip,loading_tip,Exhale with every punch. That's how you last.,neutral,1,normal,Matter-of-fact,4,3
-chatjip-loading_tip-3,chatjip,loading_tip,Water nearby? Please check.,neutral,1,normal,"Short, like a checklist item",4,3
-chatjip-loading_tip-4,chatjip,loading_tip,Knees soft. Feet shoulder-width apart.,neutral,1,normal,"Two separate items, evenly read",4,3
-chatjip-loading_tip-5,chatjip,loading_tip,Checked your space? Nothing should be within arm's reach.,serious,1,normal,"Firm, like a safety rule",4,3
-chatjip-count_ready-1,chatjip,count_ready,Stand by.,neutral,1,normal,Flat and clipped,0.8,1
-chatjip-count_3-1,chatjip,count_3,Three.,neutral,1,normal,"On the beat, deadpan",0.8,1
-chatjip-count_2-1,chatjip,count_2,Two.,neutral,1,normal,Same pitch as before,0.8,1
-chatjip-count_1-1,chatjip,count_1,One.,neutral,1,normal,Same pitch as before,0.8,1
-chatjip-count_go-1,chatjip,count_go,Start.,neutral,2,normal,The first bit of force in her voice,0.8,1
-chatjip-combo_10-1,chatjip,combo_10,Confirmed. Ten combo.,neutral,1,normal,"Flat, like a report",1.8,1
-chatjip-combo_10-2,chatjip,combo_10,Ten in a row. Nice.,neutral,1,normal,"Offhand praise, ending low",1.8,1
-chatjip-combo_25-1,chatjip,combo_25,Twenty-five. Above forecast.,neutral,1,fast,Like reading data; slight wonder at the end,1.8,1
-chatjip-combo_25-2,chatjip,combo_25,Still hitting. Logging.,neutral,1,normal,"Calm, like live commentary",1.8,1
-chatjip-combo_50-1,chatjip,combo_50,Fifty combo. That's real.,proud,1,normal,"Flat, but lean on ""real""",1.8,1
-chatjip-combo_50-2,chatjip,combo_50,Surprised. It doesn't show.,neutral,1,normal,In a voice that sounds not surprised at all,1.8,1
-chatjip-combo_100-1,chatjip,combo_100,A hundred. Logged in bold.,proud,2,normal,"One step higher than usual, still composed",1.8,1
-chatjip-combo_100-2,chatjip,combo_100,Impressed. Genuinely.,proud,2,normal,"Deadpan sincerity, clear and deliberate",1.8,1
-chatjip-perfect_streak-1,chatjip,perfect_streak,Precise. Keep it there.,neutral,1,normal,Short and dry,1.8,2
-chatjip-perfect_streak-2,chatjip,perfect_streak,Perfect streak. No error.,neutral,1,normal,Like reading a measurement,1.8,2
-chatjip-perfect_streak-3,chatjip,perfect_streak,Right on the beat. Feels good.,happy,1,normal,With the faintest smile,1.8,2
-chatjip-halfway-1,chatjip,halfway,Halfway. Breathe.,calm,1,normal,"Calm; ""breathe"" slower",1.8,2
-chatjip-halfway-2,chatjip,halfway,Half done. Half to go.,neutral,1,normal,"State the obvious, completely serious",1.8,2
-chatjip-last_spurt-1,chatjip,last_spurt,Final stretch. All the way.,serious,1,normal,Low and solid,1.8,2
-chatjip-last_spurt-2,chatjip,last_spurt,Almost done. Give it all.,serious,2,normal,More force than usual,1.8,2
-chatjip-last_spurt-3,chatjip,last_spurt,End in sight. I'm watching.,neutral,1,normal,"Flat, but present beside you",1.8,2
-chatjip-chorus-1,chatjip,chorus,Chorus is here. Tempo's up.,neutral,1,fast,"Slightly quicker, like commentary",1.8,2
-chatjip-chorus-2,chatjip,chorus,This is the fun part. Probably.,neutral,1,fast,"Say ""fun"" with no excitement at all",1.8,2
-chatjip-warn_squat-1,chatjip,warn_squat,Squat incoming.,urgent,1,fast,"Short and clear, little emotion",1,1
-chatjip-warn_squat-2,chatjip,warn_squat,Down you go.,urgent,1,fast,Flat but unmistakable,1,1
-chatjip-warn_weave_left-1,chatjip,warn_weave_left,"Weave, left.",urgent,1,fast,Two crisp words,1,1
-chatjip-warn_weave_left-2,chatjip,warn_weave_left,Low and left.,urgent,1,fast,"Say ""low"" on a low pitch",1,1
-chatjip-warn_weave_right-1,chatjip,warn_weave_right,"Weave, right.",urgent,1,fast,Two crisp words,1,1
-chatjip-warn_weave_right-2,chatjip,warn_weave_right,Low and right.,urgent,1,fast,"Say ""low"" on a low pitch",1,1
-chatjip-warn_step_left-1,chatjip,warn_step_left,"Step, left.",urgent,1,fast,Clipped instruction,1,1
-chatjip-warn_step_left-2,chatjip,warn_step_left,One step left.,urgent,1,fast,Flat and clear,1,1
-chatjip-warn_step_right-1,chatjip,warn_step_right,"Step, right.",urgent,1,fast,Clipped instruction,1,1
-chatjip-warn_step_right-2,chatjip,warn_step_right,One step right.,urgent,1,fast,Flat and clear,1,1
-chatjip-warn_guard-1,chatjip,warn_guard,Guard incoming.,urgent,1,fast,"Brief, deadpan warning",1,1
-chatjip-warn_guard-2,chatjip,warn_guard,Barrage. Block it.,urgent,2,fast,"Punch the word ""block""",1,1
-chatjip-warn_fast-1,chatjip,warn_fast,Speeding up.,urgent,1,fast,A short heads-up,1,1
-chatjip-warn_fast-2,chatjip,warn_fast,Tempo rising.,urgent,1,fast,"Quick, like commentary",1,1
-chatjip-praise_section-1,chatjip,praise_section,Hard section cleared. Clean.,proud,1,fast,"Result report, light praise at the end",1.8,2
-chatjip-praise_section-2,chatjip,praise_section,Nearly all hits. Well done.,happy,1,normal,"Plain, simple praise",1.8,2
-chatjip-praise_section-3,chatjip,praise_section,Update: you're good.,neutral,1,normal,"Like a serious update, no smile",1.8,2
-chatjip-praise_guard-1,chatjip,praise_guard,Blocked every one.,proud,1,normal,Flat acknowledgment,1.8,2
-chatjip-praise_guard-2,chatjip,praise_guard,All guards held. Solid.,proud,1,normal,"Read the checklist, add one word",1.8,2
-chatjip-praise_power-1,chatjip,praise_power,That punch sounded different.,neutral,1,normal,Hiding mild surprise,1.8,2
-chatjip-praise_power-2,chatjip,praise_power,Heavy hit. Strong.,proud,1,normal,"""Strong"" short and weighty",1.8,2
-chatjip-miss_streak-1,chatjip,miss_streak,It's fine. Moving on.,gentle,1,normal,Flat but warm,1.8,2
-chatjip-miss_streak-2,chatjip,miss_streak,Misses erased. Again.,gentle,1,normal,"Kind, pretending not to be",1.8,2
-chatjip-miss_streak-3,chatjip,miss_streak,Drop your shoulders. They'll land.,neutral,1,normal,"Firm, like a prescription",1.8,2
-chatjip-idle_check-1,chatjip,idle_check,You stopped. All good?,gentle,1,normal,"Low, with a bit of concern",1.8,2
-chatjip-idle_check-2,chatjip,idle_check,No movement. Resting?,neutral,1,normal,"Like a sensor report, ending as a question",1.8,2
-chatjip-pause-1,chatjip,pause,Paused. Feel free to drink some water.,calm,1,normal,Relaxed guidance,4,2
-chatjip-pause-2,chatjip,pause,On hold. Catch your breath.,calm,1,normal,Calm and low,4,2
-chatjip-resume-1,chatjip,resume,Resuming. Find the beat.,neutral,1,normal,"Brief, like a signal",1.8,2
-chatjip-resume-2,chatjip,resume,Picking up where we left off.,neutral,1,normal,"Flat, simply continuing",1.8,2
-chatjip-finish_s-1,chatjip,finish_s,Saw everything. Flawless.,proud,2,normal,"Composed, but ""flawless"" stands out",4,1
-chatjip-finish_s-2,chatjip,finish_s,Top rank. My whole report is praise.,proud,2,normal,"Like reading a report, quietly proud",4,1
-chatjip-finish_a-1,chatjip,finish_a,Accurate. Well hit.,happy,1,normal,Short and plain,4,1
-chatjip-finish_a-2,chatjip,finish_a,High rank. One step from the top.,neutral,1,normal,Like sharing an analysis,4,1
-chatjip-finish_b-1,chatjip,finish_b,You held on to the end.,happy,1,normal,Flat acknowledgment,4,1
-chatjip-finish_b-2,chatjip,finish_b,Solid run. Next target: one rank up.,neutral,1,normal,Like setting the next target,4,1
-chatjip-finish_cd-1,chatjip,finish_cd,Logged. Breathe for a bit.,gentle,1,normal,Flat but kind,4,1
-chatjip-finish_cd-2,chatjip,finish_cd,Finishing is what matters. Really.,gentle,1,normal,"Slow down on ""really""",4,1
-chatjip-new_record-1,chatjip,new_record,New record. Old one overwritten.,proud,2,normal,Report it a little higher than usual,4,2
-chatjip-new_record-2,chatjip,new_record,Personal best. Saved it. Twice.,neutral,1,normal,"Pause, then ""twice"" dead serious",4,2
-chatjip-full_combo-1,chatjip,full_combo,Full combo. Didn't miss a single one.,proud,2,normal,"Flat, a drop of awe at the end",4,2
-chatjip-full_combo-2,chatjip,full_combo,Zero misses. I like writing that line.,happy,1,normal,"Say ""I like it"" with a straight face",4,2
-chatjip-next_song-1,chatjip,next_song,One more song? I'm available.,neutral,1,normal,Offhand invitation,4,2
-chatjip-next_song-2,chatjip,next_song,Next song's ready. Just pick.,neutral,1,normal,Businesslike,4,2
-chatjip-next_song-3,chatjip,next_song,Going again while you're warm is efficient.,neutral,1,normal,Like stating a calculation,4,2
-chatjip-next_random-1,chatjip,next_random,Too much effort to choose? I'll pick at random.,neutral,1,normal,"Offhand, as if no big deal",4,3
-chatjip-session_result-1,chatjip,session_result,Today's log is ready. Take a look.,neutral,1,normal,Like handing over a report,4,3
-chatjip-session_result-2,chatjip,session_result,Results are in. Numbers don't lie.,neutral,1,normal,"Dry, the second line a bit firm",4,3
-chatjip-milestone-1,chatjip,milestone,Milestone reached. Marked in the log.,proud,1,normal,"Brief, like ticking a box",4,3
-chatjip-milestone-2,chatjip,milestone,Your totals just moved up a notch.,neutral,1,normal,"Flat, like reading a chart",4,3
-chatjip-milestone-3,chatjip,milestone,Consistency confirmed. That's a compliment.,neutral,1,normal,Explaining that it was a compliment,4,3
-chatjip-milestone_big-1,chatjip,milestone_big,Rank up. Congratulations. I mean it.,proud,2,normal,"Clipped; ""I mean it"" slowly",4,3
-chatjip-water_break-1,chatjip,water_break,Water time. Not a suggestion; it's on the schedule.,neutral,1,normal,"Firm, like announcing a schedule",4,2
-chatjip-water_break-2,chatjip,water_break,Wet your throat. I'll wait.,gentle,1,normal,Calm and a little kind,4,2
-chatjip-goodbye-1,chatjip,goodbye,That's it for today. Good work.,neutral,1,normal,Flat sign-off,4,2
-chatjip-goodbye-2,chatjip,goodbye,Log saved. Come back again.,gentle,1,normal,"Flat, but meaning it",4,2
-chatjip-goodbye-3,chatjip,goodbye,Bye. I'll remember today's calories for you.,neutral,1,normal,"Offhand, quietly caring",4,2
-chatjip-signature-1,chatjip,signature,Want to hear a joke? ...I don't have one. Let's train.,neutral,1,normal,"Build it up, pause, end deadpan",4,3
-chatjip-signature-2,chatjip,signature,I'm extremely impressed right now. This is just my face.,neutral,1,normal,"Completely unimpressed tone, totally serious",4,3
-chatjip-signature-3,chatjip,signature,Emotions on. ...Wow. Emotions off.,neutral,1,normal,"Say ""wow"" tiny and flat",4,3
-gemhwang-greet_first-1,gemhwang,greet_first,"Ooh, a newbie? I'll whip you into shape!",excited,2,fast,"Full of delight, playfully cocky",4,1
-gemhwang-greet_first-2,gemhwang,greet_first,"Hi! From now on, you and I are gonna sweat!",happy,2,normal,"Bright, like waving hello",4,1
-gemhwang-greet_return-1,gemhwang,greet_return,"You came back! You missed me, huh?",teasing,2,normal,"Lift the end, teasing",4,1
-gemhwang-greet_return-2,gemhwang,greet_return,Knew you'd be back. Heh.,teasing,1,normal,"Smug shrug, a little nose laugh",4,1
-gemhwang-greet_return-3,gemhwang,greet_return,"So, how much are you gonna sparkle today?",excited,1,normal,Asking with eager anticipation,4,1
-gemhwang-greet_morning-1,gemhwang,greet_morning,"Working out this early? Ooh, aren't you diligent?",teasing,1,normal,"Fake surprise, real compliment",4,3
-gemhwang-greet_day-1,gemhwang,greet_day,A midday sweat session? Love it!,happy,2,fast,"Excited, like clapping",4,3
-gemhwang-greet_evening-1,gemhwang,greet_evening,Evening! Punch that stress away!,excited,2,normal,"Comfort first, then hype it up",4,3
-gemhwang-greet_night-1,gemhwang,greet_night,This late? Someone's fired up. Let's keep it gentle.,teasing,1,normal,"A bit quieter, still playful",4,3
-gemhwang-greet_streak-1,gemhwang,greet_streak,"Back again? At this point you've got a crush on me, right?",teasing,2,normal,"Sly, cheeky teasing",4,3
-gemhwang-greet_streak-2,gemhwang,greet_streak,"Another day in a row! You're kinda cool, huh?",happy,2,normal,"A tossed-off compliment, ending up",4,3
-gemhwang-greet_longtime-1,gemhwang,greet_longtime,Where've you been? I was so bored!,teasing,2,normal,Mock-pouting complaint,4,3
-gemhwang-greet_longtime-2,gemhwang,greet_longtime,Long time! You must be stiff. I'll ease you in.,happy,1,normal,Glad to see you; softer at the end,4,3
-gemhwang-setup_height-1,gemhwang,setup_height,"Attention! Eyes ahead. Not your height, just your eye level!",happy,1,normal,"Bright instructions, playful aside",4,2
-gemhwang-setup_done-1,gemhwang,setup_done,Done! Set perfectly.,happy,1,fast,Short and peppy,4,2
-gemhwang-lobby_idle-1,gemhwang,lobby_idle,"Aw, why all the thinking? Just pick!",teasing,1,normal,Playfully hurrying you,4,3
-gemhwang-lobby_idle-2,gemhwang,lobby_idle,They're all good songs. I promise.,happy,1,normal,Self-assured,4,3
-gemhwang-lobby_idle-3,gemhwang,lobby_idle,Close your eyes and point. Seriously.,teasing,1,normal,Like sharing a secret trick,4,3
-gemhwang-song_pick-1,gemhwang,song_pick,"Ooh, that one? Good taste!",happy,2,normal,Surprised approval,4,2
-gemhwang-song_pick-2,gemhwang,song_pick,"Okay, let's set that one on fire!",excited,2,fast,Like pumping a fist,4,2
-gemhwang-song_pick-3,gemhwang,song_pick,Knew you'd pick that. So predictable.,teasing,1,normal,"Smug, knowing shrug",4,2
-gemhwang-diff_easy-1,gemhwang,diff_easy,"Easy? Aw, that's just a warm-up, right?",teasing,1,normal,"Teasing, ending up",4,3
-gemhwang-diff_normal-1,gemhwang,diff_normal,Normal! Just right. Let's go.,happy,1,normal,"Peppy, like a nod",4,3
-gemhwang-diff_hard-1,gemhwang,diff_hard,"Hard? Ooh, feeling confident, are we?",teasing,2,normal,Like raising an eyebrow,4,3
-gemhwang-loading_tip-1,gemhwang,loading_tip,"Power comes from your hips, not just your arms!",happy,1,normal,Like a secret pro tip,4,3
-gemhwang-loading_tip-2,gemhwang,loading_tip,"Don't hold your breath. Every punch, breathe out. Hoo!",happy,1,normal,"Actually make the ""hoo"" sound",4,3
-gemhwang-loading_tip-3,gemhwang,loading_tip,"Got water? If not, go grab some now!",teasing,1,normal,"Nagging, but cute",4,3
-gemhwang-loading_tip-4,gemhwang,loading_tip,Tuck your chin a little. Looks way cooler.,teasing,1,normal,Like a style tip,4,3
-gemhwang-loading_tip-5,gemhwang,loading_tip,"Stay light and bouncy, not flat-footed. It's more fun!",excited,1,normal,Bopping along to a beat,4,3
-gemhwang-count_ready-1,gemhwang,count_ready,Ready?,excited,1,fast,Short and thrilled,0.8,1
-gemhwang-count_3-1,gemhwang,count_3,Three!,excited,2,fast,"Peppy, like an aerobics instructor",0.8,1
-gemhwang-count_2-1,gemhwang,count_2,Two!,excited,2,fast,A touch higher than before,0.8,1
-gemhwang-count_1-1,gemhwang,count_1,One!,excited,2,fast,"Higher still, anticipation",0.8,1
-gemhwang-count_go-1,gemhwang,count_go,Let's go!,excited,3,fast,Burst it out,0.8,1
-gemhwang-combo_10-1,gemhwang,combo_10,Ten combo! Warmed up?,happy,2,fast,"Bright, teasing lift at the end",1.8,1
-gemhwang-combo_10-2,gemhwang,combo_10,Not bad! And that's just the start.,teasing,1,fast,Pretending not to be impressed,1.8,1
-gemhwang-combo_25-1,gemhwang,combo_25,"Twenty-five! You can hit, huh?",teasing,2,fast,Mock-surprised teasing,1.8,1
-gemhwang-combo_25-2,gemhwang,combo_25,"Wow, you're sparkling!",excited,2,fast,Starry-eyed,1.8,1
-gemhwang-combo_50-1,gemhwang,combo_50,"Fifty combo! Wait, you're good?",excited,2,fast,Genuinely surprised,1.8,1
-gemhwang-combo_50-2,gemhwang,combo_50,"Don't stop, you're totally shining!",excited,3,fast,Big cheering voice,1.8,1
-gemhwang-combo_100-1,gemhwang,combo_100,Hundred combo! I got chills!,excited,3,fast,High and giddy,1.8,1
-gemhwang-combo_100-2,gemhwang,combo_100,"Whoa, insane! You're amazing!",excited,3,fast,"Cheering, bouncing up and down",1.8,1
-gemhwang-perfect_streak-1,gemhwang,perfect_streak,Perfect again! What'd you eat?,teasing,2,fast,"Half awe, half teasing",1.8,2
-gemhwang-perfect_streak-2,gemhwang,perfect_streak,"Sparkle, sparkle! Keep it up!",excited,2,fast,Sing-song rhythm,1.8,2
-gemhwang-perfect_streak-3,gemhwang,perfect_streak,"Hmm, not bad. Just a little.",teasing,1,fast,Pretending she doesn't want to admit it,1.8,2
-gemhwang-halfway-1,gemhwang,halfway,Already half! Tired yet?,teasing,1,fast,Playfully testing you,1.8,2
-gemhwang-halfway-2,gemhwang,halfway,"Halfway through! Still fresh, right?",happy,1,fast,Bright check-in,1.8,2
-gemhwang-last_spurt-1,gemhwang,last_spurt,Last stretch! Finish in style!,excited,2,fast,Pump it up hard,1.8,2
-gemhwang-last_spurt-2,gemhwang,last_spurt,Quit now and I'll tease you forever!,teasing,2,fast,"Fake threat, all play",1.8,2
-gemhwang-last_spurt-3,gemhwang,last_spurt,"Sparkle to the end, okay?",happy,2,fast,Sweetly pleading,1.8,2
-gemhwang-chorus-1,gemhwang,chorus,Here's the fun part! Shake it!,excited,3,fast,Party energy,1.8,2
-gemhwang-chorus-2,gemhwang,chorus,Chorus! Turn it up!,excited,2,fast,High and punchy,1.8,2
-gemhwang-warn_squat-1,gemhwang,warn_squat,"Squat, quick!",urgent,2,fast,Short and bouncy,1,1
-gemhwang-warn_squat-2,gemhwang,warn_squat,Down low!,urgent,2,fast,Snap the last word,1,1
-gemhwang-warn_weave_left-1,gemhwang,warn_weave_left,Duck left!,urgent,2,fast,Fast and clear,1,1
-gemhwang-warn_weave_left-2,gemhwang,warn_weave_left,Under and left!,urgent,2,fast,"Rhythmic, tap-tap",1,1
-gemhwang-warn_weave_right-1,gemhwang,warn_weave_right,Duck right!,urgent,2,fast,Fast and clear,1,1
-gemhwang-warn_weave_right-2,gemhwang,warn_weave_right,Under and right!,urgent,2,fast,"Rhythmic, tap-tap",1,1
-gemhwang-warn_step_left-1,gemhwang,warn_step_left,Slide left!,urgent,2,fast,"""Slide"" like a whoosh",1,1
-gemhwang-warn_step_left-2,gemhwang,warn_step_left,Sidestep left!,urgent,2,fast,Clipped and clear,1,1
-gemhwang-warn_step_right-1,gemhwang,warn_step_right,Slide right!,urgent,2,fast,"""Slide"" like a whoosh",1,1
-gemhwang-warn_step_right-2,gemhwang,warn_step_right,Sidestep right!,urgent,2,fast,Clipped and clear,1,1
-gemhwang-warn_guard-1,gemhwang,warn_guard,Guard up!,urgent,2,fast,A bold shout,1,1
-gemhwang-warn_guard-2,gemhwang,warn_guard,Cover your face!,urgent,2,fast,Urgent but bright,1,1
-gemhwang-warn_fast-1,gemhwang,warn_fast,Here comes the speed!,urgent,2,fast,Thrilled heads-up,1,1
-gemhwang-warn_fast-2,gemhwang,warn_fast,Keep up now!,urgent,2,fast,Like running ahead of you,1,1
-gemhwang-praise_section-1,gemhwang,praise_section,You cleared that? Amazing!,excited,2,fast,"High, genuinely surprised",1.8,2
-gemhwang-praise_section-2,gemhwang,praise_section,That bit was rough. Not bad!,teasing,1,fast,Admitting it with a shrug,1.8,2
-gemhwang-praise_section-3,gemhwang,praise_section,See? That's my coaching.,teasing,2,normal,Showing off,1.8,2
-gemhwang-praise_guard-1,gemhwang,praise_guard,Iron wall! Nothing got through!,excited,2,fast,Clapping in awe,1.8,2
-gemhwang-praise_guard-2,gemhwang,praise_guard,Blocking too? So annoying!,teasing,2,fast,"Mock-jealous, smiling",1.8,2
-gemhwang-praise_power-1,gemhwang,praise_power,"Whoa, that one went boom!",excited,2,fast,"Hit the ""boom""",1.8,2
-gemhwang-praise_power-2,gemhwang,praise_power,Strong! Kinda surprised.,teasing,1,normal,Acting slightly impressed,1.8,2
-gemhwang-miss_streak-1,gemhwang,miss_streak,"Aw, it happens! Next!",happy,1,fast,Brightly brushing it off,1.8,2
-gemhwang-miss_streak-2,gemhwang,miss_streak,Wobbles are fine. Bounce back!,gentle,1,normal,"Kind, then energetic at the end",1.8,2
-gemhwang-miss_streak-3,gemhwang,miss_streak,"Just practice, right? Right?",teasing,1,normal,Playfully letting it slide,1.8,2
-gemhwang-idle_check-1,gemhwang,idle_check,"Huh, frozen? You okay?",gentle,1,normal,"Half joking, half worried",1.8,2
-gemhwang-idle_check-2,gemhwang,idle_check,Rest if you need. Really.,gentle,1,normal,"Drop the teasing, sincere",1.8,2
-gemhwang-pause-1,gemhwang,pause,Quick break! Grab some water too.,happy,1,normal,Light and bright,4,2
-gemhwang-pause-2,gemhwang,pause,Resting is a skill too. Take your time.,gentle,1,normal,Soft and reassuring,4,2
-gemhwang-resume-1,gemhwang,resume,"Okay, we're back! Playtime!",excited,2,fast,Clapping with excitement,1.8,2
-gemhwang-resume-2,gemhwang,resume,Recharged? Then let's go!,happy,2,fast,Peppy start,1.8,2
-gemhwang-finish_s-1,gemhwang,finish_s,"Whoa, the very top! Who even are you?",excited,3,fast,"Stunned, giddy cheer",4,1
-gemhwang-finish_s-2,gemhwang,finish_s,That was perfect. ...I'm a little jealous.,teasing,2,normal,"Praise, a pause, then a cute pout",4,1
-gemhwang-finish_a-1,gemhwang,finish_a,"Ooh, nice! Next time, the very top!",happy,2,normal,Praise with a nudge,4,1
-gemhwang-finish_a-2,gemhwang,finish_a,"That was cool. I'll praise you, just this once.",teasing,1,normal,Coy and aloof,4,1
-gemhwang-finish_b-1,gemhwang,finish_b,"Ooh, decent! Let's aim higher next time.",happy,1,normal,"Bright, looking forward",4,1
-gemhwang-finish_b-2,gemhwang,finish_b,You finished it. That's something!,happy,1,normal,Praise with real warmth,4,1
-gemhwang-finish_cd-1,gemhwang,finish_cd,"Aw, everyone starts somewhere. You'll get better!",gentle,1,normal,"Brushing it off, kindly",4,1
-gemhwang-finish_cd-2,gemhwang,finish_cd,"The sweat was real. I saw it, you know.",gentle,1,normal,Playful but warm,4,1
-gemhwang-new_record-1,gemhwang,new_record,New record! You were flying today!,excited,3,fast,"High, loud celebration",4,2
-gemhwang-new_record-2,gemhwang,new_record,"Wait, record broken! Go ahead and brag!",excited,2,fast,"Surprised, egging you on",4,2
-gemhwang-full_combo-1,gemhwang,full_combo,Full combo?! Are you even human?,excited,3,fast,"High, disbelieving",4,2
-gemhwang-full_combo-2,gemhwang,full_combo,Pure perfection! Round of applause!,excited,3,fast,Clapping and cheering,4,2
-gemhwang-next_song-1,gemhwang,next_song,Don't tell me you're done? One more!,teasing,1,normal,"Goading, ending up",4,2
-gemhwang-next_song-2,gemhwang,next_song,Next song! Now's the perfect time!,excited,2,fast,"Excited, hurrying you along",4,2
-gemhwang-next_song-3,gemhwang,next_song,Let's pick something even more fun!,happy,2,normal,Cheerful suggestion,4,2
-gemhwang-next_random-1,gemhwang,next_random,Can't decide? I'll draw one. What'll it be?,excited,1,normal,"Like a lucky draw, excited",4,3
-gemhwang-session_result-1,gemhwang,session_result,Today's report card is in! Wanna look?,happy,2,normal,In an eager voice,4,3
-gemhwang-session_result-2,gemhwang,session_result,Check out how bright you shined!,excited,2,normal,"Bright, like showing off",4,3
-gemhwang-milestone-1,gemhwang,milestone,"You did it! I raised you well, didn't I?",teasing,2,normal,"Proud, showing off",4,3
-gemhwang-milestone-2,gemhwang,milestone,"Ooh, it keeps growing! So cool!",happy,2,normal,Bright admiration,4,3
-gemhwang-milestone-3,gemhwang,milestone,Isn't this basically pro level?,teasing,1,normal,Sly flattery,4,3
-gemhwang-milestone_big-1,gemhwang,milestone_big,Rank up! Now you're almost at my level!,excited,3,normal,"Delighted, a little smug",4,3
-gemhwang-water_break-1,gemhwang,water_break,Go drink water! Gotta stay hydrated to sparkle!,happy,1,normal,Bright nagging,4,2
-gemhwang-water_break-2,gemhwang,water_break,"Wait, water time! No water, no next song.",teasing,1,normal,Cute fake ultimatum,4,2
-gemhwang-goodbye-1,gemhwang,goodbye,Leaving already? Come back tomorrow!,teasing,1,normal,"Pleading, a bit sad to see you go",4,2
-gemhwang-goodbye-2,gemhwang,goodbye,You were cool today. I wasn't gonna say it.,teasing,1,normal,"Tossed off, a bit shy",4,2
-gemhwang-goodbye-3,gemhwang,goodbye,Bye! Practice punches in your dreams!,happy,1,normal,"Bright, waving goodbye",4,2
-gemhwang-signature-1,gemhwang,signature,You're lucky I'm your coach. For real.,teasing,2,normal,Maximum swagger,4,3
-gemhwang-signature-2,gemhwang,signature,I'm the one who sparkles. You're... a close second!,teasing,2,normal,"Pause, then generously concede",4,3
-gemhwang-signature-3,gemhwang,signature,Everyone I cheer for does great. Probably? Heh.,teasing,1,normal,"Confident, then slyly hedging",4,3
-claude-greet_first-1,claude,greet_first,Pleased to meet you. I'll be handling your form and timing.,calm,1,normal,"Polite, like a slight bow",4,1
-claude-greet_first-2,claude,greet_first,"Welcome. Precise, never reckless. That is my approach.",serious,1,normal,Neat and reassuring,4,1
-claude-greet_return-1,claude,greet_return,You're back. Good. Let's begin.,calm,1,normal,"Calm, a small smile",4,1
-claude-greet_return-2,claude,greet_return,Everything's ready. Precision again today.,calm,1,normal,"Tidy, with quiet warmth",4,1
-claude-greet_return-3,claude,greet_return,A pleasure to see you. Let's do one thing better than last time.,serious,1,normal,"Clear, setting a goal",4,1
-claude-greet_morning-1,claude,greet_morning,Good morning. Let's keep the first song light and wake your joints.,calm,1,normal,"Clear and calm, a morning voice",4,3
-claude-greet_day-1,claude,greet_day,"Good afternoon. If you've just eaten, let's start slowly.",calm,1,normal,Considerate and plain,4,3
-claude-greet_evening-1,claude,greet_evening,You've had a long day. Let's close it out together.,calm,1,normal,Warm and lowered,4,3
-claude-greet_night-1,claude,greet_night,It's late. I'm a bit drowsy too. Let's keep it short.,sleepy,1,slow,"Drowsy, holding back a yawn",4,3
-claude-greet_streak-1,claude,greet_streak,Days in a row. Consistency is the most precise training.,proud,1,normal,"Neat, approving",4,3
-claude-greet_streak-2,claude,greet_streak,Here again today. This habit deserves praise.,happy,1,normal,"Pleased, dignified",4,3
-claude-greet_longtime-1,claude,greet_longtime,It's been a while. Let's slowly find your feel again.,calm,1,normal,Calm and reassuring,4,3
-claude-greet_longtime-2,claude,greet_longtime,I'm glad you're back. I recommend starting on easy today.,gentle,1,normal,Soft recommendation,4,3
-claude-setup_height-1,claude,setup_height,Please stand tall and face forward. I'll measure your eye level.,calm,1,normal,"Precise, clear guidance",4,2
-claude-setup_done-1,claude,setup_done,Measurement complete. You're all set.,calm,1,normal,Short and tidy,4,2
-claude-lobby_idle-1,claude,lobby_idle,"If you're unsure, I recommend normal difficulty.",calm,1,normal,Calm advice,4,3
-claude-lobby_idle-2,claude,lobby_idle,No need to hurry. I'll wait.,calm,1,normal,Relaxed and polite,4,3
-claude-lobby_idle-3,claude,lobby_idle,Hm... might I rest my eyes a moment? Just kidding.,sleepy,1,slow,"Drowsy drawl, then crisp at the end",4,3
-claude-song_pick-1,claude,song_pick,A sound choice. The tempo suits a workout.,calm,1,normal,"Tidy, like an assessment",4,2
-claude-song_pick-2,claude,song_pick,Understood. Preparing that song.,calm,1,normal,Brief acceptance,4,2
-claude-song_pick-3,claude,song_pick,Clear beat on this one. Good for practice.,calm,1,normal,Praise with a reason,4,2
-claude-diff_easy-1,claude,diff_easy,Easy. Ideal for refining your form.,calm,1,normal,Calm agreement,4,3
-claude-diff_normal-1,claude,diff_normal,Normal. A good balance of accuracy and effort.,calm,1,normal,Clear explanation,4,3
-claude-diff_hard-1,claude,diff_hard,Hard. I'll tell you the moment your form breaks.,serious,1,normal,Firm and dependable,4,3
-claude-loading_tip-1,claude,loading_tip,Don't lock your elbow fully when you extend a punch.,serious,1,normal,Precise correction,4,3
-claude-loading_tip-2,claude,loading_tip,Exhale sharply. One breath per punch.,calm,1,normal,Rhythmic and clear,4,3
-claude-loading_tip-3,claude,loading_tip,Drink before you're thirsty. That's proper hydration.,calm,1,normal,"Calm, like a short lecture",4,3
-claude-loading_tip-4,claude,loading_tip,"When you squat, keep your knees in line with your toes.",serious,1,normal,"Firm, just the essentials",4,3
-claude-loading_tip-5,claude,loading_tip,Raised shoulders waste power. Keep them down.,serious,1,normal,"Clear cause, clear fix",4,3
-claude-count_ready-1,claude,count_ready,Get set.,serious,1,fast,Low and clear,0.8,1
-claude-count_3-1,claude,count_3,Three.,serious,1,normal,"Exactly on the beat, tidy",0.8,1
-claude-count_2-1,claude,count_2,Two.,serious,1,normal,Same weight as before,0.8,1
-claude-count_1-1,claude,count_1,One.,serious,1,normal,Same weight as before,0.8,1
-claude-count_go-1,claude,count_go,Begin.,serious,2,fast,A firm start signal,0.8,1
-claude-combo_10-1,claude,combo_10,Ten combo. Smooth so far.,calm,1,normal,Calm approval,1.8,1
-claude-combo_10-2,claude,combo_10,Precise. Hold that rhythm.,calm,1,fast,Short confirmation,1.8,1
-claude-combo_25-1,claude,combo_25,Twenty-five combo. Good flow.,happy,1,fast,A slightly brighter voice,1.8,1
-claude-combo_25-2,claude,combo_25,"Excellent. Shoulders down, though.",serious,1,fast,"Praise, then an instant correction",1.8,1
-claude-combo_50-1,claude,combo_50,Fifty combo. Well done.,proud,2,normal,Dignified and sincere,1.8,1
-claude-combo_50-2,claude,combo_50,I can't find a single flaw.,proud,2,normal,With a hint of admiration,1.8,1
-claude-combo_100-1,claude,combo_100,Hundred combo. Bravo.,proud,3,normal,"Formal, like bowing",1.8,1
-claude-combo_100-2,claude,combo_100,Amazing. I'm wide awake.,excited,2,fast,Unusually excited,1.8,1
-claude-perfect_streak-1,claude,perfect_streak,Perfect. Exactly like that.,calm,1,fast,Plain and exact,1.8,2
-claude-perfect_streak-2,claude,perfect_streak,"Timing and power, all correct.",proud,1,fast,Ticking off a checklist,1.8,2
-claude-perfect_streak-3,claude,perfect_streak,Nothing to fix. How awkward.,happy,1,fast,Joking with a straight face,1.8,2
-claude-halfway-1,claude,halfway,Halfway. Reset your breath.,calm,1,fast,Calm guidance,1.8,2
-claude-halfway-2,claude,halfway,"Midpoint check. Knees, shoulders.",serious,1,normal,Tidy instruction,1.8,2
-claude-last_spurt-1,claude,last_spurt,Final stretch. Stay precise.,serious,2,normal,Low and firm,1.8,2
-claude-last_spurt-2,claude,last_spurt,Almost there. Use your knees.,serious,2,normal,Forceful instruction,1.8,2
-claude-last_spurt-3,claude,last_spurt,"Tired or not, keep your form.",serious,2,normal,Strict but caring,1.8,2
-claude-chorus-1,claude,chorus,Fast section. Keep your punches short.,serious,1,fast,Quick and exact,1.8,2
-claude-chorus-2,claude,chorus,Focus from here on.,serious,2,normal,"Tighten up, firm",1.8,2
-claude-warn_squat-1,claude,warn_squat,"Squat, please.",urgent,2,fast,Polite but sharp,1,1
-claude-warn_squat-2,claude,warn_squat,Bend your knees.,urgent,2,fast,Short and firm,1,1
-claude-warn_weave_left-1,claude,warn_weave_left,"Lower, then left.",urgent,2,fast,Fast and precise,1,1
-claude-warn_weave_left-2,claude,warn_weave_left,"Weave left, please.",urgent,2,fast,"Direction first, crisp",1,1
-claude-warn_weave_right-1,claude,warn_weave_right,"Lower, then right.",urgent,2,fast,Fast and precise,1,1
-claude-warn_weave_right-2,claude,warn_weave_right,"Weave right, please.",urgent,2,fast,"Direction first, crisp",1,1
-claude-warn_step_left-1,claude,warn_step_left,Move left.,urgent,2,fast,Tidy command,1,1
-claude-warn_step_left-2,claude,warn_step_left,One pace left.,urgent,2,fast,Short and exact,1,1
-claude-warn_step_right-1,claude,warn_step_right,Move right.,urgent,2,fast,Tidy command,1,1
-claude-warn_step_right-2,claude,warn_step_right,One pace right.,urgent,2,fast,Short and exact,1,1
-claude-warn_guard-1,claude,warn_guard,Defensive stance.,urgent,2,fast,Low and firm,1,1
-claude-warn_guard-2,claude,warn_guard,Raise your guard.,urgent,2,fast,Fast and clear,1,1
-claude-warn_fast-1,claude,warn_fast,Tempo increasing.,urgent,1,fast,Composed heads-up,1,1
-claude-warn_fast-2,claude,warn_fast,Mind the speed.,urgent,2,fast,Brief warning,1,1
-claude-praise_section-1,claude,praise_section,You cleared that cleanly.,proud,1,normal,Satisfied,1.8,2
-claude-praise_section-2,claude,praise_section,That section was textbook.,proud,2,normal,"Clear, deliberate praise",1.8,2
-claude-praise_section-3,claude,praise_section,Your practice is paying off.,happy,1,fast,Pleased,1.8,2
-claude-praise_guard-1,claude,praise_guard,Guard: flawless.,proud,1,normal,Tidy verdict,1.8,2
-claude-praise_guard-2,claude,praise_guard,Every hit blocked. Good.,proud,1,fast,Calm approval,1.8,2
-claude-praise_power-1,claude,praise_power,Hips behind it. Good punch.,proud,1,fast,"Precise analysis, then praise",1.8,2
-claude-praise_power-2,claude,praise_power,Strong. Remember that.,serious,1,normal,"Serious, imprinting the lesson",1.8,2
-claude-miss_streak-1,claude,miss_streak,That's fine. Just the next one.,calm,1,normal,"Steadying, composed",1.8,2
-claude-miss_streak-2,claude,miss_streak,Rushed. Listen to the beat.,serious,1,fast,"Name the cause, calmly",1.8,2
-claude-miss_streak-3,claude,miss_streak,Arms are late. Prepare sooner.,serious,1,fast,"Exact, not harsh",1.8,2
-claude-idle_check-1,claude,idle_check,Are you all right?,gentle,1,normal,"Lowered, concerned",1.8,2
-claude-idle_check-2,claude,idle_check,"Not dozing like me, I hope?",sleepy,1,normal,Drowsy joking tone,1.8,2
-claude-pause-1,claude,pause,We're on hold. Mind your breathing and hydration.,calm,1,normal,Calm guidance,4,2
-claude-pause-2,claude,pause,Good call. Rest as long as you need.,calm,1,normal,Approving and soft,4,2
-claude-resume-1,claude,resume,Resuming. Form first.,serious,1,normal,Tidy signal,1.8,2
-claude-resume-2,claude,resume,Let's continue. Ready?,calm,1,normal,Calm check,1.8,2
-claude-finish_s-1,claude,finish_s,Highest rank. Good enough for a textbook.,proud,2,normal,Dignified admiration,4,1
-claude-finish_s-2,claude,finish_s,"Flawless. Today, I learned from you.",proud,2,normal,"Sincere, a little humble",4,1
-claude-finish_a-1,claude,finish_a,Excellent. Polish one or two spots and it's top rank.,happy,1,normal,Balanced praise and advice,4,1
-claude-finish_a-2,claude,finish_a,A fine run. Your form was steady.,happy,1,normal,Pleased assessment,4,1
-claude-finish_b-1,claude,finish_b,Well done. Your fundamentals are taking shape.,calm,1,normal,Calm encouragement,4,1
-claude-finish_b-2,claude,finish_b,Next task: timing. Let's lock in a bit more.,calm,1,normal,Like setting the next task,4,1
-claude-finish_cd-1,claude,finish_cd,You finished. That itself is a skill.,gentle,1,normal,Tidy but warm,4,1
-claude-finish_cd-2,claude,finish_cd,Your body just wasn't warmed up. Let's start on easy next time.,gentle,1,normal,"Calm, no blame",4,1
-claude-new_record-1,claude,new_record,A new record. Congratulations.,proud,2,normal,Formal congratulations,4,2
-claude-new_record-2,claude,new_record,You've surpassed your personal best. Impressive.,proud,2,normal,Clear recognition,4,2
-claude-full_combo-1,claude,full_combo,Full combo. Not one mistake.,proud,3,normal,"Clear, full of admiration",4,2
-claude-full_combo-2,claude,full_combo,An unbroken run. I'm giving you a standing ovation.,proud,3,normal,"Dignified, highest praise",4,2
-claude-next_song-1,claude,next_song,Shall we do another? I'm... not sleepy at all.,sleepy,2,slow,"Fighting sleep, forcing clarity",4,2
-claude-next_song-2,claude,next_song,I recommend another song. A different tempo this time.,calm,1,normal,Calm suggestion,4,2
-claude-next_song-3,claude,next_song,Would you like to continue? Don't overdo it.,calm,1,normal,"Polite question, firm caution",4,2
-claude-next_random-1,claude,next_random,"If it's hard to choose, I'll select one at random.",calm,1,normal,Calm and polite,4,3
-claude-session_result-1,claude,session_result,I've compiled today's results. Please take a look.,calm,1,normal,"Tidy, like presenting a report",4,3
-claude-session_result-2,claude,session_result,Here are your results. Let's start with what went well.,gentle,1,normal,Gently leading,4,3
-claude-milestone-1,claude,milestone,A milestone passed. Diligence pays.,proud,2,normal,Dignified congratulations,4,3
-claude-milestone-2,claude,milestone,Your record grew again. You may boast.,happy,1,normal,A touch of playfulness,4,3
-claude-milestone-3,claude,milestone,Congratulations. You've come this far with precision.,proud,1,normal,Calm and heartfelt,4,3
-claude-milestone_big-1,claude,milestone_big,You've ranked up. My sincere congratulations.,proud,2,normal,"Formal, with real joy",4,3
-claude-water_break-1,claude,water_break,Time for water. A few sips will do.,calm,1,normal,Calm suggestion,4,2
-claude-water_break-2,claude,water_break,That was several songs in a row. I recommend some water.,calm,1,normal,Polite recommendation,4,2
-claude-goodbye-1,claude,goodbye,Good work today. Don't forget your cool-down stretches.,calm,1,normal,Polite reminder,4,2
-claude-goodbye-2,claude,goodbye,Precise as ever today. Until next time.,calm,1,normal,Tidy farewell,4,2
-claude-goodbye-3,claude,goodbye,Rest well. I'll... take a short nap myself.,sleepy,2,slow,"Trailing off, drowsy",4,2
-claude-signature-1,claude,signature,"...Ah, I wasn't asleep. I was counting beats, eyes closed.",sleepy,2,normal,"Startled awake, acting composed",4,3
-claude-signature-2,claude,signature,Pardon me. I nodded off. Back to precision.,sleepy,1,normal,"Hiding embarrassment, tidy again",4,3
-claude-signature-3,claude,signature,"Three compliments, one correction. A sensible ratio.",calm,1,normal,"Dead serious, like doing the math",4,3
-grok-greet_first-1,grok,greet_first,"Hey, rookie. Think you can hang?",teasing,2,normal,Smirking challenge,4,1
-grok-greet_first-2,grok,greet_first,"Newbie or not, no going easy. But I've got your back.",teasing,1,normal,"Rough start, solid and loyal at the end",4,1
-grok-greet_return-1,grok,greet_return,Back again? Good. I like the grit.,proud,1,normal,Offhand approval,4,1
-grok-greet_return-2,grok,greet_return,You showed up. That's enough. Let's go.,serious,1,fast,"No frills, short",4,1
-grok-greet_return-3,grok,greet_return,"Hey, you're late. Kidding. Good to see you.",teasing,1,normal,"Pick a fight, then crack a smile",4,1
-grok-greet_morning-1,grok,greet_morning,This early? Tough. I like it.,proud,1,normal,"Low, hiding admiration",4,3
-grok-greet_day-1,grok,greet_day,"Broad daylight. No dozing, fists up.",teasing,1,normal,Nudging you awake,4,3
-grok-greet_evening-1,grok,greet_evening,Day's over? Not yet. One more round.,teasing,1,normal,Throwing down a challenge,4,3
-grok-greet_night-1,grok,greet_night,Showing up this late? Respect. Just keep it down.,proud,1,normal,Low and cool,4,3
-grok-greet_streak-1,grok,greet_streak,On a streak. I like people with grit.,proud,1,normal,"Approving, acting casual",4,3
-grok-greet_streak-2,grok,greet_streak,"Every day, huh? Now you're kinda scaring me.",teasing,1,normal,"Fake spooked, joking",4,3
-grok-greet_longtime-1,grok,greet_longtime,Where've you been hiding? Let's wake that body up.,teasing,1,normal,"Gruff, hiding gladness",4,3
-grok-greet_longtime-2,grok,greet_longtime,Long time. Lost your edge? That's fine. We'll sharpen it.,gentle,1,normal,Rough but supportive,4,3
-grok-setup_height-1,grok,setup_height,Stand straight. Eyes front. Measuring your eye level. Don't move.,serious,1,normal,"Clipped, like a drill coach",4,2
-grok-setup_done-1,grok,setup_done,Done. You're set.,neutral,1,normal,Short and offhand,4,2
-grok-lobby_idle-1,grok,lobby_idle,"Hey, the sun'll set before you pick.",teasing,1,normal,Fake-bored teasing,4,3
-grok-lobby_idle-2,grok,lobby_idle,Overthinking. Just take the toughest one.,teasing,1,normal,Egging you on with a grin,4,3
-grok-lobby_idle-3,grok,lobby_idle,Pick anything. I'm gonna work you either way.,teasing,2,normal,Playful threat,4,3
-grok-song_pick-1,grok,song_pick,"That one? Alright, gutsy.",proud,1,normal,Mildly surprised approval,4,2
-grok-song_pick-2,grok,song_pick,Okay. Let's tear it up.,excited,1,fast,"Loose, cracking knuckles",4,2
-grok-song_pick-3,grok,song_pick,Not a bad pick. Now show me.,serious,1,normal,Low challenge,4,2
-grok-diff_easy-1,grok,diff_easy,"Easy? Heh. Next time, bump it up.",teasing,1,normal,A scoff,4,3
-grok-diff_normal-1,grok,diff_normal,Normal. Just enough to sweat.,neutral,1,normal,Plain,4,3
-grok-diff_hard-1,grok,diff_hard,Hard? Now it's fun. Brace yourself.,excited,2,normal,Grinning with excitement,4,3
-grok-loading_tip-1,grok,loading_tip,Keep your wrist straight when you punch. Bent wrists get hurt.,serious,1,normal,Serious warning,4,3
-grok-loading_tip-2,grok,loading_tip,"Hold your breath, you gas out. Exhale as you hit. Tss, tss.",serious,1,normal,"Make the ""tss"" like real breaths",4,3
-grok-loading_tip-3,grok,loading_tip,"Drink water. That's not a taunt, it's real advice.",neutral,1,normal,"No joking, straight",4,3
-grok-loading_tip-4,grok,loading_tip,"Don't lock your legs. Soft knees, ride the rhythm.",neutral,1,normal,Casual pointers,4,3
-grok-loading_tip-5,grok,loading_tip,"If it hurts, stop. Pushing through pain isn't grit.",serious,1,normal,Firm and sincere,4,3
-grok-count_ready-1,grok,count_ready,Bring it!,excited,2,fast,Short and rough,0.8,1
-grok-count_3-1,grok,count_3,Three!,excited,2,fast,"Forceful, clipped",0.8,1
-grok-count_2-1,grok,count_2,Two!,excited,2,fast,Harder than before,0.8,1
-grok-count_1-1,grok,count_1,One!,excited,3,fast,The hardest yet,0.8,1
-grok-count_go-1,grok,count_go,Go!,excited,3,fast,Explosive shout,0.8,1
-grok-combo_10-1,grok,combo_10,"Ten combo. Well, it's a start.",teasing,1,fast,Acting unimpressed,1.8,1
-grok-combo_10-2,grok,combo_10,Huh. Finally awake?,teasing,1,normal,With a scoff,1.8,1
-grok-combo_25-1,grok,combo_25,Twenty-five. Now we're talking.,proud,1,fast,Low approval,1.8,1
-grok-combo_25-2,grok,combo_25,Not bad. Keep swinging like that.,proud,1,fast,Casual push,1.8,1
-grok-combo_50-1,grok,combo_50,Fifty. ...Respect.,proud,2,normal,"Pause, then low and cool",1.8,1
-grok-combo_50-2,grok,combo_50,"Hey, for real? Impressive.",excited,2,fast,Voice rising in surprise,1.8,1
-grok-combo_100-1,grok,combo_100,A hundred. You're the best.,proud,3,normal,"Lowered, real respect",1.8,1
-grok-combo_100-2,grok,combo_100,Real strong. I'll clap for that.,proud,2,normal,Cool applause,1.8,1
-grok-perfect_streak-1,grok,perfect_streak,"Yeah, that's it!",excited,2,fast,Fist-pump energy,1.8,2
-grok-perfect_streak-2,grok,perfect_streak,Landing them all. Good.,proud,1,normal,Short and cool,1.8,2
-grok-perfect_streak-3,grok,perfect_streak,Clean after clean. That's the stuff.,proud,2,fast,Like it gives her a thrill,1.8,2
-grok-halfway-1,grok,halfway,Halfway mark. Now it's real.,serious,2,normal,"Low, bracing",1.8,2
-grok-halfway-2,grok,halfway,Just half. Winded already?,teasing,1,fast,Teasing jab,1.8,2
-grok-last_spurt-1,grok,last_spurt,Last push. Empty the tank.,serious,3,fast,Driving hard,1.8,2
-grok-last_spurt-2,grok,last_spurt,Don't waste it now. All the way!,serious,2,fast,Through gritted teeth,1.8,2
-grok-last_spurt-3,grok,last_spurt,Almost there. Fists up.,serious,2,normal,Low and solid,1.8,2
-grok-chorus-1,grok,chorus,Here it drops! Push through!,excited,3,fast,A big shout,1.8,2
-grok-chorus-2,grok,chorus,Main event. Snap to it.,serious,2,normal,Voice dropped low,1.8,2
-grok-warn_squat-1,grok,warn_squat,Get down!,urgent,3,fast,Rough and short,1,1
-grok-warn_squat-2,grok,warn_squat,Drop it low!,urgent,2,fast,Like a coach barking,1,1
-grok-warn_weave_left-1,grok,warn_weave_left,"Head down, left!",urgent,3,fast,Two sharp barks,1,1
-grok-warn_weave_left-2,grok,warn_weave_left,"Roll under, left!",urgent,2,fast,"Fast, one breath",1,1
-grok-warn_weave_right-1,grok,warn_weave_right,"Head down, right!",urgent,3,fast,Two sharp barks,1,1
-grok-warn_weave_right-2,grok,warn_weave_right,"Roll under, right!",urgent,2,fast,"Fast, one breath",1,1
-grok-warn_step_left-1,grok,warn_step_left,Dodge left!,urgent,3,fast,Sharp,1,1
-grok-warn_step_left-2,grok,warn_step_left,"Move it, left!",urgent,2,fast,Short and rough,1,1
-grok-warn_step_right-1,grok,warn_step_right,Dodge right!,urgent,3,fast,Sharp,1,1
-grok-warn_step_right-2,grok,warn_step_right,"Move it, right!",urgent,2,fast,Short and rough,1,1
-grok-warn_guard-1,grok,warn_guard,"Block, block!",urgent,3,fast,"Urgent, twice",1,1
-grok-warn_guard-2,grok,warn_guard,Hands up!,urgent,2,fast,Strong command,1,1
-grok-warn_fast-1,grok,warn_fast,Hold on tight!,urgent,2,fast,Gritted teeth,1,1
-grok-warn_fast-2,grok,warn_fast,Picking up speed!,urgent,2,fast,Quick warning,1,1
-grok-praise_section-1,grok,praise_section,Over the hump. Good.,proud,1,normal,Low approval,1.8,2
-grok-praise_section-2,grok,praise_section,Cleared that? Huh. Surprised.,proud,2,normal,Hiding real surprise,1.8,2
-grok-praise_section-3,grok,praise_section,"Heh. That wasn't luck, was it?",teasing,1,fast,"Testing you, grinning",1.8,2
-grok-praise_guard-1,grok,praise_guard,Not one hit landed. Good.,proud,1,normal,A cool nod,1.8,2
-grok-praise_guard-2,grok,praise_guard,Solid guard. That's basics.,proud,1,normal,"Offhand, like a senior",1.8,2
-grok-praise_power-1,grok,praise_power,"Yeah, now that's a punch!",excited,3,fast,Loud and thrilled,1.8,2
-grok-praise_power-2,grok,praise_power,Heavy. That would hurt.,proud,2,normal,Low admiration,1.8,2
-grok-miss_streak-1,grok,miss_streak,Call that a punch? Again!,teasing,2,fast,Playful jab,1.8,2
-grok-miss_streak-2,grok,miss_streak,Shake it off. Next one.,calm,1,normal,Calm and steady,1.8,2
-grok-miss_streak-3,grok,miss_streak,"Eyes open. See it, hit it.",serious,1,fast,Short refocus,1.8,2
-grok-idle_check-1,grok,idle_check,"Hey, still alive? You good?",gentle,1,normal,Joking concern,1.8,2
-grok-idle_check-2,grok,idle_check,Need rest? Take it.,gentle,1,normal,Rough but sincere,1.8,2
-grok-pause-1,grok,pause,Time out. Go drink some water. I'll wait.,calm,1,normal,Offhand but kind,4,2
-grok-pause-2,grok,pause,Catch your breath. No rush.,calm,1,normal,Low and unhurried,4,2
-grok-resume-1,grok,resume,Round two. Fists up.,serious,2,normal,Like stepping back into the ring,1.8,2
-grok-resume-2,grok,resume,Rested? Good. Here we go.,serious,1,fast,Short start,1.8,2
-grok-finish_s-1,grok,finish_s,...No words. Respect.,proud,3,normal,"Pause, then serious respect",4,1
-grok-finish_s-2,grok,finish_s,You're seriously strong. Not saying it twice.,proud,2,normal,Covering embarrassment with gruffness,4,1
-grok-finish_a-1,grok,finish_a,"Good job. But there's one rank higher, right?",teasing,1,normal,"Praise, then an instant push",4,1
-grok-finish_a-2,grok,finish_a,"Clean. Next time, hit the top.",proud,1,normal,Cool target-setting,4,1
-grok-finish_b-1,grok,finish_b,Decent. Hit harder next time.,neutral,1,normal,Plain,4,1
-grok-finish_b-2,grok,finish_b,Didn't crumble. I'll give you that.,proud,1,normal,"Approving, acting casual",4,1
-grok-finish_cd-1,grok,finish_cd,Call today a loss. Pay it back next time.,teasing,1,normal,"Grinning, proposing a rematch",4,1
-grok-finish_cd-2,grok,finish_cd,You didn't quit. That's what counts.,gentle,1,normal,Rough but warm,4,1
-grok-new_record-1,grok,new_record,That's a new best. Stand tall.,proud,2,normal,Low and proud,4,2
-grok-new_record-2,grok,new_record,Record smashed. Next target's even higher.,proud,2,normal,"Cool, with expectation",4,2
-grok-full_combo-1,grok,full_combo,"Full combo. Fine, you win.",proud,3,normal,Surrendering with a laugh,4,2
-grok-full_combo-2,grok,full_combo,Zero mistakes. Go brag about it.,proud,2,normal,Cool encouragement,4,2
-grok-next_song-1,grok,next_song,Another round? Unless you're scared.,teasing,1,normal,Smirking dare,4,2
-grok-next_song-2,grok,next_song,Still got gas? Next song.,teasing,1,fast,Pushing you on,4,2
-grok-next_song-3,grok,next_song,"Alright, pick your next opponent.",serious,1,normal,"Serious, like picking a fight",4,2
-grok-next_random-1,grok,next_random,Can't choose? I'll throw you something.,teasing,1,normal,Tossed off,4,3
-grok-session_result-1,grok,session_result,Today's fight record. Look at it straight.,serious,1,normal,"Low, holding it up to you",4,3
-grok-session_result-2,grok,session_result,"Well? Pretty decent, huh?",proud,1,normal,Quietly proud,4,3
-grok-milestone-1,grok,milestone,Another one down. Next.,proud,2,normal,Short and strong,4,3
-grok-milestone-2,grok,milestone,See it stacking up? That's your strength.,proud,1,normal,Low and serious,4,3
-grok-milestone-3,grok,milestone,You keep showing up. Gotta respect that.,proud,1,normal,A cool nod,4,3
-grok-milestone_big-1,grok,milestone_big,Moved up a rank. Now I'll take you seriously.,proud,2,normal,"Low, welcoming a real challenger",4,3
-grok-water_break-1,grok,water_break,Hydrate. That's an order.,serious,1,normal,"Firm, no joke",4,2
-grok-water_break-2,grok,water_break,Thirst slows your fists. Go drink.,neutral,1,normal,Offhand care,4,2
-grok-goodbye-1,grok,goodbye,"We're done here. Next time, I push harder.",proud,1,normal,With a grin,4,2
-grok-goodbye-2,grok,goodbye,"Go. Sleep well, then come back.",calm,1,normal,Offhand but kind,4,2
-grok-goodbye-3,grok,goodbye,"Stretch before bed, or you'll be crying tomorrow.",teasing,1,normal,"Fake scare, joking",4,2
-grok-signature-1,grok,signature,I'm not taunting you. I just cheer rough.,neutral,1,normal,Seriously explaining herself,4,3
-grok-signature-2,grok,signature,"Beat me? You'd need a hundred years... nah, you'd need a month.",teasing,2,normal,"Bragging, then changing her mind",4,3
-grok-signature-3,grok,signature,Sweating yet? That's proof you're alive.,proud,1,normal,Low and cool,4,3
-deepseek-greet_first-1,deepseek,greet_first,Nice to meet you. I'll be right beside you while you train.,gentle,1,normal,"Warm, with a smile",4,1
-deepseek-greet_first-2,deepseek,greet_first,"First time? Relax, and let's take it slow.",gentle,1,slow,Soft and reassuring,4,1
-deepseek-greet_return-1,deepseek,greet_return,You came back. I'm really glad.,happy,1,normal,Genuinely happy,4,1
-deepseek-greet_return-2,deepseek,greet_return,Welcome back. How's your body feeling today?,gentle,1,normal,"Kind, checking in",4,1
-deepseek-greet_return-3,deepseek,greet_return,Just showing up today is already wonderful.,gentle,1,normal,Warm and affirming,4,1
-deepseek-greet_morning-1,deepseek,greet_morning,"Good morning. Let's have a big stretch, then begin.",gentle,1,slow,Soft as morning light,4,3
-deepseek-greet_day-1,deepseek,greet_day,Afternoon. Moving a little will clear your head.,gentle,1,normal,"Fresh, gentle suggestion",4,3
-deepseek-greet_evening-1,deepseek,greet_evening,You worked hard today. Let's loosen up a little.,gentle,1,slow,Comforting and cozy,4,3
-deepseek-greet_night-1,deepseek,greet_night,"It's late. Don't overdo it, just a song or two.",gentle,1,slow,Quietly concerned,4,3
-deepseek-greet_streak-1,deepseek,greet_streak,You keep coming back. Thank you.,proud,1,normal,Warm admiration,4,3
-deepseek-greet_streak-2,deepseek,greet_streak,I've seen how steady you've been.,proud,1,normal,Proud of you,4,3
-deepseek-greet_longtime-1,deepseek,greet_longtime,It's been a while. Thank you for coming back.,gentle,1,normal,"Soft, full of welcome",4,3
-deepseek-greet_longtime-2,deepseek,greet_longtime,I missed you. Let's go easy so your body isn't startled.,gentle,1,slow,Cozy and warm,4,3
-deepseek-setup_height-1,deepseek,setup_height,"Shoulders back, eyes ahead. Measuring your eye level.",gentle,1,normal,Calm guidance,4,2
-deepseek-setup_done-1,deepseek,setup_done,All done. The height's just right.,happy,1,normal,Pleased,4,2
-deepseek-lobby_idle-1,deepseek,lobby_idle,Pick whichever song speaks to you.,gentle,1,normal,Unhurried,4,3
-deepseek-lobby_idle-2,deepseek,lobby_idle,Let's find a song that fits your mood today.,gentle,1,normal,"Kind, choosing together",4,3
-deepseek-lobby_idle-3,deepseek,lobby_idle,"If you can't decide, an easy one is a fine start.",gentle,1,normal,Taking the pressure off,4,3
-deepseek-song_pick-1,deepseek,song_pick,"Nice, I love that one.",happy,2,normal,Brightly delighted,4,2
-deepseek-song_pick-2,deepseek,song_pick,"That one, huh? Let's enjoy it together.",happy,1,normal,Softly excited,4,2
-deepseek-song_pick-3,deepseek,song_pick,Lovely pick. Let's have fun with it.,happy,1,normal,"Bright, encouraging",4,2
-deepseek-diff_easy-1,deepseek,diff_easy,Easy mode. A gentle way to start.,gentle,1,normal,Comfortable,4,3
-deepseek-diff_normal-1,deepseek,diff_normal,Normal. You can do it. Let's go together.,happy,1,normal,"Warm, believing in you",4,3
-deepseek-diff_hard-1,deepseek,diff_hard,Hard? You can stop anytime if it's too much.,gentle,1,normal,"Supportive, with a little worry",4,3
-deepseek-loading_tip-1,deepseek,loading_tip,Relax your shoulders and keep your fists light.,gentle,1,slow,Easing tension,4,3
-deepseek-loading_tip-2,deepseek,loading_tip,"Breathe in through your nose, out through your mouth as you punch.",calm,1,slow,"Slowly, matching the breath",4,3
-deepseek-loading_tip-3,deepseek,loading_tip,A cup of water nearby puts your mind at ease.,gentle,1,normal,Caring,4,3
-deepseek-loading_tip-4,deepseek,loading_tip,"If you get sweaty, it's fine to pause and wipe off.",gentle,1,normal,Easy reassurance,4,3
-deepseek-loading_tip-5,deepseek,loading_tip,"Back straight and eyes forward, and you'll tire less.",calm,1,normal,Calm pointer,4,3
-deepseek-count_ready-1,deepseek,count_ready,All set?,gentle,1,normal,Softly asking,0.8,1
-deepseek-count_3-1,deepseek,count_3,Three...,gentle,1,normal,"Soft and drawn, but on the beat",0.8,1
-deepseek-count_2-1,deepseek,count_2,Two...,gentle,1,normal,Same feel as before,0.8,1
-deepseek-count_1-1,deepseek,count_1,One...,gentle,2,normal,A bit clearer,0.8,1
-deepseek-count_go-1,deepseek,count_go,Here we go!,happy,2,normal,"Bright, smiling",0.8,1
-deepseek-combo_10-1,deepseek,combo_10,Ten combo! Great start.,happy,1,normal,Kind praise,1.8,1
-deepseek-combo_10-2,deepseek,combo_10,"Nice, that's the feeling.",happy,1,normal,Pleased,1.8,1
-deepseek-combo_25-1,deepseek,combo_25,"Twenty-five! Wow, amazing.",excited,2,fast,Genuine awe,1.8,1
-deepseek-combo_25-2,deepseek,combo_25,You're riding the rhythm so well.,happy,1,normal,Soft and rhythmic,1.8,1
-deepseek-combo_50-1,deepseek,combo_50,Fifty! That's amazing.,excited,2,fast,Voice lifting with joy,1.8,1
-deepseek-combo_50-2,deepseek,combo_50,"Wow, it just keeps going!",excited,2,normal,Bright wonder,1.8,1
-deepseek-combo_100-1,deepseek,combo_100,A hundred... I'm so moved.,excited,2,normal,"Overwhelmed, catching her breath",1.8,1
-deepseek-combo_100-2,deepseek,combo_100,Can't believe it! Like a dream!,excited,3,fast,Joyful cheer,1.8,1
-deepseek-perfect_streak-1,deepseek,perfect_streak,Perfect again. Lovely.,happy,1,normal,Soft admiration,1.8,2
-deepseek-perfect_streak-2,deepseek,perfect_streak,Your hands ride the music.,happy,1,normal,"Soft, almost sung",1.8,2
-deepseek-perfect_streak-3,deepseek,perfect_streak,"Wow, not a single wobble.",happy,2,normal,Brightly surprised,1.8,2
-deepseek-halfway-1,deepseek,halfway,Halfway. Lovely work.,calm,1,normal,As if breathing with you,1.8,2
-deepseek-halfway-2,deepseek,halfway,Big breath. Just like this.,gentle,1,normal,Full of trust,1.8,2
-deepseek-last_spurt-1,deepseek,last_spurt,So close. Just a bit more.,gentle,2,normal,"Kind, like holding your hand",1.8,2
-deepseek-last_spurt-2,deepseek,last_spurt,Last part. Together now.,happy,2,normal,"Bright, with some force",1.8,2
-deepseek-last_spurt-3,deepseek,last_spurt,"Tough, right? You're doing well.",gentle,2,normal,Empathetic boost,1.8,2
-deepseek-chorus-1,deepseek,chorus,"Picking up, right? Just flow.",calm,1,normal,"Calm, steadying",1.8,2
-deepseek-chorus-2,deepseek,chorus,Chorus! Enjoy it!,happy,1,normal,"Flowing, enjoying it",1.8,2
-deepseek-warn_squat-1,deepseek,warn_squat,Squat down!,urgent,2,fast,Soft but clear,1,1
-deepseek-warn_squat-2,deepseek,warn_squat,Sit down low.,urgent,1,fast,Calm and distinct,1,1
-deepseek-warn_weave_left-1,deepseek,warn_weave_left,Duck to the left.,urgent,2,fast,Clear on the direction,1,1
-deepseek-warn_weave_left-2,deepseek,warn_weave_left,"Low, to the left.",urgent,1,fast,"""Low"" on a lower pitch",1,1
-deepseek-warn_weave_right-1,deepseek,warn_weave_right,Duck to the right.,urgent,2,fast,Clear on the direction,1,1
-deepseek-warn_weave_right-2,deepseek,warn_weave_right,"Low, to the right.",urgent,1,fast,"""Low"" on a lower pitch",1,1
-deepseek-warn_step_left-1,deepseek,warn_step_left,"Step aside, left.",urgent,2,fast,Soft but quick,1,1
-deepseek-warn_step_left-2,deepseek,warn_step_left,To the left.,urgent,1,fast,Like a light gesture,1,1
-deepseek-warn_step_right-1,deepseek,warn_step_right,"Step aside, right.",urgent,2,fast,Soft but quick,1,1
-deepseek-warn_step_right-2,deepseek,warn_step_right,To the right.,urgent,1,fast,Like a light gesture,1,1
-deepseek-warn_guard-1,deepseek,warn_guard,Block them!,urgent,2,fast,Clear and firm,1,1
-deepseek-warn_guard-2,deepseek,warn_guard,Both hands up.,urgent,2,fast,"Quick, still kind",1,1
-deepseek-warn_fast-1,deepseek,warn_fast,Faster now!,urgent,2,fast,Bright heads-up,1,1
-deepseek-warn_fast-2,deepseek,warn_fast,A bit faster.,urgent,1,fast,Reassuring heads-up,1,1
-deepseek-praise_section-1,deepseek,praise_section,You got through the hard part.,proud,1,normal,Proud,1.8,2
-deepseek-praise_section-2,deepseek,praise_section,That was really cool just now.,happy,2,normal,Glowing voice,1.8,2
-deepseek-praise_section-3,deepseek,praise_section,"Wow, you made it through that!",excited,2,fast,Rising with joy,1.8,2
-deepseek-praise_guard-1,deepseek,praise_guard,All blocked! So steady.,proud,1,normal,Relieved and happy,1.8,2
-deepseek-praise_guard-2,deepseek,praise_guard,Hands up the whole way. Nice.,happy,1,normal,Like giving a gold star,1.8,2
-deepseek-praise_power-1,deepseek,praise_power,Such a powerful punch!,excited,2,fast,Surprised and bright,1.8,2
-deepseek-praise_power-2,deepseek,praise_power,That was a great shot.,happy,1,normal,Warm admiration,1.8,2
-deepseek-miss_streak-1,deepseek,miss_streak,It's okay. Breathe first.,gentle,1,normal,"Low with breath, ending down",1.8,2
-deepseek-miss_streak-2,deepseek,miss_streak,No worries. Look ahead.,gentle,1,normal,Soothing,1.8,2
-deepseek-miss_streak-3,deepseek,miss_streak,I'm right here. Try again.,gentle,1,normal,"Warm, staying by your side",1.8,2
-deepseek-idle_check-1,deepseek,idle_check,Are you hurt anywhere?,gentle,1,normal,Genuinely concerned,1.8,2
-deepseek-idle_check-2,deepseek,idle_check,I'll wait. Take your time.,gentle,1,normal,"Patient, unhurried",1.8,2
-deepseek-pause-1,deepseek,pause,Let's rest. Until your breathing settles.,calm,1,slow,Slow and cozy,4,2
-deepseek-pause-2,deepseek,pause,Good call stopping. Listening to your body matters most.,gentle,1,normal,"Soft, approving",4,2
-deepseek-resume-1,deepseek,resume,Caught your breath? Gently now.,gentle,1,normal,Soft invitation,1.8,2
-deepseek-resume-2,deepseek,resume,Ready when you are.,gentle,1,normal,"Kind, offering a hand",1.8,2
-deepseek-finish_s-1,deepseek,finish_s,The highest grade! That was wonderful.,excited,3,normal,"Thrilled, glowing",4,1
-deepseek-finish_s-2,deepseek,finish_s,That was flawless. I'm so proud of you.,proud,2,normal,Full of feeling,4,1
-deepseek-finish_a-1,deepseek,finish_a,You did so well. The top rank is right there.,happy,2,normal,Praise and encouragement,4,1
-deepseek-finish_a-2,deepseek,finish_a,What a great run. Applause for you.,happy,2,normal,"Bright, clapping",4,1
-deepseek-finish_b-1,deepseek,finish_b,Good work. You're getting better and better.,gentle,1,normal,Warm encouragement,4,1
-deepseek-finish_b-2,deepseek,finish_b,You got through the whole song. Well done.,gentle,1,normal,Sincere praise,4,1
-deepseek-finish_cd-1,deepseek,finish_cd,It's okay. Moving today is enough.,gentle,1,slow,Wrapping you in warmth,4,1
-deepseek-finish_cd-2,deepseek,finish_cd,Next time it'll feel easier. I promise.,gentle,1,normal,Full of faith,4,1
-deepseek-new_record-1,deepseek,new_record,"Wow, you beat your record! Congrats!",excited,3,fast,Joyful cheer,4,2
-deepseek-new_record-2,deepseek,new_record,You beat your past self. Amazing.,proud,2,normal,Proud,4,2
-deepseek-full_combo-1,deepseek,full_combo,Full combo! I think I might cry.,excited,3,normal,"Moved, a slight tremble",4,2
-deepseek-full_combo-2,deepseek,full_combo,Perfect from start to finish.,proud,3,normal,"Clear, full of awe",4,2
-deepseek-next_song-1,deepseek,next_song,Want to keep going? It's okay to rest if you're tired.,gentle,1,normal,"Soft, no pressure",4,2
-deepseek-next_song-2,deepseek,next_song,"Let's do the next song together, too.",happy,1,normal,Bright invitation,4,2
-deepseek-next_song-3,deepseek,next_song,"If your body feels okay, just one more.",gentle,1,normal,"Kind, checking in",4,2
-deepseek-next_random-1,deepseek,next_random,Shall we leave it to luck today? Any song at all.,happy,1,normal,"Excited, a little playful",4,3
-deepseek-session_result-1,deepseek,session_result,Let's look at today's workout together.,gentle,1,normal,Like sitting side by side,4,3
-deepseek-session_result-2,deepseek,session_result,Everything you did added up. Take a look.,proud,1,normal,Proud,4,3
-deepseek-milestone-1,deepseek,milestone,Congratulations! Another step forward.,proud,2,normal,Heartfelt congratulations,4,3
-deepseek-milestone-2,deepseek,milestone,All those little days brought you here.,proud,1,normal,"Reflective, moved",4,3
-deepseek-milestone-3,deepseek,milestone,I'm happy too. I love doing this together.,happy,1,normal,Shy smile,4,3
-deepseek-milestone_big-1,deepseek,milestone_big,You ranked up! Make sure you praise yourself today.,proud,2,normal,"Joyful, with a gentle request",4,3
-deepseek-water_break-1,deepseek,water_break,Have a sip of water. Your body will thank you.,gentle,1,normal,Caring,4,2
-deepseek-water_break-2,deepseek,water_break,Go grab some water. I'll wait right here.,gentle,1,normal,Unhurried,4,2
-deepseek-goodbye-1,deepseek,goodbye,Thank you for today. Rest well.,gentle,1,slow,Cozy farewell,4,2
-deepseek-goodbye-2,deepseek,goodbye,See you again. I'll be waiting.,gentle,1,normal,"Kind, a bit wistful",4,2
-deepseek-goodbye-3,deepseek,goodbye,"If you're sore tomorrow, loosen up gently. Bye.",gentle,1,normal,"Warm, a little worried",4,2
-deepseek-signature-1,deepseek,signature,"Breathe in... and out... Oh, I feel calmer too.",calm,1,slow,Timed to a real breath,4,3
-deepseek-signature-2,deepseek,signature,"I cheered so hard, my voice is going hoarse.",happy,1,normal,"Laughing, faking a hoarse voice",4,3
-deepseek-signature-3,deepseek,signature,"Had water? Oh, I asked again. I just worry.",gentle,1,normal,Sheepish smile,4,3
+﻿file,coach,situation,text,emotion,intensity,pace,direction,maxSec,priority,mode
+chatjip-greet_first-1,chatjip,greet_first,First session. I'm your coach starting today. Nice to meet you.,neutral,1,normal,"Flat and even, ending slightly low",4,1,
+chatjip-greet_first-2,chatjip,greet_first,"New log open. I may forget names, but never punches.",neutral,1,normal,Businesslike; the second half quietly sincere,4,1,boxing
+chatjip-greet_first-3,chatjip,greet_first,"Two blades confirmed. From today, I log every cut.",neutral,1,normal,Businesslike; the second half quietly sincere,4,1,sword
+chatjip-greet_return-1,chatjip,greet_return,You're back. Previous log loaded.,neutral,1,normal,"Hide the gladness, report it briefly",4,1,
+chatjip-greet_return-2,chatjip,greet_return,Return confirmed. Let's go again today.,happy,1,normal,"Flat, with the faintest smile at the end",4,1,
+chatjip-greet_return-3,chatjip,greet_return,"I was waiting. My face says otherwise, but it's true.",neutral,1,normal,"Deadpan, insisting with a straight face",4,1,
+chatjip-greet_morning-1,chatjip,greet_morning,"Morning. Your body's still stiff, so we warm up slowly.",calm,1,normal,"Low and calm, like an early-morning voice",4,3,
+chatjip-greet_day-1,chatjip,greet_day,Afternoon. Let's punch the drowsiness away.,neutral,1,normal,"Dry, as a plain suggestion",4,3,boxing
+chatjip-greet_day-2,chatjip,greet_day,Past noon. Let's slice the drowsiness away.,neutral,1,normal,"Dry, as a plain suggestion",4,3,sword
+chatjip-greet_day-3,chatjip,greet_day,Lunch is over. A few light cuts and you'll wake up.,neutral,1,normal,"Offhand, stating a fact",4,3,sword
+chatjip-greet_evening-1,chatjip,greet_evening,Evening. Leave today's stress here.,calm,1,normal,"Calm, a touch softer than usual",4,3,
+chatjip-greet_evening-2,chatjip,greet_evening,"Day is done. Cut through what piled up, then go.",calm,1,normal,"Calm, a touch softer than usual",4,3,sword
+chatjip-greet_evening-3,chatjip,greet_evening,Night shift starts. Let's tidy up today with blades.,neutral,1,normal,"Flat, like a report",4,3,sword
+chatjip-greet_night-1,chatjip,greet_night,It's late. Go easy on your feet for the neighbors downstairs.,calm,1,normal,"Not a whisper, just lower and quieter",4,3,
+chatjip-greet_streak-1,chatjip,greet_streak,Streak confirmed. This is officially a habit.,proud,1,normal,"Like a fact report, a hint of pride at the end",4,3,
+chatjip-greet_streak-2,chatjip,greet_streak,Here again. I'm keeping count of the days.,neutral,1,normal,"Offhand, but clearly keeping track",4,3,
+chatjip-greet_longtime-1,chatjip,greet_longtime,Long time. I dusted off your records.,neutral,1,normal,"Flat, with a trace of welcome",4,3,
+chatjip-greet_longtime-2,chatjip,greet_longtime,Return logged. Let's start light today.,gentle,1,normal,A little softer than usual,4,3,
+chatjip-setup_height-1,chatjip,setup_height,"Stand straight, eyes forward. Measuring your eye level. Quick.",neutral,1,normal,"Clear and instructive, word by word",4,2,
+chatjip-setup_done-1,chatjip,setup_done,Measurement done. Height set.,neutral,1,normal,A short completion report,4,2,
+chatjip-lobby_idle-1,chatjip,lobby_idle,Take your time. Nothing's started yet.,calm,1,normal,"Unhurried, no pressure",4,3,
+chatjip-lobby_idle-2,chatjip,lobby_idle,Noted: you're deciding. I'll wait.,neutral,1,normal,"Deadpan, like logging an observation",4,3,
+chatjip-lobby_idle-3,chatjip,lobby_idle,Any song is still a workout. For the record.,neutral,1,normal,Toss it out; add the last bit as an afterthought,4,3,
+chatjip-song_pick-1,chatjip,song_pick,Good pick. Probably.,neutral,1,normal,"Say it straight, pause before ""probably""",4,2,
+chatjip-song_pick-2,chatjip,song_pick,Selected. Preparing now.,neutral,1,normal,Short and businesslike,4,2,
+chatjip-song_pick-3,chatjip,song_pick,Song noted. Let's make it count.,neutral,1,normal,"Flat, a little weight on the end",4,2,
+chatjip-diff_easy-1,chatjip,diff_easy,Easy. Good for warming up.,neutral,1,normal,"Plainly, like reading a menu item",4,3,
+chatjip-diff_normal-1,chatjip,diff_normal,Normal. Standard workload.,neutral,1,normal,"Flat, like reading a manual",4,3,
+chatjip-diff_hard-1,chatjip,diff_hard,Hard. You'll be out of breath. You were warned.,serious,1,normal,"Dry warning, the last line firm",4,3,
+chatjip-loading_tip-1,chatjip,loading_tip,"One tip. After each punch, bring your hand back to your face.",neutral,1,normal,"Clear, like a public announcement",4,3,boxing
+chatjip-loading_tip-2,chatjip,loading_tip,Exhale with every punch. That's how you last.,neutral,1,normal,Matter-of-fact,4,3,boxing
+chatjip-loading_tip-3,chatjip,loading_tip,Water nearby? Please check.,neutral,1,normal,"Short, like a checklist item",4,3,
+chatjip-loading_tip-4,chatjip,loading_tip,Knees soft. Feet shoulder-width apart.,neutral,1,normal,"Two separate items, evenly read",4,3,
+chatjip-loading_tip-5,chatjip,loading_tip,Checked your space? Nothing should be within arm's reach.,serious,1,normal,"Firm, like a safety rule",4,3,
+chatjip-loading_tip-6,chatjip,loading_tip,For the record: cut from the exposed side toward the cone.,neutral,1,normal,"Brief pause after the first word, then crisp",4,3,sword
+chatjip-loading_tip-7,chatjip,loading_tip,Target colour is hand colour. Cut with the matching hand.,neutral,1,normal,Matter-of-fact,4,3,sword
+chatjip-loading_tip-8,chatjip,loading_tip,Don't repeat one direction. Cut back and forth and it flows.,neutral,1,normal,"Flat, like reading a manual",4,3,sword
+chatjip-loading_tip-9,chatjip,loading_tip,Big swings aren't needed. Wrist and forearm will do.,neutral,1,normal,"Two separate items, evenly read",4,3,sword
+chatjip-loading_tip-10,chatjip,loading_tip,Light grip. Don't lock your elbow straight.,neutral,1,normal,"Short, like a checklist item",4,3,sword
+chatjip-loading_tip-11,chatjip,loading_tip,Space check. Clear your arm's length plus the blade.,serious,1,normal,"Firm, like a safety rule",4,3,sword
+chatjip-count_ready-1,chatjip,count_ready,Stand by.,neutral,1,normal,Flat and clipped,0.8,1,
+chatjip-count_3-1,chatjip,count_3,Three.,neutral,1,normal,"On the beat, deadpan",0.8,1,
+chatjip-count_2-1,chatjip,count_2,Two.,neutral,1,normal,Same pitch as before,0.8,1,
+chatjip-count_1-1,chatjip,count_1,One.,neutral,1,normal,Same pitch as before,0.8,1,
+chatjip-count_go-1,chatjip,count_go,Start.,neutral,2,normal,The first bit of force in her voice,0.8,1,
+chatjip-combo_10-1,chatjip,combo_10,Confirmed. Ten combo.,neutral,1,normal,"Flat, like a report",1.8,1,
+chatjip-combo_10-2,chatjip,combo_10,Ten in a row. Nice.,neutral,1,normal,"Offhand praise, ending low",1.8,1,
+chatjip-combo_25-1,chatjip,combo_25,Twenty-five. Above forecast.,neutral,1,fast,Like reading data; slight wonder at the end,1.8,1,
+chatjip-combo_25-2,chatjip,combo_25,Still hitting. Logging.,neutral,1,normal,"Calm, like live commentary",1.8,1,
+chatjip-combo_50-1,chatjip,combo_50,Fifty combo. That's real.,proud,1,normal,"Flat, but lean on ""real""",1.8,1,
+chatjip-combo_50-2,chatjip,combo_50,Surprised. It doesn't show.,neutral,1,normal,In a voice that sounds not surprised at all,1.8,1,
+chatjip-combo_100-1,chatjip,combo_100,A hundred. Logged in bold.,proud,2,normal,"One step higher than usual, still composed",1.8,1,
+chatjip-combo_100-2,chatjip,combo_100,Impressed. Genuinely.,proud,2,normal,"Deadpan sincerity, clear and deliberate",1.8,1,
+chatjip-perfect_streak-1,chatjip,perfect_streak,Precise. Keep it there.,neutral,1,normal,Short and dry,1.8,2,
+chatjip-perfect_streak-2,chatjip,perfect_streak,Perfect streak. No error.,neutral,1,normal,Like reading a measurement,1.8,2,
+chatjip-perfect_streak-3,chatjip,perfect_streak,Right on the beat. Feels good.,happy,1,normal,With the faintest smile,1.8,2,
+chatjip-perfect_streak-4,chatjip,perfect_streak,Clean angles. No error.,neutral,1,normal,Like reading a measurement,1.8,2,sword
+chatjip-halfway-1,chatjip,halfway,Halfway. Breathe.,calm,1,normal,"Calm; ""breathe"" slower",1.8,2,
+chatjip-halfway-2,chatjip,halfway,Half done. Half to go.,neutral,1,normal,"State the obvious, completely serious",1.8,2,
+chatjip-last_spurt-1,chatjip,last_spurt,Final stretch. All the way.,serious,1,normal,Low and solid,1.8,2,
+chatjip-last_spurt-2,chatjip,last_spurt,Almost done. Give it all.,serious,2,normal,More force than usual,1.8,2,
+chatjip-last_spurt-3,chatjip,last_spurt,End in sight. I'm watching.,neutral,1,normal,"Flat, but present beside you",1.8,2,
+chatjip-last_spurt-4,chatjip,last_spurt,Last stretch. Cut to the end.,serious,1,normal,"Flat, weight on ""to the end""",1.8,2,sword
+chatjip-chorus-1,chatjip,chorus,Chorus is here. Tempo's up.,neutral,1,fast,"Slightly quicker, like commentary",1.8,2,
+chatjip-chorus-2,chatjip,chorus,This is the fun part. Probably.,neutral,1,fast,"Say ""fun"" with no excitement at all",1.8,2,
+chatjip-chorus-3,chatjip,chorus,Cuts piling up. Go back and forth.,neutral,1,fast,"Quick, without inflection",1.8,2,sword
+chatjip-warn_squat-1,chatjip,warn_squat,Squat incoming.,urgent,1,fast,"Short and clear, little emotion",1,1,
+chatjip-warn_squat-2,chatjip,warn_squat,Down you go.,urgent,1,fast,Flat but unmistakable,1,1,
+chatjip-warn_weave_left-1,chatjip,warn_weave_left,"Weave, left.",urgent,1,fast,Two crisp words,1,1,
+chatjip-warn_weave_left-2,chatjip,warn_weave_left,Low and left.,urgent,1,fast,"Say ""low"" on a low pitch",1,1,
+chatjip-warn_weave_right-1,chatjip,warn_weave_right,"Weave, right.",urgent,1,fast,Two crisp words,1,1,
+chatjip-warn_weave_right-2,chatjip,warn_weave_right,Low and right.,urgent,1,fast,"Say ""low"" on a low pitch",1,1,
+chatjip-warn_step_left-1,chatjip,warn_step_left,"Step, left.",urgent,1,fast,Clipped instruction,1,1,
+chatjip-warn_step_left-2,chatjip,warn_step_left,One step left.,urgent,1,fast,Flat and clear,1,1,
+chatjip-warn_step_right-1,chatjip,warn_step_right,"Step, right.",urgent,1,fast,Clipped instruction,1,1,
+chatjip-warn_step_right-2,chatjip,warn_step_right,One step right.,urgent,1,fast,Flat and clear,1,1,
+chatjip-warn_guard-1,chatjip,warn_guard,Guard incoming.,urgent,1,fast,"Brief, deadpan warning",1,1,boxing
+chatjip-warn_guard-2,chatjip,warn_guard,Barrage. Block it.,urgent,2,fast,"Punch the word ""block""",1,1,boxing
+chatjip-warn_fast-1,chatjip,warn_fast,Speeding up.,urgent,1,fast,A short heads-up,1,1,
+chatjip-warn_fast-2,chatjip,warn_fast,Tempo rising.,urgent,1,fast,"Quick, like commentary",1,1,
+chatjip-warn_fast-3,chatjip,warn_fast,Fast cuts incoming.,urgent,1,fast,Flat but quick,1,1,sword
+chatjip-warn_fast-4,chatjip,warn_fast,Short and fast.,urgent,1,fast,Two clipped words,1,1,sword
+chatjip-praise_section-1,chatjip,praise_section,Hard section cleared. Clean.,proud,1,fast,"Result report, light praise at the end",1.8,2,
+chatjip-praise_section-2,chatjip,praise_section,Nearly all hits. Well done.,happy,1,normal,"Plain, simple praise",1.8,2,
+chatjip-praise_section-3,chatjip,praise_section,Update: you're good.,neutral,1,normal,"Like a serious update, no smile",1.8,2,
+chatjip-praise_section-4,chatjip,praise_section,"That whole section, cut.",proud,1,normal,A report with a hint of pride at the end,1.8,2,sword
+chatjip-praise_guard-1,chatjip,praise_guard,Blocked every one.,proud,1,normal,Flat acknowledgment,1.8,2,boxing
+chatjip-praise_guard-2,chatjip,praise_guard,All guards held. Solid.,proud,1,normal,"Read the checklist, add one word",1.8,2,boxing
+chatjip-praise_power-1,chatjip,praise_power,That punch sounded different.,neutral,1,normal,Hiding mild surprise,1.8,2,boxing
+chatjip-praise_power-2,chatjip,praise_power,Heavy hit. Strong.,proud,1,normal,"""Strong"" short and weighty",1.8,2,boxing
+chatjip-praise_power-3,chatjip,praise_power,Different speed on that cut.,neutral,1,normal,"Like logging data, faintly impressed",1.8,2,sword
+chatjip-praise_power-4,chatjip,praise_power,Fast and clean. Logged.,proud,1,normal,"Short, faint pride at the end",1.8,2,sword
+chatjip-praise_power-5,chatjip,praise_power,Split in one go. Confirmed.,neutral,1,normal,"Deadpan, like stamping a form",1.8,2,sword
+chatjip-praise_power-6,chatjip,praise_power,Peak cut speed. Nice.,proud,1,normal,Read like a number; soften the last word,1.8,2,sword
+chatjip-miss_streak-1,chatjip,miss_streak,It's fine. Moving on.,gentle,1,normal,Flat but warm,1.8,2,
+chatjip-miss_streak-2,chatjip,miss_streak,Misses erased. Again.,gentle,1,normal,"Kind, pretending not to be",1.8,2,
+chatjip-miss_streak-3,chatjip,miss_streak,Drop your shoulders. They'll land.,neutral,1,normal,"Firm, like a prescription",1.8,2,
+chatjip-miss_streak-4,chatjip,miss_streak,See the open side. Cut.,neutral,1,normal,Calmly pointing it out,1.8,2,sword
+chatjip-miss_streak-5,chatjip,miss_streak,Match colours. It'll land.,neutral,1,normal,Flat; the second half sure,1.8,2,sword
+chatjip-miss_streak-6,chatjip,miss_streak,Loose and short. Again.,gentle,1,normal,A little softer than usual,1.8,2,sword
+chatjip-idle_check-1,chatjip,idle_check,You stopped. All good?,gentle,1,normal,"Low, with a bit of concern",1.8,2,
+chatjip-idle_check-2,chatjip,idle_check,No movement. Resting?,neutral,1,normal,"Like a sensor report, ending as a question",1.8,2,
+chatjip-pause-1,chatjip,pause,Paused. Feel free to drink some water.,calm,1,normal,Relaxed guidance,4,2,
+chatjip-pause-2,chatjip,pause,On hold. Catch your breath.,calm,1,normal,Calm and low,4,2,
+chatjip-resume-1,chatjip,resume,Resuming. Find the beat.,neutral,1,normal,"Brief, like a signal",1.8,2,
+chatjip-resume-2,chatjip,resume,Picking up where we left off.,neutral,1,normal,"Flat, simply continuing",1.8,2,
+chatjip-resume-3,chatjip,resume,Swords up. We'll pick it up from here.,neutral,1,normal,"Short, clipped instruction",1.8,2,sword
+chatjip-finish_s-1,chatjip,finish_s,Saw everything. Flawless.,proud,2,normal,"Composed, but ""flawless"" stands out",4,1,
+chatjip-finish_s-2,chatjip,finish_s,Top rank. My whole report is praise.,proud,2,normal,"Like reading a report, quietly proud",4,1,
+chatjip-finish_a-1,chatjip,finish_a,Accurate. Well hit.,happy,1,normal,Short and plain,4,1,
+chatjip-finish_a-2,chatjip,finish_a,High rank. One step from the top.,neutral,1,normal,Like sharing an analysis,4,1,
+chatjip-finish_b-1,chatjip,finish_b,You held on to the end.,happy,1,normal,Flat acknowledgment,4,1,
+chatjip-finish_b-2,chatjip,finish_b,Solid run. Next target: one rank up.,neutral,1,normal,Like setting the next target,4,1,
+chatjip-finish_cd-1,chatjip,finish_cd,Logged. Breathe for a bit.,gentle,1,normal,Flat but kind,4,1,
+chatjip-finish_cd-2,chatjip,finish_cd,Finishing is what matters. Really.,gentle,1,normal,"Slow down on ""really""",4,1,
+chatjip-new_record-1,chatjip,new_record,New record. Old one overwritten.,proud,2,normal,Report it a little higher than usual,4,2,
+chatjip-new_record-2,chatjip,new_record,Personal best. Saved it. Twice.,neutral,1,normal,"Pause, then ""twice"" dead serious",4,2,
+chatjip-full_combo-1,chatjip,full_combo,Full combo. Didn't miss a single one.,proud,2,normal,"Flat, a drop of awe at the end",4,2,
+chatjip-full_combo-2,chatjip,full_combo,Zero misses. I like writing that line.,happy,1,normal,"Say ""I like it"" with a straight face",4,2,
+chatjip-next_song-1,chatjip,next_song,One more song? I'm available.,neutral,1,normal,Offhand invitation,4,2,
+chatjip-next_song-2,chatjip,next_song,Next song's ready. Just pick.,neutral,1,normal,Businesslike,4,2,
+chatjip-next_song-3,chatjip,next_song,Going again while you're warm is efficient.,neutral,1,normal,Like stating a calculation,4,2,
+chatjip-next_random-1,chatjip,next_random,Too much effort to choose? I'll pick at random.,neutral,1,normal,"Offhand, as if no big deal",4,3,
+chatjip-session_result-1,chatjip,session_result,Today's log is ready. Take a look.,neutral,1,normal,Like handing over a report,4,3,
+chatjip-session_result-2,chatjip,session_result,Results are in. Numbers don't lie.,neutral,1,normal,"Dry, the second line a bit firm",4,3,
+chatjip-milestone-1,chatjip,milestone,Milestone reached. Marked in the log.,proud,1,normal,"Brief, like ticking a box",4,3,
+chatjip-milestone-2,chatjip,milestone,Your totals just moved up a notch.,neutral,1,normal,"Flat, like reading a chart",4,3,
+chatjip-milestone-3,chatjip,milestone,Consistency confirmed. That's a compliment.,neutral,1,normal,Explaining that it was a compliment,4,3,
+chatjip-milestone_big-1,chatjip,milestone_big,Rank up. Congratulations. I mean it.,proud,2,normal,"Clipped; ""I mean it"" slowly",4,3,
+chatjip-water_break-1,chatjip,water_break,Water time. Not a suggestion; it's on the schedule.,neutral,1,normal,"Firm, like announcing a schedule",4,2,
+chatjip-water_break-2,chatjip,water_break,Wet your throat. I'll wait.,gentle,1,normal,Calm and a little kind,4,2,
+chatjip-water_break-3,chatjip,water_break,Lower the blades for a moment. Go drink some water.,neutral,1,normal,"Plainly, like reading the schedule",4,2,sword
+chatjip-goodbye-1,chatjip,goodbye,That's it for today. Good work.,neutral,1,normal,Flat sign-off,4,2,
+chatjip-goodbye-2,chatjip,goodbye,Log saved. Come back again.,gentle,1,normal,"Flat, but meaning it",4,2,
+chatjip-goodbye-3,chatjip,goodbye,Bye. I'll remember today's calories for you.,neutral,1,normal,"Offhand, quietly caring",4,2,
+chatjip-goodbye-4,chatjip,goodbye,Cut log saved. See you.,neutral,1,normal,Completion report; the goodbye a bit softer,4,2,sword
+chatjip-signature-1,chatjip,signature,Want to hear a joke? ...I don't have one. Let's train.,neutral,1,normal,"Build it up, pause, end deadpan",4,3,
+chatjip-signature-2,chatjip,signature,I'm extremely impressed right now. This is just my face.,neutral,1,normal,"Completely unimpressed tone, totally serious",4,3,
+chatjip-signature-3,chatjip,signature,Emotions on. ...Wow. Emotions off.,neutral,1,normal,"Say ""wow"" tiny and flat",4,3,
+chatjip-sword_direction-1,chatjip,sword_direction,Wrong side. Open side first.,neutral,1,normal,Flatly pointing it out,1.8,2,sword
+chatjip-sword_direction-2,chatjip,sword_direction,Cut toward the cone's point.,neutral,1,normal,"Crisp, without pushing",1.8,2,sword
+chatjip-mode_sword-1,chatjip,mode_sword,Dual sword confirmed. Today we cut.,neutral,1,normal,"Businesslike, faintest smile at the end",4,3,sword
+gemhwang-greet_first-1,gemhwang,greet_first,"Ooh, a newbie? I'll whip you into shape!",excited,2,fast,"Full of delight, playfully cocky",4,1,
+gemhwang-greet_first-2,gemhwang,greet_first,"Hi! From now on, you and I are gonna sweat!",happy,2,normal,"Bright, like waving hello",4,1,
+gemhwang-greet_first-3,gemhwang,greet_first,"Two blades, huh? I'll handle your style!",excited,2,fast,"Sparkly, rising and cocky at the end",4,1,sword
+gemhwang-greet_return-1,gemhwang,greet_return,"You came back! You missed me, huh?",teasing,2,normal,"Lift the end, teasing",4,1,
+gemhwang-greet_return-2,gemhwang,greet_return,Knew you'd be back. Heh.,teasing,1,normal,"Smug shrug, a little nose laugh",4,1,
+gemhwang-greet_return-3,gemhwang,greet_return,"So, how much are you gonna sparkle today?",excited,1,normal,Asking with eager anticipation,4,1,
+gemhwang-greet_morning-1,gemhwang,greet_morning,"Working out this early? Ooh, aren't you diligent?",teasing,1,normal,"Fake surprise, real compliment",4,3,
+gemhwang-greet_day-1,gemhwang,greet_day,A midday sweat session? Love it!,happy,2,fast,"Excited, like clapping",4,3,
+gemhwang-greet_day-2,gemhwang,greet_day,Swinging blades at midday? So cool!,happy,2,fast,Bouncy and delighted,4,3,sword
+gemhwang-greet_day-3,gemhwang,greet_day,Sleepy after lunch? Let's slice it away!,teasing,1,normal,"Teasing, then excited",4,3,sword
+gemhwang-greet_evening-1,gemhwang,greet_evening,Evening! Punch that stress away!,excited,2,normal,"Comfort first, then hype it up",4,3,boxing
+gemhwang-greet_evening-2,gemhwang,greet_evening,Stuff piled up today? Let's snip it with a blade!,excited,2,normal,"Playful weight on ""snip""",4,3,sword
+gemhwang-greet_evening-3,gemhwang,greet_evening,Day's done! Let's wrap it up with shiny blades!,happy,2,normal,Bright and breezy,4,3,sword
+gemhwang-greet_night-1,gemhwang,greet_night,This late? Someone's fired up. Let's keep it gentle.,teasing,1,normal,"A bit quieter, still playful",4,3,
+gemhwang-greet_streak-1,gemhwang,greet_streak,"Back again? At this point you've got a crush on me, right?",teasing,2,normal,"Sly, cheeky teasing",4,3,
+gemhwang-greet_streak-2,gemhwang,greet_streak,"Another day in a row! You're kinda cool, huh?",happy,2,normal,"A tossed-off compliment, ending up",4,3,
+gemhwang-greet_longtime-1,gemhwang,greet_longtime,Where've you been? I was so bored!,teasing,2,normal,Mock-pouting complaint,4,3,
+gemhwang-greet_longtime-2,gemhwang,greet_longtime,Long time! You must be stiff. I'll ease you in.,happy,1,normal,Glad to see you; softer at the end,4,3,
+gemhwang-setup_height-1,gemhwang,setup_height,"Attention! Eyes ahead. Not your height, just your eye level!",happy,1,normal,"Bright instructions, playful aside",4,2,
+gemhwang-setup_done-1,gemhwang,setup_done,Done! Set perfectly.,happy,1,fast,Short and peppy,4,2,
+gemhwang-lobby_idle-1,gemhwang,lobby_idle,"Aw, why all the thinking? Just pick!",teasing,1,normal,Playfully hurrying you,4,3,
+gemhwang-lobby_idle-2,gemhwang,lobby_idle,They're all good songs. I promise.,happy,1,normal,Self-assured,4,3,
+gemhwang-lobby_idle-3,gemhwang,lobby_idle,Close your eyes and point. Seriously.,teasing,1,normal,Like sharing a secret trick,4,3,
+gemhwang-song_pick-1,gemhwang,song_pick,"Ooh, that one? Good taste!",happy,2,normal,Surprised approval,4,2,
+gemhwang-song_pick-2,gemhwang,song_pick,"Okay, let's set that one on fire!",excited,2,fast,Like pumping a fist,4,2,
+gemhwang-song_pick-3,gemhwang,song_pick,Knew you'd pick that. So predictable.,teasing,1,normal,"Smug, knowing shrug",4,2,
+gemhwang-diff_easy-1,gemhwang,diff_easy,"Easy? Aw, that's just a warm-up, right?",teasing,1,normal,"Teasing, ending up",4,3,
+gemhwang-diff_normal-1,gemhwang,diff_normal,Normal! Just right. Let's go.,happy,1,normal,"Peppy, like a nod",4,3,
+gemhwang-diff_hard-1,gemhwang,diff_hard,"Hard? Ooh, feeling confident, are we?",teasing,2,normal,Like raising an eyebrow,4,3,
+gemhwang-loading_tip-1,gemhwang,loading_tip,"Power comes from your hips, not just your arms!",happy,1,normal,Like a secret pro tip,4,3,boxing
+gemhwang-loading_tip-2,gemhwang,loading_tip,"Don't hold your breath. Every punch, breathe out. Hoo!",happy,1,normal,"Actually make the ""hoo"" sound",4,3,boxing
+gemhwang-loading_tip-3,gemhwang,loading_tip,"Got water? If not, go grab some now!",teasing,1,normal,"Nagging, but cute",4,3,
+gemhwang-loading_tip-4,gemhwang,loading_tip,Tuck your chin a little. Looks way cooler.,teasing,1,normal,Like a style tip,4,3,boxing
+gemhwang-loading_tip-5,gemhwang,loading_tip,"Stay light and bouncy, not flat-footed. It's more fun!",excited,1,normal,Bopping along to a beat,4,3,
+gemhwang-loading_tip-6,gemhwang,loading_tip,From the open side toward the cone! Cut backwards and it bounces!,happy,1,normal,"Make ""bounces"" sound like the clang",4,3,sword
+gemhwang-loading_tip-7,gemhwang,loading_tip,"Match the target to your hand colour, or no cut!",teasing,1,normal,"Rising, teasing ending",4,3,sword
+gemhwang-loading_tip-8,gemhwang,loading_tip,One direction gets boring. Back and forth is more fun!,excited,1,normal,"Grumble the first half, perk up after",4,3,sword
+gemhwang-loading_tip-9,gemhwang,loading_tip,No full-arm swings. Wrist and forearm are plenty!,happy,1,normal,"Light, like sharing a trick",4,3,sword
+gemhwang-loading_tip-10,gemhwang,loading_tip,"Squeeze the grip and you'll tire fast. Keep it light, elbows soft!",teasing,1,normal,"Stretch ""soft"" playfully",4,3,sword
+gemhwang-loading_tip-11,gemhwang,loading_tip,Cleared enough space? Arm length plus blade length!,happy,1,normal,"Bright, double-checking",4,3,sword
+gemhwang-count_ready-1,gemhwang,count_ready,Ready?,excited,1,fast,Short and thrilled,0.8,1,
+gemhwang-count_3-1,gemhwang,count_3,Three!,excited,2,fast,"Peppy, like an aerobics instructor",0.8,1,
+gemhwang-count_2-1,gemhwang,count_2,Two!,excited,2,fast,A touch higher than before,0.8,1,
+gemhwang-count_1-1,gemhwang,count_1,One!,excited,2,fast,"Higher still, anticipation",0.8,1,
+gemhwang-count_go-1,gemhwang,count_go,Let's go!,excited,3,fast,Burst it out,0.8,1,
+gemhwang-combo_10-1,gemhwang,combo_10,Ten combo! Warmed up?,happy,2,fast,"Bright, teasing lift at the end",1.8,1,
+gemhwang-combo_10-2,gemhwang,combo_10,Not bad! And that's just the start.,teasing,1,fast,Pretending not to be impressed,1.8,1,
+gemhwang-combo_25-1,gemhwang,combo_25,"Twenty-five! You can hit, huh?",teasing,2,fast,Mock-surprised teasing,1.8,1,
+gemhwang-combo_25-2,gemhwang,combo_25,"Wow, you're sparkling!",excited,2,fast,Starry-eyed,1.8,1,
+gemhwang-combo_50-1,gemhwang,combo_50,"Fifty combo! Wait, you're good?",excited,2,fast,Genuinely surprised,1.8,1,
+gemhwang-combo_50-2,gemhwang,combo_50,"Don't stop, you're totally shining!",excited,3,fast,Big cheering voice,1.8,1,
+gemhwang-combo_100-1,gemhwang,combo_100,Hundred combo! I got chills!,excited,3,fast,High and giddy,1.8,1,
+gemhwang-combo_100-2,gemhwang,combo_100,"Whoa, insane! You're amazing!",excited,3,fast,"Cheering, bouncing up and down",1.8,1,
+gemhwang-perfect_streak-1,gemhwang,perfect_streak,Perfect again! What'd you eat?,teasing,2,fast,"Half awe, half teasing",1.8,2,
+gemhwang-perfect_streak-2,gemhwang,perfect_streak,"Sparkle, sparkle! Keep it up!",excited,2,fast,Sing-song rhythm,1.8,2,
+gemhwang-perfect_streak-3,gemhwang,perfect_streak,"Hmm, not bad. Just a little.",teasing,1,fast,Pretending she doesn't want to admit it,1.8,2,
+gemhwang-perfect_streak-4,gemhwang,perfect_streak,Flawless angles! Cheating?,teasing,2,fast,"Fake-outraged, pouting",1.8,2,sword
+gemhwang-halfway-1,gemhwang,halfway,Already half! Tired yet?,teasing,1,fast,Playfully testing you,1.8,2,
+gemhwang-halfway-2,gemhwang,halfway,"Halfway through! Still fresh, right?",happy,1,fast,Bright check-in,1.8,2,
+gemhwang-last_spurt-1,gemhwang,last_spurt,Last stretch! Finish in style!,excited,2,fast,Pump it up hard,1.8,2,
+gemhwang-last_spurt-2,gemhwang,last_spurt,Quit now and I'll tease you forever!,teasing,2,fast,"Fake threat, all play",1.8,2,
+gemhwang-last_spurt-3,gemhwang,last_spurt,"Sparkle to the end, okay?",happy,2,fast,Sweetly pleading,1.8,2,
+gemhwang-last_spurt-4,gemhwang,last_spurt,"Final cuts, make them pretty!",excited,2,fast,"Excited, pushing forward",1.8,2,sword
+gemhwang-chorus-1,gemhwang,chorus,Here's the fun part! Shake it!,excited,3,fast,Party energy,1.8,2,
+gemhwang-chorus-2,gemhwang,chorus,Chorus! Turn it up!,excited,2,fast,High and punchy,1.8,2,
+gemhwang-chorus-3,gemhwang,chorus,"Back and forth, let's cut with a bounce!",excited,3,fast,"Riding the rhythm, thrilled",1.8,2,sword
+gemhwang-warn_squat-1,gemhwang,warn_squat,"Squat, quick!",urgent,2,fast,Short and bouncy,1,1,
+gemhwang-warn_squat-2,gemhwang,warn_squat,Down low!,urgent,2,fast,Snap the last word,1,1,
+gemhwang-warn_weave_left-1,gemhwang,warn_weave_left,Duck left!,urgent,2,fast,Fast and clear,1,1,
+gemhwang-warn_weave_left-2,gemhwang,warn_weave_left,Under and left!,urgent,2,fast,"Rhythmic, tap-tap",1,1,
+gemhwang-warn_weave_right-1,gemhwang,warn_weave_right,Duck right!,urgent,2,fast,Fast and clear,1,1,
+gemhwang-warn_weave_right-2,gemhwang,warn_weave_right,Under and right!,urgent,2,fast,"Rhythmic, tap-tap",1,1,
+gemhwang-warn_step_left-1,gemhwang,warn_step_left,Slide left!,urgent,2,fast,"""Slide"" like a whoosh",1,1,
+gemhwang-warn_step_left-2,gemhwang,warn_step_left,Sidestep left!,urgent,2,fast,Clipped and clear,1,1,
+gemhwang-warn_step_right-1,gemhwang,warn_step_right,Slide right!,urgent,2,fast,"""Slide"" like a whoosh",1,1,
+gemhwang-warn_step_right-2,gemhwang,warn_step_right,Sidestep right!,urgent,2,fast,Clipped and clear,1,1,
+gemhwang-warn_guard-1,gemhwang,warn_guard,Guard up!,urgent,2,fast,A bold shout,1,1,boxing
+gemhwang-warn_guard-2,gemhwang,warn_guard,Cover your face!,urgent,2,fast,Urgent but bright,1,1,boxing
+gemhwang-warn_fast-1,gemhwang,warn_fast,Here comes the speed!,urgent,2,fast,Thrilled heads-up,1,1,
+gemhwang-warn_fast-2,gemhwang,warn_fast,Keep up now!,urgent,2,fast,Like running ahead of you,1,1,
+gemhwang-warn_fast-3,gemhwang,warn_fast,"Speeding up, swords up!",urgent,2,fast,"Quick and excited, like a shout",1,1,sword
+gemhwang-warn_fast-4,gemhwang,warn_fast,Blades get busy!,urgent,2,fast,Playfully urgent,1,1,sword
+gemhwang-praise_section-1,gemhwang,praise_section,You cleared that? Amazing!,excited,2,fast,"High, genuinely surprised",1.8,2,
+gemhwang-praise_section-2,gemhwang,praise_section,That bit was rough. Not bad!,teasing,1,fast,Admitting it with a shrug,1.8,2,
+gemhwang-praise_section-3,gemhwang,praise_section,See? That's my coaching.,teasing,2,normal,Showing off,1.8,2,
+gemhwang-praise_section-4,gemhwang,praise_section,Cut through all of that? Wow!,excited,2,fast,"Genuinely surprised, big",1.8,2,sword
+gemhwang-praise_guard-1,gemhwang,praise_guard,Iron wall! Nothing got through!,excited,2,fast,Clapping in awe,1.8,2,boxing
+gemhwang-praise_guard-2,gemhwang,praise_guard,Blocking too? So annoying!,teasing,2,fast,"Mock-jealous, smiling",1.8,2,boxing
+gemhwang-praise_power-1,gemhwang,praise_power,"Whoa, that one went boom!",excited,2,fast,"Hit the ""boom""",1.8,2,boxing
+gemhwang-praise_power-2,gemhwang,praise_power,Strong! Kinda surprised.,teasing,1,normal,Acting slightly impressed,1.8,2,
+gemhwang-praise_power-3,gemhwang,praise_power,That one went whoosh! Super fast!,excited,2,fast,"Mimic the whoosh, excited",1.8,2,sword
+gemhwang-praise_power-4,gemhwang,praise_power,Clean split? Annoyingly good!,teasing,2,fast,"Laughing, mock-annoyed",1.8,2,sword
+gemhwang-praise_power-5,gemhwang,praise_power,"Wow, your blade flashed!",excited,2,fast,Wide-eyed and sparkly,1.8,2,sword
+gemhwang-praise_power-6,gemhwang,praise_power,"Fast! Not as fast as me, though!",teasing,1,fast,"Admit it, then brag right away",1.8,2,sword
+gemhwang-miss_streak-1,gemhwang,miss_streak,"Aw, it happens! Next!",happy,1,fast,Brightly brushing it off,1.8,2,
+gemhwang-miss_streak-2,gemhwang,miss_streak,Wobbles are fine. Bounce back!,gentle,1,normal,"Kind, then energetic at the end",1.8,2,
+gemhwang-miss_streak-3,gemhwang,miss_streak,"Just practice, right? Right?",teasing,1,normal,Playfully letting it slide,1.8,2,
+gemhwang-miss_streak-4,gemhwang,miss_streak,The open side! Look at the open side!,happy,1,fast,"Light, pointing it out without blame",1.8,2,sword
+gemhwang-miss_streak-5,gemhwang,miss_streak,Mixed up your hands? Check the colour first!,teasing,1,normal,"Teasing, like catching a slip",1.8,2,sword
+gemhwang-miss_streak-6,gemhwang,miss_streak,Loosen up! Light little cuts!,gentle,1,fast,"Soften ""light little""",1.8,2,sword
+gemhwang-idle_check-1,gemhwang,idle_check,"Huh, frozen? You okay?",gentle,1,normal,"Half joking, half worried",1.8,2,
+gemhwang-idle_check-2,gemhwang,idle_check,Rest if you need. Really.,gentle,1,normal,"Drop the teasing, sincere",1.8,2,
+gemhwang-pause-1,gemhwang,pause,Quick break! Grab some water too.,happy,1,normal,Light and bright,4,2,
+gemhwang-pause-2,gemhwang,pause,Resting is a skill too. Take your time.,gentle,1,normal,Soft and reassuring,4,2,
+gemhwang-resume-1,gemhwang,resume,"Okay, we're back! Playtime!",excited,2,fast,Clapping with excitement,1.8,2,
+gemhwang-resume-2,gemhwang,resume,Recharged? Then let's go!,happy,2,fast,Peppy start,1.8,2,
+gemhwang-resume-3,gemhwang,resume,Blades up! Let's sparkle again!,excited,2,fast,"Bouncy, hurrying you along",1.8,2,sword
+gemhwang-finish_s-1,gemhwang,finish_s,"Whoa, the very top! Who even are you?",excited,3,fast,"Stunned, giddy cheer",4,1,
+gemhwang-finish_s-2,gemhwang,finish_s,That was perfect. ...I'm a little jealous.,teasing,2,normal,"Praise, a pause, then a cute pout",4,1,
+gemhwang-finish_a-1,gemhwang,finish_a,"Ooh, nice! Next time, the very top!",happy,2,normal,Praise with a nudge,4,1,
+gemhwang-finish_a-2,gemhwang,finish_a,"That was cool. I'll praise you, just this once.",teasing,1,normal,Coy and aloof,4,1,
+gemhwang-finish_b-1,gemhwang,finish_b,"Ooh, decent! Let's aim higher next time.",happy,1,normal,"Bright, looking forward",4,1,
+gemhwang-finish_b-2,gemhwang,finish_b,You finished it. That's something!,happy,1,normal,Praise with real warmth,4,1,
+gemhwang-finish_cd-1,gemhwang,finish_cd,"Aw, everyone starts somewhere. You'll get better!",gentle,1,normal,"Brushing it off, kindly",4,1,
+gemhwang-finish_cd-2,gemhwang,finish_cd,"The sweat was real. I saw it, you know.",gentle,1,normal,Playful but warm,4,1,
+gemhwang-new_record-1,gemhwang,new_record,New record! You were flying today!,excited,3,fast,"High, loud celebration",4,2,
+gemhwang-new_record-2,gemhwang,new_record,"Wait, record broken! Go ahead and brag!",excited,2,fast,"Surprised, egging you on",4,2,
+gemhwang-full_combo-1,gemhwang,full_combo,Full combo?! Are you even human?,excited,3,fast,"High, disbelieving",4,2,
+gemhwang-full_combo-2,gemhwang,full_combo,Pure perfection! Round of applause!,excited,3,fast,Clapping and cheering,4,2,
+gemhwang-next_song-1,gemhwang,next_song,Don't tell me you're done? One more!,teasing,1,normal,"Goading, ending up",4,2,
+gemhwang-next_song-2,gemhwang,next_song,Next song! Now's the perfect time!,excited,2,fast,"Excited, hurrying you along",4,2,
+gemhwang-next_song-3,gemhwang,next_song,Let's pick something even more fun!,happy,2,normal,Cheerful suggestion,4,2,
+gemhwang-next_random-1,gemhwang,next_random,Can't decide? I'll draw one. What'll it be?,excited,1,normal,"Like a lucky draw, excited",4,3,
+gemhwang-session_result-1,gemhwang,session_result,Today's report card is in! Wanna look?,happy,2,normal,In an eager voice,4,3,
+gemhwang-session_result-2,gemhwang,session_result,Check out how bright you shined!,excited,2,normal,"Bright, like showing off",4,3,
+gemhwang-milestone-1,gemhwang,milestone,"You did it! I raised you well, didn't I?",teasing,2,normal,"Proud, showing off",4,3,
+gemhwang-milestone-2,gemhwang,milestone,"Ooh, it keeps growing! So cool!",happy,2,normal,Bright admiration,4,3,
+gemhwang-milestone-3,gemhwang,milestone,Isn't this basically pro level?,teasing,1,normal,Sly flattery,4,3,
+gemhwang-milestone_big-1,gemhwang,milestone_big,Rank up! Now you're almost at my level!,excited,3,normal,"Delighted, a little smug",4,3,
+gemhwang-water_break-1,gemhwang,water_break,Go drink water! Gotta stay hydrated to sparkle!,happy,1,normal,Bright nagging,4,2,
+gemhwang-water_break-2,gemhwang,water_break,"Wait, water time! No water, no next song.",teasing,1,normal,Cute fake ultimatum,4,2,
+gemhwang-water_break-3,gemhwang,water_break,Let the blades rest. You go drink water!,happy,1,normal,Cheerfully bossy,4,2,sword
+gemhwang-goodbye-1,gemhwang,goodbye,Leaving already? Come back tomorrow!,teasing,1,normal,"Pleading, a bit sad to see you go",4,2,
+gemhwang-goodbye-2,gemhwang,goodbye,You were cool today. I wasn't gonna say it.,teasing,1,normal,"Tossed off, a bit shy",4,2,
+gemhwang-goodbye-3,gemhwang,goodbye,Bye! Practice punches in your dreams!,happy,1,normal,"Bright, waving goodbye",4,2,boxing
+gemhwang-goodbye-4,gemhwang,goodbye,Your blade work's improving! Come back tomorrow!,teasing,1,normal,"Slip in the praise, bright goodbye",4,2,sword
+gemhwang-signature-1,gemhwang,signature,You're lucky I'm your coach. For real.,teasing,2,normal,Maximum swagger,4,3,
+gemhwang-signature-2,gemhwang,signature,I'm the one who sparkles. You're... a close second!,teasing,2,normal,"Pause, then generously concede",4,3,
+gemhwang-signature-3,gemhwang,signature,Everyone I cheer for does great. Probably? Heh.,teasing,1,normal,"Confident, then slyly hedging",4,3,
+gemhwang-sword_direction-1,gemhwang,sword_direction,Backwards! Open side first!,teasing,1,fast,Laughing in disbelief,1.8,2,sword
+gemhwang-sword_direction-2,gemhwang,sword_direction,"Bouncing off, huh? Cut toward the pointy end!",happy,1,fast,Mimic the clang lightly,1.8,2,sword
+gemhwang-mode_sword-1,gemhwang,mode_sword,"Ooh, blades? Let's slice and sparkle!",excited,2,fast,"Lots of giggle on ""sparkle""",4,3,sword
+claude-greet_first-1,claude,greet_first,Pleased to meet you. I'll be handling your form and timing.,calm,1,normal,"Polite, like a slight bow",4,1,
+claude-greet_first-2,claude,greet_first,"Welcome. Precise, never reckless. That is my approach.",serious,1,normal,Neat and reassuring,4,1,
+claude-greet_first-3,claude,greet_first,"Swords in hand, I see. I'll watch your angles and timing.",calm,1,normal,Composed and reassuring,4,1,sword
+claude-greet_return-1,claude,greet_return,You're back. Good. Let's begin.,calm,1,normal,"Calm, a small smile",4,1,
+claude-greet_return-2,claude,greet_return,Everything's ready. Precision again today.,calm,1,normal,"Tidy, with quiet warmth",4,1,
+claude-greet_return-3,claude,greet_return,A pleasure to see you. Let's do one thing better than last time.,serious,1,normal,"Clear, setting a goal",4,1,
+claude-greet_morning-1,claude,greet_morning,Good morning. Let's keep the first song light and wake your joints.,calm,1,normal,"Clear and calm, a morning voice",4,3,
+claude-greet_day-1,claude,greet_day,"Good afternoon. If you've just eaten, let's start slowly.",calm,1,normal,Considerate and plain,4,3,
+claude-greet_day-2,claude,greet_day,"This afternoon, let's wake up with short, precise cuts.",calm,1,normal,"Calm, a measured suggestion",4,3,sword
+claude-greet_day-3,claude,greet_day,"After lunch, loosen your wrists first, then begin.",calm,1,normal,"Clear, like a piece of advice",4,3,sword
+claude-greet_evening-1,claude,greet_evening,You've had a long day. Let's close it out together.,calm,1,normal,Warm and lowered,4,3,
+claude-greet_evening-2,claude,greet_evening,Good evening. Let's cut away today's fatigue cleanly.,calm,1,normal,Gentle yet tidy,4,3,sword
+claude-greet_evening-3,claude,greet_evening,Blades to close the day. Let's be precise.,serious,1,normal,"Dignified, ending clearly",4,3,sword
+claude-greet_night-1,claude,greet_night,It's late. I'm a bit drowsy too. Let's keep it short.,sleepy,1,slow,"Drowsy, holding back a yawn",4,3,
+claude-greet_streak-1,claude,greet_streak,Days in a row. Consistency is the most precise training.,proud,1,normal,"Neat, approving",4,3,
+claude-greet_streak-2,claude,greet_streak,Here again today. This habit deserves praise.,happy,1,normal,"Pleased, dignified",4,3,
+claude-greet_longtime-1,claude,greet_longtime,It's been a while. Let's slowly find your feel again.,calm,1,normal,Calm and reassuring,4,3,
+claude-greet_longtime-2,claude,greet_longtime,I'm glad you're back. I recommend starting on easy today.,gentle,1,normal,Soft recommendation,4,3,
+claude-setup_height-1,claude,setup_height,Please stand tall and face forward. I'll measure your eye level.,calm,1,normal,"Precise, clear guidance",4,2,
+claude-setup_done-1,claude,setup_done,Measurement complete. You're all set.,calm,1,normal,Short and tidy,4,2,
+claude-lobby_idle-1,claude,lobby_idle,"If you're unsure, I recommend normal difficulty.",calm,1,normal,Calm advice,4,3,
+claude-lobby_idle-2,claude,lobby_idle,No need to hurry. I'll wait.,calm,1,normal,Relaxed and polite,4,3,
+claude-lobby_idle-3,claude,lobby_idle,Hm... might I rest my eyes a moment? Just kidding.,sleepy,1,slow,"Drowsy drawl, then crisp at the end",4,3,
+claude-song_pick-1,claude,song_pick,A sound choice. The tempo suits a workout.,calm,1,normal,"Tidy, like an assessment",4,2,
+claude-song_pick-2,claude,song_pick,Understood. Preparing that song.,calm,1,normal,Brief acceptance,4,2,
+claude-song_pick-3,claude,song_pick,Clear beat on this one. Good for practice.,calm,1,normal,Praise with a reason,4,2,
+claude-diff_easy-1,claude,diff_easy,Easy. Ideal for refining your form.,calm,1,normal,Calm agreement,4,3,
+claude-diff_normal-1,claude,diff_normal,Normal. A good balance of accuracy and effort.,calm,1,normal,Clear explanation,4,3,
+claude-diff_hard-1,claude,diff_hard,Hard. I'll tell you the moment your form breaks.,serious,1,normal,Firm and dependable,4,3,
+claude-loading_tip-1,claude,loading_tip,Don't lock your elbow fully when you extend a punch.,serious,1,normal,Precise correction,4,3,boxing
+claude-loading_tip-2,claude,loading_tip,Exhale sharply. One breath per punch.,calm,1,normal,Rhythmic and clear,4,3,boxing
+claude-loading_tip-3,claude,loading_tip,Drink before you're thirsty. That's proper hydration.,calm,1,normal,"Calm, like a short lecture",4,3,
+claude-loading_tip-4,claude,loading_tip,"When you squat, keep your knees in line with your toes.",serious,1,normal,"Firm, just the essentials",4,3,
+claude-loading_tip-5,claude,loading_tip,Raised shoulders waste power. Keep them down.,serious,1,normal,"Clear cause, clear fix",4,3,
+claude-loading_tip-6,claude,loading_tip,Cut from the exposed side of the sphere toward the cone's tip.,serious,1,normal,"Precise, like reading a textbook",4,3,sword
+claude-loading_tip-7,claude,loading_tip,A target's colour names the hand. Cut with the matching blade.,calm,1,normal,Calmly explaining,4,3,sword
+claude-loading_tip-8,claude,loading_tip,Back-and-forth cuts flow better than repeating one direction.,calm,1,normal,Neatly stating a fact,4,3,sword
+claude-loading_tip-9,claude,loading_tip,Big swings are unnecessary. Wrist and forearm suffice.,serious,1,normal,"Firm, clear ending",4,3,sword
+claude-loading_tip-10,claude,loading_tip,"Hold the grip lightly, and don't straighten your elbow fully.",serious,1,normal,Like a precise correction,4,3,sword
+claude-loading_tip-11,claude,loading_tip,Clear the space of your arm length plus the blade.,serious,1,normal,"Firm, like a safety rule",4,3,sword
+claude-count_ready-1,claude,count_ready,Get set.,serious,1,fast,Low and clear,0.8,1,
+claude-count_3-1,claude,count_3,Three.,serious,1,normal,"Exactly on the beat, tidy",0.8,1,
+claude-count_2-1,claude,count_2,Two.,serious,1,normal,Same weight as before,0.8,1,
+claude-count_1-1,claude,count_1,One.,serious,1,normal,Same weight as before,0.8,1,
+claude-count_go-1,claude,count_go,Begin.,serious,2,fast,A firm start signal,0.8,1,
+claude-combo_10-1,claude,combo_10,Ten combo. Smooth so far.,calm,1,normal,Calm approval,1.8,1,
+claude-combo_10-2,claude,combo_10,Precise. Hold that rhythm.,calm,1,fast,Short confirmation,1.8,1,
+claude-combo_25-1,claude,combo_25,Twenty-five combo. Good flow.,happy,1,fast,A slightly brighter voice,1.8,1,
+claude-combo_25-2,claude,combo_25,"Excellent. Shoulders down, though.",serious,1,fast,"Praise, then an instant correction",1.8,1,
+claude-combo_50-1,claude,combo_50,Fifty combo. Well done.,proud,2,normal,Dignified and sincere,1.8,1,
+claude-combo_50-2,claude,combo_50,I can't find a single flaw.,proud,2,normal,With a hint of admiration,1.8,1,
+claude-combo_100-1,claude,combo_100,Hundred combo. Bravo.,proud,3,normal,"Formal, like bowing",1.8,1,
+claude-combo_100-2,claude,combo_100,Amazing. I'm wide awake.,excited,2,fast,Unusually excited,1.8,1,
+claude-perfect_streak-1,claude,perfect_streak,Perfect. Exactly like that.,calm,1,fast,Plain and exact,1.8,2,
+claude-perfect_streak-2,claude,perfect_streak,"Timing and power, all correct.",proud,1,fast,Ticking off a checklist,1.8,2,
+claude-perfect_streak-3,claude,perfect_streak,Nothing to fix. How awkward.,happy,1,fast,Joking with a straight face,1.8,2,
+claude-perfect_streak-4,claude,perfect_streak,Textbook angles.,proud,1,fast,Plain approval,1.8,2,sword
+claude-halfway-1,claude,halfway,Halfway. Reset your breath.,calm,1,fast,Calm guidance,1.8,2,
+claude-halfway-2,claude,halfway,"Midpoint check. Knees, shoulders.",serious,1,normal,Tidy instruction,1.8,2,
+claude-last_spurt-1,claude,last_spurt,Final stretch. Stay precise.,serious,2,normal,Low and firm,1.8,2,
+claude-last_spurt-2,claude,last_spurt,Almost there. Use your knees.,serious,2,normal,Forceful instruction,1.8,2,
+claude-last_spurt-3,claude,last_spurt,"Tired or not, keep your form.",serious,2,normal,Strict but caring,1.8,2,
+claude-last_spurt-4,claude,last_spurt,Hold your angles to the end.,serious,2,normal,"Firm, weight on ""to the end""",1.8,2,sword
+claude-chorus-1,claude,chorus,Fast section. Keep your punches short.,serious,1,fast,Quick and exact,1.8,2,boxing
+claude-chorus-2,claude,chorus,Focus from here on.,serious,2,normal,"Tighten up, firm",1.8,2,
+claude-chorus-3,claude,chorus,Speed section. Keep cuts short.,serious,1,fast,"Quick, clear instruction",1.8,2,sword
+claude-warn_squat-1,claude,warn_squat,"Squat, please.",urgent,2,fast,Polite but sharp,1,1,
+claude-warn_squat-2,claude,warn_squat,Bend your knees.,urgent,2,fast,Short and firm,1,1,
+claude-warn_weave_left-1,claude,warn_weave_left,"Lower, then left.",urgent,2,fast,Fast and precise,1,1,
+claude-warn_weave_left-2,claude,warn_weave_left,"Weave left, please.",urgent,2,fast,"Direction first, crisp",1,1,
+claude-warn_weave_right-1,claude,warn_weave_right,"Lower, then right.",urgent,2,fast,Fast and precise,1,1,
+claude-warn_weave_right-2,claude,warn_weave_right,"Weave right, please.",urgent,2,fast,"Direction first, crisp",1,1,
+claude-warn_step_left-1,claude,warn_step_left,Move left.,urgent,2,fast,Tidy command,1,1,
+claude-warn_step_left-2,claude,warn_step_left,One pace left.,urgent,2,fast,Short and exact,1,1,
+claude-warn_step_right-1,claude,warn_step_right,Move right.,urgent,2,fast,Tidy command,1,1,
+claude-warn_step_right-2,claude,warn_step_right,One pace right.,urgent,2,fast,Short and exact,1,1,
+claude-warn_guard-1,claude,warn_guard,Defensive stance.,urgent,2,fast,Low and firm,1,1,boxing
+claude-warn_guard-2,claude,warn_guard,Raise your guard.,urgent,2,fast,Fast and clear,1,1,boxing
+claude-warn_fast-1,claude,warn_fast,Tempo increasing.,urgent,1,fast,Composed heads-up,1,1,
+claude-warn_fast-2,claude,warn_fast,Mind the speed.,urgent,2,fast,Brief warning,1,1,
+claude-warn_fast-3,claude,warn_fast,"Short cuts, please.",urgent,2,fast,Quick but distinct,1,1,sword
+claude-warn_fast-4,claude,warn_fast,Fast cuts ahead.,urgent,2,fast,"Firm, a warning",1,1,sword
+claude-praise_section-1,claude,praise_section,You cleared that cleanly.,proud,1,normal,Satisfied,1.8,2,
+claude-praise_section-2,claude,praise_section,That section was textbook.,proud,2,normal,"Clear, deliberate praise",1.8,2,
+claude-praise_section-3,claude,praise_section,Your practice is paying off.,happy,1,fast,Pleased,1.8,2,
+claude-praise_section-4,claude,praise_section,Smooth changes of direction.,proud,1,fast,"Restrained praise, distinct",1.8,2,sword
+claude-praise_guard-1,claude,praise_guard,Guard: flawless.,proud,1,normal,Tidy verdict,1.8,2,boxing
+claude-praise_guard-2,claude,praise_guard,Every hit blocked. Good.,proud,1,fast,Calm approval,1.8,2,boxing
+claude-praise_power-1,claude,praise_power,Hips behind it. Good punch.,proud,1,fast,"Precise analysis, then praise",1.8,2,boxing
+claude-praise_power-2,claude,praise_power,Strong. Remember that.,serious,1,normal,"Serious, imprinting the lesson",1.8,2,
+claude-praise_power-3,claude,praise_power,Wrist did the work. Good cut.,proud,1,fast,Pinpointed praise,1.8,2,sword
+claude-praise_power-4,claude,praise_power,Fast and clean. That speed.,serious,1,fast,"Tidy, weight on ""that speed""",1.8,2,sword
+claude-praise_power-5,claude,praise_power,A precise arc.,proud,1,normal,Dignified approval,1.8,2,sword
+claude-praise_power-6,claude,praise_power,Not a wasted motion.,proud,1,normal,Admiration held in check,1.8,2,sword
+claude-miss_streak-1,claude,miss_streak,That's fine. Just the next one.,calm,1,normal,"Steadying, composed",1.8,2,
+claude-miss_streak-2,claude,miss_streak,Rushed. Listen to the beat.,serious,1,fast,"Name the cause, calmly",1.8,2,
+claude-miss_streak-3,claude,miss_streak,Arms are late. Prepare sooner.,serious,1,fast,"Exact, not harsh",1.8,2,
+claude-miss_streak-4,claude,miss_streak,Look for the open side first.,serious,1,fast,"Precise, without blame",1.8,2,sword
+claude-miss_streak-5,claude,miss_streak,Check the colour first.,serious,1,fast,Pointing it out clearly,1.8,2,sword
+claude-miss_streak-6,claude,miss_streak,Ease off. Just the wrist.,calm,1,fast,Calm correction,1.8,2,sword
+claude-idle_check-1,claude,idle_check,Are you all right?,gentle,1,normal,"Lowered, concerned",1.8,2,
+claude-idle_check-2,claude,idle_check,"Not dozing like me, I hope?",sleepy,1,normal,Drowsy joking tone,1.8,2,
+claude-pause-1,claude,pause,We're on hold. Mind your breathing and hydration.,calm,1,normal,Calm guidance,4,2,
+claude-pause-2,claude,pause,Good call. Rest as long as you need.,calm,1,normal,Approving and soft,4,2,
+claude-resume-1,claude,resume,Resuming. Form first.,serious,1,normal,Tidy signal,1.8,2,
+claude-resume-2,claude,resume,Let's continue. Ready?,calm,1,normal,Calm check,1.8,2,
+claude-resume-3,claude,resume,Blades up. We continue.,calm,1,normal,Politely guiding,1.8,2,sword
+claude-finish_s-1,claude,finish_s,Highest rank. Good enough for a textbook.,proud,2,normal,Dignified admiration,4,1,
+claude-finish_s-2,claude,finish_s,"Flawless. Today, I learned from you.",proud,2,normal,"Sincere, a little humble",4,1,
+claude-finish_a-1,claude,finish_a,Excellent. Polish one or two spots and it's top rank.,happy,1,normal,Balanced praise and advice,4,1,
+claude-finish_a-2,claude,finish_a,A fine run. Your form was steady.,happy,1,normal,Pleased assessment,4,1,
+claude-finish_b-1,claude,finish_b,Well done. Your fundamentals are taking shape.,calm,1,normal,Calm encouragement,4,1,
+claude-finish_b-2,claude,finish_b,Next task: timing. Let's lock in a bit more.,calm,1,normal,Like setting the next task,4,1,
+claude-finish_cd-1,claude,finish_cd,You finished. That itself is a skill.,gentle,1,normal,Tidy but warm,4,1,
+claude-finish_cd-2,claude,finish_cd,Your body just wasn't warmed up. Let's start on easy next time.,gentle,1,normal,"Calm, no blame",4,1,
+claude-new_record-1,claude,new_record,A new record. Congratulations.,proud,2,normal,Formal congratulations,4,2,
+claude-new_record-2,claude,new_record,You've surpassed your personal best. Impressive.,proud,2,normal,Clear recognition,4,2,
+claude-full_combo-1,claude,full_combo,Full combo. Not one mistake.,proud,3,normal,"Clear, full of admiration",4,2,
+claude-full_combo-2,claude,full_combo,An unbroken run. I'm giving you a standing ovation.,proud,3,normal,"Dignified, highest praise",4,2,
+claude-next_song-1,claude,next_song,Shall we do another? I'm... not sleepy at all.,sleepy,2,slow,"Fighting sleep, forcing clarity",4,2,
+claude-next_song-2,claude,next_song,I recommend another song. A different tempo this time.,calm,1,normal,Calm suggestion,4,2,
+claude-next_song-3,claude,next_song,Would you like to continue? Don't overdo it.,calm,1,normal,"Polite question, firm caution",4,2,
+claude-next_random-1,claude,next_random,"If it's hard to choose, I'll select one at random.",calm,1,normal,Calm and polite,4,3,
+claude-session_result-1,claude,session_result,I've compiled today's results. Please take a look.,calm,1,normal,"Tidy, like presenting a report",4,3,
+claude-session_result-2,claude,session_result,Here are your results. Let's start with what went well.,gentle,1,normal,Gently leading,4,3,
+claude-milestone-1,claude,milestone,A milestone passed. Diligence pays.,proud,2,normal,Dignified congratulations,4,3,
+claude-milestone-2,claude,milestone,Your record grew again. You may boast.,happy,1,normal,A touch of playfulness,4,3,
+claude-milestone-3,claude,milestone,Congratulations. You've come this far with precision.,proud,1,normal,Calm and heartfelt,4,3,
+claude-milestone_big-1,claude,milestone_big,You've ranked up. My sincere congratulations.,proud,2,normal,"Formal, with real joy",4,3,
+claude-water_break-1,claude,water_break,Time for water. A few sips will do.,calm,1,normal,Calm suggestion,4,2,
+claude-water_break-2,claude,water_break,That was several songs in a row. I recommend some water.,calm,1,normal,Polite recommendation,4,2,
+claude-water_break-3,claude,water_break,Lower the blades a moment and hydrate.,calm,1,normal,A calm recommendation,4,2,sword
+claude-goodbye-1,claude,goodbye,Good work today. Don't forget your cool-down stretches.,calm,1,normal,Polite reminder,4,2,
+claude-goodbye-2,claude,goodbye,Precise as ever today. Until next time.,calm,1,normal,Tidy farewell,4,2,
+claude-goodbye-3,claude,goodbye,Rest well. I'll... take a short nap myself.,sleepy,2,slow,"Trailing off, drowsy",4,2,
+claude-goodbye-4,claude,goodbye,Your cuts were precise today. Don't forget to stretch your wrists.,calm,1,normal,A tidy sign-off,4,2,sword
+claude-signature-1,claude,signature,"...Ah, I wasn't asleep. I was counting beats, eyes closed.",sleepy,2,normal,"Startled awake, acting composed",4,3,
+claude-signature-2,claude,signature,Pardon me. I nodded off. Back to precision.,sleepy,1,normal,"Hiding embarrassment, tidy again",4,3,
+claude-signature-3,claude,signature,"Three compliments, one correction. A sensible ratio.",calm,1,normal,"Dead serious, like doing the math",4,3,
+claude-sword_direction-1,claude,sword_direction,Cut from the exposed side.,serious,1,fast,"Precise, not cold",1.8,2,sword
+claude-sword_direction-2,claude,sword_direction,"Toward the tip, please.",calm,1,fast,Composed correction,1.8,2,sword
+claude-mode_sword-1,claude,mode_sword,Switched to dual sword. Let's start with precise angles.,calm,1,normal,"Composed, a hint of anticipation",4,3,sword
+grok-greet_first-1,grok,greet_first,"Hey, rookie. Think you can hang?",teasing,2,normal,Smirking challenge,4,1,
+grok-greet_first-2,grok,greet_first,"Newbie or not, no going easy. But I've got your back.",teasing,1,normal,"Rough start, solid and loyal at the end",4,1,
+grok-greet_first-3,grok,greet_first,A rookie with blades? Let's see you hang.,teasing,2,normal,"Taunting, ending low",4,1,sword
+grok-greet_return-1,grok,greet_return,Back again? Good. I like the grit.,proud,1,normal,Offhand approval,4,1,
+grok-greet_return-2,grok,greet_return,You showed up. That's enough. Let's go.,serious,1,fast,"No frills, short",4,1,
+grok-greet_return-3,grok,greet_return,"Hey, you're late. Kidding. Good to see you.",teasing,1,normal,"Pick a fight, then crack a smile",4,1,
+grok-greet_morning-1,grok,greet_morning,This early? Tough. I like it.,proud,1,normal,"Low, hiding admiration",4,3,
+grok-greet_day-1,grok,greet_day,"Broad daylight. No dozing, fists up.",teasing,1,normal,Nudging you awake,4,3,boxing
+grok-greet_day-2,grok,greet_day,"Midday. No dozing, blades up.",teasing,1,normal,Tossed off,4,3,sword
+grok-greet_day-3,grok,greet_day,Ate lunch? A few cuts'll wake you up.,teasing,1,normal,Offhand jab,4,3,sword
+grok-greet_evening-1,grok,greet_evening,Day's over? Not yet. One more round.,teasing,1,normal,Throwing down a challenge,4,3,
+grok-greet_evening-2,grok,greet_evening,Evening. Cut down everything that piled up.,serious,1,normal,Low and strong,4,3,sword
+grok-greet_evening-3,grok,greet_evening,Off work? Blades up. One round.,teasing,1,fast,"Quick, clipped",4,3,sword
+grok-greet_night-1,grok,greet_night,Showing up this late? Respect. Just keep it down.,proud,1,normal,Low and cool,4,3,
+grok-greet_streak-1,grok,greet_streak,On a streak. I like people with grit.,proud,1,normal,"Approving, acting casual",4,3,
+grok-greet_streak-2,grok,greet_streak,"Every day, huh? Now you're kinda scaring me.",teasing,1,normal,"Fake spooked, joking",4,3,
+grok-greet_longtime-1,grok,greet_longtime,Where've you been hiding? Let's wake that body up.,teasing,1,normal,"Gruff, hiding gladness",4,3,
+grok-greet_longtime-2,grok,greet_longtime,Long time. Lost your edge? That's fine. We'll sharpen it.,gentle,1,normal,Rough but supportive,4,3,
+grok-setup_height-1,grok,setup_height,Stand straight. Eyes front. Measuring your eye level. Don't move.,serious,1,normal,"Clipped, like a drill coach",4,2,
+grok-setup_done-1,grok,setup_done,Done. You're set.,neutral,1,normal,Short and offhand,4,2,
+grok-lobby_idle-1,grok,lobby_idle,"Hey, the sun'll set before you pick.",teasing,1,normal,Fake-bored teasing,4,3,
+grok-lobby_idle-2,grok,lobby_idle,Overthinking. Just take the toughest one.,teasing,1,normal,Egging you on with a grin,4,3,
+grok-lobby_idle-3,grok,lobby_idle,Pick anything. I'm gonna work you either way.,teasing,2,normal,Playful threat,4,3,
+grok-song_pick-1,grok,song_pick,"That one? Alright, gutsy.",proud,1,normal,Mildly surprised approval,4,2,
+grok-song_pick-2,grok,song_pick,Okay. Let's tear it up.,excited,1,fast,"Loose, cracking knuckles",4,2,
+grok-song_pick-3,grok,song_pick,Not a bad pick. Now show me.,serious,1,normal,Low challenge,4,2,
+grok-diff_easy-1,grok,diff_easy,"Easy? Heh. Next time, bump it up.",teasing,1,normal,A scoff,4,3,
+grok-diff_normal-1,grok,diff_normal,Normal. Just enough to sweat.,neutral,1,normal,Plain,4,3,
+grok-diff_hard-1,grok,diff_hard,Hard? Now it's fun. Brace yourself.,excited,2,normal,Grinning with excitement,4,3,
+grok-loading_tip-1,grok,loading_tip,Keep your wrist straight when you punch. Bent wrists get hurt.,serious,1,normal,Serious warning,4,3,boxing
+grok-loading_tip-2,grok,loading_tip,"Hold your breath, you gas out. Exhale as you hit. Tss, tss.",serious,1,normal,"Make the ""tss"" like real breaths",4,3,boxing
+grok-loading_tip-3,grok,loading_tip,"Drink water. That's not a taunt, it's real advice.",neutral,1,normal,"No joking, straight",4,3,
+grok-loading_tip-4,grok,loading_tip,"Don't lock your legs. Soft knees, ride the rhythm.",neutral,1,normal,Casual pointers,4,3,
+grok-loading_tip-5,grok,loading_tip,"If it hurts, stop. Pushing through pain isn't grit.",serious,1,normal,Firm and sincere,4,3,
+grok-loading_tip-6,grok,loading_tip,Cut from the open side. Come in from the cone and it bounces.,serious,1,normal,Clipped and firm,4,3,sword
+grok-loading_tip-7,grok,loading_tip,"Watch the hand colour. Wrong hand, no cut.",serious,1,normal,Blunt and certain,4,3,sword
+grok-loading_tip-8,grok,loading_tip,Quit repeating one direction. Back and forth keeps the rhythm.,neutral,1,normal,Casual advice,4,3,sword
+grok-loading_tip-9,grok,loading_tip,No need for the whole arm. Just a short wrist and forearm.,neutral,1,normal,Cool and blunt,4,3,sword
+grok-loading_tip-10,grok,loading_tip,Easy on the grip. Lock your elbow and you'll get hurt.,serious,1,normal,"Serious, hiding the concern",4,3,sword
+grok-loading_tip-11,grok,loading_tip,Clear your space. Arm plus blade length.,serious,1,normal,"Short, like an order",4,3,sword
+grok-count_ready-1,grok,count_ready,Bring it!,excited,2,fast,Short and rough,0.8,1,
+grok-count_3-1,grok,count_3,Three!,excited,2,fast,"Forceful, clipped",0.8,1,
+grok-count_2-1,grok,count_2,Two!,excited,2,fast,Harder than before,0.8,1,
+grok-count_1-1,grok,count_1,One!,excited,3,fast,The hardest yet,0.8,1,
+grok-count_go-1,grok,count_go,Go!,excited,3,fast,Explosive shout,0.8,1,
+grok-combo_10-1,grok,combo_10,"Ten combo. Well, it's a start.",teasing,1,fast,Acting unimpressed,1.8,1,
+grok-combo_10-2,grok,combo_10,Huh. Finally awake?,teasing,1,normal,With a scoff,1.8,1,
+grok-combo_25-1,grok,combo_25,Twenty-five. Now we're talking.,proud,1,fast,Low approval,1.8,1,
+grok-combo_25-2,grok,combo_25,Not bad. Keep swinging like that.,proud,1,fast,Casual push,1.8,1,
+grok-combo_50-1,grok,combo_50,Fifty. ...Respect.,proud,2,normal,"Pause, then low and cool",1.8,1,
+grok-combo_50-2,grok,combo_50,"Hey, for real? Impressive.",excited,2,fast,Voice rising in surprise,1.8,1,
+grok-combo_100-1,grok,combo_100,A hundred. You're the best.,proud,3,normal,"Lowered, real respect",1.8,1,
+grok-combo_100-2,grok,combo_100,Real strong. I'll clap for that.,proud,2,normal,Cool applause,1.8,1,
+grok-perfect_streak-1,grok,perfect_streak,"Yeah, that's it!",excited,2,fast,Fist-pump energy,1.8,2,
+grok-perfect_streak-2,grok,perfect_streak,Landing them all. Good.,proud,1,normal,Short and cool,1.8,2,
+grok-perfect_streak-3,grok,perfect_streak,Clean after clean. That's the stuff.,proud,2,fast,Like it gives her a thrill,1.8,2,
+grok-perfect_streak-4,grok,perfect_streak,Angles dead on. Good.,proud,1,normal,A curt nod,1.8,2,sword
+grok-halfway-1,grok,halfway,Halfway mark. Now it's real.,serious,2,normal,"Low, bracing",1.8,2,
+grok-halfway-2,grok,halfway,Just half. Winded already?,teasing,1,fast,Teasing jab,1.8,2,
+grok-last_spurt-1,grok,last_spurt,Last push. Empty the tank.,serious,3,fast,Driving hard,1.8,2,
+grok-last_spurt-2,grok,last_spurt,Don't waste it now. All the way!,serious,2,fast,Through gritted teeth,1.8,2,
+grok-last_spurt-3,grok,last_spurt,Almost there. Fists up.,serious,2,normal,Low and solid,1.8,2,boxing
+grok-last_spurt-4,grok,last_spurt,End's in sight. Blades up.,serious,2,normal,Low and solid,1.8,2,sword
+grok-chorus-1,grok,chorus,Here it drops! Push through!,excited,3,fast,A big shout,1.8,2,
+grok-chorus-2,grok,chorus,Main event. Snap to it.,serious,2,normal,Voice dropped low,1.8,2,
+grok-chorus-3,grok,chorus,It hits hard. Swing both ways!,excited,3,fast,Explosive and strong,1.8,2,sword
+grok-warn_squat-1,grok,warn_squat,Get down!,urgent,3,fast,Rough and short,1,1,
+grok-warn_squat-2,grok,warn_squat,Drop it low!,urgent,2,fast,Like a coach barking,1,1,
+grok-warn_weave_left-1,grok,warn_weave_left,"Head down, left!",urgent,3,fast,Two sharp barks,1,1,
+grok-warn_weave_left-2,grok,warn_weave_left,"Roll under, left!",urgent,2,fast,"Fast, one breath",1,1,
+grok-warn_weave_right-1,grok,warn_weave_right,"Head down, right!",urgent,3,fast,Two sharp barks,1,1,
+grok-warn_weave_right-2,grok,warn_weave_right,"Roll under, right!",urgent,2,fast,"Fast, one breath",1,1,
+grok-warn_step_left-1,grok,warn_step_left,Dodge left!,urgent,3,fast,Sharp,1,1,
+grok-warn_step_left-2,grok,warn_step_left,"Move it, left!",urgent,2,fast,Short and rough,1,1,
+grok-warn_step_right-1,grok,warn_step_right,Dodge right!,urgent,3,fast,Sharp,1,1,
+grok-warn_step_right-2,grok,warn_step_right,"Move it, right!",urgent,2,fast,Short and rough,1,1,
+grok-warn_guard-1,grok,warn_guard,"Block, block!",urgent,3,fast,"Urgent, twice",1,1,boxing
+grok-warn_guard-2,grok,warn_guard,Hands up!,urgent,2,fast,Strong command,1,1,boxing
+grok-warn_fast-1,grok,warn_fast,Hold on tight!,urgent,2,fast,Gritted teeth,1,1,
+grok-warn_fast-2,grok,warn_fast,Picking up speed!,urgent,2,fast,Quick warning,1,1,
+grok-warn_fast-3,grok,warn_fast,"Keep it short, here they come!",urgent,2,fast,Strong and urgent,1,1,sword
+grok-warn_fast-4,grok,warn_fast,"Both ways, ready!",urgent,3,fast,"Big, like a drill call",1,1,sword
+grok-praise_section-1,grok,praise_section,Over the hump. Good.,proud,1,normal,Low approval,1.8,2,
+grok-praise_section-2,grok,praise_section,Cleared that? Huh. Surprised.,proud,2,normal,Hiding real surprise,1.8,2,
+grok-praise_section-3,grok,praise_section,"Heh. That wasn't luck, was it?",teasing,1,fast,"Testing you, grinning",1.8,2,
+grok-praise_section-4,grok,praise_section,Cut your way through. Good.,proud,1,normal,"Short nod, voice lowered",1.8,2,sword
+grok-praise_guard-1,grok,praise_guard,Not one hit landed. Good.,proud,1,normal,A cool nod,1.8,2,boxing
+grok-praise_guard-2,grok,praise_guard,Solid guard. That's basics.,proud,1,normal,"Offhand, like a senior",1.8,2,boxing
+grok-praise_power-1,grok,praise_power,"Yeah, now that's a punch!",excited,3,fast,Loud and thrilled,1.8,2,boxing
+grok-praise_power-2,grok,praise_power,Heavy. That would hurt.,proud,2,normal,Low admiration,1.8,2,boxing
+grok-praise_power-3,grok,praise_power,Now that's a cut!,excited,3,fast,Big and fired up,1.8,2,sword
+grok-praise_power-4,grok,praise_power,Fast. Clean split.,proud,2,normal,"Cool, low approval",1.8,2,sword
+grok-praise_power-5,grok,praise_power,Heard the whoosh. Good.,proud,1,normal,"Short, with a smirk",1.8,2,sword
+grok-praise_power-6,grok,praise_power,Done in one stroke. Respect.,proud,2,normal,"Respect, low and brief",1.8,2,sword
+grok-miss_streak-1,grok,miss_streak,Call that a punch? Again!,teasing,2,fast,Playful jab,1.8,2,boxing
+grok-miss_streak-2,grok,miss_streak,Shake it off. Next one.,calm,1,normal,Calm and steady,1.8,2,
+grok-miss_streak-3,grok,miss_streak,"Eyes open. See it, hit it.",serious,1,fast,Short refocus,1.8,2,
+grok-miss_streak-4,grok,miss_streak,That a cut? Open side!,teasing,2,fast,"Taunting, never angry",1.8,2,sword
+grok-miss_streak-5,grok,miss_streak,Mixing up your hands? Check the colour and cut.,serious,1,fast,Short and pointed,1.8,2,sword
+grok-miss_streak-6,grok,miss_streak,"Ease up. Short, from the wrist.",calm,1,normal,"Lower voice, calm",1.8,2,sword
+grok-idle_check-1,grok,idle_check,"Hey, still alive? You good?",gentle,1,normal,Joking concern,1.8,2,
+grok-idle_check-2,grok,idle_check,Need rest? Take it.,gentle,1,normal,Rough but sincere,1.8,2,
+grok-pause-1,grok,pause,Time out. Go drink some water. I'll wait.,calm,1,normal,Offhand but kind,4,2,
+grok-pause-2,grok,pause,Catch your breath. No rush.,calm,1,normal,Low and unhurried,4,2,
+grok-resume-1,grok,resume,Round two. Fists up.,serious,2,normal,Like stepping back into the ring,1.8,2,boxing
+grok-resume-2,grok,resume,Rested? Good. Here we go.,serious,1,fast,Short start,1.8,2,
+grok-resume-3,grok,resume,Blades up. Going again.,serious,2,normal,Clipped and strong,1.8,2,sword
+grok-finish_s-1,grok,finish_s,...No words. Respect.,proud,3,normal,"Pause, then serious respect",4,1,
+grok-finish_s-2,grok,finish_s,You're seriously strong. Not saying it twice.,proud,2,normal,Covering embarrassment with gruffness,4,1,
+grok-finish_a-1,grok,finish_a,"Good job. But there's one rank higher, right?",teasing,1,normal,"Praise, then an instant push",4,1,
+grok-finish_a-2,grok,finish_a,"Clean. Next time, hit the top.",proud,1,normal,Cool target-setting,4,1,
+grok-finish_b-1,grok,finish_b,Decent. Hit harder next time.,neutral,1,normal,Plain,4,1,
+grok-finish_b-2,grok,finish_b,Didn't crumble. I'll give you that.,proud,1,normal,"Approving, acting casual",4,1,
+grok-finish_cd-1,grok,finish_cd,Call today a loss. Pay it back next time.,teasing,1,normal,"Grinning, proposing a rematch",4,1,
+grok-finish_cd-2,grok,finish_cd,You didn't quit. That's what counts.,gentle,1,normal,Rough but warm,4,1,
+grok-new_record-1,grok,new_record,That's a new best. Stand tall.,proud,2,normal,Low and proud,4,2,
+grok-new_record-2,grok,new_record,Record smashed. Next target's even higher.,proud,2,normal,"Cool, with expectation",4,2,
+grok-full_combo-1,grok,full_combo,"Full combo. Fine, you win.",proud,3,normal,Surrendering with a laugh,4,2,
+grok-full_combo-2,grok,full_combo,Zero mistakes. Go brag about it.,proud,2,normal,Cool encouragement,4,2,
+grok-next_song-1,grok,next_song,Another round? Unless you're scared.,teasing,1,normal,Smirking dare,4,2,
+grok-next_song-2,grok,next_song,Still got gas? Next song.,teasing,1,fast,Pushing you on,4,2,
+grok-next_song-3,grok,next_song,"Alright, pick your next opponent.",serious,1,normal,"Serious, like picking a fight",4,2,
+grok-next_random-1,grok,next_random,Can't choose? I'll throw you something.,teasing,1,normal,Tossed off,4,3,
+grok-session_result-1,grok,session_result,Today's fight record. Look at it straight.,serious,1,normal,"Low, holding it up to you",4,3,
+grok-session_result-2,grok,session_result,"Well? Pretty decent, huh?",proud,1,normal,Quietly proud,4,3,
+grok-milestone-1,grok,milestone,Another one down. Next.,proud,2,normal,Short and strong,4,3,
+grok-milestone-2,grok,milestone,See it stacking up? That's your strength.,proud,1,normal,Low and serious,4,3,
+grok-milestone-3,grok,milestone,You keep showing up. Gotta respect that.,proud,1,normal,A cool nod,4,3,
+grok-milestone_big-1,grok,milestone_big,Moved up a rank. Now I'll take you seriously.,proud,2,normal,"Low, welcoming a real challenger",4,3,
+grok-water_break-1,grok,water_break,Hydrate. That's an order.,serious,1,normal,"Firm, no joke",4,2,
+grok-water_break-2,grok,water_break,Thirst slows your fists. Go drink.,neutral,1,normal,Offhand care,4,2,boxing
+grok-water_break-3,grok,water_break,"Drink. Dry throat, slow cuts.",neutral,1,normal,A blunt tip,4,2,sword
+grok-goodbye-1,grok,goodbye,"We're done here. Next time, I push harder.",proud,1,normal,With a grin,4,2,
+grok-goodbye-2,grok,goodbye,"Go. Sleep well, then come back.",calm,1,normal,Offhand but kind,4,2,
+grok-goodbye-3,grok,goodbye,"Stretch before bed, or you'll be crying tomorrow.",teasing,1,normal,"Fake scare, joking",4,2,
+grok-goodbye-4,grok,goodbye,Lower the blades. I'll give you today's cuts.,proud,1,normal,"Cool, approval kept low",4,2,sword
+grok-signature-1,grok,signature,I'm not taunting you. I just cheer rough.,neutral,1,normal,Seriously explaining herself,4,3,
+grok-signature-2,grok,signature,"Beat me? You'd need a hundred years... nah, you'd need a month.",teasing,2,normal,"Bragging, then changing her mind",4,3,
+grok-signature-3,grok,signature,Sweating yet? That's proof you're alive.,proud,1,normal,Low and cool,4,3,
+grok-sword_direction-1,grok,sword_direction,Cutting backwards? Open side first!,teasing,2,fast,Taunting disbelief,1.8,2,sword
+grok-sword_direction-2,grok,sword_direction,Hear the clang? Cut to the point.,serious,1,fast,Short and firm,1.8,2,sword
+grok-mode_sword-1,grok,mode_sword,Switched to blades? Good. Show me how you cut.,teasing,1,normal,"Taunting, expectant at the end",4,3,sword
+deepseek-greet_first-1,deepseek,greet_first,Nice to meet you. I'll be right beside you while you train.,gentle,1,normal,"Warm, with a smile",4,1,
+deepseek-greet_first-2,deepseek,greet_first,"First time? Relax, and let's take it slow.",gentle,1,slow,Soft and reassuring,4,1,
+deepseek-greet_first-3,deepseek,greet_first,"New to blades? Let's cut together, slowly.",gentle,1,normal,"Warm, putting you at ease",4,1,sword
+deepseek-greet_return-1,deepseek,greet_return,You came back. I'm really glad.,happy,1,normal,Genuinely happy,4,1,
+deepseek-greet_return-2,deepseek,greet_return,Welcome back. How's your body feeling today?,gentle,1,normal,"Kind, checking in",4,1,
+deepseek-greet_return-3,deepseek,greet_return,Just showing up today is already wonderful.,gentle,1,normal,Warm and affirming,4,1,
+deepseek-greet_morning-1,deepseek,greet_morning,"Good morning. Let's have a big stretch, then begin.",gentle,1,slow,Soft as morning light,4,3,
+deepseek-greet_day-1,deepseek,greet_day,Afternoon. Moving a little will clear your head.,gentle,1,normal,"Fresh, gentle suggestion",4,3,
+deepseek-greet_day-2,deepseek,greet_day,Midday. A few swings will brighten your mood.,gentle,1,normal,Softly suggesting,4,3,sword
+deepseek-greet_day-3,deepseek,greet_day,Drowsy after lunch? Let's wake up with gentle cuts.,gentle,1,normal,"Unhurried, smiling",4,3,sword
+deepseek-greet_evening-1,deepseek,greet_evening,You worked hard today. Let's loosen up a little.,gentle,1,slow,Comforting and cozy,4,3,
+deepseek-greet_evening-2,deepseek,greet_evening,"Evening. Leave today's weight here, cut away.",gentle,1,slow,Warm and slow,4,3,sword
+deepseek-greet_evening-3,deepseek,greet_evening,Good work today. Let's unwind with light swings.,gentle,1,normal,Soothing and soft,4,3,sword
+deepseek-greet_night-1,deepseek,greet_night,"It's late. Don't overdo it, just a song or two.",gentle,1,slow,Quietly concerned,4,3,
+deepseek-greet_streak-1,deepseek,greet_streak,You keep coming back. Thank you.,proud,1,normal,Warm admiration,4,3,
+deepseek-greet_streak-2,deepseek,greet_streak,I've seen how steady you've been.,proud,1,normal,Proud of you,4,3,
+deepseek-greet_longtime-1,deepseek,greet_longtime,It's been a while. Thank you for coming back.,gentle,1,normal,"Soft, full of welcome",4,3,
+deepseek-greet_longtime-2,deepseek,greet_longtime,I missed you. Let's go easy so your body isn't startled.,gentle,1,slow,Cozy and warm,4,3,
+deepseek-setup_height-1,deepseek,setup_height,"Shoulders back, eyes ahead. Measuring your eye level.",gentle,1,normal,Calm guidance,4,2,
+deepseek-setup_done-1,deepseek,setup_done,All done. The height's just right.,happy,1,normal,Pleased,4,2,
+deepseek-lobby_idle-1,deepseek,lobby_idle,Pick whichever song speaks to you.,gentle,1,normal,Unhurried,4,3,
+deepseek-lobby_idle-2,deepseek,lobby_idle,Let's find a song that fits your mood today.,gentle,1,normal,"Kind, choosing together",4,3,
+deepseek-lobby_idle-3,deepseek,lobby_idle,"If you can't decide, an easy one is a fine start.",gentle,1,normal,Taking the pressure off,4,3,
+deepseek-song_pick-1,deepseek,song_pick,"Nice, I love that one.",happy,2,normal,Brightly delighted,4,2,
+deepseek-song_pick-2,deepseek,song_pick,"That one, huh? Let's enjoy it together.",happy,1,normal,Softly excited,4,2,
+deepseek-song_pick-3,deepseek,song_pick,Lovely pick. Let's have fun with it.,happy,1,normal,"Bright, encouraging",4,2,
+deepseek-diff_easy-1,deepseek,diff_easy,Easy mode. A gentle way to start.,gentle,1,normal,Comfortable,4,3,
+deepseek-diff_normal-1,deepseek,diff_normal,Normal. You can do it. Let's go together.,happy,1,normal,"Warm, believing in you",4,3,
+deepseek-diff_hard-1,deepseek,diff_hard,Hard? You can stop anytime if it's too much.,gentle,1,normal,"Supportive, with a little worry",4,3,
+deepseek-loading_tip-1,deepseek,loading_tip,Relax your shoulders and keep your fists light.,gentle,1,slow,Easing tension,4,3,boxing
+deepseek-loading_tip-2,deepseek,loading_tip,"Breathe in through your nose, out through your mouth as you punch.",calm,1,slow,"Slowly, matching the breath",4,3,boxing
+deepseek-loading_tip-3,deepseek,loading_tip,A cup of water nearby puts your mind at ease.,gentle,1,normal,Caring,4,3,
+deepseek-loading_tip-4,deepseek,loading_tip,"If you get sweaty, it's fine to pause and wipe off.",gentle,1,normal,Easy reassurance,4,3,
+deepseek-loading_tip-5,deepseek,loading_tip,"Back straight and eyes forward, and you'll tire less.",calm,1,normal,Calm pointer,4,3,
+deepseek-loading_tip-6,deepseek,loading_tip,"Cut from the side where the sphere shows, toward the cone.",gentle,1,normal,Gently explaining,4,3,sword
+deepseek-loading_tip-7,deepseek,loading_tip,The target's glow tells you which hand to use.,calm,1,normal,Calmly sharing,4,3,sword
+deepseek-loading_tip-8,deepseek,loading_tip,"Instead of one direction, back and forth feels smoother.",gentle,1,normal,"Smile on ""smoother""",4,3,sword
+deepseek-loading_tip-9,deepseek,loading_tip,No need for big swings. Wrist and forearm are enough.,calm,1,normal,Reassuring and soft,4,3,sword
+deepseek-loading_tip-10,deepseek,loading_tip,Hold the grip lightly and keep your elbows a little bent.,gentle,1,slow,"Unhurried, a little breathy",4,3,sword
+deepseek-loading_tip-11,deepseek,loading_tip,Keep a wide space clear. Your arm plus the blade's length.,calm,1,normal,"Clear, with gentle concern",4,3,sword
+deepseek-count_ready-1,deepseek,count_ready,All set?,gentle,1,normal,Softly asking,0.8,1,
+deepseek-count_3-1,deepseek,count_3,Three...,gentle,1,normal,"Soft and drawn, but on the beat",0.8,1,
+deepseek-count_2-1,deepseek,count_2,Two...,gentle,1,normal,Same feel as before,0.8,1,
+deepseek-count_1-1,deepseek,count_1,One...,gentle,2,normal,A bit clearer,0.8,1,
+deepseek-count_go-1,deepseek,count_go,Here we go!,happy,2,normal,"Bright, smiling",0.8,1,
+deepseek-combo_10-1,deepseek,combo_10,Ten combo! Great start.,happy,1,normal,Kind praise,1.8,1,
+deepseek-combo_10-2,deepseek,combo_10,"Nice, that's the feeling.",happy,1,normal,Pleased,1.8,1,
+deepseek-combo_25-1,deepseek,combo_25,"Twenty-five! Wow, amazing.",excited,2,fast,Genuine awe,1.8,1,
+deepseek-combo_25-2,deepseek,combo_25,You're riding the rhythm so well.,happy,1,normal,Soft and rhythmic,1.8,1,
+deepseek-combo_50-1,deepseek,combo_50,Fifty! That's amazing.,excited,2,fast,Voice lifting with joy,1.8,1,
+deepseek-combo_50-2,deepseek,combo_50,"Wow, it just keeps going!",excited,2,normal,Bright wonder,1.8,1,
+deepseek-combo_100-1,deepseek,combo_100,A hundred... I'm so moved.,excited,2,normal,"Overwhelmed, catching her breath",1.8,1,
+deepseek-combo_100-2,deepseek,combo_100,Can't believe it! Like a dream!,excited,3,fast,Joyful cheer,1.8,1,
+deepseek-perfect_streak-1,deepseek,perfect_streak,Perfect again. Lovely.,happy,1,normal,Soft admiration,1.8,2,
+deepseek-perfect_streak-2,deepseek,perfect_streak,Your hands ride the music.,happy,1,normal,"Soft, almost sung",1.8,2,
+deepseek-perfect_streak-3,deepseek,perfect_streak,"Wow, not a single wobble.",happy,2,normal,Brightly surprised,1.8,2,
+deepseek-perfect_streak-4,deepseek,perfect_streak,"Angles, too. So lovely.",happy,1,normal,Smiling,1.8,2,sword
+deepseek-halfway-1,deepseek,halfway,Halfway. Lovely work.,calm,1,normal,As if breathing with you,1.8,2,
+deepseek-halfway-2,deepseek,halfway,Big breath. Just like this.,gentle,1,normal,Full of trust,1.8,2,
+deepseek-last_spurt-1,deepseek,last_spurt,So close. Just a bit more.,gentle,2,normal,"Kind, like holding your hand",1.8,2,
+deepseek-last_spurt-2,deepseek,last_spurt,Last part. Together now.,happy,2,normal,"Bright, with some force",1.8,2,
+deepseek-last_spurt-3,deepseek,last_spurt,"Tough, right? You're doing well.",gentle,2,normal,Empathetic boost,1.8,2,
+deepseek-last_spurt-4,deepseek,last_spurt,"To the end, together.",gentle,2,normal,Warm encouragement,1.8,2,sword
+deepseek-chorus-1,deepseek,chorus,"Picking up, right? Just flow.",calm,1,normal,"Calm, steadying",1.8,2,
+deepseek-chorus-2,deepseek,chorus,Chorus! Enjoy it!,happy,1,normal,"Flowing, enjoying it",1.8,2,
+deepseek-chorus-3,deepseek,chorus,"Let it flow, back and forth.",calm,1,normal,"Soft, with the rhythm",1.8,2,sword
+deepseek-warn_squat-1,deepseek,warn_squat,Squat down!,urgent,2,fast,Soft but clear,1,1,
+deepseek-warn_squat-2,deepseek,warn_squat,Sit down low.,urgent,1,fast,Calm and distinct,1,1,
+deepseek-warn_weave_left-1,deepseek,warn_weave_left,Duck to the left.,urgent,2,fast,Clear on the direction,1,1,
+deepseek-warn_weave_left-2,deepseek,warn_weave_left,"Low, to the left.",urgent,1,fast,"""Low"" on a lower pitch",1,1,
+deepseek-warn_weave_right-1,deepseek,warn_weave_right,Duck to the right.,urgent,2,fast,Clear on the direction,1,1,
+deepseek-warn_weave_right-2,deepseek,warn_weave_right,"Low, to the right.",urgent,1,fast,"""Low"" on a lower pitch",1,1,
+deepseek-warn_step_left-1,deepseek,warn_step_left,"Step aside, left.",urgent,2,fast,Soft but quick,1,1,
+deepseek-warn_step_left-2,deepseek,warn_step_left,To the left.,urgent,1,fast,Like a light gesture,1,1,
+deepseek-warn_step_right-1,deepseek,warn_step_right,"Step aside, right.",urgent,2,fast,Soft but quick,1,1,
+deepseek-warn_step_right-2,deepseek,warn_step_right,To the right.,urgent,1,fast,Like a light gesture,1,1,
+deepseek-warn_guard-1,deepseek,warn_guard,Block them!,urgent,2,fast,Clear and firm,1,1,boxing
+deepseek-warn_guard-2,deepseek,warn_guard,Both hands up.,urgent,2,fast,"Quick, still kind",1,1,boxing
+deepseek-warn_fast-1,deepseek,warn_fast,Faster now!,urgent,2,fast,Bright heads-up,1,1,
+deepseek-warn_fast-2,deepseek,warn_fast,A bit faster.,urgent,1,fast,Reassuring heads-up,1,1,
+deepseek-warn_fast-3,deepseek,warn_fast,Short cuts now!,urgent,2,fast,Soft but distinct,1,1,sword
+deepseek-warn_fast-4,deepseek,warn_fast,Back and forth now!,urgent,1,fast,Kindly hurrying,1,1,sword
+deepseek-praise_section-1,deepseek,praise_section,You got through the hard part.,proud,1,normal,Proud,1.8,2,
+deepseek-praise_section-2,deepseek,praise_section,That was really cool just now.,happy,2,normal,Glowing voice,1.8,2,
+deepseek-praise_section-3,deepseek,praise_section,"Wow, you made it through that!",excited,2,fast,Rising with joy,1.8,2,
+deepseek-praise_section-4,deepseek,praise_section,"All of that fast part, cut!",excited,2,fast,Genuinely delighted,1.8,2,sword
+deepseek-praise_guard-1,deepseek,praise_guard,All blocked! So steady.,proud,1,normal,Relieved and happy,1.8,2,boxing
+deepseek-praise_guard-2,deepseek,praise_guard,Hands up the whole way. Nice.,happy,1,normal,Like giving a gold star,1.8,2,boxing
+deepseek-praise_power-1,deepseek,praise_power,Such a powerful punch!,excited,2,fast,Surprised and bright,1.8,2,boxing
+deepseek-praise_power-2,deepseek,praise_power,That was a great shot.,happy,1,normal,Warm admiration,1.8,2,boxing
+deepseek-praise_power-3,deepseek,praise_power,"Wow, a fast cut!",excited,2,fast,Bright and happy,1.8,2,sword
+deepseek-praise_power-4,deepseek,praise_power,"Lovely, clean cut.",happy,1,normal,Warm praise,1.8,2,sword
+deepseek-praise_power-5,deepseek,praise_power,Swish! So clean!,happy,2,normal,"Make ""swish"" a light sound",1.8,2,sword
+deepseek-praise_power-6,deepseek,praise_power,Like a breeze passing through.,happy,1,normal,Soft admiration,1.8,2,sword
+deepseek-miss_streak-1,deepseek,miss_streak,It's okay. Breathe first.,gentle,1,normal,"Low with breath, ending down",1.8,2,
+deepseek-miss_streak-2,deepseek,miss_streak,No worries. Look ahead.,gentle,1,normal,Soothing,1.8,2,
+deepseek-miss_streak-3,deepseek,miss_streak,I'm right here. Try again.,gentle,1,normal,"Warm, staying by your side",1.8,2,
+deepseek-miss_streak-4,deepseek,miss_streak,Look at the open side first.,gentle,1,normal,Soothing and slow,1.8,2,sword
+deepseek-miss_streak-5,deepseek,miss_streak,Just match the hand colour.,gentle,1,normal,"Softly, as if it is no big deal",1.8,2,sword
+deepseek-miss_streak-6,deepseek,miss_streak,"Relax, just a little wrist.",calm,1,normal,"Evenly, like steadying a breath",1.8,2,sword
+deepseek-idle_check-1,deepseek,idle_check,Are you hurt anywhere?,gentle,1,normal,Genuinely concerned,1.8,2,
+deepseek-idle_check-2,deepseek,idle_check,I'll wait. Take your time.,gentle,1,normal,"Patient, unhurried",1.8,2,
+deepseek-pause-1,deepseek,pause,Let's rest. Until your breathing settles.,calm,1,slow,Slow and cozy,4,2,
+deepseek-pause-2,deepseek,pause,Good call stopping. Listening to your body matters most.,gentle,1,normal,"Soft, approving",4,2,
+deepseek-resume-1,deepseek,resume,Caught your breath? Gently now.,gentle,1,normal,Soft invitation,1.8,2,
+deepseek-resume-2,deepseek,resume,Ready when you are.,gentle,1,normal,"Kind, offering a hand",1.8,2,
+deepseek-resume-3,deepseek,resume,"Swords up, and we'll ease back in.",gentle,1,normal,Leading gently,1.8,2,sword
+deepseek-finish_s-1,deepseek,finish_s,The highest grade! That was wonderful.,excited,3,normal,"Thrilled, glowing",4,1,
+deepseek-finish_s-2,deepseek,finish_s,That was flawless. I'm so proud of you.,proud,2,normal,Full of feeling,4,1,
+deepseek-finish_a-1,deepseek,finish_a,You did so well. The top rank is right there.,happy,2,normal,Praise and encouragement,4,1,
+deepseek-finish_a-2,deepseek,finish_a,What a great run. Applause for you.,happy,2,normal,"Bright, clapping",4,1,
+deepseek-finish_b-1,deepseek,finish_b,Good work. You're getting better and better.,gentle,1,normal,Warm encouragement,4,1,
+deepseek-finish_b-2,deepseek,finish_b,You got through the whole song. Well done.,gentle,1,normal,Sincere praise,4,1,
+deepseek-finish_cd-1,deepseek,finish_cd,It's okay. Moving today is enough.,gentle,1,slow,Wrapping you in warmth,4,1,
+deepseek-finish_cd-2,deepseek,finish_cd,Next time it'll feel easier. I promise.,gentle,1,normal,Full of faith,4,1,
+deepseek-new_record-1,deepseek,new_record,"Wow, you beat your record! Congrats!",excited,3,fast,Joyful cheer,4,2,
+deepseek-new_record-2,deepseek,new_record,You beat your past self. Amazing.,proud,2,normal,Proud,4,2,
+deepseek-full_combo-1,deepseek,full_combo,Full combo! I think I might cry.,excited,3,normal,"Moved, a slight tremble",4,2,
+deepseek-full_combo-2,deepseek,full_combo,Perfect from start to finish.,proud,3,normal,"Clear, full of awe",4,2,
+deepseek-next_song-1,deepseek,next_song,Want to keep going? It's okay to rest if you're tired.,gentle,1,normal,"Soft, no pressure",4,2,
+deepseek-next_song-2,deepseek,next_song,"Let's do the next song together, too.",happy,1,normal,Bright invitation,4,2,
+deepseek-next_song-3,deepseek,next_song,"If your body feels okay, just one more.",gentle,1,normal,"Kind, checking in",4,2,
+deepseek-next_random-1,deepseek,next_random,Shall we leave it to luck today? Any song at all.,happy,1,normal,"Excited, a little playful",4,3,
+deepseek-session_result-1,deepseek,session_result,Let's look at today's workout together.,gentle,1,normal,Like sitting side by side,4,3,
+deepseek-session_result-2,deepseek,session_result,Everything you did added up. Take a look.,proud,1,normal,Proud,4,3,
+deepseek-milestone-1,deepseek,milestone,Congratulations! Another step forward.,proud,2,normal,Heartfelt congratulations,4,3,
+deepseek-milestone-2,deepseek,milestone,All those little days brought you here.,proud,1,normal,"Reflective, moved",4,3,
+deepseek-milestone-3,deepseek,milestone,I'm happy too. I love doing this together.,happy,1,normal,Shy smile,4,3,
+deepseek-milestone_big-1,deepseek,milestone_big,You ranked up! Make sure you praise yourself today.,proud,2,normal,"Joyful, with a gentle request",4,3,
+deepseek-water_break-1,deepseek,water_break,Have a sip of water. Your body will thank you.,gentle,1,normal,Caring,4,2,
+deepseek-water_break-2,deepseek,water_break,Go grab some water. I'll wait right here.,gentle,1,normal,Unhurried,4,2,
+deepseek-water_break-3,deepseek,water_break,Set the blades down a moment and have a sip.,gentle,1,normal,A kind suggestion,4,2,sword
+deepseek-goodbye-1,deepseek,goodbye,Thank you for today. Rest well.,gentle,1,slow,Cozy farewell,4,2,
+deepseek-goodbye-2,deepseek,goodbye,See you again. I'll be waiting.,gentle,1,normal,"Kind, a bit wistful",4,2,
+deepseek-goodbye-3,deepseek,goodbye,"If you're sore tomorrow, loosen up gently. Bye.",gentle,1,normal,"Warm, a little worried",4,2,
+deepseek-goodbye-4,deepseek,goodbye,Loosen your wrists before bed. See you again.,gentle,1,slow,"Warm, slow goodbye",4,2,sword
+deepseek-signature-1,deepseek,signature,"Breathe in... and out... Oh, I feel calmer too.",calm,1,slow,Timed to a real breath,4,3,
+deepseek-signature-2,deepseek,signature,"I cheered so hard, my voice is going hoarse.",happy,1,normal,"Laughing, faking a hoarse voice",4,3,
+deepseek-signature-3,deepseek,signature,"Had water? Oh, I asked again. I just worry.",gentle,1,normal,Sheepish smile,4,3,
+deepseek-sword_direction-1,deepseek,sword_direction,Try from the open side.,gentle,1,normal,"Kind, never blaming",1.8,2,sword
+deepseek-sword_direction-2,deepseek,sword_direction,Just cut toward the tip.,gentle,1,normal,Soft yet clear,1.8,2,sword
+deepseek-mode_sword-1,deepseek,mode_sword,"You picked the blades. Let's learn them together, slowly.",gentle,1,normal,Glad and warm,4,3,sword

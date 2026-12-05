@@ -1,4 +1,4 @@
-import type { Chart, Profile,BodyKind } from './types';
+import type { PlayChart as Chart, Profile,BodyKind } from './types';
 import type { Grade } from './judge';
 import { powerTier,type PowerCounts } from './punchPower';
 import { DEFAULT_CALORIE_WEIGHT, type CalorieBreakdown, type MotionEnergy } from './motionEnergy';
@@ -41,11 +41,11 @@ export class RunStats {
       ? {calorieModel:2,calorieBreakdown:motion.breakdown(motion.elapsed)} : {};
     const kcal=motion?.measured ? motion.value(motion.elapsed) : this.loadCalories(profile,duration);
     const total=Object.values(this.counts).reduce((a,b)=>a+b,0);
-    return {songId:chart.songId,title:chart.title,difficulty:chart.difficulty.id,partial:duration<chart.duration-.1,rank:resultRank(total?this.raw/total:0,total?this.counts.MISS/total:1),bodySuccess:{...this.bodySuccess},bodyAttempts:{...this.bodyAttempts},squatHoldSeconds:this.squatHoldSeconds,bodyUnits:this.bodyUnitTotal,score:this.score,counts:{...this.counts},maxCombo:this.maxCombo,accuracy:total?this.raw/total:0,averageSpeed:this.punches?this.speedSum/this.punches:0,maxSpeed:this.speedMax,punches:this.punches,duration,calories:kcal,...measurement,estimated:true,weight:profile.weight||DEFAULT_CALORIE_WEIGHT,defaultWeight:!profile.weight,createdAt:new Date().toISOString(),averagePower:this.powerHits?this.powerSum/this.powerHits:0,powerCounts:[...this.powerCounts] as PowerCounts};
+    return {mode:chart.mode??'boxing' as const,songId:chart.songId,title:chart.title,difficulty:chart.difficulty.id,partial:duration<chart.duration-.1,rank:resultRank(total?this.raw/total:0,total?this.counts.MISS/total:1),bodySuccess:{...this.bodySuccess},bodyAttempts:{...this.bodyAttempts},squatHoldSeconds:this.squatHoldSeconds,bodyUnits:this.bodyUnitTotal,score:this.score,counts:{...this.counts},maxCombo:this.maxCombo,accuracy:total?this.raw/total:0,averageSpeed:this.punches?this.speedSum/this.punches:0,maxSpeed:this.speedMax,punches:this.punches,duration,calories:kcal,...measurement,estimated:true,weight:profile.weight||DEFAULT_CALORIE_WEIGHT,defaultWeight:!profile.weight,createdAt:new Date().toISOString(),averagePower:this.powerHits?this.powerSum/this.powerHits:0,powerCounts:[...this.powerCounts] as PowerCounts};
   }
 }
 export type RunResult = ReturnType<RunStats['result']>;
-export type LastResult = RunResult;
+export type LastResult = Omit<RunResult,'mode'> & {mode?:RunResult['mode']} & {hitSummary?:string};
 
 export function calorieShares(result: Pick<RunResult, 'calorieModel' | 'calorieBreakdown'>) {
   const breakdown = result.calorieBreakdown;

@@ -1,4 +1,4 @@
-import type { Hand, Note } from './types';
+import type { Hand, PlayNote as Note } from './types';
 import { beatZ } from './judge';
 
 export const FLIGHT_LEAD = 3.0;

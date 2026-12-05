@@ -2,6 +2,9 @@ import * as T from 'three';
 import { assemble, birds, finish, imageAsset, motion, pairedRow, vertexWorld } from '../kit';
 import type { Motion, Placement } from '../kit';
 import { nightProps, paintedVault } from '../kit/paintedVault';
+import {useZenithCap,skyProbe} from '../zenithAssets';
+import {vaultCapGLSL,vaultPlatesGLSL,type vaultCap} from '../kit/zenith';
+import {windowFilterGLSL} from '../kit/windowFilter';
 import type { EnvironmentContext, EnvironmentSettings } from '../types';
 
 export const meta={id:'inverted',title:'거꾸로 선 도시',description:'구름 바다 위의 현수교에서 거꾸로 매달린 도심과 하늘로 흐르는 폭포를 올려다봅니다.',thumb:'environments/inverted/thumb.webp'};
@@ -13,13 +16,22 @@ const settings:EnvironmentSettings={lights:{direction,ambient:'#a5b9d0',tint:'#f
   floor:(x,z)=>Math.abs(x)<5.35&&z<40&&z>-131?-.22:undefined,
 };
 
-function bridge(clock:Motion,day:T.Texture,night:T.Texture){
+type CityCap=ReturnType<typeof vaultCap>|undefined;
+
+function reflectedCity(cap:CityCap,uv:string,bias:string){
+  return cap
+    ? `landscapeAmount>.5?skySample(night,nightCap,${uv},r,${bias},true).rgb:skySample(day,dayCap,${uv},r,${bias},false).rgb`
+    : `landscapeAmount>.5?texture2D(night,${uv},${bias}).rgb:texture2D(day,${uv},${bias}).rgb`;
+}
+
+function bridge(clock:Motion,day:T.Texture,night:T.Texture,cap:CityCap){
   const shadow=imageAsset('environments/inverted/deck-light.webp');
   shadow.texture.colorSpace=T.NoColorSpace;
   const material=new T.ShaderMaterial({defines:{AUTHORED_NIGHT:1},
-    uniforms:{time:clock.time,day:{value:day},night:{value:night},shadowMap:{value:shadow.texture}},
+    uniforms:{time:clock.time,day:{value:day},night:{value:night},shadowMap:{value:shadow.texture},...cap?.uniforms},
     vertexShader:vertexWorld,
     fragmentShader:`varying vec3 vWorld,vNormal;uniform float time;uniform sampler2D shadowMap,day,night;
+      ${cap?vaultCapGLSL('inverted'):vaultPlatesGLSL('inverted')}
       float rule(float p,float w){float aa=max(.001,fwidth(p));return 1.-smoothstep(w,w+aa,p);}
       float random(vec2 p){return fract(sin(dot(p,vec2(11.3,72.1)))*4213.2);}
       vec2 skyUV(vec3 r){return vec2(atan(r.x,-r.z)*.15915494+.5,clamp(.371+asin(r.y)/2.88,.005,.995));}
@@ -45,10 +57,10 @@ function bridge(clock:Motion,day:T.Texture,night:T.Texture){
           vec2 uv=skyUV(through);
           uv.y=.09+.19*(1.+through.y);
           uv.x+=time*.00036;
-          vec3 clouds=dark?texture2D(night,uv).rgb:texture2D(day,uv).rgb;
+          vec3 clouds=dark?nightSample(night,uv,0.).rgb:daySample(day,uv,0.).rgb;
           vec3 r=reflect(v,vec3(0.,1.,0.));
           vec2 sky=skyUV(r);
-          vec3 city=dark?texture2D(night,sky).rgb:texture2D(day,sky).rgb;
+          vec3 city=${reflectedCity(cap,'sky','0.')};
           float fres=.10+.54*pow(1.-abs(v.y),3.);
           vec3 laminate=mix(clouds*vec3(.44,.78,.89)+vec3(.021,.052,.075),city,fres);
           laminate+=vec3(.16,.22,.24)*smoothstep(.951,.998,dot(r,normalize(vec3(.77,.29,-.55))));
@@ -91,11 +103,12 @@ function bridge(clock:Motion,day:T.Texture,night:T.Texture){
   }
   return {object,ready:shadow.ready};
 }
-function glassRails(rails:Placement[],clock:Motion,day:T.Texture,night:T.Texture){
+function glassRails(rails:Placement[],clock:Motion,day:T.Texture,night:T.Texture,cap:CityCap){
   const material=new T.ShaderMaterial({side:T.DoubleSide,forceSinglePass:true,transparent:true,depthWrite:false,
-    defines:{AUTHORED_NIGHT:1},uniforms:{pulse:clock.beat,day:{value:day},night:{value:night}},
+    defines:{AUTHORED_NIGHT:1},uniforms:{pulse:clock.beat,day:{value:day},night:{value:night},...cap?.uniforms},
     vertexShader:`varying vec2 q;varying vec3 world;void main(){q=uv;vec4 w=instanceMatrix*vec4(position,1.);world=w.xyz;gl_Position=projectionMatrix*modelViewMatrix*w;}`,
     fragmentShader:`varying vec2 q;varying vec3 world;uniform float pulse;uniform sampler2D day,night;
+      ${cap?vaultCapGLSL('inverted'):vaultPlatesGLSL('inverted')}
       void main(){
         vec3 v=normalize(cameraPosition-world);
         float fresnel=pow(1.-abs(v.x),3.);
@@ -103,7 +116,7 @@ function glassRails(rails:Placement[],clock:Motion,day:T.Texture,night:T.Texture
         float glint=exp(-abs(q.y-.66-.14*sin(world.z*.13))*13.);
         vec3 r=reflect(-v,vec3(1.,0.,0.));
         vec2 uv=vec2(atan(r.x,-r.z)*.15915494+.5,clamp(.371+asin(r.y)/2.88,.003,.997));
-        vec3 c=landscapeAmount>.5?texture2D(night,uv,1.5).rgb:texture2D(day,uv,1.5).rgb;
+        vec3 c=${reflectedCity(cap,'uv','1.5')};
         gl_FragColor=vec4(c+vec3(.055,.075,.100)*glint+edge*.11,.18+.49*fresnel+.27*edge*pulse);${finish}}`});
   const object=new T.InstancedMesh(new T.PlaneGeometry(4.51,.87).rotateY(Math.PI/2),material,rails.length);
   rails.forEach((p,i)=>object.setMatrixAt(i,new T.Matrix4().makeTranslation(p.x,p.y+.64,p.z)));
@@ -130,6 +143,7 @@ function upwardFall(clock:Motion){
 }
 
 export function createEnvironment(context:EnvironmentContext){
+  const capped=useZenithCap();
   const clock=motion(),rails=pairedRow(-38,130,4.8,(d,s)=>[{model:'rail',x:s*5.13,y:-.22,z:-d}]);
   const places:Placement[]=[...rails];
   for(const [i,z] of [26,8,-15,-46,-84,-121].entries())for(const s of [-1,1]){
@@ -141,14 +155,19 @@ export function createEnvironment(context:EnvironmentContext){
     [-23,80,33,2.58,.62],[-45,104,-107,3.70,.12],[53,117,-99,3.90,.32]]){
     places.push({model:'tower',x,y,z,scale,yaw});
   }
-  const windowGrid=`vec3 localFace=normalize(cross(dFdx(local),dFdy(local)));
-    float along=abs(localFace.x)>.65?local.z:local.x;
+  const windowGrid=`vec3 localDx=dFdx(local),localDy=dFdy(local);
+    vec3 localFace=normalize(cross(localDx,localDy));
+    bool side=abs(localFace.x)>.65;
+    float along=side?local.z:local.x;
     vec2 bay=vec2(along/.39,local.y/.47);
-    vec2 gap=(.5-abs(fract(bay)-.5));
-    vec2 aa=min(.25*fwidth(bay),vec2(.20));
-    vec2 clear=smoothstep(vec2(.055,.105)-aa,vec2(.075,.142)+aa,gap);
-    float windows=clear.x*clear.y*float(rough>.225&&rough<.25&&abs(n.y)<.24);
-    float occupancy=fract(sin(dot(floor(bay),vec2(21.71,49.21)))*3421.6);`;
+    vec2 bayDx=vec2(side?localDx.z:localDx.x,localDx.y)/vec2(.39,.47);
+    vec2 bayDy=vec2(side?localDy.z:localDy.x,localDy.y)/vec2(.39,.47);
+    float fw=max(length(bayDx),length(bayDy));
+    // At grazing angles a pixel can span several thin mullions. Widen the
+    // filter as their spacing approaches the sampling limit.
+    vec2 width=(abs(bayDx)+abs(bayDy))*(1.+1.5*smoothstep(.05,.24,fw));
+    vec2 clear=boxBand(bay,max(width,vec2(.02,.037)),vec2(.065,.1235),vec2(.935,.8765));
+    float windows=clear.x*clear.y*float(rough>.225&&rough<.25&&abs(n.y)<.24);`;
   const props=nightProps(meta.id,settings,places,windowGrid+`
     if(vWorld.y>25.&&local.y<0.){
       float key=smoothstep(-.45,.82,dot(n,lookKeyDirection));
@@ -158,7 +177,7 @@ export function createEnvironment(context:EnvironmentContext){
       vec3 r=reflect(-v,n);
       float cloud=.5+.5*sin(3.8*r.x+8.*r.y+2.2*r.z+.48*sin(along*1.8));
       vec2 envUV=vec2(.5+atan(r.x,-r.z)*.15915494,.68+.19*r.y);
-      vec3 city=texture2D(cityPlate,envUV,1.6).rgb;
+      vec3 city=${capped?'skySample(cityPlate,dayCap,envUV,r,1.6,false)':'texture2D(cityPlate,envUV,1.6)'}.rgb;
       vec3 glass=mix(vec3(.025,.085,.175),vec3(.12,.30,.47),cloud*.72+rim*.22);
       glass+=city*vec3(.47,.41,.35);
       glass=mix(glass,vec3(.67,.40,.17),.75*pow(key,2.8));
@@ -170,21 +189,25 @@ export function createEnvironment(context:EnvironmentContext){
       lit=base*(.43+.56*max(0.,dot(n,lookKeyDirection)))*(.94+.06*grain.g)*
         (.70+.3*smoothstep(.1,1.2,local.y))*(.78+.22*smoothstep(.008,.027,joint))*
         (.53+.47*smoothstep(.018,.039,tie));
-    }`,windowGrid+`
-    c+=windows*smoothstep(.48,.73,occupancy)*mix(vec3(.28,.38,.54),vec3(.91,.59,.28),smoothstep(.71,.87,occupancy))*.62;
+    }`,`
+    float occupancy=fract(sin(dot(floor(bay),vec2(21.71,49.21)))*3421.6);
+    vec3 glow=smoothstep(.48,.73,occupancy)*mix(vec3(.28,.38,.54),vec3(.91,.59,.28),smoothstep(.71,.87,occupancy));
+    c+=windows*mix(glow,vec3(.242,.190,.158),smoothstep(.36,1.15,fw))*.62;
     c*=1.-response.y*.53*smoothstep(27.,111.,length(vWorld-cameraPosition));`);
   // Retain edge contrast at the hanging crowns and match the value of the distant roots.
   const facade=(props.object.children[0] as T.InstancedMesh<T.BufferGeometry,T.ShaderMaterial>).material;
-  facade.fragmentShader='uniform sampler2D cityPlate;'+facade.fragmentShader.replace('if(landscapeAmount>.5){',`
+  facade.fragmentShader=windowFilterGLSL+(capped?vaultCapGLSL('inverted'):vaultPlatesGLSL('inverted'))+'uniform sampler2D cityPlate;'+facade.fragmentShader.replace('if(landscapeAmount>.5){',`
     if(vWorld.y>25.&&local.y<0.)c=mix(lit,vec3(.26,.32,.39),.09+.37*smoothstep(-7.,0.,local.y));
     if(landscapeAmount>.5){`);
-  const vault=paintedVault(meta.id,settings,clock,{horizon:.371,verticalSpan:2.88,plateColor:`
+  const vault=paintedVault(meta.id,settings,clock,{zenith:true,horizon:.371,verticalSpan:2.88,plateColor:`
     if(landscapeAmount>.5){
       vec3 moon=normalize(vec3(.68,.32,-.64));
       float angle=length(ray-moon);
       float shelf=exp(-32.*pow(ray.y+.105,2.))*(1.-smoothstep(.02,.22,ray.y));
-      vec3 cloudDeck=texture2D(nightPlate,uv-vec2(0.,.043),.55).rgb;
-      c=mix(c,cloudDeck,.69*smoothstep(-.013,.076,-ray.y)*(1.-smoothstep(.29,.51,-ray.y)));
+      if(ray.y<.013){
+        vec3 cloudDeck=nightSample(nightPlate,uv-vec2(0.,.043),.55).rgb;
+        c=mix(c,cloudDeck,.69*smoothstep(-.013,.076,-ray.y)*(1.-smoothstep(.29,.51,-ray.y)));
+      }
       c*=1.+.82*smoothstep(.03,.32,ray.y);
       float roadGrid=smoothstep(.70,.92,uv.y)*smoothstep(.013,.24,c.r-c.b);
       c=mix(c,c*vec3(.46,.71,1.20)+vec3(.018,.042,.076),roadGrid*.75);
@@ -196,8 +219,9 @@ export function createEnvironment(context:EnvironmentContext){
     }`});
   const {dayPlate,nightPlate}=vault.object.material.uniforms;
   facade.uniforms.cityPlate=dayPlate;
-  return assemble(meta,context,settings,clock,[vault,
-    bridge(clock,dayPlate.value,nightPlate.value),props,glassRails(rails,clock,dayPlate.value,nightPlate.value),upwardFall(clock),
+  Object.assign(facade.uniforms,vault.cap?.uniforms);
+  return assemble(meta,context,{...settings,probe:skyProbe('inverted')},clock,[vault,
+    bridge(clock,dayPlate.value,nightPlate.value,vault.cap),props,glassRails(rails,clock,dayPlate.value,nightPlate.value,vault.cap),upwardFall(clock),
     birds({distance:106,altitude:19,spread:52,count:21,color:'#606e82'},clock)],
-    {probe:'environments/inverted/probe-night.png'});
+    {probe:skyProbe('inverted',true)});
 }

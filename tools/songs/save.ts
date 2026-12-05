@@ -20,7 +20,7 @@ import { inspectFolder } from './manifest';
 export const maxAudio = 25 * 1024 * 1024,
   maxRequest = 40 * 1024 * 1024;
 const permitted =
-  /^(?:audio\.(?:mp3|ogg|m4a|wav|flac)|song\.json|analysis\.json|chart\.(?:easy|normal|hard)\.json)$/;
+  /^(?:audio\.(?:mp3|ogg|m4a|wav|flac)|song\.json|analysis\.json|chart\.(?:sword\.)?(?:easy|normal|hard)\.json)$/;
 function audioSignature(name: string, b: Buffer) {
   if (name.endsWith('.mp3'))
     return b.toString('ascii', 0, 3) === 'ID3' || (b[0] === 255 && (b[1] & 224) === 224);
@@ -61,7 +61,7 @@ export async function saveFolder(root: string, id: string, files: Record<string,
       if (!isAudio) JSON.parse(bytes.toString('utf8'));
       writeFileSync(join(temp, name), bytes, { flag: 'wx' });
     }
-    inspectFolder(temp, id);
+    const incoming=inspectFolder(temp, id);
     const lock = join(parent, id + '.lock'),
       backup = temp + '-previous';
     try {
@@ -78,7 +78,9 @@ export async function saveFolder(root: string, id: string, files: Record<string,
         const previous = inspectFolder(folder, id);
         const oldAudio = decodeURIComponent(previous.audio.slice(id.length + 1));
         for (const name of readdirSync(folder)) {
-          if (name === oldAudio || permitted.test(name)) continue;
+          const sibling=name.startsWith('chart.sword.')?!incoming.sword:
+            name.startsWith('chart.')&&!Object.keys(incoming.charts).length;
+          if (name === oldAudio || (permitted.test(name)&&!sibling)) continue;
           cpSync(join(folder, name), join(temp, name), { recursive: true, verbatimSymlinks: true });
         }
         if (previous.cover) {

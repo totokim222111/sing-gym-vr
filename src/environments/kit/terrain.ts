@@ -1,3 +1,4 @@
+import {backgroundGLSL} from './background';
 import * as T from 'three';
 import { color, finish, fogGLSL, fogUniforms, seeded, vertexWorld } from './core';
 import type { Motion, EnvironmentPart } from './core';
@@ -38,7 +39,8 @@ c+=high*.1*step(.92,h)*step(.55,d);gl_FragColor=vec4(aerial(c),1.);${finish}}`})
 export function reflection(source:T.Mesh,waterY:number,clock:Motion,tint='#409bc0',opacity=.55):EnvironmentPart {
   const map=source.material instanceof T.ShaderMaterial?source.material.uniforms.map?.value as T.Texture|undefined:undefined;
   const material=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,uniforms:{time:clock.time,waterLevel:{value:waterY},tint:color(tint),alpha:{value:opacity},map:{value:map??null},useMap:{value:map?1:0}},vertexShader:`uniform float time;varying vec2 vUv;varying vec3 vWorld;void main(){vUv=uv;vec4 world=modelMatrix*vec4(position,1.);world.x+=sin(world.y*.5+time*.65)*.16;vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`,fragmentShader:`uniform float time,alpha,useMap,waterLevel;uniform vec3 tint;uniform sampler2D map;varying vec2 vUv;varying vec3 vWorld;
-void main(){if(vWorld.y>waterLevel)discard;vec2 q=vUv;q.x+=sin(vWorld.y*.6+time*.5)*.0006;vec3 c=tint;if(useMap>.5)c=mix(texture2D(map,q).rgb,tint,.34);
+${backgroundGLSL(source.userData.backgroundKey??'')}
+void main(){if(vWorld.y>waterLevel)discard;vec2 q=vUv;q.x+=sin(vWorld.y*.6+time*.5)*.0006;vec3 c=tint;if(useMap>.5)c=mix(sampleBackground(map,q,0.).rgb,tint,.34);
 float bands=.98+.02*sin(vWorld.y*.7+time*.9);gl_FragColor=vec4(c*bands,alpha);${finish}}`});
   const object=new T.Mesh(source.geometry,material);object.position.copy(source.position);object.quaternion.copy(source.quaternion);object.scale.copy(source.scale);object.scale.y*=-1;object.position.y=waterY*2-source.position.y;object.renderOrder=-35;object.name='fake-water-reflection';return {object};
 }

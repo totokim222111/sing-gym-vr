@@ -2,6 +2,7 @@ import * as T from 'three';
 import { assemble, finish, motion, reflection } from '../kit';
 import type { EnvironmentPart, Motion, Placement } from '../kit';
 import { nightProps, paintedVault } from '../kit/paintedVault';
+import {useZenithCap,skyProbe} from '../zenithAssets';
 import type { EnvironmentContext, EnvironmentSettings } from '../types';
 
 export const meta={id:'mirror',title:'하늘 거울',description:'발밑에 비친 새벽 하늘 위로 석회암 문들이 구름까지 이어집니다.',thumb:'environments/mirror/thumb.webp'};
@@ -135,19 +136,19 @@ export function createEnvironment(context:EnvironmentContext){
       vec3(.077,.069,.077)*smoothstep(1.,45.,vWorld.y)-.039*soffit;
     if(landscapeAmount>.5){`);
   monument.material=limestone;
-  return assemble(meta,context,settings,clock,[
-    paintedVault(meta.id,settings,clock,{horizon:.468,verticalSpan:2.39,registration:-.083,waterY,plateColor:`
+  return assemble(meta,context,{...settings,probe:skyProbe('mirror')},clock,[
+    paintedVault(meta.id,settings,clock,{zenith:true,horizon:.468,verticalSpan:2.39,registration:-.083,waterY,plateColor:`
       if(landscapeAmount<.5){
-        float forward=dot(normalize(ray.xz),vec2(0.,-1.));
+        float forward=dot(ray.y>.999999?vec2(0.):normalize(ray.xz),vec2(0.,-1.));
         float lane=smoothstep(.86,.978,forward)*(1.-smoothstep(.19,.85,ray.y));
         float luma=dot(c,vec3(.2126,.7152,.0722));
         float pink=smoothstep(.035,.24,c.r-c.g)*(1.-smoothstep(.22,.55,c.r-c.b));
-        vec3 softened=texture2D(dayPlate,uv,1.75).rgb*mix(vec3(1.),vec3(.85,.87,.94),water);
+        vec3 softened=${useZenithCap()?'skySample(dayPlate,dayCap,uv,capDir,1.75,false)':'daySample(dayPlate,uv,1.75)'}.rgb*mix(vec3(1.),vec3(.85,.87,.94),water);
         c=mix(c,softened,.30*pink*(1.-smoothstep(.94,.999,alignment)));
         c=mix(c,vec3(luma),.16*pink);
         vec3 cool=vec3(.214,.232,.365)+vec3(.38,.40,.46)*(luma-.32);
         c=mix(c,cool,lane*.83*(.91+.09*(1.-water)));
       }`}),
     props,reflectedStone(props,clock),ripples(places,clock),stairCloud(clock),
-  ],{probe:'environments/mirror/probe-night.png'});
+  ],{probe:skyProbe('mirror',true)});
 }

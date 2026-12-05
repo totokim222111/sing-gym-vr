@@ -1,4 +1,4 @@
-import type { Chart, Profile } from '../game/types';
+import type { PlayChart as Chart, Profile } from '../game/types';
 import type { PreparedLayout } from '../game/engine';
 
 /** One in-flight build and one immutable run layout. A retry only resets run statistics. */

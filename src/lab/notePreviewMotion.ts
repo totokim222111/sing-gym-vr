@@ -2,10 +2,21 @@ import { MathUtils, Vector3 } from 'three';
 import { bodyEnd, clamp01, createBodyPose, dodgeSign, virtualBodyPose } from '../game/bodyJudge';
 import { KNUCKLE_DEPTH } from '../game/gloveCalibration';
 import { coreFaceDepth, DIRECTIONS, openingAxis } from '../game/judge';
+import { fallbackEye } from '../game/playerHeight';
 import { orbRadius, type PunchPoint } from '../game/punchLayout';
 import type { BodyNote, Chart, Hand, PunchNote } from '../game/types';
 
-export const previewEye = 1.6;
+/** The eye height the game itself uses until a headset measures it: from the height saved in this browser's
+ * game profile (170 cm when none is saved), so the studio's VR view and the game line up. */
+function profileEye() {
+  let height = 170;
+  try {
+    const saved = Number(JSON.parse(localStorage.getItem('vrgym.profile') || '{}').height);
+    if (saved >= 100 && saved <= 230) height = saved;
+  } catch { /* no storage, or nothing saved */ }
+  return fallbackEye(height / 100);
+}
+export const previewEye = profileEye();
 const smooth = (value: number) => {
   const p = clamp01(value);
   return p * p * (3 - 2 * p);

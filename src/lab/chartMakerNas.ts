@@ -1,6 +1,7 @@
 import { ask, download } from './chartMakerLibrary';
 import type { Difficulty } from '../songs/library';
-import { type SongPackage, type SongMeta } from '../songs/format';
+import { readChart } from '../game/chart';
+import { type SongPackage, type SongMeta, type SongSource } from '../songs/format';
 import type { Analysis } from '../chartgen/analysis';
 import { levels, type Settings, type GeneratedChart } from '../chartgen/generate';
 import type { RangeDocument } from './chartMakerRange';
@@ -24,6 +25,7 @@ export interface OpenSong {
   remake?: boolean;
   arrange?: { wish: string };
   stored?: {
+    sword?: SongPackage['sword'];
     meta: SongMeta;
     analysis?: StudioAnalysis;
     charts: Partial<Record<Difficulty, GeneratedChart>>;
@@ -41,10 +43,12 @@ interface Row {
   title: string;
   bpm: number;
   duration: number;
-  source?: string;
+  /** The inbox audio name, or an imported map's provenance. */
+  source?: string | SongSource;
   revision: number;
   published: boolean;
   charts: Partial<Record<Difficulty, string>>;
+  sword?: {charts:Partial<Record<Difficulty,string>>};
   analysis?: string;
 }
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -267,10 +271,12 @@ export function mountNas(hooks: {
       const sub = document.createElement('small');
       const name = document.createElement('div');
       const actions = document.createElement('div');
-      const difficulty = levels.filter((d) => s.charts[d]).map((d) => levelNames[d]).join(' / ');
+      const difficulty = levels.filter((d) => s.charts[d] || s.sword?.charts[d]).map((d) => levelNames[d]).join(' / ');
       title.textContent = s.title;
       const meta = [
-        Math.round(s.bpm) + ' BPM', stamp(s.duration), difficulty, s.source,
+        Math.round(s.bpm) + ' BPM', stamp(s.duration), difficulty,
+        typeof s.source === 'string' ? s.source : s.source?.kind === 'osu' ? 'osu! ' + (s.source.id || '비트맵')
+          : s.source ? 'BeatSaver ' + s.source.id : undefined,
       ].filter(Boolean).join(' · ');
       sub.textContent = meta;
       name.className = 'song-name';
@@ -426,7 +432,7 @@ export function mountNas(hooks: {
       path = 'songs/' + encodeURIComponent(s.id) + '/';
     try {
       const meta = await json<SongMeta>(path + 'song.json');
-      const [analysis, blob, entries] = await Promise.all([
+      const [analysis, blob, entries, swords] = await Promise.all([
         s.analysis ? json<StudioAnalysis>(path + 'analysis.json') : undefined,
         api(path + encodeURIComponent(meta.audio)).then((r) => r.blob()),
         Promise.all(
@@ -435,6 +441,11 @@ export function mountNas(hooks: {
             await json<GeneratedChart>(path + 'chart.' + d + '.json'),
           ]),
         ),
+        Promise.all(Object.keys(s.sword?.charts??{}).map(async d=>{
+          const chart=readChart(await json(path+'chart.sword.'+d+'.json'));
+          if(chart.mode!=='sword')throw Error('듀얼 소드 채보를 읽지 못했어요.');
+          return [d,chart] as const;
+        })),
       ]);
       if (token !== generation) return;
       if (arrange && analysis?.studio?.range?.edits.length) {
@@ -445,14 +456,16 @@ export function mountNas(hooks: {
           return;
         }
       }
+      const inboxName = typeof s.source === 'string' ? s.source : undefined;
       active = {
         ...s,
+        source: inboxName,
         remake,
         arrange,
-        levels: levels.filter((d) => !!s.charts[d]),
-        stored: { meta, analysis, charts: Object.fromEntries(entries) },
+        levels: levels.filter((d) => !!s.charts[d] || !!s.sword?.charts[d]),
+        stored: { meta, analysis, charts: Object.fromEntries(entries), sword: {charts:Object.fromEntries(swords)} },
       };
-      const aiFailure = await hooks.open(new File([blob], s.source ?? meta.audio, { type: blob.type }), active, mode);
+      const aiFailure = await hooks.open(new File([blob], inboxName ?? meta.audio, { type: blob.type }), active, mode);
       if (token === generation) {
         if (remake) {
           hide('cancel');
@@ -494,7 +507,7 @@ export function mountNas(hooks: {
     const response = await api('songs/' + encodeURIComponent(active.id), 'PUT', {
       ...pkg,
       audio: undefined,
-      charts: Object.fromEntries(active.levels.map((d) => [d, pkg.charts[d]])),
+      charts: pkg.charts,
       source: active.source,
       published,
       revision: active.revision,
@@ -774,7 +787,52 @@ export function mountNas(hooks: {
     if (song) await openExisting(song);
     else message('곡을 찾지 못했어요. 곡 목록에서 확인해 주세요.');
   });
+  /** Save a converted BeatSaver map or osu! set as a private draft through the usual inbox → save path. */
+  async function importMap(audio: File, id: string, label = 'BeatSaver 맵') {
+    if (busy || pane === 'edit' || pane === 'batch') throw Error('지금 작업을 마친 뒤 맵을 가져와 주세요.');
+    busy = true;
+    enabled();
+    const token = ++generation;
+    try {
+      const name = id + '.' + (audio.name.split('.').pop() || 'ogg').toLowerCase();
+      const file = new File([audio], name, { type: audio.type || 'audio/ogg' });
+      try {
+        await api('inbox/' + encodeURIComponent(name), 'PUT', file);
+      } catch (e) {
+        if (!(e instanceof NoteRequestError && e.status === 409)) throw e;
+      }
+      await refresh();
+      const existing = songs.find((s) => s.id === id);
+      hide('batch-queue');
+      hide('progress-file', false);
+      hide('cancel', false);
+      el('progress-file').textContent = id;
+      view('batch');
+      active = { id, source: name, revision: existing?.revision ?? 0, published: existing?.published ?? false, levels: [...levels] };
+      await hooks.open(file, active, 'mix');
+      if (token !== generation) return;
+      await save(active.published);
+      active = undefined;
+      hooks.cancel();
+      view('songs');
+      await refresh();
+      message(existing ? `${label}을 다시 가져와 저장했어요.` : `${label}을 초안으로 저장했어요. 곡 목록에서 열어 확인하세요.`);
+    } catch (e) {
+      if (token === generation) {
+        active = undefined;
+        hooks.cancel();
+        view('inbox');
+      }
+      throw e;
+    } finally {
+      if (token === generation) {
+        busy = false;
+        enabled();
+      }
+    }
+  }
   return {
+    importMap,
     dirty: () => dirty,
     reload: () => { reloading = true; location.reload(); },
     edited: () => {

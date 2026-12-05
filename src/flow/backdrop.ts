@@ -1,3 +1,4 @@
+import {backgroundGLSL,backgroundPath} from '../environments/kit/background';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { horizonColor,ink,stageRing } from './tuning';
@@ -5,7 +6,7 @@ import { horizonColor,ink,stageRing } from './tuning';
 const ambientPictures = new Set(Object.keys(import.meta.glob('/public/environments/*/ambient.webp',{query:'?url'})));
 export function ambientBackdropAsset(id:string) {
   const path='environments/'+id+'/ambient.webp';
-  return ambientPictures.has('/public/'+path)?path:undefined;
+  return ambientPictures.has('/public/'+path)?backgroundPath(path):undefined;
 }
 
 /** Ordered primitives share a draw in each eye. In play only the rim indices are submitted. */
@@ -51,6 +52,7 @@ export class Backdrop {
       fragmentShader:`varying float part;varying vec2 coord;varying vec3 ray;
         uniform float opacity,line,fill,strength,sweep,day,lobby,crossfade,ribs;uniform vec3 dark,sky,rim;
         uniform sampler2D ambientFrom,ambientTo;
+        ${backgroundGLSL('ambient')}
         void main(){
           if(part<.5){
             float haze=exp(-abs(coord.y-.46)*14.);
@@ -63,7 +65,7 @@ export class Backdrop {
               vec3 direction=normalize(ray);
               float pitch=asin(direction.y);
               vec2 uv=vec2(atan(direction.x,-direction.z)/6.283185307+.5,pitch/3.141592654+.5);
-              vec3 photo=mix(texture2D(ambientFrom,uv).rgb,texture2D(ambientTo,uv).rgb,crossfade);
+              vec3 photo=mix(sampleBackground(ambientFrom,uv,0.).rgb,sampleBackground(ambientTo,uv,0.).rgb,crossfade);
               float floorFade=smoothstep(-.66,-.19,pitch);
               float ceilingFade=1.-.84*smoothstep(.08,.70,pitch);
               float window=floorFade*ceilingFade*smoothstep(0.,1.,line);
@@ -132,7 +134,7 @@ export class Backdrop {
     this.mesh.add(this.particles);
   }
   selectAmbient(id:string){
-    if(this.targetId===id)return;
+    if(this.targetId===id)return this.ambientReady;
     this.targetId=id;
     this.pending?.abort();
     if(id==='random'){this.blend(this.neutral);return;}
@@ -140,10 +142,11 @@ export class Backdrop {
     if(!path)return;
     const request=this.pending=new AbortController();
     // A single low-priority image is requested after menu input is available.
-    void fetch(new URL(path,document.baseURI),{signal:request.signal,priority:'low'})
+    return this.ambientReady=fetch(new URL(path,document.baseURI),{signal:request.signal,priority:'low'})
       .then(async response=>{
         if(!response.ok)return;
         const blob=await response.blob();
+        if(request.signal.aborted)return;
         const url=URL.createObjectURL(blob),image=new Image();
         try{
           image.src=url;await image.decode();
@@ -154,6 +157,13 @@ export class Backdrop {
           map.needsUpdate=true;this.blend(map);
         }finally{URL.revokeObjectURL(url);}
       }).catch(()=>{}).finally(()=>{if(this.pending===request)this.pending=undefined;});
+  }
+  private ambientReady?:Promise<void>;
+  async prepareAmbient(id:string,renderer:T.WebGLRenderer,signal:AbortSignal){
+    await this.selectAmbient(id);
+    if(signal.aborted||id!==this.targetId)return;
+    const map=this.uniforms.ambientTo.value;
+    if(!this.uploaded.has(map))renderer.initTexture(map);
   }
   holdAmbient(){
     if(this.pending){this.pending.abort();this.pending=undefined;this.targetId=undefined;}

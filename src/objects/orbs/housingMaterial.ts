@@ -41,7 +41,7 @@ const finishes:Record<string,string>={
     metal=mix(vec3(.18,.048,.021),vec3(.054,.013,.009),welt)*(.98+.075*grain);
     metal=mix(metal,vec3(.82,.58,.31),thread);
     metallic=.035;rough=.61+.05*grain;stripGain=.055;
-    accent=groove(a-.903,.018);
+    accent=lightPipe(a-.903,.018,fwidth(a));
   `,
   plate:`
     metal=vec3(.20,.27,.30);rough=.35;
@@ -49,7 +49,7 @@ const finishes:Record<string,string>={
     float grain=sin(p.z*1800.+sin(theta*17.)*2.);
     if(surfaceId==${skin.edge}.){metal=mix(vec3(.40,.43,.42),vec3(.78,.73,.66),.55+.22*grain);rough=.22;}
     if(surfaceId==${skin.chrome}.){metal=vec3(.72,.75,.72);rough=.18;}
-    accent=groove(latitude-.885,.013);
+    accent=lightPipe(latitude-.885,.013,fwidth(latitude));
   `,
   turbine:`
     metal=vec3(.46,.51,.58);rough=.24;
@@ -58,15 +58,15 @@ const finishes:Record<string,string>={
       metal=mix(mix(vec3(.25,.40,.63),vec3(.46,.33,.52),smoothstep(.05,.52,temper)),
         vec3(.71,.61,.38),smoothstep(.51,.94,temper));rough=.21;
     }
-    accent=groove(p.z-.091,.0017);
+    accent=lightPipe(p.z-.091,.0017,fwidth(p.z));
   `,
   gyro:`
     metal=surfaceId==${skin.chrome}.?vec3(.45,.52,.60):vec3(.25,.31,.37);
     rough=surfaceId==${skin.chrome}.?.13:.23;
-    if(surfaceId==${skin.ringLine}.){
-      float along=-.4618*p.x+.8870*p.y;
-      accent=.86*groove(abs(.6365*along)-abs(.7712*p.z),.00115);
-    }
+    float along=-.4618*p.x+.8870*p.y;
+    float ringLine=abs(.6365*along)-abs(.7712*p.z);
+    float ringPixel=fwidth(ringLine);
+    if(surfaceId==${skin.ringLine}.)accent=.86*lightPipe(ringLine,.00115,ringPixel);
   `,
   forge:`
     // Two staggered courses of overlapping round hammer blows, wrapped around the forging.
@@ -90,7 +90,8 @@ const finishes:Record<string,string>={
     float transverse=p.z+.042+.009*sin(theta*4.)+.003*sin(theta*11.);
     float crack=min(abs(split),abs(transverse));
     metal*=1.-.76*groove(crack,.0021);
-    accent=groove(crack,.00068)*(1.-smoothstep(.079,.102,p.z));
+    accent=max(lightPipe(split,.00068,fwidth(split)),lightPipe(transverse,.00068,fwidth(transverse)))
+      *(1.-smoothstep(.079,.102,p.z));
   `,
   optic:`
     metal=vec3(.155,.19,.22);rough=.25;
@@ -109,7 +110,7 @@ const finishes:Record<string,string>={
       metal=mix(vec3(.18,.40,.44),vec3(.41,.27,.43),pow(1.-max(0.,dot(N,V)),2.));
       rough=.105;
     }
-    accent=groove(p.z-.039,.0017);
+    accent=lightPipe(p.z-.039,.0017,fwidth(p.z));
   `,
 };
 

@@ -8,7 +8,7 @@ import { presets, type Settings, type Tuning } from './settings';
 
 export type Breather = Span & { kind: 'squat' | 'weave' | 'step' };
 export const maxPunchStretch = 7;
-const breathGap = .9;
+export const breathGap = .9;
 const kinds = ['squat', 'weave', 'squat', 'weave', 'step', 'weave'] as const;
 const movements = ['squat', 'weave', 'step'] as const;
 

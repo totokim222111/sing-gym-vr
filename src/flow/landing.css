@@ -1,10 +1,9 @@
 @font-face{font-family:FlowDisplay;font-weight:200 800;src:url('/fonts/oxanium.woff2')}@font-face{font-family:FlowKR;src:url('/fonts/noto-sans-kr.woff2');font-weight:100 900;font-display:swap}
 body.game-page{display:block;min-height:100svh;height:auto;background:#071923;color:#F4FBFF;font-family:FlowKR,system-ui,sans-serif}
 .game-page #controls,.game-page:not(.running) #stage,.game-page.running #landing{display:none}.game-page.running #stage{height:100dvh;min-height:0}.game-page header{z-index:1;pointer-events:none;justify-content:flex-end}.game-page header #exit{pointer-events:auto}.game-page header #status{display:none}
-#landing button,.game-page header button{border-radius:100px;border:1px solid #cff8ff55;background:#0c2230;color:#f4fbff;padding:10px 21px;font-weight:650}#landing button:focus-visible,#landing input:focus-visible,.game-page header button:focus-visible{outline:3px solid #ffd45a;outline-offset:4px}
+#landing button,.game-page header button{border-radius:10px;border:1px solid #7eacc783;background:#123044;color:#f4fbff;padding:10px 21px;font-weight:700}#landing :is(button,input,a):focus-visible,.game-page header button:focus-visible{outline:3px solid #ffd45a;outline-offset:4px}
 .game-page[data-flow=landing] #landing{animation:return-home .32s ease-out both}@keyframes return-home{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:reduce){.game-page[data-flow=landing] #landing{animation:none}}
 #landing-status:empty{display:none}
 #landing dialog{border:1px solid #628692;border-radius:16px;padding:26px;color:#edfaff;max-width:90vw}#landing dialog::backdrop{background:#061520ce}#landing dialog button{margin-top:18px}
-#landing #launch{font-size:clamp(16px,1.5vw,22px)}
 
 .game-page:is([data-flow="lobby"],[data-flow="songIntro"]) #stage header { display: none; }

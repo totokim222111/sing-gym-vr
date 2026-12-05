@@ -2,10 +2,13 @@ import {housings,housingId} from '../objects/orbs/housingRegistry';
 import type { RigCoachId } from '../coach/rig/selection';
 import type { Mood } from '../render/mood';
 import type { EnvironmentMeta } from '../environments/types';
+import type {GameMode} from '../game/types';
+import {readShellStyle,shellStyles} from '../objects/swords/shells';
 
 export type MoodChoice = Mood | 'random';
 export type CoachChoice = RigCoachId | 'random';
-export interface LobbyChoices { housing:string; venue: string; mood: MoodChoice; coach: CoachChoice }
+export interface LobbyChoices { housing:string; venue: string; mood: MoodChoice; coach: CoachChoice; mode?:GameMode }
+export type LobbyChoiceKind = keyof Omit<LobbyChoices,'mode'>;
 export interface SongConditions { housing:string; venue: string; mood: Mood; coach: RigCoachId }
 
 export const moodChoices = ['random', 'day', 'night'] as const;
@@ -33,8 +36,9 @@ export function resolveSongConditions(
     ? pick(['day', 'night'] as const, previous?.mood, random)
     : preferences.mood);
   const coach = preferences.coach === 'random' ? pick(coaches, previous?.coach, random) : preferences.coach;
+  const sword=preferences.mode==='sword';
   const housing=preferences.housing==='random'
-    ? pick(housings.map(item=>item.id),previous?.housing,random)
-    : housingId(preferences.housing);
+    ? pick(sword?shellStyles:housings.map(item=>item.id),previous?.housing,random)
+    : sword?readShellStyle(preferences.housing):housingId(preferences.housing);
   return {venue:venue.id,mood,coach,housing};
 }

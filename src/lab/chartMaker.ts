@@ -9,7 +9,9 @@ import { planIntervals } from '../chartgen/intervals';
 import { readStemPhrases } from '../chartgen/stemPhrases';
 import type { IntensityPoint, Span } from '../chartgen/pacing';
 import type { Difficulty } from '../songs/library';
-import { audioName, validId, songId, noteStats, type SongPackage } from '../songs/format';
+import { audioName, validId, songId, noteStats, type SongMeta, type SongPackage } from '../songs/format';
+import type { SwordChart } from '../game/types';
+import { withoutSwordArcs } from '../game/chart';
 import { Timeline, stamp } from './chartMakerTimeline';
 import { ask, mountLibrary } from './chartMakerLibrary';
 import { mountNas, type OpenSong, type SavedArrangement } from './chartMakerNas';
@@ -23,6 +25,11 @@ import { helperOff, mountStemControls, separateStems, StemHelperError, type Anal
 import { STEM_ORDER, type StemPcm } from '../chartgen/stemTypes';
 import { decodeStudioAudio, detectedBpm, detectedOffsetMs, newSongTitle, saveStudioAnalysis } from './chartMakerSong';
 import { chartDensitySummary } from './chartMakerDensity';
+import {
+  convertMap, convertedLevels, downloadMapZip, momentaryRate, fetchApiMap, keyFromFileName, MapError, maxArchiveBytes, openMap, parseMapKey,
+  type ApiMap, type Conversion, type LevelTreatment, type OpenedMap,
+} from '../chartgen/beatsaver';
+import { archiveKind, convertOsu, openOsz, type OpenedOsu, type OsuConversion } from '../chartgen/osu';
 
 mountStudioControls();
 const stemControls = mountStemControls();
@@ -70,7 +77,42 @@ let audioUrl = '',
   lastBeat = -Infinity,
   lastTickTime = -1,
   taps: number[] = [];
-let displayedChart: GeneratedChart | undefined;
+let swords: SongPackage['sword'];
+/** An imported map in the workspace: a BeatSaver map or an osu! set, with what both share (song fields, label). */
+type Imported = ({ kind: 'beatsaver'; map: OpenedMap; conversion?: Conversion } | { kind: 'osu'; set: OpenedOsu; conversion?: OsuConversion }) &
+  { song: { id: string; title: string; artist: string; bpm: number; offset: number; preview?: number }; label: string };
+let imported: Imported | undefined;
+let displayedChart: GeneratedChart | SwordChart | undefined;
+const modeSelect=document.createElement('select');
+modeSelect.id='chart-mode';
+modeSelect.setAttribute('aria-label','채보 모드');
+modeSelect.add(new Option('복싱','boxing'));
+modeSelect.add(new Option('듀얼 소드','sword'));
+get('preview').querySelector('.meter')!.prepend(modeSelect);
+const swordView=()=>modeSelect.value==='sword' ? swords?.charts[level] : undefined;
+const swordCurves=new WeakMap<SwordChart,IntensityPoint[]>();
+function swordCurve(c:SwordChart){
+  const cached=swordCurves.get(c);
+  if(cached)return cached;
+  const curve:IntensityPoint[]=[];
+  let i=0;
+  for(let start=0;start<c.duration;start+=480/c.bpm){
+    const end=Math.min(c.duration,start+480/c.bpm);
+    let hits=0;
+    while(i<c.notes.length && c.notes[i].t<end)if(c.notes[i++].k==='slash')hits++;
+    curve.push({start,end,rate:hits*60/(end-start),rest:false});
+  }
+  swordCurves.set(c,curve);
+  return curve;
+}
+modeSelect.onchange=()=>{
+  rangeEditor.tapTake.interrupt();
+  get('timeline').setAttribute('aria-label',swordView()?'시간에 따른 높이별 베기 방향과 몸 동작':'시간에 따른 높이별 펀치와 몸 동작');
+  get('punch-key').closest('section')!.hidden=!!swordView();
+  show('preview-modes',nasMode);
+  document.querySelector<HTMLElement>('.range-panel')!.hidden=!!swordView();
+  preview();
+};
 const nasMode = import.meta.env.MODE === 'nas';
 const ai = nasMode ? mountAi() : undefined;
 let savedArrangement: SavedArrangement | undefined;
@@ -319,7 +361,7 @@ for (const [i, d] of levels.entries()) {
 selectLevel(level);
 function settings(): Settings {
   const title = input('title').value.trim(),
-    id = opened?.id ?? songId(title),
+    id = opened?.id ?? imported?.song.id ?? songId(title),
     enteredBpm = input('bpm').valueAsNumber,
     ms = input('offset').valueAsNumber;
   if (!title || !validId(id)) throw Error('곡 제목에 글자나 숫자를 넣어 주세요.');
@@ -330,9 +372,12 @@ function settings(): Settings {
     ...ruleDefaults,
     id,
     title,
-    bpm: nasMode || (opened?.stored && Number(opened.stored.meta.bpm.toFixed(2)) === enteredBpm)
+    // An imported map keeps its exact BPM and first beat unless the fields are edited.
+    bpm: imported && Number(imported.song.bpm.toFixed(nasMode ? 0 : 2)) === enteredBpm ? imported.song.bpm
+      : nasMode || (opened?.stored && Number(opened.stored.meta.bpm.toFixed(2)) === enteredBpm)
       ? sourceBpm : Number(enteredBpm.toFixed(2)),
-    offset: opened?.stored && Math.round(opened.stored.meta.offset*1000)===ms ? opened.stored.meta.offset : ms / 1000,
+    offset: imported && Math.round(imported.song.offset*1000)===ms ? imported.song.offset
+      : opened?.stored && Math.round(opened.stored.meta.offset*1000)===ms ? opened.stored.meta.offset : ms / 1000,
     audio: opened?.stored?.meta.audio ?? 'audio.' + file!.name.split('.').pop()!.toLowerCase(),
     seed,
     ...tuning.settings(),
@@ -343,6 +388,14 @@ function settings(): Settings {
 }
 function currentPackage(): SongPackage {
   const s = settings();
+  const existing=opened?.stored;
+  // An imported map saves only the levels it gave (the workspace keeps our auto charts for the others).
+  const present=imported?.conversion && convertedLevels(imported.conversion);
+  const boxingLevels=present ? present.boxing : existing?.sword && Object.keys(existing.sword.charts).length
+    ? levels.filter(d=>existing.charts[d]) : opened?.levels??levels;
+  // A saved song keeps the sword levels it has (an imported one may lack some).
+  const swordLevels=present ? present.sword : existing?.sword && Object.keys(existing.sword.charts).length
+    ? levels.filter(d=>existing.sword!.charts[d]) : levels;
   return {
     id: s.id,
     meta: {
@@ -354,9 +407,12 @@ function currentPackage(): SongPackage {
       duration: charts![level].duration,
       environment:
         document.querySelector<HTMLInputElement>('input[name=scene]:checked')?.value || undefined,
+      source: imported?.conversion?.source ?? existing?.meta.source,
+      preview: imported ? imported.song.preview : existing?.meta.preview,
     },
     audio: file!,
-    charts: Object.fromEntries((opened?.levels??levels).map(d=>[d,{...trimChartLeadIn(charts![d]),title:s.title}])),
+    charts: Object.fromEntries(boxingLevels.map(d=>[d,{...trimChartLeadIn(charts![d]),title:s.title}])),
+    sword: swords && {charts:Object.fromEntries(Object.entries(swords.charts).filter(([d])=>swordLevels.includes(d as Difficulty)).map(([d,c])=>[d,{...withoutSwordArcs(c),title:s.title}]))},
     analysis: saveStudioAnalysis(analysis!, s, charts![level], { range: rangeEditor.document(), ai: savedArrangement }),
   };
 }
@@ -460,12 +516,13 @@ function render() {
   const takeTime = rangeEditor.tapTake.time();
   const time = takeTime ?? audio.currentTime;
   const chart = viewedChart()!;
-  if (chart !== displayedChart) {
-    const stats = noteStats(chart);
+  const sword=swordView(), visible=sword??chart;
+  if (visible !== displayedChart) {
+    const stats = noteStats(visible);
     get('count').textContent = String(stats.notes);
     get('actual').textContent = stats.hpm.toFixed(1);
     get('moves').textContent = (stats.bodyMoves * 60 / chart.duration).toFixed(1);
-    displayedChart = chart;
+    displayedChart = visible;
   }
   const playing = takeTime !== undefined || !audio.paused;
   const play = button('play');
@@ -473,8 +530,8 @@ function render() {
     play.dataset.playing = String(playing);
     play.innerHTML = icon(playing ? 'pause' : 'play') + (playing ? '일시정지' : '재생');
   }
-  timeline.draw(analysis, chart, time, playing, comparingRules() ? undefined : previews?.[level]);
-  vrPreview?.draw(chart, time, comparingRules() ? [] : rangeEditor.appliedEdits(), playing);
+  timeline.draw(analysis, chart, time, playing, sword ? {curve:swordCurve(sword)} : comparingRules() ? undefined : previews?.[level], sword);
+  vrPreview?.draw(sword ?? chart, time, sword || comparingRules() ? [] : rangeEditor.appliedEdits(), playing);
   get('view-time').textContent =
     stamp(timeline.start) + ' – ' + stamp(Math.min(analysis.duration, timeline.start + timeline.length));
   button('bar-prev').disabled = scroll.scrollLeft < 1;
@@ -509,7 +566,8 @@ function preview() {
   const mpm = s.bodyMoves * 60 / charts[level].duration;
   const display = previews?.[level];
   show('recovery-key', !!display?.midRest);
-  if (display && ready) {
+  if (swordView()) notice('edit-status','');
+  else if (display && ready) {
     const { hpm: hitTarget, mpm: moveTarget } = display.targets;
     const limited = Math.abs(s.hpm - hitTarget) > Math.max(0.55, hitTarget * 0.05) ||
       Math.abs(mpm - moveTarget) > Math.max(0.55, moveTarget * 0.05);
@@ -714,6 +772,14 @@ function clean() {
   file = undefined;
   analysis = undefined;
   charts = undefined;
+  swords=undefined;
+  imported=undefined;
+  show('beatsaver-summary', false);
+  modeSelect.value='boxing';
+  get('punch-key').closest('section')!.hidden=false;
+  get('timeline').setAttribute('aria-label','시간에 따른 높이별 펀치와 몸 동작');
+  document.querySelector<HTMLElement>('.range-panel')!.hidden=false;
+  show('preview-modes',nasMode);
   previews = undefined;
   displayedChart = undefined;
   vrPreview?.reset();
@@ -858,6 +924,7 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
   if (error) throw Error(error);
   clean();
   completion=done;opened=options;
+  imported=pendingImport;pendingImport=undefined;
   const stored=options?.stored, saved=stored?.analysis?.studio?.settings;
   const restoredSettings = saved && savedRuleSettings(saved, saved);
   setChoice(input('max-run'), String(readMaxRun(String(restoredSettings?.maxRun ?? preferredMaxRun))));
@@ -896,7 +963,7 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
   try {
     const channels: Float32Array<ArrayBuffer>[] = [];
     let duration = 0;
-    if (!restored) {
+    if (!restored?.loudness?.db.length) {
       const bytes = await next.arrayBuffer();
       if (job !== session) return;
       const buffer = await decodeStudioAudio(bytes);
@@ -925,9 +992,9 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
     }
     audioUrl = URL.createObjectURL(next);
     audio.src = audioUrl;
-    input('title').value = stored?.meta.title ?? newSongTitle(next.name);
-    input('artist').value = stored?.meta.artist??'';
-    get('filename').textContent = next.name;
+    input('title').value = stored?.meta.title ?? imported?.song.title ?? newSongTitle(next.name);
+    input('artist').value = stored?.meta.artist ?? imported?.song.artist ?? '';
+    get('filename').textContent = imported ? imported.label : next.name;
     progress('analyze', analyzeStart);
     worker = new Worker(new URL('../chartgen/worker.ts', import.meta.url), { type: 'module' });
     worker.onerror = (e) => {
@@ -955,11 +1022,38 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
       if (data.analysis) {
         analysis = data.analysis;
         autoValues();
+        if (imported) {
+          setBpm(imported.song.bpm);
+          input('offset').value = String(Math.round(imported.song.offset * 1000));
+        }
         if (stored) {setBpm(stored.meta.bpm);input('offset').value=String(Math.round(stored.meta.offset*1000));}
         wave.setAttribute('aria-valuemax', String(analysis!.duration));
+        wave.setAttribute('aria-label', analysis?.loudness
+          ? '파형에서 재생 위치 선택, 음량 곡선과 음악 종료 표시' : '파형에서 재생 위치 선택');
         progress('generate', 96);
         change(true);
       } else if (data.revision === revision && data.charts) {
+        if (imported) {
+          // Replace our generated charts with the map's wherever its densities allow.
+          try {
+            const auto = { boxing: data.charts, sword: data.sword.charts }, fillEmpty = input('beatsaver-fill').checked;
+            const conversion = imported.kind === 'osu'
+              ? (imported.conversion = convertOsu({ set: imported.set, analysis: analysis!, settings: settings(), auto, fillEmpty }))
+              : (imported.conversion = convertMap({ files: imported.map.files, identity: imported.map.identity, analysis: analysis!,
+                settings: settings(), auto, fillEmpty }));
+            // Levels the map does not give keep our auto charts in the workspace only; saving leaves them out.
+            data.charts = { ...data.charts, ...conversion.boxing };
+            data.sword = { charts: { ...data.sword.charts, ...conversion.sword } };
+            showImportSummary(conversion, imported.kind);
+          } catch (e) {
+            const message = e instanceof MapError ? e.message : '맵을 채보로 바꾸지 못했어요. 다른 맵으로 다시 시도해 주세요.';
+            if (!charts) {
+              picker(message, true);
+              mapStatus(message, true);
+            } else notice('edit-status', message, true);
+            return;
+          }
+        }
         const first = !charts;
         const draft = first && stored && !options?.remake ? {...data.charts,...stored.charts} : data.charts;
         let arrangement = first && !options?.remake ? stored?.analysis?.studio?.ai : undefined;
@@ -980,8 +1074,14 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
           }
         }
         const replaced = !first && !!savedArrangement;
-        const previousCharts = charts, previousPreviews = previews;
+        const previousCharts = charts, previousPreviews = previews, previousSwords = swords;
+        swords=first && !options?.remake ? {charts:{...data.sword.charts,...stored?.sword?.charts}} : data.sword;
         charts = arranged;
+        if (first && stored && !imported) showStoredSummary(stored.meta, charts!, swords);
+        if(first && stored?.sword && !Object.keys(stored.charts).length){
+          modeSelect.value='sword';
+          modeSelect.dispatchEvent(new Event('change'));
+        }
         previews = data.previews;
         setReady(true);
         const batch = nasMode && !!options && (!stored || !!options.remake);
@@ -995,6 +1095,7 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
           try {rangeEditor.rebase(charts!);}
           catch(e) {
             charts = previousCharts;
+            swords = previousSwords;
             previews = previousPreviews;
             setReady(false);
             if (first) {
@@ -1006,7 +1107,14 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
           }
         }
         setArrangement(arrangement, failure ? failure + (arrangement ? ' 기존 AI 채보를 유지했어요.' : ' 규칙 채보를 유지했어요.') : '', wish);
-        if(stored) updateCurves();
+        if (first && imported?.conversion) {
+          // Only the levels the map gave in either mode can be edited and saved.
+          const present = convertedLevels(imported.conversion);
+          const given = levels.filter((d) => present.boxing.includes(d) || present.sword.includes(d));
+          for (const d of levels) button('tab-' + d).hidden = !given.includes(d);
+          if (!given.includes(level)) selectLevel(given.includes('normal') ? 'normal' : given.at(-1)!);
+        }
+        if(stored || imported) updateCurves();
         if (first) {
           customRange = false;
           defaultRange();
@@ -1021,7 +1129,7 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
     };
     const transfers: Transferable[] = channels.map((c) => c.buffer);
     if (stems) for (const name of STEM_ORDER) transfers.push(stems[name].buffer as ArrayBuffer);
-    worker.postMessage(restored ? { restored, revision } : { channels, ...(stems && { stems }), revision }, transfers);
+    worker.postMessage({ restored, channels, ...(stems && { stems }), revision }, transfers);
     stems = undefined;
   } catch (error) {
     if (job !== session) return;
@@ -1032,6 +1140,155 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
     } else picker('음원을 읽지 못했어요. 파일이 재생되는지 확인하거나 다른 형식으로 저장해 주세요.', true);
   }
 }
+// ---- BeatSaver maps ----------------------------------------------------------------------
+let pendingImport: Imported | undefined;
+let importJob = 0;
+const mapStatus = (text: string, error = false) => notice('beatsaver-status', text, error);
+const treatmentLabels: Record<LevelTreatment | 'unused', string> = {
+  'as-is': '그대로', thinned: '줄임', approx: '근사', auto: '자동 채보', missing: '없음', unused: '안 씀',
+};
+type SummaryRow = {
+  mode: 'boxing' | 'sword';
+  /** Unset for a source no level uses. */
+  level?: Difficulty;
+  from?: string;
+  hits?: number;
+  average?: number;
+  momentary?: number;
+  treatment: LevelTreatment | 'unused';
+  /** Boxing chart from an approximated source that was also thinned. */
+  thinned?: boolean;
+  approx?: { dropped: number; snapped: number };
+  /** osu!: share of the source difficulty's hits the arranged chart kept. */
+  kept?: number;
+};
+/** The summary is laid out per import kind: BeatSaver shows approximations, osu! the kept share of its arranged charts. */
+type SummaryKind = 'beatsaver' | 'osu';
+function showImportSummary(c: Conversion | OsuConversion, kind: SummaryKind) {
+  const m = c.meta;
+  const rows: SummaryRow[] = (c.reports as Conversion['reports']).map((r) => ({ mode: r.mode, level: r.level, from: r.from,
+    hits: r.treatment === 'missing' ? undefined : r.finalHits, average: r.average, momentary: r.momentary, treatment: r.treatment,
+    thinned: r.thinned, approx: r.approx && { dropped: r.approx.dropped, snapped: r.approx.snapped },
+    kept: kind === 'osu' && r.treatment !== 'missing' && r.treatment !== 'auto' ? r.kept : undefined }));
+  // Sources judged at a level a harder source took.
+  for (const mode of ['boxing', 'sword'] as const)
+    for (const j of c.judged[mode]) if (!j.used) rows.push({ mode, from: j.name, average: j.average, momentary: j.momentary, treatment: 'unused' });
+  const fallback = 'audioMatch' in m && m.audioMatch === 'fallback' ? ' · 음원 이름이 맞지 않아 .osz 안의 음원 파일로 대신 골랐어요' : '';
+  renderSummary(`${m.title} — ${m.artist || '아티스트 정보 없음'} · ${kind === 'osu' ? '비트맵' : '맵'} 제작자 ${m.mapper || '정보 없음'}${fallback}`, m.automapper, rows, kind);
+}
+/** A saved imported song: the table comes from its recorded provenance and the saved charts. */
+function showStoredSummary(meta: SongMeta, boxing: Partial<Record<Difficulty, GeneratedChart>>, sword: SongPackage['sword']) {
+  const source = meta.source;
+  if (source?.kind !== 'beatsaver' && source?.kind !== 'osu') return;
+  const rows: SummaryRow[] = [];
+  for (const mode of ['boxing', 'sword'] as const)
+    for (const d of levels) {
+      const chart = mode === 'sword' ? sword?.charts[d] : boxing[d], origin = source.levels[mode][d];
+      if (!chart || !origin) {
+        rows.push({ mode, level: d, treatment: 'missing' });
+        continue;
+      }
+      const stats = noteStats(chart);
+      rows.push({ mode, level: d, from: origin.kind === 'auto' ? undefined : origin.from, hits: stats.notes - stats.bodyMoves,
+        average: stats.hpm / 60, momentary: momentaryRate(chart.notes.filter((n) => n.k === 'punch' || n.k === 'slash').map((n) => n.t)),
+        treatment: origin.kind, approx: origin.approx, kept: source.kind === 'osu' && origin.kind !== 'auto' ? origin.kept : undefined });
+    }
+  renderSummary(`${meta.title} — ${meta.artist || '아티스트 정보 없음'} · ${source.kind === 'osu' ? '비트맵' : '맵'} 제작자 ${source.mapper || '정보 없음'}`,
+    false, rows, source.kind);
+}
+function renderSummary(heading: string, automapper: boolean, reports: SummaryRow[], kind: SummaryKind) {
+  get('beatsaver-summary-title').textContent = kind === 'osu' ? 'osu! 비트맵' : 'BeatSaver 맵';
+  get('beatsaver-extra-head').textContent = kind === 'osu' ? '원본 대비 남은 타격' : '근사: 뺀 노트 · 옮긴 노트';
+  get('beatsaver-song').textContent = heading;
+  show('beatsaver-ai', automapper);
+  const rows = (['boxing', 'sword'] as const).flatMap((mode) => reports.filter((r) => r.mode === mode)).map((r) => {
+    const row = document.createElement('tr');
+    const target = r.level ? labels[r.level] : '–';
+    const origin = r.treatment === 'missing' ? '맞는 원본 없음' : r.treatment === 'auto' ? '자동 채보' : r.from ?? '–';
+    for (const text of [
+      r.mode === 'sword' ? '듀얼 소드' : '복싱',
+      `${target} ← ${origin}`,
+      r.hits === undefined ? '–' : String(r.hits),
+      r.average === undefined ? '–' : r.average.toFixed(2),
+      r.momentary === undefined ? '–' : r.momentary.toFixed(2),
+      treatmentLabels[r.treatment] + (r.thinned ? ' · 줄임' : ''),
+      kind === 'osu' ? (r.kept === undefined ? '–' : Math.round(r.kept * 100) + '%') : r.approx ? `${r.approx.dropped} · ${r.approx.snapped}` : '–',
+    ]) {
+      const cell = document.createElement('td');
+      cell.textContent = text;
+      row.append(cell);
+    }
+    row.dataset.treatment = r.treatment;
+    return row;
+  });
+  get('beatsaver-rows').replaceChildren(...rows);
+  show('beatsaver-summary', true);
+}
+async function importBeatSaver(source: { key: string } | { file: File }) {
+  const job = ++importJob;
+  const controls = [button('beatsaver-fetch'), input('beatsaver-key'), input('beatsaver-zip')];
+  for (const el of controls) el.disabled = true;
+  try {
+    let bytes: Uint8Array, api: ApiMap | undefined, key: string | undefined;
+    if ('key' in source) {
+      mapStatus('BeatSaver에서 맵 정보를 받는 중…');
+      api = await fetchApiMap(source.key);
+      if (job !== importJob) return;
+      mapStatus('맵 zip을 받는 중…');
+      bytes = await downloadMapZip(api);
+      key = api.id;
+    } else {
+      if (source.file.size > maxArchiveBytes) throw new MapError('파일이 너무 커요. 256 MiB 이하만 열 수 있어요.');
+      mapStatus('파일을 여는 중…');
+      bytes = new Uint8Array(await source.file.arrayBuffer());
+      key = keyFromFileName(source.file.name);
+      // A map zip and an osu! set (.osz) are told apart by what they hold, not by the file name.
+      if (archiveKind(bytes) === 'osu') {
+        const set = await openOsz(bytes);
+        if (job !== importJob) return;
+        mapStatus('');
+        pendingImport = { kind: 'osu', set, song: set.song, label: 'osu! ' + (set.song.setId || set.song.hash) };
+        const ext = set.audioExtension;
+        const audioFile = new File([set.audio as BlobPart], 'audio.' + ext, { type: ext === 'mp3' ? 'audio/mpeg' : 'audio/' + ext });
+        if (nas) await nas.importMap(audioFile, set.song.id, 'osu! 비트맵');
+        else await openLocal(audioFile, undefined, 'mix');
+        return;
+      }
+    }
+    if (job !== importJob) return;
+    const map = await openMap(bytes, { api, key });
+    if (job !== importJob) return;
+    mapStatus('');
+    pendingImport = { kind: 'beatsaver', map, song: map.song, label: 'BeatSaver ' + (map.song.key || map.song.hash.slice(0, 10)) };
+    const audioFile = new File([map.files.audio as BlobPart], 'audio.ogg', { type: 'audio/ogg' });
+    // The private server saves through its inbox like any other new song.
+    if (nas) await nas.importMap(audioFile, map.song.id, 'BeatSaver 맵');
+    else await openLocal(audioFile, undefined, 'mix');
+  } catch (e) {
+    if (job !== importJob) return;
+    pendingImport = undefined;
+    // Map and server errors carry a message for the player; anything else gets a general one.
+    mapStatus(e instanceof MapError || (nas && e instanceof Error && e.message) ? (e as Error).message
+      : '맵을 가져오지 못했어요. 맵 번호를 확인하고 다시 시도해 주세요.', true);
+  } finally {
+    for (const el of controls) el.disabled = false;
+  }
+}
+get<HTMLFormElement>('beatsaver-form').onsubmit = (e) => {
+  e.preventDefault();
+  const key = parseMapKey(input('beatsaver-key').value);
+  if (!key) {
+    mapStatus('맵 번호나 주소를 확인해 주세요. 예: 1a0b6 또는 https://beatsaver.com/maps/1a0b6', true);
+    return;
+  }
+  void importBeatSaver({ key });
+};
+input('beatsaver-zip').onchange = () => {
+  const next = input('beatsaver-zip').files?.[0];
+  input('beatsaver-zip').value = '';
+  if (next) void importBeatSaver({ file: next });
+};
+const mapZip = (f: File | undefined): f is File => !!f && /\.(zip|osz)$/i.test(f.name);
 for (const el of document.querySelectorAll<HTMLInputElement>('.pick'))
   el.onchange = () => {
     const next = el.files?.[0];
@@ -1052,12 +1309,16 @@ if(!nasMode) for (const type of ['dragenter', 'dragover', 'dragleave', 'drop'])
     if (type === 'dragleave') dragDepth = Math.max(0, dragDepth - 1);
     if (type === 'drop') {
       dragDepth = 0;
-      if (ev.dataTransfer.files[0]) void openLocal(ev.dataTransfer.files[0]);
+      const dropped = ev.dataTransfer.files[0];
+      if (mapZip(dropped)) void importBeatSaver({ file: dropped });
+      else if (dropped) void openLocal(dropped);
     }
     dragging(type === 'dragover' || dragDepth > 0);
   });
 if(ai) nas=mountNas({open:startFile, cancel:clean, pack:currentPackage, ready:()=>ready,
   progress, showStemStep, stemControls, ai, retryArrangement, dirtyChanged: refreshStudioVersionWarning});
+// On the NAS the inbox list can run to hundreds of rows, so the import panel sits above it, right under the heading.
+if (nas) get('inbox-pane').querySelector('.pane-head')!.after(get('beatsaver'));
 window.addEventListener('pagehide', (e) => {
   if (e.persisted) {
     rangeEditor.tapTake.interrupt();

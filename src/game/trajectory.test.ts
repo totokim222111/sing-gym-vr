@@ -4,8 +4,7 @@ import {createBodyPose,guardBeatTime,GUARD_STRIKE_Z,squatSpanCount} from './body
 import {LEAD_IN_SECONDS,readChart,readSongChart} from './chart';
 import {GameEngine} from './engine';
 import {GameEvents} from './events';
-import {FistHistory} from './judge';
-import {ControllerPowerHistory} from './punchPower';
+import {TrackedHand} from './trackedHand';
 import {orbSpeedAtBpm,readOrbSpeed,resolveOrbSpeed} from './punchSpeed';
 import {readFlightLead} from './trajectory';
 import type {Chart,Profile,PunchNote} from './types';
@@ -61,11 +60,11 @@ it('keeps a distant punch out of tracked contact and waits until the beat to aut
   const events=new GameEvents(),chart=openingChart([openingPunch(5)]);
   const engine=new GameEngine(chart,{...profile},events);
   const hit=vi.fn((i,score,vx,vy,vz,miss)=>engine.break(i,score,vx,vy,vz,engine.time,miss));
-  const fist=new FistHistory(),power=new ControllerPowerHistory(),stationary={x:0,y:0,z:0};
-  fist.sample(0,engine.eye,-.3,0);
-  fist.sample(0,engine.eye,-.5,.02);
+  const fist=new TrackedHand();
+  fist.sample(0,engine.eye,-.3,0,-.02,0);
+  fist.sample(0,engine.eye,-.5,.02,0,0);
   engine.advance(0,.02,false,hit,true);
-  expect(engine.strikeTracked(0,'L',fist,.02,-.02,engine.head,stationary,stationary,power)).toBeNull();
+  expect(engine.strikeTracked(0,'L',fist,.02)).toBeNull();
   engine.resolveMisses(hit);
   engine.advance(4.99,4.99,true,hit);
   expect(hit).not.toHaveBeenCalled();

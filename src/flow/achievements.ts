@@ -1,7 +1,9 @@
-import { getMilestoneValues,milestones,milestoneIds,type Progress,type MilestoneStage,type MilestoneId } from '../progress';
+import { getMilestoneValues,milestones,milestoneIds,swordArtFallback,type Progress,type MilestoneStage,type MilestoneId } from '../progress';
 export const gradeNames=['브론즈','실버','골드','플래티넘','다이아'];
 export const metals=['#D99C78','#C4D6E2','#FFD45A','#85E4D5','#81CFFF'];
 const signs=['◷','✦','♨','◎','↔','♫','✧','Σ','☀','∞'];
+// Sword ladders borrow the sign of the ladder whose art they borrow.
+const sign=(id:MilestoneId)=>signs[milestoneIds.indexOf((swordArtFallback as Partial<Record<MilestoneId,MilestoneId>>)[id]??id)];
 export const countUnlocked=(p:Progress)=>Object.values(p.unlocked).reduce((a,b)=>a+b,0);
 export function ladder(p:Progress,id:MilestoneId){
   const stages=milestones.filter(s=>s.id===id), level=p.unlocked[id]??0;
@@ -23,13 +25,19 @@ export const nextStage=(row:ReturnType<typeof ladder>)=>row.next?`다음 단계�
 const artwork=new Map<string,HTMLImageElement>();
 export const artImage=(stage:MilestoneStage)=>artwork.get(stage.imagePath);
 const pendingArt=new Map<string,Promise<void>>();
+function decode(path:string){
+  const image=new Image();image.src=new URL(path,document.baseURI).href;
+  return image.decode().then(()=>image);
+}
+/** Loads a stage's own art, or its borrowed art while the stage's file does not exist yet. Cached under the stage's own path. */
 export function prepareArtwork(stages:readonly MilestoneStage[]){
-  return Promise.all(latestArtwork(stages).map(({imagePath})=>{
+  return Promise.all(latestArtwork(stages).map(({imagePath,fallbackImagePath})=>{
     if(artwork.has(imagePath))return;
     const pending=pendingArt.get(imagePath);
     if(pending)return pending;
-    const image=new Image();image.src=new URL(imagePath,document.baseURI).href;
-    const load=image.decode().then(()=>{artwork.set(imagePath,image);},()=>{/* medal fallback */})
+    const own=decode(imagePath);
+    const load=(fallbackImagePath?own.catch(()=>decode(fallbackImagePath)):own)
+      .then(image=>{artwork.set(imagePath,image);},()=>{/* medal fallback */})
       .finally(()=>pendingArt.delete(imagePath));
     pendingArt.set(imagePath,load);
     return load;
@@ -50,7 +58,7 @@ export function drawMedal(c:CanvasRenderingContext2D,s:MilestoneStage,level:numb
       if(!i)c.moveTo(px,py);else c.lineTo(px,py);
     }
     c.closePath();c.fillStyle=open?color+'22':'#18303E';c.fill();c.strokeStyle=open?color:'#324753';c.lineWidth=Math.max(1,r*.044);c.stroke();
-    if(open){c.font='600 '+Math.floor(r*1.3)+'px MenuOxanium,FlowDisplay,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;c.fillText(signs[milestoneIds.indexOf(s.id)],w/2,cy);}
+    if(open){c.font='600 '+Math.floor(r*1.3)+'px MenuOxanium,FlowDisplay,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;c.fillText(sign(s.id),w/2,cy);}
   }
   if(!open){
     const r=Math.min(w,h)*.105;c.strokeStyle='#93AAB6';c.fillStyle='#93AAB6';c.lineWidth=r*.31;

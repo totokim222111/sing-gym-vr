@@ -72,6 +72,64 @@ export class GloveGuide {
   }
 }
 
+export type AlignmentNotice=''|'saved'|'limit';
+const alignmentActions=['되돌리기','기본값으로','완료'];
+
+export class TriggerAlignGuide {
+  readonly mesh:Mesh<PlaneGeometry,MeshBasicMaterial>;
+  private readonly canvas=document.createElement('canvas');
+  private readonly context=this.canvas.getContext('2d')!;
+  private readonly texture=new CanvasTexture(this.canvas);
+  private previousSword?:boolean;
+  private previousFocus?:number;
+  private previousHand?:number;
+  private previousUndo?:boolean;
+  private previousNotice?:AlignmentNotice;
+
+  constructor(){
+    this.canvas.width=1024;
+    this.canvas.height=408;
+    this.texture.colorSpace=SRGBColorSpace;
+    this.mesh=new Mesh(new PlaneGeometry(1.45,.578),new MeshBasicMaterial({
+      map:this.texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
+    }));
+    this.mesh.name='trigger-alignment-panel';
+    this.mesh.layers.set(4);
+    this.mesh.renderOrder=20;
+    this.mesh.visible=false;
+  }
+
+  draw(sword:boolean,focus:number,hand:number,undo:boolean,notice:AlignmentNotice){
+    if(sword===this.previousSword&&focus===this.previousFocus&&hand===this.previousHand&&
+      undo===this.previousUndo&&notice===this.previousNotice)return;
+    this.previousSword=sword;this.previousFocus=focus;this.previousHand=hand;
+    this.previousUndo=undo;this.previousNotice=notice;
+    const c=this.context;
+    const text=(value:string,x:number,y:number,size:number,color:string,align:CanvasTextAlign='left',weight=600)=>{
+      c.font=`${weight} ${size}px ${font}`;
+      c.textBaseline='middle';c.textAlign=align;c.fillStyle=color;c.fillText(value,x,y);
+    };
+    const box=(x:number,y:number,w:number,h:number,r:number,color:string)=>{
+      c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=color;c.fill();
+    };
+    c.clearRect(0,0,1024,408);
+    box(0,0,1024,408,27,'#10232f');
+    text('트리거로 맞추기',44,57,47,cream,'left',750);
+    text(sword?'트리거를 누르고 있는 동안 검이 멈춰요.':'트리거를 누르고 있는 동안 주먹이 멈춰요.',44,124,34,cream);
+    text(sword?'손을 손잡이에 겹치고 트리거를 놓으면 저장돼요.':'손을 주먹에 겹치고 트리거를 놓으면 저장돼요.',44,173,34,cream);
+    if(hand>=0)text(hand===0?'왼손 고정 중':'오른손 고정 중',44,230,32,mint);
+    else if(notice)text(notice==='limit'?'범위를 넘어 한계값으로 맞췄어요.':'양손에 저장했어요.',44,230,32,notice==='limit'?'#ffda9b':mint);
+    for(let i=0;i<alignmentActions.length;i++){
+      const x=44+i*318,enabled=i===2||hand<0&&(i!==0||undo);
+      box(x,270,300,62,12,i===focus?'#245d62':'#192f3f');
+      if(i===focus)box(x,283,5,36,3,mint);
+      text(alignmentActions[i],x+150,302,32,enabled?cream:muted,'center');
+    }
+    text('스틱 ← → 항목 선택   ·   A/X 실행   ·   B/Y 돌아가기',44,371,27,muted);
+    this.texture.needsUpdate=true;
+  }
+}
+
 function outline(geometry:BufferGeometry,color:number,opacity:number){
   const mesh=new LineSegments(new EdgesGeometry(geometry,12),
     new LineBasicMaterial({color,transparent:true,opacity,depthTest:false,depthWrite:false,toneMapped:false}));

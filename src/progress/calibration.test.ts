@@ -6,14 +6,20 @@ import { RunStats } from '../game/results';
 import type { Chart, Note, Profile } from '../game/types';
 import { chartStats, guardTime } from '../records/chartStats';
 import type { RunRecord } from '../records/run';
-import { createProgress, getMilestoneValues, milestoneIds, milestones, recordRun } from './index';
+import { createProgress, getMilestoneValues, milestoneIds as allMilestoneIds, milestones as allMilestones, recordRun, swordMilestoneIds } from './index';
 import type { MilestoneId } from './index';
 import { run } from './testFixtures';
+
+// This boxing simulation calibrates the ten general ladders. The sword ladders reuse their thresholds and only count sword runs.
+const milestoneIds = allMilestoneIds.filter(id => !(swordMilestoneIds as readonly MilestoneId[]).includes(id));
+const milestones = allMilestones.filter(stage => milestoneIds.includes(stage.id));
 
 const typicalProfile: Profile = { height: 170, reach: .68, weight: 65, maxSpeed: 4.5, offsetMs: 0 };
 // Model the middle of the POWER range across successful punches. Body scores use full value.
 const averagePowerMultiplier = .75;
 const normalCharts = fixtureCharts().map(({ charts }) => charts.normal);
+// With the lower normal-difficulty rate, one million successful hits takes longer.
+const hitDeadline = 13_000;
 
 function modelRun(chart: Chart, fullCombo: boolean): RunRecord {
   const result = run('template', { songId: chart.songId, title: chart.title, duration: chart.duration });
@@ -77,7 +83,7 @@ it('simulates 10,000 minutes and measures the final unlocks on synthetic normal 
   const progress = createProgress();
   const finalUnlocks = new Map<MilestoneId, { minutes: number; day: number }>();
   let checkpoint: ReturnType<typeof getMilestoneValues> | undefined;
-  for (let i = 0; progress.lifetime.seconds < 12_000 * 60 && finalUnlocks.size < lastStages.length; i++) {
+  for (let i = 0; progress.lifetime.seconds < hitDeadline * 60 && finalUnlocks.size < lastStages.length; i++) {
     const day = Math.floor(i / 5) + 1;
     const date = new Date(2026, 0, day, 12, 3 * (i % 5 + 1));
     const update = recordRun(progress, { ...model[i % model.length], id: `sim-${i}`, createdAt: date.toISOString() });
@@ -97,7 +103,7 @@ it('simulates 10,000 minutes and measures the final unlocks on synthetic normal 
     expect(minutes, id).toBeDefined();
     if (id !== 'days' && id !== 'streak') {
       expect(minutes, id).toBeGreaterThanOrEqual(8000);
-      expect(minutes, id).toBeLessThanOrEqual(12_000);
+      expect(minutes, id).toBeLessThanOrEqual(id === 'hits' ? hitDeadline : 12_000);
     }
   }
 }, 15_000);

@@ -1,9 +1,12 @@
+import {backgroundGLSL} from '../kit/background';
 import * as T from 'three';
 import {assemble,finish,motion,pairedRow,seeded} from '../kit';
 import {lightPatches,revisedGround,revisedRoute,revisedSky} from '../kit/env4a-surfaces';
 import type {LightPatch} from '../kit/env4a-surfaces';
 import type {Motion,Placement} from '../kit';
 import type {EnvironmentContext,EnvironmentSettings} from '../types';
+import {blendSky,zenithProjection} from '../kit/zenith';
+import {skyProbe,useZenithCap} from '../zenithAssets';
 import {kelp,pelagicLife} from './fauna';
 
 export const meta={id:'abyss',title:'심해 관측 돔',description:'물결 빛이 스치는 유리 터널 위로 고래가 헤엄칩니다.',thumb:'environments/abyss/thumb.webp'};
@@ -12,13 +15,23 @@ const settings:EnvironmentSettings={
   lighting:{direction,key:'#dacfb2',sky:'#799ab4',ground:'#39484d',rim:'#b0cede',fog:'#132b3b',
     deck:{material:'hull',pigment:'#3c505e',ring:'#718496'}},
   lights:{direction,ambient:'#52677e',tint:'#bed2dc'},fog:{color:'#132b3b',near:15,far:75},
-  floor:(x,z)=>Math.abs(x)<5&&z<19&&z>-101?-.22:undefined,exposure:.93,laneContrast:1,probe:'environments/abyss/probe.png'
+  floor:(x,z)=>Math.abs(x)<5&&z<19&&z>-101?-.22:undefined,exposure:.93,laneContrast:1,probe:skyProbe('abyss')
 };
 const ribs:Placement[]=Array.from({length:20},(_,i)=>({
   model:['rib','conduit','service','conduit','rib'][i%5],
   x:0,y:-.22,z:-96+i*6+(i>0&&i<19?.63*Math.sin(i*1.87):0),scale:.987+.014*Math.sin(i*1.26),
 }));
 
+const waterSurface=`
+  vec3 upperSky(vec3 d){
+    vec2 p=d.xz/d.y;
+    vec2 q=mat2(.93,.37,-.37,.93)*p;
+    float wave=sin(q.y*14.+1.7*sin(q.x*6.+time*.09)+time*.19)
+      +.44*sin(q.y*27.-q.x*4.+time*.16);
+    float light=exp(-dot(p-vec2(-.22,-.52),p-vec2(-.22,-.52))*2.2);
+    float ripples=exp(-abs(wave)*3.)*(.65+.35*cos(q.x*5.-time*.13));
+    return vec3(.008,.034,.061)+light*(vec3(.032,.096,.115)+vec3(.15,.115,.060)*ripples);
+  }`;
 const causticFunctions=`
   float waterCaustic(vec3 p,float time){
     vec2 q=p.xz*1.48+vec2(p.y*.64,p.y*.97);
@@ -43,6 +56,8 @@ function glazing(clock:Motion,painting:T.Texture){
     uniforms:{time:clock.time,painting:{value:painting}},
     vertexShader:`varying vec2 q;varying vec3 w;void main(){q=uv;w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 q;varying vec3 w;uniform float time;uniform sampler2D painting;
+    ${backgroundGLSL('abyss/panorama')}
+    ${useZenithCap()?zenithProjection('abyss')+waterSurface:''}
     void main(){
       vec3 n=normalize(vec3(w.x,max(0.,w.y-1.26),0)),v=normalize(cameraPosition-w);
       float grazing=pow(1.-abs(dot(n,v)),3.4);
@@ -54,7 +69,8 @@ function glazing(clock:Motion,painting:T.Texture){
       float flare=(q.x-.42-rift)*10.;
       float light=.074*exp(-flare*flare);
       vec3 r=reflect(-v,n);
-      vec3 reflected=texture2D(painting,vec2(.5+atan(r.x,-r.z)/6.2831853,.32+asin(r.y)/1.52)).rgb;
+      vec3 reflected=${useZenithCap()?blendSky('r', 'sampleBackground(painting,vec2(.5+atan(r.x,-r.z)/6.2831853,.32+asin(r.y)/1.52),0.).rgb','upperSky(r)'):
+        'sampleBackground(painting,vec2(.5+atan(r.x,-r.z)/6.2831853,.32+asin(r.y)/1.52),0.).rgb'};
       float ripple=.68+.18*sin(w.z*.79+time*.4)+.14*sin(w.z*.204+q.x*8.);
       float range=1.-.91*smoothstep(25.,71.,length(cameraPosition-w));
       float sealEdge=exp(-abs(edge-.015)*145.);
@@ -125,7 +141,7 @@ export function createEnvironment(context:EnvironmentContext){
     float rays=.32+.23*cos(18.*fan)+.19*cos(37.*fan+.46)+.14*cos(58.*fan);
     float surface=smoothstep(.07,.85,elevation);
     c*=mix(vec3(.38,.59,.74),vec3(.80,.91,.95),surface);
-    c+=vec3(.27,.161,.048)*max(0.,rays)*exp(-3.8*fan*fan)*surface;`,.32,1.52);
+    c+=vec3(.27,.161,.048)*max(0.,rays)*exp(-3.8*fan*fan)*surface;`,.32,1.52,'',waterSurface);
   const deck=revisedGround(meta.id,clock,settings,sky,`
     vec2 panels=p*vec2(.74,.49)+vec2(.51,.24);
     vec2 tile=fract(panels),edge=min(tile,1.-tile);

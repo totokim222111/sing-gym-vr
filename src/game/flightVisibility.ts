@@ -2,7 +2,7 @@ import { bodyFlightY,dodgeSign,guardBeatTime,GUARD_STRIKE_Z,STEP_WALL_HEIGHT,STE
 import type { DuckDepth } from './playerHeight';
 import { MAX_PUNCH_X,PAIR_WINDOW,SHELL_RADIUS,orbRadius,punchHeightCeiling,punchHeightFloor,type PunchPoint } from './punchLayout';
 import { flightZ,FLIGHT_LEAD,noteFlightLead } from './trajectory';
-import type { BodyNote,Chart,Note } from './types';
+import type { BodyNote,Chart,PlayNote as Note } from './types';
 
 export const CLOSE_LANE_TIME = .85;
 export const CLOSE_LANE_GAP = .08;
@@ -128,7 +128,7 @@ export function separateFlightLanes(notes:readonly Note[],points:(PunchPoint|und
       const at=first.time+offset;
       if(at<Math.max(first.appearAt,second.appearAt,last.appearAt))continue;
       const obstacle=[first,second].find(beat=>beat.note.k!=='punch');
-      const blocks=obstacle&&obstacle.note.k!=='punch'&&offset<0
+      const blocks=obstacle&&obstacle.note.k!=='punch'&&obstacle.note.k!=='slash'&&offset<0
         ?bladeMask(obstacle.note,at,obstacle.time,eye,speed,level,depth):undefined;
       const trio:Trio={at,front,last:last.index,blocks};
       for(const index of [...front,last.index])trios[index].push(trio);

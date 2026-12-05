@@ -1,3 +1,5 @@
+import {backgroundPath} from '../kit/background';
+import {skyProbe} from '../zenithAssets';
 import * as T from 'three';
 import { assemble, finish, imageAsset, motion, seeded, type Motion, type Placement } from '../kit';
 import { nightProps, paintedVault } from '../kit/paintedVault';
@@ -10,7 +12,7 @@ const direction=[-.82,.43,-.36] as const;
 const settings:EnvironmentSettings={lights:{direction,ambient:'#aec1d3',tint:'#f4ead9'},
   lighting:{direction,key:'#ffe2b9',sky:'#bdcfe3',ground:'#849bb3',rim:'#f6e4cd',fog:'#c0d2de',
     deck:{material:'hull',pigment:'#657581',ring:'#a8b5ba'}},
-  fog:{color:'#c0d2de',near:31,far:161},laneContrast:1,probe:'environments/ringworld/probe.png',
+  fog:{color:'#c0d2de',near:31,far:161},laneContrast:1,probe:skyProbe('ringworld'),
   floor:(x,z)=>Math.abs(x)<3.8&&z>=-77&&z<=31?-.27:-1.48};
 
 function stations(){
@@ -58,10 +60,33 @@ function iceGlints(clock:Motion){
 
 export function createEnvironment(context:EnvironmentContext){
   const clock=motion();
-  const clouds=imageAsset('environments/ringworld/planet-clouds.webp');
+  const clouds=imageAsset(backgroundPath('environments/ringworld/planet-clouds.webp'));
   clouds.texture.wrapS=T.RepeatWrapping;
   const vault=paintedVault(meta.id,settings,clock,{horizon:.416,verticalSpan:2.9,
-    fragmentLibrary:ringPlanetGLSL,plateColor:`
+    fragmentLibrary:ringPlanetGLSL,upperPlate:`
+    vec4 upperPlate(vec3 d,bool night){
+      vec2 p=capUV(d)-.5;
+      if(!night){
+        // Continue the ice-blue atmosphere into the darker upper sky.
+        return vec4(mix(vec3(.106,.284,.351),vec3(.129,.31,.373),.5+.55*p.x-.28*p.y),1.);
+      }
+      // The lower plate has both diffuse starlight and point sources. Rebuild
+      // them separately so bright source stars cannot turn into blurry disks.
+      float crossBand=p.y+.19+.31*p.x+.047*sin(7.*p.x);
+      float haze=exp(-crossBand*crossBand*35.)*(.66+.17*sin(9.*p.x)+.16*cos(11.*p.y+5.*p.x));
+      vec3 dust=vec3(.0012,.0020,.0046)+vec3(.0023,.0027,.0048)*haze;
+      vec2 grid=225.*d.xz/(1.+d.y),cell=floor(grid);
+      vec3 j=fract(vec3(cell.xyx)*vec3(.1031,.1030,.0973));
+      j+=dot(j,j.yxz+33.33);
+      vec3 seed=fract((j.xxy+j.yzz)*j.zyx);
+      vec2 offset=fract(grid)-(.25+.5*seed.xy);
+      float radius=.109+.047*seed.x,variance=radius*radius;
+      vec2 footprint=fwidth(grid);
+      float filtered=variance+dot(footprint,footprint)/24.;
+      float star=exp(-.5*dot(offset,offset)/filtered)*variance/filtered*step(.79,seed.z);
+      vec3 light=mix(vec3(.094,.11,.16),vec3(.15,.108,.085),seed.y);
+      return vec4(dust+light*star*(.16+.84*seed.x*seed.x*seed.x),1.);
+    }`,plateColor:`
     float skyline=smoothstep(.51,.98,plate.a);
     bool dark=landscapeAmount>.5;
     if(!dark){
@@ -97,5 +122,5 @@ export function createEnvironment(context:EnvironmentContext){
     lit*=1.-response.y*.75*smoothstep(28.,85.,length(vWorld-cameraPosition));
   `,`c*=1.-response.y*.91*smoothstep(25.,79.,length(vWorld-cameraPosition));`);
   return assemble(meta,context,settings,clock,[{...vault,ready},iceField(dayPlate.value,nightPlate.value),
-    walkway(),props,vents(clock),iceGlints(clock)],{probe:'environments/ringworld/probe-night.png'});
+    walkway(),props,vents(clock),iceGlints(clock)],{probe:skyProbe('ringworld',true)});
 }

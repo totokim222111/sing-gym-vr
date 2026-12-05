@@ -1,15 +1,28 @@
 import {expect,it,vi} from 'vitest';
 import * as T from 'three';
-vi.mock('./common',()=>({temp:new T.Object3D(),HAND_COLORS:['#3fd6b0','#ff7a59'],additive:(color:string,opacity=1)=>new T.MeshBasicMaterial({color,opacity,transparent:true,blending:T.AdditiveBlending}),instances:(g:T.BufferGeometry,m:T.Material,n:number,p:T.Object3D)=>{const mesh=new T.InstancedMesh(g,m,n);mesh.count=0;mesh.frustumCulled=false;p.add(mesh);return mesh;}}));
+vi.mock('./common',()=>({temp:new T.Object3D(),PALETTE:{yellow:'#ffd66b'},HAND_COLORS:['#3fd6b0','#ff7a59'],additive:(color:string,opacity=1)=>new T.MeshBasicMaterial({color,opacity,transparent:true,blending:T.AdditiveBlending}),instances:(g:T.BufferGeometry,m:T.Material,n:number,p:T.Object3D)=>{const mesh=new T.InstancedMesh(g,m,n);mesh.count=0;mesh.frustumCulled=false;p.add(mesh);return mesh;}}));
 import {housings,housingChoice,housingId,createHousing} from './housingRegistry';
 import {Gloves} from './gloves';
 import {Targets} from './targets';
+import {showStartOrb} from './startOrb';
 import {CORE_GLOW_DIAMETER,coreFaceDepth,DIRECTIONS,hittable,strikeFaceAxis,windowEnd,windowStart} from '../../game/judge';
 import {setSceneLook,daylight,applyMood} from '../../render/sceneLook';
 import {orbRadius} from '../../game/punchLayout';
 import {HAND_COLORS} from './common';
 import type {Direction,PunchNote} from '../../game/types';
 const ids=['core','gem','pad','plate','turbine','gyro','forge','optic'];
+it('uses the active start control accent and restores the guide for the next menu target',()=>{
+  const scene=new T.Scene(),stage=new T.Group(),menu=new T.Group();scene.add(stage,menu);
+  const targets=new Targets(stage),guide=stage.getObjectByName('orb-face-light') as T.InstancedMesh;
+  const shell=stage.getObjectByName('orb-housing') as T.InstancedMesh,color=new T.Color();
+  const note:PunchNote={dir:'F',k:'punch',hand:'L',t:0,b:0,col:0,row:'mid'};
+  for(const accent of ['#ffd45a',undefined]){
+    showStartOrb(menu,accent);targets.begin(1,0,0,1.6,0);
+    targets.put(32,note,.02,1.1,-.81,1,0,0,1,true);targets.end();
+    expect(guide.count).toBe(accent?0:1);shell.getColorAt(0,color);
+    expect(color.getHex()).toBe(new T.Color(accent??'#ffd66b').getHex());
+  }
+});
 it.each([8,10,15])('renders shell color, full size and guide at age zero at %d m/s',speed=>{
  const scene=new T.Scene(),stage=new T.Group();scene.add(stage);
  const look=setSceneLook(scene,daylight,'high');applyMood(look.look,'lake',true);
@@ -105,7 +118,7 @@ it('renders the core at the same recoiling centre used by the next glove sweep',
    if(time===1.31)expect(offset.length()).toBe(0);
  }
 });
-it('keeps a deflected course target on the same line for rendering and glove sweeps',()=>{
+it('separates the brief visible rebound from the fixed judging line and clears the head',()=>{
  const root=new T.Group(),targets=new Targets(root),matrix=new T.Matrix4(),offset=new T.Vector3();
  const note:PunchNote={dir:'R',k:'punch',hand:'L',t:2,b:4,col:0,row:'mid'};
  const shell=root.getObjectByName('orb-housing') as T.InstancedMesh;
@@ -118,9 +131,12 @@ it('keeps a deflected course target on the same line for rendering and glove swe
    targets.put(0,note,-.22,1.35,z,1+elapsed,0,0,1,false,1.2,-.54);
    targets.recoil(0,1+elapsed,offset);
    expect(offset.lengthSq()).toBe(0);
-   shell.getMatrixAt(0,matrix);
-   expect(new T.Vector3().setFromMatrixPosition(matrix).distanceTo(new T.Vector3(-.22,1.35,z))).toBeLessThan(1e-6);
+   targets.end();expect(shell.count).toBe(1);shell.getMatrixAt(0,matrix);
+   const centre=new T.Vector3().setFromMatrixPosition(matrix),scale=new T.Vector3().setFromMatrixScale(matrix).x;
+   expect(centre.distanceTo(new T.Vector3(0,1.6,0))-.19*scale).toBeGreaterThanOrEqual(1);
+   expect(centre.z).toBeLessThan(-1.1);
  }
+ targets.begin(1.36,.2,0,1.6,0);targets.end();expect(shell.count).toBe(0);
 });
 it('preserves concrete and random preferences, and falls back on unknown ids',()=>{
   expect(housings.map(h=>h.id).sort()).toEqual([...ids].sort());
@@ -248,7 +264,7 @@ it('rolls both dorsal surfaces outward and upward in guard without turning the p
   }
 });
 
-it('centres both night impact rings on the scaled lens at contact, independently of swing direction',()=>{
+it('centres the night shock ring on the scaled lens at contact, independently of swing direction',()=>{
  const scene=new T.Scene(),stage=new T.Group();scene.add(stage);
  const lighting=setSceneLook(scene,daylight,'high');applyMood(lighting.look,'lake',true);
  const targets=new Targets(stage),camera=new T.PerspectiveCamera();

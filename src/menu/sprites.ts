@@ -15,7 +15,7 @@ export class SpriteAtlas {
     this.texture = canvasTexture(this.canvas, name);
   }
 
-  paint(tile: Rect, draw: (c: Ink) => void, density = 1) {
+  paint(tile: Rect, draw: (c: Ink) => void, density = 1, dirty = true) {
     const c = this.context;
     c.clearRect(tile.x, tile.y, tile.w, tile.h);
     c.save();
@@ -23,7 +23,7 @@ export class SpriteAtlas {
     c.scale(density, density);
     draw(c);
     c.restore();
-    this.texture.needsUpdate = true;
+    if(dirty)this.texture.needsUpdate = true;
   }
 
   dispose() {

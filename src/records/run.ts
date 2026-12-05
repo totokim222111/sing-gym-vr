@@ -1,3 +1,4 @@
+import type { GameMode } from '../game/types';
 import { GRADES } from '../game/judge';
 import type { Grade } from '../game/judge';
 import type { BodyKind } from '../game/types';
@@ -12,6 +13,7 @@ export const ranks = ['S', 'A', 'B', 'C', 'D'] as const;
 export type BodyRate = { success: number; attempts: number; rate: number | null };
 
 export interface RunRecord {
+  mode?: GameMode;
   id: string;
   createdAt: string;
   songId: string;
@@ -45,8 +47,8 @@ export function runFromResult(result: LastResult, songId = result.songId, diffic
     body[kind] = { success, attempts, rate: attempts ? success / attempts : null };
   }
   return {
-    id: JSON.stringify([result.createdAt, songId, difficulty, coachId, result.score, result.duration, result.punches]),
-    createdAt: result.createdAt, songId, title: result.title, difficulty, coachId, partial: result.partial,
+    id: JSON.stringify([result.createdAt, songId, difficulty, coachId, result.score, result.duration, result.punches,...(result.mode==='sword'?['sword']:[])]),
+    mode:result.mode??'boxing', createdAt: result.createdAt, songId, title: result.title, difficulty, coachId, partial: result.partial,
     score: result.score, rank: result.rank, maxCombo: result.maxCombo, counts: { ...result.counts },
     accuracy: Math.min(100, result.accuracy), calories: result.calories, duration: result.duration,
     ...(result.calorieModel === 2 && result.calorieBreakdown && {
@@ -65,7 +67,7 @@ export const isRank = (value: unknown): value is ResultRank => ranks.includes(va
 export const isDifficulty = (value: unknown): value is Difficulty => difficulties.includes(value as Difficulty);
 
 export function validRun(value: unknown): value is RunRecord {
-  if (!object(value) || !string(value.id, 2048) || !string(value.createdAt, 27) || !string(value.songId) ||
+  if (!object(value) || (value.mode!==undefined && value.mode!=='boxing' && value.mode!=='sword') || !string(value.id, 2048) || !string(value.createdAt, 27) || !string(value.songId) ||
       !string(value.title) || !string(value.coachId) || !isDifficulty(value.difficulty) || !isRank(value.rank) ||
       typeof value.partial !== 'boolean' || !integer(value.maxCombo) || !integer(value.punches) ||
       !numeric(value.accuracy) || value.accuracy > 100 ||

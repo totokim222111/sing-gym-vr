@@ -69,8 +69,8 @@ export class ScreenAtlas {
         this.tiles.set(key,uv(left,top,w,h,glyphWidth,w/h,glyphHeight));return;
       }
       const korean=/\p{Script=Hangul}/u.test(key),digit=/[0-9]/.test(key);
-      const width=korean?72:digit?80:76,height=96,pointSize=korean?76:digit?98:84;
-      const font=(size:number)=>`${korean?600:650} ${size}px ${korean?'ScreenNoto':'ScreenOxanium,ScreenNoto'},sans-serif`;
+      const width=key==='W'?96:korean?72:digit?80:76,height=96,pointSize=korean?76:digit?98:84;
+      const font=(size:number)=>`${korean?600:650} ${size}px ${korean||key==='W'?'ScreenNoto':'ScreenOxanium,ScreenNoto'},sans-serif`;
       context.font=font(pointSize);context.textAlign='center';context.textBaseline='alphabetic';context.lineJoin='round';
       const metrics=context.measureText(key),stroke=korean?3:6,margin=8+stroke/2;
       const x0=(cell-width)/2,y0=(cell-height)/2;

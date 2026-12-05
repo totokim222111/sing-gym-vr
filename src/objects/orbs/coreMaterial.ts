@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {PAD_RADIUS} from '../../game/punchLayout';
 import {lookFinish,lightingUniforms} from '../../render/sceneLook';
 import {pbrGLSL} from '../../render/pbr';
 import {shellFinish,type HousingUniforms} from './housingMaterial';
@@ -19,12 +20,20 @@ export function coreMaterial(u:HousingUniforms & ReturnType<typeof lightingUnifo
     uniform float clock,pulse,radius,detail;
     varying float role;varying vec3 p,n,world,tint,motion,localView,stagePos;varying vec4 state;
     ${id==='gem'?'varying vec3 facetCoord;':''}
-    float groove(float x,float width){float aa=max(.00018,fwidth(x)*.6);return 1.-smoothstep(width-aa,width+aa,abs(x));}
+    float groove(float x,float width){float aa=max(.00018,fwidth(x)*.6);return (1.-smoothstep(width-aa,width+aa,abs(x)))*min(1.,width/aa);}
+    // Box-filter the light pipe over the pixel. The support widens at distance,
+    // while the area under the coverage profile stays equal to twice halfWidth.
+    float lightPipe(float distance,float halfWidth,float footprint){
+      float pixel=max(.0001,footprint),halfPixel=.5*pixel;
+      return clamp((min(distance+halfPixel,halfWidth)-max(distance-halfPixel,-halfWidth))/pixel,0.,1.);
+    }
     // Two virtual depths behind one refractive surface. No framebuffer fetch or sorting.
     float filament(vec2 uv,float phase){
       float r=length(uv),theta=atan(uv.y,uv.x+.00001);
       float filamentPhase=r*11.5+2.*theta+.58*sin(3.*theta-2.*r+phase*.38)+phase;
-      return pow(.5+.5*cos(filamentPhase),7.)*smoothstep(.045,.31,r)*(1.-smoothstep(.72,1.0,r));
+      float footprint=fwidth(filamentPhase);
+      float strands=mix(pow(.5+.5*cos(filamentPhase),7.),.2095,smoothstep(.48,2.1,footprint));
+      return strands*smoothstep(.045,.31,r)*(1.-smoothstep(.72,1.0,r));
     }
     float energyBands(vec2 uv,float phase){
       float r=length(uv);
@@ -43,8 +52,13 @@ export function coreMaterial(u:HousingUniforms & ReturnType<typeof lightingUnifo
       vec3 N=normalize(n),V=normalize(cameraPosition-world),c;
       bool passive=role<4.5;
       float theta=atan(p.y,p.x+.000001);
+      vec3 lv=normalize(localView);
+      // Position the rim by the view ray, so it stays continuous over facets
+      // and has the same screen-space coverage on both housing LODs.
+      float rimDistance=length(cross(p,lv))-${PAD_RADIUS*.87};
+      float rimPixel=fwidth(rimDistance);
       ${shellFinish(id)} if(role>4.5){
-        vec2 uv=p.xy/radius;vec3 lv=normalize(localView);
+        vec2 uv=p.xy/radius;
         vec2 shift=lv.xy/(.75+max(.0,lv.z));
         shift*=mix(1.,.18*(1.-smoothstep(.50,.98,length(uv))),nightAmount);
         vec2 deep=uv+shift*.30,nearUV=uv+shift*.085;
@@ -74,7 +88,8 @@ export function coreMaterial(u:HousingUniforms & ReturnType<typeof lightingUnifo
         float panel=p.z+.015*abs(sin(2.*theta)),ao=1.;
         float seam=max(groove(panel-.037,.00078),groove(panel+.086,.00086));
         seam=max(seam,groove(sin(2.*theta+.30)*length(p.xy),.00086)*smoothstep(-.086,-.081,panel)*(1.-smoothstep(.034,.038,panel)));
-        float accent=clamp(groove(panel-.065,.0034)+groove(panel-.073,.0008),0.,1.);
+        float panelPixel=fwidth(panel);
+        float accent=clamp(lightPipe(panel-.065,.0034,panelPixel)+lightPipe(panel-.073,.0008,panelPixel),0.,1.);
         vec3 metal=mix(vec3(.83,.87,.92),tint*.78,accent);
         float brush=sin(p.z*4900.+2.*sin(theta*17.))*detail*(1.-smoothstep(.2,1.5,fwidth(p.z)*4900.));
         float rough=.27+.019*brush;
@@ -109,6 +124,32 @@ export function coreMaterial(u:HousingUniforms & ReturnType<typeof lightingUnifo
           c=mix(chrome*ao,band,accent);
           // Panel incisions are light pipes. Their centre carries only the hand dye.
           c=mix(c,tint*.48,seam);
+        }
+      }
+      if(state.w>=0.&&(role<4.5||role>9.5)){
+        float rim=lightPipe(rimDistance,${id==='core'?'.0108':'.0068'},rimPixel);
+        vec3 inlay=${id==='core'?'tint*mix(tint,vec3(1.),.35)*mix(3.8,3.05,nightAmount)':'tint*mix(2.65,2.05,nightAmount)'};
+        float rimMix=mix(${id==='core'?'.20':'.31'},1.,smoothstep(.0035,.017,rimPixel));
+        c=mix(c,inlay,rim*rimMix);
+      }
+      if(state.w<0.){
+        if(role<4.5||role>9.5){
+          vec3 r=reflect(-V,N);
+          float strip=exp(-7.*abs(r.x+.48*r.y-.24));
+          c=c*.29+vec3(.035,.041,.055)*(.35+1.7*strip);
+        }
+        else{
+          float r=length(p.xy)/radius;
+          float pulse=.87+.13*cos(clock*2.6);
+          float angle=atan(p.y,p.x+.00001);
+          float shoulder=exp(-36.*abs(r-.92));
+          float ticks=(.5+.5*cos(angle*12.))*exp(-31.*abs(r-.84));
+          float well=1.-smoothstep(.61,.75,r);
+          c=vec3(.032,.037,.045)+vec3(.26,.20,.12)*shoulder+tint*.31*ticks;
+          float depth=length(p.xy/radius+vec2(.068,-.088));
+          c+=tint*pulse*(.10+1.55*exp(-7.*depth*depth)+.68*exp(-39.*abs(r-.58)))*well;
+          c+=vec3(.94,.55,.20)*exp(-16.*depth*depth);
+          c+=tint*.12*filament(p.xy/radius,clock*.36)*well;
         }
       }
       c=mix(c,vec3(.53,.59,.67),state.y*.46);gl_FragColor=vec4(c,1.);${lookFinish}

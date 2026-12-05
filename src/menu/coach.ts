@@ -11,13 +11,11 @@ import { speechLines } from './speech';
 import type { VoiceLanguage } from '../coach/voice/script';
 
 export function drawCoachCall(c:Ink,id:RigCoachId,line:string,random=false,captionSize=29){
-  outline(c,{x:8,y:8,w:524,h:491});
-  c.fillStyle='#102b40';c.beginPath();c.roundRect(28,23,random?282:225,65,9);c.fill();
-  c.fillStyle=C.edge;c.beginPath();c.arc(47,53,5,0,Math.PI*2);c.fill();
-  write(c,coachNames[id],66,53,59,C.cream,'left',undefined,'',750);
+  outline(c,{x:8,y:8,w:524,h:line?491:393});
+  write(c,coachNames[id],31,53,43,C.cream,'left',undefined,'',750);
   if(random)write(c,'무작위',502,53,32,C.edge,'right');
-  rule(c,29,397,482);
   if(!line)return;
+  rule(c,29,397,482);
   const width=450,weight=650;
   const split=(size:number)=>speechLines(line,width,text=>textWidth(c,text,size,weight));
   let size=Math.min(captionSize,31),lines=split(size);
@@ -34,24 +32,23 @@ export function drawCoachCall(c:Ink,id:RigCoachId,line:string,random=false,capti
 }
 
 const lobbyCallWidth=492,lobbyCallHeight=814;
-const lobbyCallBounds={x:5,y:7,w:482,h:800};
-function drawLobbyCall(c:Ink,id:RigCoachId,line:string,random:boolean){
-  outline(c,lobbyCallBounds);
+function* drawLobbyCall(c:Ink,id:RigCoachId,line:string,random:boolean){
+  outline(c,{x:5,y:7,w:482,h:line?735:622});
   const center=lobbyCallWidth/2;
   const tint=c.createRadialGradient(center,258,20,center,258,309);
   tint.addColorStop(0,'#35617b9e');tint.addColorStop(1,'#10283d68');
   c.beginPath();c.roundRect(10,12,472,547,12);c.fillStyle=tint;c.fill();
-  c.fillStyle='#102c40ed';c.beginPath();c.roundRect(17,569,458,63,8);c.fill();
-  c.fillStyle=C.edge;c.beginPath();c.arc(35,600,4,0,Math.PI*2);c.fill();
-  write(c,coachNames[id],49,600,41,C.cream,'left',undefined,'',750);
-  if(random)write(c,'무작위',460,600,27,C.edge,'right',undefined,'',650);
-  rule(c,18,648,456);
+  c.fillStyle='#102c40ed';c.beginPath();c.roundRect(17,557,458,61,8);c.fill();
+  write(c,coachNames[id],37,586,41,C.cream,'left',undefined,'',750);
+  if(random)write(c,'무작위',460,586,27,C.edge,'right',undefined,'',650);
   if(!line)return;
+  yield;
+  rule(c,18,636,456);
   const size=29,width=442,weight=650;
   const lines=speechLines(line,width,text=>textWidth(c,text,size,weight));
   const visible=lines.length<=2&&lines.every(text=>textWidth(c,text,size,weight)<=width)
     ?lines:wrap(c,line,width,size,2,weight);
-  visible.forEach((text,i)=>write(c,text,center,718+(i-(visible.length-1)/2)*39,size,C.cream,'center',undefined,'',weight));
+  visible.forEach((text,i)=>write(c,text,center,687+(i-(visible.length-1)/2)*39,size,C.cream,'center',undefined,'',weight));
 }
 
 export function placeCallPortrait(rig:Portrait,parent:T.Group){
@@ -157,6 +154,14 @@ export class MenuCoach{
     if(caption)animateVoice(this.actor,caption,time);
     else this.actor.speak('',time);
     this.paint(caption?.text??'');
+  }
+  get lobbyCaptionKey(){return this.id+'/'+this.random;}
+  *prepareLobbyCaption(line:string):Generator<void,T.Texture|undefined>{
+    const plate=this.lobbyPlate;
+    if(!plate)return;
+    const key=this.lobbyCaptionKey+'/'+line;
+    const cached=plate.pageTexture(key);
+    return cached??(yield* plate.preparePage(key,c=>drawLobbyCall(c,this.id,line,this.random)));
   }
   private paint(line:string){
     if(this.line===line)return;

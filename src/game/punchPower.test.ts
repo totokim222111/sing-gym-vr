@@ -78,8 +78,8 @@ it('scores from the recent controller peak and keeps timing grades and persisten
     e.time=notes[i].t;
     expect(e.strike(i,'L',.15,0,0,-.8,i,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,e.time,peak)).toBe(50+i*10);
   }
-  e.time=notes[6].t-.20;
-  expect(e.strike(6,'L',.15,0,0,-.8,7)).toBeCloseTo((100-55*(.20-.08)/.68)*.5);
+  e.time=notes[6].t+.09;
+  expect(e.strike(6,'L',.15,0,0,-.8,7)).toBeCloseTo((100-55*(.09-.08)/.68)*.5);
   e.break(7,0,0,0,0,8,true);
   const result=e.stats.result(chart,e.profile,10);
   expect(result.counts).toMatchObject({PERFECT:7,MISS:1});

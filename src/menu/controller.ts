@@ -1,25 +1,32 @@
+import type { GameMode } from '../game/types';
+import { LobbyPanelPreparation } from './lobbyPanelPreparation';
+import {modes} from '../game/modes';
+import {modeIcon} from './modeIcon';
 import * as T from 'three';
 import { chartStats, createRecordsStore, estimateKcal, runFromResult } from '../records';
-import type { Difficulty, MenuChart, RunReceipt } from '../records';
+import type { Difficulty, RunReceipt } from '../records';
 import { difficulties } from '../records/difficulty';
+import type { PlayChart as MenuChart } from '../game/types';
 import type { LastResult } from '../game/results';
-import { Board, SongRows, centerRect, drawPause, drawResult, drawSelect, drawSettings, drawWorkout, leftRect, listSize, pauseRect } from './boards';
+import { Board, SongRows, centerRect, drawPause, drawResult, drawSelect, drawSettings, drawWorkout, leftRect, listSize, pauseRect, settingsRect, settingsSize } from './boards';
 import type { Area } from './boards';
 import { MenuCoach } from './coach';
 import { cycleChoice, drawLobbySongList, drawLobbySongs, lobbyBounds, lobbyHeight, lobbyWidth, makeLobbyListBoard, moodFixed, QuickChoices, type LobbyFocus } from './quickChoices';
 import { clampListScroll, clampLobbyScroll, ensureLobbyRowVisible, listScrollbar, listScrollFromThumb, lobbyContentHeight, lobbyListBounds, lobbyScrollbarId, lobbySongList, lobbyStickDelta } from './lobbySongs';
 import { quickScrollbarId, type quickListLayout } from './quickList';
 import { createFavorites, type FavoritesStore } from '../songs/favorites';
-import type { LobbyChoices } from '../flow/songConditions';
+import type { LobbyChoiceKind } from '../flow/songConditions';
 import type { RigCoachId } from '../coach/rig/selection';
-import { C, Surface, menuFonts, outline } from './graphics';
+import { C, Surface, menuFonts, outline, write } from './graphics';
 import { previewStart, SongPreview } from './preview';
 import { HoverMark, MenuRay, RayVisuals } from './ray';
-import { PunchLabels } from './punchLabels';
+import { showStartOrb } from '../objects/orbs/startOrb';
+import { PunchLabels, startLabel } from './punchLabels';
 import { ResultMotion } from './resultMotion';
-import { settingPages,stepSetting,type SettingPage } from './settings';
+import { resetBladeSettings,settingPages,settingRows,settingRowsPage,settingsTab,stepSetting,type SettingPage,type SettingsTab } from './settings';
 import { MenuTap } from './sound';
 import type { MenuController, MenuEvents, MenuHand, MenuHost, MenuInput, MenuView, PunchTarget, Selection, SongEntry } from './types';
+import { canStart, hasLevels, LevelPreference, randomLobbySong, resolveSelection } from './levelChoice';
 
 import { awardsSize,categoriesSize,drawAward,drawLifetime,drawMilestoneCategories,drawMilestones,drawNext,drawRecords,drawSessionAwards,drawSummary,recordsSize,summarySize } from './progressBoards';
 import { ladder,latestArtwork,prepareArtwork } from '../flow/achievements';
@@ -30,11 +37,12 @@ import { timing } from '../flow/tuning';
 import { drawPrompt,type FlowPrompt } from '../flow/prompt';
 import { timingSpan } from '../flow/timingTrace';
 import { volumeGain } from '../game/audioVolume';
+import { glassReveal, glassScale } from '../ui/glass';
+import { boardGlass } from '../ui/menuGlass';
 
 const LEFT_ANGLE = 32 * Math.PI / 180;
 const awardBounds={x:13,y:10,w:1174,h:796};
 const EMPTY: readonly PunchTarget[] = [];
-const OVERSHOOT = 1.25;
 type Section = NonNullable<Parameters<typeof previewStart>[1]>[number];
 type ChartState = Parameters<typeof drawSelect>[3];
 type Pressed = { id: string; board: Board; area: Area; until: number; hand: MenuHand };
@@ -49,20 +57,15 @@ function validSections(input: unknown): Section[] {
     !!item && Number.isFinite(item.t) && typeof item.type === 'string' && Number.isFinite(item.energy));
 }
 
-export function resolveSelection(songs: readonly SongEntry[], initial?: Partial<Selection>): Selection {
-  const song = songs.find(item => item.id === initial?.songId) ??
-    songs.find(item => difficulties.some(difficulty => !!item.charts[difficulty])) ?? songs[0];
-  const preferred = initial?.difficulty ?? 'normal';
-  const difficulty = song?.charts[preferred] ? preferred : difficulties.find(id => !!song?.charts[id]) ?? preferred;
-  return { songId: song?.id ?? '', difficulty };
-}
+export { resolveSelection };
 
 class VRMenu implements MenuController {
   readonly root = new T.Group();
   readonly ready: Promise<void>;
   private center = new Board(800, 550, 'center-panel', centerRect);
+  private settingsPanel = new Board(settingsSize.w, settingsSize.h, 'settings-panel', settingsRect, 4);
   private left = new Board(575, 550, 'left-panel', leftRect);
-  private pause = new Board(415, 493, 'pause-panel', pauseRect);
+  private pause = new Board(415, 493, 'pause-panel', pauseRect, 4);
   private gallery = new Board(960,657,'archive-panel',{x:12,y:10,w:936,h:637});
   private categories = new Board(620,657,'archive-side',{x:10,y:10,w:600,h:637});
   private sessionBoard = new Board(960,775,'session-panel',{x:12,y:10,w:936,h:755});
@@ -73,10 +76,10 @@ class VRMenu implements MenuController {
   private shade = new T.Mesh(new T.PlaneGeometry(26,18),new T.MeshBasicMaterial({
     color:'#020712',transparent:true,depthTest:false,depthWrite:false,toneMapped:false,opacity:.84,
   }));
-  private lobby = new Board(lobbyWidth,lobbyHeight,'song-selection',lobbyBounds,0);
+  private lobby = new Board(lobbyWidth,lobbyHeight,'song-selection',lobbyBounds,2);
   private lobbyList = makeLobbyListBoard(this.lobby);
   private quick = new QuickChoices();
-  private quickList?:keyof LobbyChoices;
+  private quickList?:LobbyChoiceKind;
   private quickLayout?:ReturnType<typeof quickListLayout>;
   private quickOffset=0;
   private lobbyFocus?:LobbyFocus;
@@ -86,7 +89,12 @@ class VRMenu implements MenuController {
   private lobbyOffset = 0;
   private lobbyListDirty = true;
   private lobbyDrag?: { hand: MenuHand; grab: number };
-  private fullBoards = [this.lobby,this.lobbyList,this.quick.strip,this.center,this.left,this.gallery,this.categories,this.sessionBoard,this.sessionAwards,this.awardBoard];
+  private modePanel=new Board(306,220,'mode-selection',{x:6,y:6,w:294,h:208},2);
+  private modeVeil?: Surface;
+  private modeChanging = false;
+  private modePanels = new LobbyPanelPreparation();
+  private favoriteRevision=0;
+  private fullBoards = [this.modePanel,this.lobby,this.lobbyList,this.quick.strip,this.center,this.settingsPanel,this.left,this.gallery,this.categories,this.sessionBoard,this.sessionAwards,this.awardBoard];
   private pauseBoards = [this.pause];
   private quickListBoards = [this.lobby];
   private rows = new SongRows(this.left);
@@ -109,8 +117,11 @@ class VRMenu implements MenuController {
   private primary?: MenuHand;
   private pressed?: Pressed;
   private selection: Selection;
+  /** The player's chosen level; a song without it shows the nearest level and keeps this. */
+  private preference = new LevelPreference();
   private profile;
-  private settingPage:SettingPage='play';
+  private settingPage:SettingsTab='play';
+  private settingsRowPage=0;
   private settingHand=0;
   private environmentCards:EnvironmentCards;
   private environmentPage:number|null=null;
@@ -127,7 +138,6 @@ class VRMenu implements MenuController {
   private idleCue = 0;
   private prompt?:FlowPrompt;
   private foldValue=1;
-  private infoAge=1;
   private pauseSettings=false;
   private targetDelta=new T.Vector3();
   private stamped=false;
@@ -167,7 +177,7 @@ class VRMenu implements MenuController {
     this.sessionAwards.root.visible=view==='summary'&&!!this.summary?.unlocked.length;
     this.awardBoard.root.visible=view==='unlock'||view==='medal';
     this.shade.visible=view==='unlock';
-    this.coach.root.visible=view==='unlock'||view==='summary';
+    this.coach.root.visible=view==='summary';
     this.awardBoard.surface.mesh.visible=view!=='unlock';
     if(this.awardBoard.root.visible&&this.award)this.awardArt.show(this.award,view==='unlock');
     if(view==='milestones')this.prepareGallery();
@@ -271,6 +281,90 @@ class VRMenu implements MenuController {
     });
   }
 
+  prepareModeVeil() {
+    if (!this.modeVeil) {
+      const veil = this.modeVeil = new Surface(360,86,'mode-transition',10,1,0,false);
+      veil.paint(c => {
+        c.fillStyle='#071622';
+        c.fillRect(0,0,360,86);
+        write(c,'모드 전환 중…',180,43,29,C.cream,'center',undefined,'',700);
+      });
+      veil.mesh.position.set(0,this.host.eyeHeight()-.05,-2.3);
+      veil.mesh.visible=false;
+      this.root.add(veil.mesh);
+    }
+    return this.modeVeil.mesh;
+  }
+
+  setModeChanging(changing:boolean) {
+    if(this.modeChanging===changing)return;
+    this.modeChanging=changing;
+    if(this.modeVeil)this.modeVeil.mesh.visible=changing;
+    if(changing){
+      this.stopAudioPreview();
+      this.pressed=this.lobbyFocus=this.lobbyDrag=undefined;
+      for(const board of this.fullBoards)board.root.visible=false;
+      this.coach.root.visible=false;
+      this.punchLabels?.update(EMPTY);
+      this.hover.show();
+      this.processInputs([],0);
+    }else{
+      this.lobby.root.visible=this.quickLobby;
+      this.lobbyList.root.visible=this.quickLobby&&!this.quickList;
+      this.coach.root.visible=this.view==='select';
+      this.layout();
+    }
+  }
+
+  showMode() {
+    const age=this.age;
+    this.lobbyFocus=this.lobbyDrag=undefined;
+    this.chartTicket++;this.charts.clear();this.chart=undefined;
+    this.showSelect({songId:this.selection.songId},false);
+    this.age=age;
+  }
+
+  prepareModePanels(mode:GameMode,upload:(texture:T.Texture)=>void,tick=true){
+    const songs=this.host.modeSongs?.(mode);
+    if(!songs||!this.host.lobbyChoices||!this.loaded||this.disposed)return true;
+    const choices={...this.host.lobbyChoices(mode)};
+    const {weight,voiceLanguage}=this.host.profile(this.selection.difficulty);
+    const captions=this.host.modeCaptions?.(voiceLanguage)??[];
+    const songId=this.selection.songId,level=this.preference.preferred,offset=this.lobbyOffset;
+    const favorites=this.favorites;
+    this.modePanels.plan([mode,songs,songId,level,offset,this.favoriteRevision,favorites.only,weight,
+      this.host.workout?.progress,choices.venue,choices.mood,choices.housing,choices.coach,
+      this.quick.revision,this.coach.lobbyCaptionKey,...captions],
+      ()=>this.modePanelSteps(mode,songs,songId,level,offset,weight,choices,captions,upload));
+    if(tick)this.modePanels.tick();
+    return this.modePanels.ready;
+  }
+
+  private *modePanelSteps(mode:GameMode,songs:readonly SongEntry[],songId:string,level:Difficulty,offset:number,weight:number,
+    choices:ReturnType<NonNullable<MenuHost['lobbyChoices']>>,captions:readonly string[],upload:(texture:T.Texture)=>void){
+    const favorites=this.favorites;
+    const list=lobbySongList(songs,favorites);
+    const selected=resolveSelection(songs,{songId,difficulty:level});
+    const selectedIndex=list.visible.findIndex(({song})=>song.id===selected.songId);
+    const scroll=ensureLobbyRowVisible(clampLobbyScroll(offset,list.visible.length),selectedIndex,list.visible.length);
+    const best=(id:string,difficulty:Difficulty)=>this.host.workout?.best(id,difficulty,mode);
+    const ranks=new Map<string,LastResult['rank']|null|undefined>();
+    const cache=this.modePanels;
+    const rowPaint=drawLobbySongList(this.lobbyList,list,selected,scroll,favorites,
+      id=>this.bestRank(id,mode,best,ranks),undefined,mode,true)!;
+    yield* cache.upload(yield* rowPaint,upload);
+    yield* cache.upload(yield* this.drawModePanel(mode,songs,undefined,true)!,upload);
+    const details=drawLobbySongs(this.lobby,songs.find(song=>song.id===selected.songId),selected,list,favorites,
+      best(selected.songId,selected.difficulty),weight,undefined,mode,true)!;
+    yield* cache.upload(yield* details,upload);
+    yield* cache.upload(yield* this.quick.prepareStrip(choices)!,upload);
+    if(this.punchLabels){
+      this.punchLabels.prepareStart(mode==='sword');yield;
+      this.punchLabels.uploadStart(upload);yield;
+    }
+    for(const caption of ['',...captions])yield* cache.upload(yield* this.coach.prepareLobbyCaption(caption),upload);
+  }
+
   get view() { return this.activeView; }
   get selected() { return { ...this.selection }; }
   backToSongs(){if(!this.quickList)return false;this.activate('quickBack');return true;}
@@ -293,7 +387,7 @@ class VRMenu implements MenuController {
     this.lobbySongs=lobbySongList(this.host.songs,this.favorites);
     this.lobbyListDirty=true;
   }
-  private showQuickList(kind?:keyof LobbyChoices){
+  private showQuickList(kind?:LobbyChoiceKind){
     this.quickList=kind;
     if(kind){
       this.stopAudioPreview();
@@ -313,6 +407,7 @@ class VRMenu implements MenuController {
     this.setTargets();
   }
   primeLobby(initial:Selection){
+    this.preference.preferred=initial.difficulty;
     this.showSelect(initial,false);
     this.age=timing.unfold+timing.stagger;
     this.paint();this.layout();
@@ -322,13 +417,13 @@ class VRMenu implements MenuController {
   showSelect(initial?: Partial<Selection>, preview = true) {
     if (this.disposed) return;
     this.ranks.clear();
-    this.selection = resolveSelection(this.host.songs, initial ? { ...this.selection, ...initial } : this.selection);
+    this.selection = resolveSelection(this.host.songs, { ...this.selection, ...initial, difficulty: initial?.difficulty ?? this.preference.preferred });
     if(this.host.lobbyChoices){
       this.refreshLobbySongs();
       const list=this.lobbySongs;
       if(this.favorites.only&&!list.hasFavorites)this.favorites.setOnly(false);
-      if(!this.lobbyOpened&&list.only&&!this.favorites.ids.has(this.selection.songId)){
-        this.selection=resolveSelection(this.host.songs,{...this.selection,songId:list.visible[0].song.id});
+      if(!this.lobbyOpened&&list.visible.length&&list.only&&!this.favorites.ids.has(this.selection.songId)){
+        this.selection=this.preference.select(this.host.songs,(list.visible.find(({song})=>hasLevels(song))??list.visible[0]).song.id);
       }
       this.lobbyOpened=true;
     }
@@ -353,7 +448,7 @@ class VRMenu implements MenuController {
     if (this.disposed) return;
     if (this.activeView === null&&!this.host.lobbyChoices) this.loadSelection(false);
     this.profile = { ...this.host.profile(this.selection.difficulty) };
-    this.enter('settings');this.settingPage=page;
+    this.enter('settings');this.settingPage=settingsTab(page);
     this.coach.show();
   }
 
@@ -419,7 +514,7 @@ class VRMenu implements MenuController {
   announceAlignment(){if(this.view==='pause'){this.alignmentNoticeUntil=this.now+1.8;this.centerDirty=true;}}
 
   showVoice(caption?:import('../coach/voice/director').VoiceCaption){
-    if(caption&&this.view)this.coach.root.visible=true;
+    if(caption&&this.view&&this.view!=='unlock'&&this.view!=='medal')this.coach.root.visible=true;
     this.coach.showVoice(caption);
   }
 
@@ -428,7 +523,7 @@ class VRMenu implements MenuController {
     if (this.disposed) return;
     this.profile = { ...this.host.profile(this.selection.difficulty) };
     this.enter('pause');
-    if(page)this.settingPage=page;
+    if(page)this.settingPage=settingsTab(page);
   }
 
   hide() {
@@ -440,6 +535,7 @@ class VRMenu implements MenuController {
     this.lobbyList.root.visible=false;
     this.lobbyList.areas.length=0;
     this.targets = EMPTY;
+    showStartOrb(this.host.scene);
     this.punchLabels?.update(EMPTY);
     this.hover.show();
     for (const pointer of this.hands) pointer.hide();
@@ -491,10 +587,10 @@ class VRMenu implements MenuController {
     return bytes;
   }
 
-  punchTargets() { return this.targets; }
+  punchTargets() { return this.modeChanging ? EMPTY : this.targets; }
 
   punch(id: string, hand?: MenuHand) {
-    if (this.pressed || !this.targets.some(target => target.id === id && (!target.hand || !hand || hand === target.hand))) return;
+    if (this.modeChanging || hand && this.host.lobbyHitsBlocked?.() || this.pressed || !this.targets.some(target => target.id === id && (!target.hand || !hand || hand === target.hand))) return;
     this.activate(id, hand);
   }
 
@@ -506,6 +602,12 @@ class VRMenu implements MenuController {
     }
     const view = this.view;
     if (!view || !this.loaded) return;
+    if(this.modeChanging){
+      for(const board of this.fullBoards)board.root.visible=false;
+      this.coach.root.visible=false;
+      this.rayVisuals.update(this.hands,undefined);
+      return;
+    }
     this.now = time;
     if(this.switching){
       this.fold(1-Math.min(1,(time-this.switching.at)/timing.fold));
@@ -514,7 +616,7 @@ class VRMenu implements MenuController {
       }
     }
     if(this.alignmentNoticeUntil&&time>=this.alignmentNoticeUntil){this.alignmentNoticeUntil=0;this.centerDirty=true;}
-    this.age += Math.max(0, dt);this.infoAge+=dt;
+    this.age += Math.max(0, dt);
     this.rowsAge += Math.max(0, dt);
     this.frame++;
     if (view === 'select' && this.age >= this.nextLine) {
@@ -530,7 +632,10 @@ class VRMenu implements MenuController {
     }
     this.paint();
     this.layout();
-    if(this.foldValue===1)this.processInputs(this.host.inputs(),dt);
+    if(this.host.lobbyFrameGap?.()){
+      this.pressed=this.lobbyDrag=undefined;
+      this.processInputs([],0);
+    }else if(this.foldValue===1)this.processInputs(this.host.inputs(),dt);
     if (view !== this.view) return;
     this.rayVisuals.update(this.hands, this.primary);
 
@@ -571,8 +676,10 @@ class VRMenu implements MenuController {
     if (this.audioContext) void this.audioContext.close().catch(() => {});
     this.listeners.clear();
     this.charts.clear();
+    this.modePanels.reset();
     this.quick.dispose();this.rows.dispose(); this.motion.dispose(); this.coach.dispose(); this.hover.dispose();
     for(const board of [...this.fullBoards,this.pause])board.dispose();
+    this.modeVeil?.dispose();
     this.awardArt.dispose();this.awardPlate.dispose();this.shade.geometry.dispose();this.shade.material.dispose();
     this.rayVisuals.dispose();
     this.punchLabels?.dispose();
@@ -594,12 +701,16 @@ class VRMenu implements MenuController {
     if(this.view==='select'&&view!=='select')this.host.lobbySelection?.(undefined);
     this.quickList=this.lobbyFocus=this.lobbyDrag=undefined;
     this.quickLayout=undefined;
-    this.settingPage='play';this.environmentPage=null;
+    this.settingPage='play';this.settingsRowPage=0;this.environmentPage=null;
     for(const board of this.fullBoards)board.root.visible=false;
     this.shade.visible=false;
     this.fold(1);this.activeView = view;
     this.root.visible = true;
     this.center.root.visible = this.left.root.visible = view !== 'pause'&&!this.quickLobby;
+    if(view==='settings'){
+      this.center.root.visible=false;
+      this.settingsPanel.root.visible=true;
+    }
     this.coach.root.visible = view !== 'pause';
     this.coach.setLobby(this.quickLobby);
     this.lobby.root.visible=this.lobbyList.root.visible=this.quickLobby;
@@ -622,11 +733,13 @@ class VRMenu implements MenuController {
 
   private layout() {
     const eye = this.host.eyeHeight();
-    const t = Math.min(1, this.age / timing.unfold);
-    const backOut = 1 + (OVERSHOOT + 1) * (t - 1) ** 3 + OVERSHOOT * (t - 1) ** 2;
-    const y = eye - .05 + .18 * (backOut - 1);
+    const y = eye - .05;
     this.center.root.position.set(0, y, -2.3);
+    this.settingsPanel.root.position.copy(this.center.root.position);
     this.lobby.root.position.set(0,eye-.041,-2.44);
+    this.modePanel.root.visible=this.view==='select'&&!this.quickList&&!!this.host.selectMode;
+    this.modePanel.root.position.set(-1.34,eye+.20,-2.38);
+    this.modePanel.root.rotation.y=.30;
     this.lobbyList.root.position.copy(this.lobby.root.position);
     this.quick.strip.root.position.set(0,eye-.700,-2.44);
     if(this.host.lobbyChoices)this.quick.update(this.host.lobbyChoices(),this.now,this.quickLobby&&!this.quickList,
@@ -635,33 +748,51 @@ class VRMenu implements MenuController {
     this.pause.root.position.set(0, y, -1.2);
     const records=this.view==='records',summary=this.view==='summary';
     this.gallery.root.position.set(records?-.46:.18,y,-2.4);
-    this.sessionBoard.root.position.set(.08,y+.02,-2.80);
-    this.sessionAwards.root.position.set(-1.32,y+.02,-2.80);
+    this.sessionBoard.root.position.set(.08,y+.02,-2.47);
+    this.sessionAwards.root.position.set(-1.41,y+.02,-2.47);
     this.awardBoard.root.position.set(0,y+.04,-2.12);
     this.shade.position.y=eye;
     this.categories.root.position.set(records?1.04:-2.46*Math.sin(.69),y,records?-2.4:-2.46*Math.cos(.69));
     this.categories.root.rotation.y=records?-.24:LEFT_ANGLE;
-    const reward=this.view==='unlock'||this.view==='medal';
-    this.coach.layout(summary||reward?1.64:1.54,summary?-3.13:reward?-2.56:-2.15,summary?.74:reward?.88:1);
-    const scale=(age:number)=>.06+.94*Math.min(this.foldValue,Math.max(0,Math.min(1,age/timing.unfold)));
-    this.center.root.scale.set(1,scale(this.age)*(1-.06*Math.max(0,1-this.infoAge/timing.unfold)),1);
-    this.left.root.scale.set(1,scale(this.age-timing.stagger),1);
-    this.lobby.root.scale.y=scale(this.age);
-    this.lobbyList.root.scale.y=this.lobby.root.scale.y;
-    this.quick.strip.root.scale.y=scale(this.age-timing.stagger);
-    this.pause.root.scale.set(1,scale(this.age),1);
-    for(const board of [this.gallery,this.sessionBoard,this.awardBoard])board.root.scale.y=scale(this.age);
-    this.categories.root.scale.y=scale(this.age-(records?0:timing.stagger));
-    this.sessionAwards.root.scale.y=scale(this.age-timing.stagger);
-    for (const target of this.targets) target.position.y = eye - .55;
-    this.punchLabels?.update(this.targets);
+    const settings=this.view==='settings';
+    this.coach.layout(summary?1.76:settings?1.36:1.54,summary?-2.78:settings?-2.47:-2.15,summary?.74:settings?.92:1);
+    for(const board of [...this.fullBoards,this.pause]){
+      const delayed=board===this.left||board===this.quick.strip||board===this.sessionAwards||board===this.categories&&!records;
+      const reveal=glassReveal(this.age-(delayed?timing.stagger:0))*this.foldValue;
+      board.root.scale.setScalar(glassScale(reveal));
+      const glass=boardGlass(board.root);
+      if(glass)glass.opacity=reveal;
+    }
+    for (const target of this.targets) target.position.y = eye - (target.id==='start'?.575:.55);
+    if(!this.modeChanging)this.punchLabels?.update(this.targets,this.profile.mode==='sword');
     this.root.updateWorldMatrix(true, false);
+  }
+
+  private drawModePanel(current:GameMode,songs:readonly SongEntry[],activeFocus?:LobbyFocus,prepare=false){
+    const songCount=songs.filter(hasLevels).length;
+    return this.modePanel.paint(c=>{
+          for(const [i,mode] of (['boxing','sword'] as const).entries()){
+            const id='mode/'+mode,area={x:14,y:14+i*98,w:278,h:94},selected=current===mode;
+            const focus=activeFocus?.id===id?activeFocus:undefined;
+            const fg=selected?C.navy:C.cream;
+            c.beginPath();c.roundRect(area.x,area.y,area.w,area.h,11);
+            c.fillStyle=selected?(focus?.pressed?'#e5b950':C.yellow):focus?.pressed?'#0a2032':focus?'#284e62':'#142e43';
+            c.fill();c.lineWidth=focus?3:1.5;c.strokeStyle=focus?'#f3fdff':selected?'#ffdf8e':'#6c9fb688';c.stroke();
+            modeIcon(c,mode,62,area.y+47,47,fg);
+            c.fillStyle=fg;c.font='750 38px MenuNoto,sans-serif';
+            c.textAlign='left';c.textBaseline='middle';c.fillText(modes[mode].title,103,area.y+(selected?34:46));
+            if(selected){
+              c.font='650 27px MenuOxanium,MenuNoto,sans-serif';c.fillText(songCount+'곡',104,area.y+69);
+            }
+            this.modePanel.mark(id,area);
+          }
+        },[current,songCount,activeFocus?.id,activeFocus?.pressed].join('/'),undefined,prepare);
   }
 
   private paint(force=false) {
     if(this.quickLobby&&!this.quickList&&this.lobbyListDirty){
       const paintStart=performance.now();
-      drawLobbySongList(this.lobbyList,this.lobbySongs,this.selection,this.lobbyOffset,this.favorites,id=>this.bestRank(id),this.lobbyFocus);
+      drawLobbySongList(this.lobbyList,this.lobbySongs,this.selection,this.lobbyOffset,this.favorites,id=>this.bestRank(id),this.lobbyFocus,this.profile.mode);
       this.lobbyListDirty=false;
       timingSpan('lobby/song-list-paint',paintStart);
     }
@@ -692,12 +823,13 @@ class VRMenu implements MenuController {
         if(this.prompt&&this.centerDirty)drawPrompt(this.center,this.prompt);
         break;
       case 'select':
+        if(this.centerDirty&&this.host.selectMode)this.drawModePanel(this.profile.mode,this.host.songs,this.lobbyFocus);
         if(this.centerDirty){
           if(this.quickLobby){
             const paintStart=performance.now();
             if(this.quickList)this.quick.drawList(this.lobby,this.quickList,this.host.lobbyChoices!(),this.quickOffset,this.lobbyFocus);
             else drawLobbySongs(this.lobby,this.host.songs[this.songIndex()],this.selection,this.lobbySongs,this.favorites,
-              this.records.best(this.selection.songId,this.selection.difficulty),this.profile.weight,this.lobbyFocus);
+              this.records.best(this.selection.songId,this.selection.difficulty),this.profile.weight,this.lobbyFocus,this.profile.mode);
             timingSpan('lobby/board-paint',paintStart,{list:this.quickList??null});
           }else if(this.environmentPage!==null)this.environmentCards.draw(this.center,this.profile,this.environmentPage);
           else drawSelect(this.center,this.host.songs[this.songIndex()],this.selection,this.chartState,
@@ -706,8 +838,10 @@ class VRMenu implements MenuController {
         break;
       case 'settings':
         if(this.centerDirty){
+          this.center.root.visible=this.environmentPage!==null;
+          this.settingsPanel.root.visible=!this.center.root.visible;
           if(this.environmentPage!==null)this.environmentCards.draw(this.center,this.profile,this.environmentPage);
-          else drawSettings(this.center,this.profile,this.settingPage,this.environmentTitle(),!!this.host.lobbyChoices,this.settingHand);
+          else drawSettings(this.settingsPanel,this.profile,this.settingPage,this.environmentTitle(),!!this.host.lobbyChoices,this.settingHand,this.settingsRowPage);
         }
         break;
       case 'results':
@@ -720,29 +854,28 @@ class VRMenu implements MenuController {
         if(this.result&&this.leftDirty)drawWorkout(this.left,this.result.data,this.result.receipt,this.totalsShown);
         break;
       case 'pause':
-        if (this.centerDirty) drawPause(this.pause,this.profile,this.settingPage,this.alignmentNoticeUntil>0,this.pauseSettings,this.settingHand);
+        if (this.centerDirty) drawPause(this.pause,this.profile,this.settingPage,this.alignmentNoticeUntil>0,this.pauseSettings,this.settingHand,this.settingsRowPage);
         break;
     }
     if (this.leftDirty && !this.quickLobby && (this.view === 'select' || this.view === 'settings'&&!this.host.lobbyChoices)) {
       this.rows.draw(this.host.songs,this.first,id=>this.bestRank(id),
-        this.host.workout?id=>getSongBest(this.host.workout!.progress,id)?.score:undefined);
+        this.host.workout?id=>getSongBest(this.host.workout!.progress,id,this.profile.mode)?.score:undefined);
     }
     this.centerDirty = this.leftDirty = false;
     this.nextPaint = this.frame + 2;
   }
 
-  private bestRank(id:string){
-    if(!this.ranks.has(id)){
+  private bestRank(id:string,mode=this.profile.mode,best=this.records.best,cache=this.ranks){
+    if(!cache.has(id)){
       const ranks=['S','A','B','C','D'] as const;
-      const best=difficulties.map(difficulty=>this.records.best(id,difficulty));
-      const rank=this.host.workout&&getSongBest(this.host.workout.progress,id)?.run?.rank;
-      this.ranks.set(id,rank??ranks.find(rank=>best.some(record=>record?.rank===rank))??(best.some(record=>record?.plays)?null:undefined));
+      const records=difficulties.map(difficulty=>best(id,difficulty));
+      const rank=this.host.workout&&getSongBest(this.host.workout.progress,id,mode)?.run?.rank;
+      cache.set(id,rank??ranks.find(rank=>records.some(record=>record?.rank===rank))??(records.some(record=>record?.plays)?null:undefined));
     }
-    return this.ranks.get(id);
+    return cache.get(id);
   }
 
   private loadSelection(preview: boolean) {
-    if(preview)this.infoAge=0;
     if(this.quickLobby){
       this.redrawSelection();
       if(preview)this.requestPreview();
@@ -841,14 +974,15 @@ class VRMenu implements MenuController {
   private setTargets() {
     const y = this.host.eyeHeight() - .55;
     const target = (id: PunchTarget['id'], label: string, color: string, x = 0, hand?: MenuHand): PunchTarget =>
-      ({ id, label, position: new T.Vector3(x, y, -.78), color, hand,scale:id==='retry'?.82:1 });
+      ({ id, label, position: new T.Vector3(x, id==='start'?y-.025:y, id==='start'?-.81:-.78), color, hand,scale:id==='start'?1.08:id==='retry'?.82:1 });
     switch (this.view) {
-      case 'select': this.targets = (this.quickLobby?!!this.selection.songId&&!this.quickList:this.chartState.status === 'ready'&&this.environmentPage===null) ? [target('start', '시작', C.yellow, .45)] : EMPTY; break;
+      case 'select': this.targets = canStart(this.host.songs,this.selection)&&(this.quickLobby?!!this.selection.songId&&!this.quickList:this.chartState.status === 'ready'&&this.environmentPage===null) ? [target('start', startLabel(this.profile.mode==='sword'), C.yellow, .02)] : EMPTY; break;
       case 'settings': this.targets = EMPTY; break;
       case 'results': this.targets = this.host.workout?EMPTY:this.nextSelection()?[target('retry','다시',C.edge,-.28,'left'),target('next','다음 곡',C.yellow,.28,'right')]:[target('retry','다시',C.yellow)]; break;
       default: this.targets = EMPTY;
     }
-    if (this.loaded) this.punchLabels?.update(this.targets);
+    showStartOrb(this.host.scene,this.targets[0]?.id==='start'?this.targets[0].color:undefined);
+    if (this.loaded&&!this.modeChanging) this.punchLabels?.update(this.targets,this.profile.mode==='sword');
   }
 
   private environmentTitle(){
@@ -883,7 +1017,7 @@ class VRMenu implements MenuController {
         if(Math.abs(delta)>Math.abs(stickDelta))stickDelta=delta;
       }
     }
-    let quickStep: {kind:keyof LobbyChoices;dir:number}|undefined;
+    let quickStep: {kind:LobbyChoiceKind;dir:number}|undefined;
     let back = false;
     let seen = 0;
     for (const input of inputs) {
@@ -930,7 +1064,7 @@ class VRMenu implements MenuController {
       if (scrollTick) scroll = stick;
       const stickX=Math.abs(input.stickX??0)>.56?Math.sign(input.stickX!):0;
       if(this.quickLobby&&!first&&stickX&&Math.abs(input.stickX!)>Math.abs(input.stickY)&&stickX!==pointer.stickX){
-        const kind=pointer.hit.area?.id.split('/')[1] as keyof LobbyChoices|undefined;
+        const kind=pointer.hit.area?.id.split('/')[1] as LobbyChoiceKind|undefined;
         if(pointer.hit.board===this.quick.strip&&kind)quickStep={kind,dir:stickX};
       }
       pointer.stickX=stickX;
@@ -987,9 +1121,24 @@ class VRMenu implements MenuController {
       this.turnPage(scroll);
     } else if(scroll&&this.environmentPage!==null){
       this.activate('environmentPage/'+scroll);
-    } else if (scroll && (this.view === 'select' || this.view === 'settings')) {
+    } else if(scroll&&this.settingsOpen){
+      if(!this.turnSettingsRows(scroll)&&this.view==='settings'&&!this.host.lobbyChoices)this.scroll(scroll);
+    } else if(scroll&&this.view==='select'){
       this.scroll(scroll);
     }
+  }
+
+  private get settingsOpen(){return this.view==='settings'||this.view==='pause'&&this.pauseSettings;}
+
+  private turnSettingsRows(step:number){
+    const paused=this.view==='pause';
+    const rows=settingRows(this.settingPage,this.profile,paused,!paused&&!!this.host.lobbyChoices,this.settingHand);
+    const {count,index}=settingRowsPage(rows,this.settingsRowPage+step);
+    if(this.settingsRowPage!==index){
+      this.settingsRowPage=index;
+      this.centerDirty=true;
+    }
+    return count>1;
   }
 
   private scroll(step: number) {
@@ -1005,9 +1154,7 @@ class VRMenu implements MenuController {
     const index = this.songIndex();
     for (let offset = 1; offset < this.host.songs.length; offset++) {
       const song = this.host.songs[(Math.max(index, 0) + offset) % this.host.songs.length];
-      if (difficulties.some(difficulty => song.charts[difficulty])) {
-        return resolveSelection(this.host.songs, { songId: song.id, difficulty: this.selection.difficulty });
-      }
+      if (hasLevels(song)) return this.preference.select(this.host.songs, song.id);
     }
   }
 
@@ -1022,13 +1169,23 @@ class VRMenu implements MenuController {
     }
     if(patch.mood)this.profile.mood=this.host.profile(this.selected.difficulty).mood;
     if(patch.separateHands!==undefined)Object.assign(this.profile,this.host.profile(this.selected.difficulty));
+    if(this.settingsOpen)this.turnSettingsRows(0);
   }
 
   private activate(id: string, hand?: MenuHand, clickedLobbyRow=false) {
-    if (!this.view) return;
+    if (!this.view || this.modeChanging) return;
     const [type, parameter, step] = id.split('/');
     if(this.view==='select')this.nextLine=this.age+32;
     switch (type) {
+      case 'mode':
+        if(this.view==='select'&&this.host.selectMode&&(parameter==='sword'||parameter==='boxing')){
+          if(parameter===this.profile.mode)break;
+          if(this.host.selectMode(parameter)!==true){
+            this.chartTicket++;this.charts.clear();this.chart=undefined;this.stopAudioPreview();
+            this.showSelect({songId:this.selection.songId});
+          }
+        }
+        break;
       case 'exit':this.emit('exit',undefined);break;
       case 'records': case 'summary': this.overview(type);break;
       case 'afterResult':
@@ -1059,7 +1216,7 @@ class VRMenu implements MenuController {
         if(!this.quickLobby||this.quickList||!song)break;
         const list=this.lobbySongs;
         const removingLast=list.only&&list.visible.length===1&&list.visible[0].song===song;
-        this.favorites.toggle(song.id,list.only&&!removingLast);
+        this.favorites.toggle(song.id,list.only&&!removingLast);this.favoriteRevision++;
         this.refreshLobbySongs();
         this.keepLobbySelectionVisible();
         this.centerDirty=true;
@@ -1070,11 +1227,11 @@ class VRMenu implements MenuController {
         const list=this.lobbySongs;
         if(!list.hasFavorites)break;
         const selectFirst=!list.only&&!this.favorites.ids.has(this.selection.songId);
-        this.favorites.setOnly(!list.only);
+        this.favorites.setOnly(!list.only);this.favoriteRevision++;
         this.refreshLobbySongs();
         if(selectFirst){
           const visible=this.lobbySongs.visible;
-          this.selection=resolveSelection(this.host.songs,{...this.selection,songId:visible[0].song.id});
+          this.selection=this.preference.select(this.host.songs,(visible.find(({song})=>hasLevels(song))??visible[0]).song.id);
           this.profile={...this.host.profile(this.selection.difficulty)};
         }
         this.keepLobbySelectionVisible();
@@ -1085,11 +1242,10 @@ class VRMenu implements MenuController {
       case 'randomSong':{
         const {visible}=this.lobbySongs;
         if(visible.length<2){this.requestPreview();break;}
-        const alternatives=visible.filter(({song})=>song.id!==this.selection.songId);
-        // 최근 곡을 피하는 host.random을 먼저 쓰고, 보이는 목록 밖이면 목록 안에서 고른다.
-        const candidate=this.host.random?.(this.selection);
-        const {song}=alternatives.find(entry=>entry.song.id===candidate?.id)??alternatives[Math.floor(Math.random()*alternatives.length)];
-        this.selection=resolveSelection(this.host.songs,{...this.selection,songId:song.id});
+        // 최근 곡을 피하는 host.random을 먼저 쓰고, 보이는 목록 밖이면 목록 안에서 고른다. 이 모드 채보가 없는 곡은 고르지 않는다.
+        const song=randomLobbySong(visible,this.selection.songId,this.host.random?.(this.selection)?.id);
+        if(!song){this.requestPreview();break;}
+        this.selection=this.preference.select(this.host.songs,song.id);
         this.profile={...this.host.profile(this.selection.difficulty)};
         this.keepLobbySelectionVisible();
         this.lobbyListDirty=true;
@@ -1099,19 +1255,19 @@ class VRMenu implements MenuController {
         break;
       }
       case 'quickList':{
-        const kind=parameter as keyof LobbyChoices;
+        const kind=parameter as LobbyChoiceKind;
         if(kind==='mood'&&moodFixed(this.host.lobbyChoices!()))break;
         this.showQuickList(kind);
-        this.quick.prepareList(kind,this.host.lobbyChoices!().venue,()=>{if(this.quickList===kind)this.centerDirty=true;});
+        this.quick.prepareList(kind,this.host.lobbyChoices!().venue,()=>{if(this.quickList===kind)this.centerDirty=true;},this.profile.mode==='sword');
         break;
       }
       case 'quickBack':
         this.showQuickList();break;
       case 'quickPick':case 'quickStep':{
-        const kind=parameter as keyof LobbyChoices;
+        const kind=parameter as LobbyChoiceKind;
         const choices=this.host.lobbyChoices!();
         if(kind==='mood'&&moodFixed(choices))break;
-        const id=type==='quickStep'?cycleChoice(kind,choices[kind],Number(step)):step;
+        const id=type==='quickStep'?cycleChoice(kind,choices[kind],Number(step),choices.mode==='sword'):step;
         this.host.changeLobbyChoice?.(kind,id);
         this.quick.move(kind,this.now,Number(step)||1);
         if(type==='quickPick')this.showQuickList();
@@ -1119,7 +1275,7 @@ class VRMenu implements MenuController {
       }
       case 'song': {
         const song = this.host.songs[Number(parameter)];
-        if (!song || !difficulties.some(difficulty => song.charts[difficulty])) return;
+        if (!song || !hasLevels(song)) return;
         if (this.quickLobby && this.lobbySongs.only && !this.favorites.ids.has(song.id)) return;
         if (song.id === this.selection.songId) {
           if(this.view==='select')this.requestPreview(true);
@@ -1127,7 +1283,7 @@ class VRMenu implements MenuController {
         }
         if (this.view === 'settings') this.showSelect({ songId: song.id });
         else if (song.id !== this.selection.songId) {
-          this.selection = resolveSelection(this.host.songs, { ...this.selection, songId: song.id });
+          this.selection = this.preference.select(this.host.songs, song.id);
           this.profile = { ...this.host.profile(this.selection.difficulty) };
           if(this.quickLobby){
             if(!clickedLobbyRow)this.keepLobbySelectionVisible();
@@ -1138,18 +1294,22 @@ class VRMenu implements MenuController {
         this.host.cue?.('song_pick');
         break;
       }
-      case 'difficulty':
-        if (this.host.songs[this.songIndex()]?.charts[parameter as Difficulty] && difficulties.includes(parameter as Difficulty) && parameter !== this.selection.difficulty) {
-          this.selection = { ...this.selection, difficulty: parameter as Difficulty };
+      case 'difficulty':{
+        const chosen = difficulties.includes(parameter as Difficulty) && parameter !== this.selection.difficulty
+          ? this.preference.choose(this.host.songs, this.selection, parameter as Difficulty) : undefined;
+        if (chosen) {
+          this.selection = chosen;
           this.profile = { ...this.host.profile(this.selection.difficulty) };
           this.loadSelection(false);
             this.host.cue?.('diff_'+parameter);
         }
         break;
+      }
       case 'nextDifficulty':{
         const difficulty=parameter as Difficulty;
         if(this.view==='choices'&&difficulties.includes(difficulty)&&difficulty!==this.selection.difficulty&&this.host.songs.some(song=>song.charts[difficulty])){
           this.selection={...this.selection,difficulty};
+          this.preference.preferred=difficulty;
           this.profile={...this.host.profile(difficulty)};
           this.centerDirty=true;
           this.host.cue?.('diff_'+difficulty);
@@ -1176,11 +1336,16 @@ class VRMenu implements MenuController {
         if(this.environmentCards.options.some(entry=>entry.id===parameter))this.changeSettings({environment:parameter});
         break;
       case 'settingPage':
-        if(settingPages.some(page=>page===parameter)&&(this.view==='settings'||this.view==='pause'&&parameter!=='other')){
+        if(this.settingsOpen&&settingPages.some(page=>page===parameter)){
           if(this.settingPage==='voice'&&parameter!=='voice')this.stopAudioPreview();
-          this.settingPage=parameter as SettingPage;this.environmentPage=null;this.centerDirty=true;
+          if(this.settingPage!==parameter)this.settingsRowPage=0;
+          this.settingPage=parameter as SettingsTab;this.environmentPage=null;this.centerDirty=true;
         }
         break;
+      case 'settingsRows':
+        if(this.settingsOpen)this.turnSettingsRows(Number(parameter));
+        break;
+      case 'resetBlade': this.changeSettings(resetBladeSettings());break;
       case 'editGloveHand': this.settingHand=1-this.settingHand;this.centerDirty=true;break;
       case 'resetGlove':
         this.emit('resetGlove',undefined);
@@ -1192,16 +1357,19 @@ class VRMenu implements MenuController {
         break;
       }
       case 'recalibrate': this.emit('recalibrateGlove', undefined); break;
+      case 'triggerAlign': if(this.settingsOpen)this.emit('triggerAlign',undefined);break;
       case 'practice': this.emit('practice', { hand }); break;
       case 'start':
-        if(this.view==='select'&&this.chartState.status==='error'){this.emit('start',{...this.selection});break;}
+        if(this.view==='select'&&this.chartState.status==='error'&&canStart(this.host.songs,this.selection)){this.emit('start',{...this.selection});break;}
         if (this.view !== 'select' || (this.quickLobby?this.quickList||!this.selection.songId:this.chartState.status !== 'ready')) break;
+        // A level the song lacks in this mode never starts.
+        if (!canStart(this.host.songs, this.selection)) break;
         this.emit('start', { ...this.selection });
         break;
       case 'retry': this.emit('retry', { ...this.selection }); break;
       case 'pauseSettings':case 'pauseMain':
         if(type==='pauseMain')this.stopAudioPreview();
-        this.pauseSettings=type==='pauseSettings';this.centerDirty=true;break;
+        this.pauseSettings=type==='pauseSettings';this.settingsRowPage=0;this.centerDirty=true;break;
       case 'align': this.emit('align', undefined); break;
       case 'resume': this.emit('resume', undefined); break;
       case 'restart': this.emit('restart', undefined); break;

@@ -9,11 +9,11 @@ import { type GeneratedChart } from './generate';
 import { handPhases } from './hands';
 import { otherHand, type Motif } from './motifs';
 import { powerRecovery, punchGap } from './playability';
-import { idleLimits, presets, punchKinds, rates, resolveTuning, usesRuleDensity, type Settings } from './settings';
+import { candidateSettings, idleLimits, presets, punchKinds, rates, resolveTuning, usesRuleDensity, type Settings } from './settings';
 import { between, type SongPlan, type PlanBeat, type PunchSource, type LimitNote } from './songPlan';
 import { lowerBound } from './stemAnalysis';
 import type { StemRun } from './stemPhrases';
-import { shortMeasuredRun } from './songBodies';
+import { finishRuleChart } from './ruleLimits';
 
 interface Hit {
   t: number;
@@ -46,7 +46,8 @@ function takeRunOnset(
   return index < full || (index > full && (last - index) % 2 === 0);
 }
 
-export function realizePlan(m: SongPlan, a: Analysis, s: Settings, d: Difficulty): GeneratedChart {
+export function realizePlan(m: SongPlan, a: Analysis, settings: Settings, d: Difficulty, raw = false): GeneratedChart {
+  const s = candidateSettings(settings);
   const p = m.arrangement[d],
     { period, features } = m,
     { beats } = p,
@@ -56,6 +57,7 @@ export function realizePlan(m: SongPlan, a: Analysis, s: Settings, d: Difficulty
   const index = beats.map((b) => ({ t: b.start }));
   const beatAt = (t: number) => beats[lowerBound(index, t + 1e-8) - 1];
   const hitList: Hit[] = [];
+  const additional: Hit[] = [];
   function limited(reason: string, b: PlanBeat, count = 1, measured?: LimitNote['measured']) {
     if (!count) return;
     const old = limits.find((x) => x.limit === reason && x.measured === measured && x.range[1] >= b.start - 1e-6 && x.range[0] <= b.end);
@@ -131,7 +133,7 @@ export function realizePlan(m: SongPlan, a: Analysis, s: Settings, d: Difficulty
   const reserved = new Set<StemRun>();
   for (const run of p.runs) {
     const last = run.events.length - 1;
-    const keepWhole = d === 'hard' && shortMeasuredRun(run);
+    const keepWhole = d === 'hard';
     let occupied = false;
     const cap = d === 'hard' ? 'all' : s.maxRun ?? 'all';
     for (const [i, e] of run.events.entries()) {
@@ -141,7 +143,7 @@ export function realizePlan(m: SongPlan, a: Analysis, s: Settings, d: Difficulty
       if ((!keepWhole || Object.keys(b.directive).length) &&
           run.stem !== b.lead && b.profiles[b.lead].onsetRate && run.stem !== b.support) continue;
       if ((b.directive.density !== undefined && !b.directive.runs) || b.directive.style === 'accent') continue;
-      const mode = b.directive.runs ?? (d === 'easy' ? 'thin' : 'all');
+      const mode = keepWhole ? 'all' : b.directive.runs ?? (d === 'easy' ? 'thin' : 'all');
       let begin = 0,
         end = last;
       if (b.directive.runs) {
@@ -154,6 +156,8 @@ export function realizePlan(m: SongPlan, a: Analysis, s: Settings, d: Difficulty
       const bound = b.directive.runs || (mode === 'thin' && d !== 'easy') ? 'all' : cap;
       const take = takeRunOnset(i - begin, end - begin, mode, bound, run.division);
       occupied = true;
+      if (!raw && d !== 'hard' && !Object.keys(b.directive).length && (take || cap === 'all'))
+        additional.push({ t: e.t, source: run.stem, beat: b, run, weight: e.strength });
       if (take && hitList[lowerBound(hitList, e.t)]?.t !== e.t &&
           !insert({ t: e.t, source: run.stem, beat: b, run, weight: e.strength })) {
         const reason = recovery(b)
@@ -199,6 +203,9 @@ export function realizePlan(m: SongPlan, a: Analysis, s: Settings, d: Difficulty
     addEvents(lead, false);
     if (b.support !== 'none' && b.support !== lead && !cue) addEvents(b.support, true);
     const hasDirective = Object.keys(b.directive).length > 0;
+    if (!raw && d !== 'hard' && !hasDirective && b.active)
+      for (const h of candidates)
+        if (![...reserved].some((r) => h.t >= r.events[0].t && h.t <= r.events.at(-1)!.t)) additional.push(h);
     if (
       b.directive.lead &&
       b.directive.lead !== 'auto' &&
@@ -540,7 +547,7 @@ export function realizePlan(m: SongPlan, a: Analysis, s: Settings, d: Difficulty
           [hitList[index - 1], hitList[index + 1]].every((n) => !n || Math.abs(n.t - t) >= spacing(n, h) + 0.002)
         );
       });
-      if (valid)
+      if (valid && (raw || d === 'hard'))
         copies.forEach((h) => {
           h.t = m.bars[h.beat.bar].start + relative;
         });
@@ -662,5 +669,27 @@ export function realizePlan(m: SongPlan, a: Analysis, s: Settings, d: Difficulty
   const stats = chartStats(chart);
   chart.difficulty.avgHPM = round(stats.avgHPM, 2);
   chart.difficulty.peakHPM = stats.peakHPM;
-  return chart;
+  if (raw) return chart;
+  const sections = a.sections;
+  const options = [...hitList.map((h, i) => ({ h, note: notes[i] }))];
+  for (const h of additional) {
+    if (!open(h)) continue;
+    const i = lowerBound(hitList, h.t);
+    if (hitList[i]?.t === h.t) continue;
+    options.push({ h, note: { k: 'punch', t: h.t, b: (h.t - s.offset) / period, hand: 'L', dir: 'F',
+      row: h.low ? 'low' : 'mid', col: h.low ? 0 : -1 } });
+  }
+  return finishRuleChart(chart, a, settings, options.map(({ h, note }) => {
+    const section = sections[lowerBound(sections, h.t + 1e-8) - 1];
+    const beatDistance = Math.abs(note.b - Math.round(note.b));
+    const event = h.source !== 'grid' && h.source !== 'unknown'
+      ? features.events[h.source][lowerBound(features.events[h.source], h.t - 1e-8)] : undefined;
+    const strength = h.run ? h.weight : event && Math.abs(event.t - h.t) < 0.04 ? event.strength : 0;
+    return {
+      note, source: h.source, run: h.run,
+      strength: Math.min(2, strength) * 3 + (h.source === 'grid' ? 0 : 2) + 0.7 * (1 - 2 * beatDistance),
+      intensity: section?.type === 'high' ? 1 : section?.energy ?? 0.5,
+      fixedShape: !!h.beat.directive.moves || !!settings.tuning?.[d]?.punchMix,
+    };
+  }), false, beats.some((b) => b.directive.density !== undefined));
 }

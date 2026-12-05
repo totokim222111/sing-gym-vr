@@ -1,3 +1,4 @@
+import {skyProbe} from '../zenithAssets';
 import * as T from 'three';
 import {scree} from './scree';
 import {assemble,color,finish,imageAsset,motion,pairedRow,seeded} from '../kit';
@@ -11,7 +12,7 @@ const settings:EnvironmentSettings={
   lighting:{direction,key:'#ffcea1',sky:'#8baeb4',ground:'#66556f',rim:'#f2ba8b',fog:'#403b4a',
     deck:{material:'hull',pigment:'#655d56',ring:'#a38c70'}},
   lights:{direction,ambient:'#948d98',tint:'#f1cfac'},fog:{color:'#403b4a',near:20,far:96},
-  floor:()=>-.22,exposure:1,laneContrast:1,probe:'environments/threemoons/probe.png'
+  floor:()=>-.22,exposure:1,laneContrast:1,probe:skyProbe('threemoons')
 };
 
 // Separate erosion ridges leave the stations and the entire flight corridor on flat ground.
@@ -139,7 +140,14 @@ export function createEnvironment(context:EnvironmentContext){
     float horizonBand=(elevation-.06)*9.;
     float amber=exp(-horizonBand*horizonBand)*(.64-.26*cos(az));
     c+=vec3(.068,.027,.004)*amber;
-    `,.31,1.22);
+    `,.31,1.22,'',`
+    vec3 upperSky(vec3 d){
+      vec2 grid=2.*d.xz/(1.+d.y)*450.;
+      float seed=fract(sin(dot(floor(grid),vec2(13.7,73.2)))*4375.4);
+      float aa=clamp(length(fwidth(grid))*.46,.04,.48);
+      float star=step(.994,seed)*(1.-smoothstep(.13-aa,.13+aa,length(fract(grid)-.5)));
+      return zenith+vec3(.32,.37,.39)*star*min(1.,.19/aa);
+    }`);
   const dustMap=imageAsset('environments/threemoons/gravel.webp');
   dustMap.texture.colorSpace=T.NoColorSpace;dustMap.texture.anisotropy=8;
   dustMap.texture.wrapS=dustMap.texture.wrapT=T.RepeatWrapping;

@@ -22,7 +22,7 @@ export class FlowStage {
   private anchor=new T.Group();
   readonly loadingCard=new LoadingCard();
   private backdrop=new Backdrop();
-  private maps=new Map<string,T.CanvasTexture>();
+  private maps=new Map<string,T.Texture>();
   private songs=new Map<string,T.CanvasTexture>();
   private card=new T.Mesh(new T.PlaneGeometry(1,1),flat('#ffffff'));
   private beam={value:-2};
@@ -71,11 +71,21 @@ export class FlowStage {
     this.ready=cinematic?menuFonts().then(async release=>{
       if(this.disposed){release();return;}
       this.releaseFonts=release;
-      const logo=makeCard('logo',GAME_NAME);
-      const mark=new Image();mark.src=new URL('assets/title/wordmark.svg',document.baseURI).href;
-      try{await mark.decode();const ctx=logo.image.getContext('2d')!;ctx.clearRect(0,0,1024,384);ctx.drawImage(mark,52,56,920,271);logo.needsUpdate=true;}catch{/* use the text wordmark */}
+      const mark=new Image();
+      mark.src=new URL('environments/kit/flow-wordmark.webp',document.baseURI).href;
+      let logo:T.Texture<HTMLImageElement|HTMLCanvasElement>;
+      try{
+        await mark.decode();
+        if(this.disposed)return;
+        logo=new T.Texture(mark);
+        logo.colorSpace=T.SRGBColorSpace;
+        logo.generateMipmaps=false;logo.minFilter=T.LinearFilter;logo.needsUpdate=true;
+      }catch{
+        if(this.disposed)return;
+        logo=makeCard('logo',GAME_NAME);
+      }
       this.maps.set('logo',logo);
-      c.drawImage(logo.image,0,0);
+      c.drawImage(logo.image,0,0,1024,384);
       const pixels=c.getImageData(0,0,1024,384).data,target:number[]=[],scatter:number[]=[];
       let seed=31;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
       for(let y=45;y<308;y+=6)for(let x=45;x<979;x+=6)if(pixels[(y*1024+x)*4+3]>190){
@@ -132,6 +142,7 @@ export class FlowStage {
     if(this.lobbyVisuals)this.backdrop.selectAmbient(id);
   }
   showLobby(id:string){this.lobbyVisuals=true;this.backdrop.selectAmbient(id);}
+  prepareLobbyAmbient(id:string,renderer:T.WebGLRenderer,signal:AbortSignal){return this.backdrop.prepareAmbient(id,renderer,signal);}
   holdLobby(){this.backdrop.holdAmbient();}
   neon(id:string,animate=false){
     this.neonStage=true;

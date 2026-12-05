@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {backedLightGLSL} from './bodyMaterial';
+import {backedLightGLSL,hazardUniforms,hazardGLSL} from './bodyMaterial';
 
 // Both the approaching guard and its floor projection use the same clenched
 // hand silhouette. Positive local X points towards the little finger.
@@ -12,8 +12,7 @@ const strokes=`
     vec2 q=abs(p)-halfSize+radius;
     return length(max(q,0.))+min(max(q.x,q.y),0.)-radius;
   }
-  float fistPair(vec2 p){
-    p.x=abs(p.x)-.11;
+  float fistShape(vec2 p){
     float palm=roundedBox(p-vec2(.001,.009),vec2(.065,.058),.023);
     for(int i=0;i<4;i++){
       float k=float(i);
@@ -22,7 +21,9 @@ const strokes=`
     }
     float thumb=segment(p,vec2(-.068,.010),vec2(-.046,.038))-.024;
     float cuff=roundedBox(p-vec2(.005,-.065),vec2(.048,.021),.008);
-    float outline=abs(min(min(palm,thumb),cuff));
+    return min(min(palm,thumb),cuff);
+  }
+  float fistDetail(vec2 p){
     float joint=segment(p,vec2(-.069,.014),vec2(-.041,.042));
     float strap=segment(p,vec2(-.038,-.045),vec2(.047,-.045));
     float fingers=10.;
@@ -30,17 +31,21 @@ const strokes=`
       float x=-.032+float(i)*.032;
       fingers=min(fingers,segment(p,vec2(x,.056),vec2(x,.066-.004*float(i))));
     }
-    return min(outline,min(joint,min(strap,fingers))+.002);
+    return min(joint,min(strap,fingers))+.002;
+  }
+  float fistPair(vec2 p){
+    p.x=abs(p.x)-.11;
+    return min(abs(fistShape(p)),fistDetail(p));
   }
 `;
 
 export function guardMaterial(pulse:{value:number}){
-  return new T.ShaderMaterial({uniforms:{pulse},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  return new T.ShaderMaterial({uniforms:{pulse,...hazardUniforms()},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     side:T.DoubleSide,forceSinglePass:true,toneMapped:false,
     vertexShader:`attribute float bladeAlpha;varying vec2 p;varying float depth,appearance;
       void main(){vec4 mv=modelViewMatrix*instanceMatrix*vec4(position,1.);
         p=position.xy;depth=-mv.z;appearance=bladeAlpha;gl_Position=projectionMatrix*mv;}`,
-    fragmentShader:`${strokes}
+    fragmentShader:`${hazardGLSL}${strokes}
       uniform float pulse;varying vec2 p;varying float depth,appearance;
       void main(){
         // Twin tapered bevels meet behind a pair of upright knuckles.
@@ -52,18 +57,20 @@ export function guardMaterial(pulse:{value:number}){
         float stop=1.-smoothstep(length(end)-aa,length(end)+aa,along);
         float edge=stop*(1.-smoothstep(-aa,aa,d-max(.010*taper,1.55*aa)));
         float glow=stop*exp2(-pow(d/max(.036*taper,2.9*aa),2.));
-        float marks=fistPair(p);
-        // The dark interruption between the bevel and each palm keeps four
-        // separate knuckles legible without adding an opaque camera-facing fill.
-        float sockets=roundedBox(vec2(abs(p.x)-.11,p.y),vec2(.092,.10),.025);
-        float behind=mix(.05,1.,smoothstep(.001,.020,sockets))*smoothstep(.32,.80,depth);
-        float stroke=max(.0038,1.15*fwidth(marks));
-        float ink=1.-smoothstep(stroke*.64,stroke*1.5,marks);
-        float aura=exp2(-pow(marks/max(.011,stroke*2.),2.));
+        vec2 fist=vec2(abs(p.x)-.11,p.y)/1.13;
+        float silhouette=fistShape(fist),pixel=max(.001,fwidth(silhouette));
+        float fill=1.-smoothstep(-pixel*.5,pixel*.5,silhouette);
+        float ink=1.-smoothstep(.003,.005+pixel*.5,abs(silhouette));
+        float joints=fistDetail(fist);
+        float detail=(1.-smoothstep(.002,.004+fwidth(joints)*.55,joints))*fill;
+        // A socket keeps the diagonal behind the icon out of its silhouette.
+        float behind=smoothstep(.008,.035,silhouette)*smoothstep(.32,.80,depth);
+        float aura=exp2(-pow(silhouette/max(.015,pixel*1.2),2.));
         float nearFade=smoothstep(.10,.26,depth);
-        vec3 rgb=behind*(vec3(.84,.013,.83)*glow*.70+vec3(.96,.35,.91)*edge)
-                +vec3(.60,.30,1.)*aura*.42+vec3(.89,.82,1.)*ink*(.92+.08*pulse);
-        float coverage=max(behind*max(glow,edge),max(ink,aura*.45));
+        vec3 rgb=behind*(hazardEdge*glow*.70+hazardCore*edge)
+                +hazardEdge*aura*.19+hazardCore*fill*(.52-.34*detail)
+                +mix(hazardCore,vec3(1.,.87,.97),.73)*ink*(.92+.08*pulse);
+        float coverage=max(behind*max(glow,edge),max(max(ink,fill*.52),aura*.45));
         float alpha=coverage*nearFade*appearance;
         if(alpha<.005)discard;
         gl_FragColor=vec4(rgb/max(.001,coverage),alpha);
@@ -74,11 +81,11 @@ export function guardMaterial(pulse:{value:number}){
 export const floorGlyph={line:0,squat:1,weave:2,step:3,guard:4};
 
 export function floorCueMaterial(contrast:{value:number}){
-  return new T.ShaderMaterial({uniforms:{contrast},transparent:true,premultipliedAlpha:true,depthWrite:false,
+  return new T.ShaderMaterial({uniforms:{contrast,...hazardUniforms()},transparent:true,premultipliedAlpha:true,depthWrite:false,
     side:T.DoubleSide,forceSinglePass:true,toneMapped:false,
     vertexShader:`attribute vec3 floorCue;varying vec2 p;varying vec3 cue;
       void main(){p=uv-.5;cue=floorCue;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader:`${strokes}
+    fragmentShader:`${hazardGLSL}${strokes}
       ${backedLightGLSL}
       uniform float contrast;varying vec2 p;varying vec3 cue;
       void main(){
@@ -99,12 +106,13 @@ export function floorCueMaterial(contrast:{value:number}){
         }else{d=fistPair(q*.57)/.57;w=.012;}
         float aa=max(.001,fwidth(d)),core=1.-smoothstep(w-aa,w+aa,d);
         float glow=exp2(-pow(d/(w*2.6),2.));
-        float daylight=cue.x>.5&&cue.x<3.5?contrast:0.;
+        float daylight=cue.x>.5?contrast:0.;
         float outline=daylight*(1.-smoothstep(w+.32*aa,w+max(.020,1.8*aa),d));
         float backing=.94*outline*cue.z;
         float alpha=(.73*core+.22*glow)*(1.-.86*outline*(1.-core))*cue.z;
         if(max(alpha,backing)<.005)discard;
-        vec3 ink=mix(vec3(.83,.39,.95),vec3(1.,.91,1.),daylight);
-        gl_FragColor=backedLight(mix(vec3(.48,.035,.87),ink,core),alpha,backing);
+        vec3 ink=cue.x>3.5?mix(hazardCore,vec3(1.,.86,.96),.65):hazardCore*(1.+.22*daylight);
+        gl_FragColor=backedLight(mix(hazardEdge,ink,core),alpha,backing);
+        gl_FragColor.a=max(backing,alpha);
       }`});
 }

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  clampLobbyScroll, ensureLobbyRowVisible, lobbyContentHeight, lobbyListBounds, lobbyRowAt,
+  clampLobbyScroll, ensureLobbyRowVisible, lobbyContentHeight, lobbyListBounds, lobbyRowAt, lobbyRowHeightFor,
   lobbyScrollbar, lobbyScrollFromThumb, lobbySongList, lobbyStickDelta, lobbyStickVelocity,
 } from './lobbySongs';
 import type { SongEntry } from './types';
@@ -29,6 +29,16 @@ it('clamps to the content edges and resets when the list fits', () => {
   expect(clampLobbyScroll(9000, 16)).toBe(0);
 });
 
+it('grows rows only while all songs fit, up to the sparse-list cap', () => {
+  expect(lobbyContentHeight(0)).toBe(0);
+  for (const count of [1, 2, 3, 4, 5]) expect(lobbyRowHeightFor(count)).toBe(94);
+  expect(lobbyRowHeightFor(6)).toBe(84);
+  expect(lobbyRowHeightFor(16)).toBe(31);
+  expect(lobbyRowHeightFor(17)).toBe(30);
+  expect(lobbyRowHeightFor(106)).toBe(30);
+  for (let count = 1; count <= 16; count++) expect(lobbyContentHeight(count)).toBeLessThanOrEqual(lobbyListBounds.h);
+});
+
 it('keeps a fully visible selection steady and reveals a clipped row a third from the top', () => {
   expect(ensureLobbyRowVisible(301, 11, 106)).toBe(301);
   expect(ensureLobbyRowVisible(301, 10, 106)).toBeCloseTo(300 - 508 / 3);
@@ -45,7 +55,10 @@ it('maps viewport y to a visible row, including partial rows and excluding blank
   expect(lobbyRowAt(15, 45, 106)).toBe(2);
   expect(lobbyRowAt(507.99, 45, 106)).toBe(18);
   expect(lobbyRowAt(508, 45, 106)).toBe(-1);
-  expect(lobbyRowAt(90, 0, 3)).toBe(-1);
+  expect(lobbyRowAt(93.99, 0, 3)).toBe(0);
+  expect(lobbyRowAt(94, 0, 3)).toBe(1);
+  expect(lobbyRowAt(281.99, 0, 3)).toBe(2);
+  expect(lobbyRowAt(282, 0, 3)).toBe(-1);
 });
 
 it('uses a quadratic stick curve and integrates the same distance at different frame rates', () => {

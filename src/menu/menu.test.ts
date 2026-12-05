@@ -2,7 +2,25 @@ import { expect, it } from 'vitest';
 import { resolveSelection } from './controller';
 import { previewStart } from './preview';
 import { speechLines } from './speech';
-import { defaultSettings, settingRows, stepSetting } from './settings';
+import { defaultSettings, readSettingsVolumes, resetBladeSettings, settingPages, settingRows, settingRowsPage, stepSetting } from './settings';
+import {bladeChoices,bladeLabels} from '../objects/swords/blades';
+
+it('cycles the two sword blade labels immediately before the bead row',()=>{
+  const sword={...defaultSettings,mode:'sword' as const};
+  const rows=settingRows('other',sword);
+  const index=rows.findIndex(row=>row.key==='swordBlade');
+  const row=rows[index];
+  expect(row.label).toBe('검 종류');
+  expect(rows[index+1].key).toBe('swordBead');
+  expect(settingRows('other',defaultSettings).some(option=>option.key==='swordBlade')).toBe(false);
+  if(!('format' in row))throw Error('검 종류 값이 없습니다.');
+  expect(row.format(sword)).toBe(bladeLabels[bladeChoices[0]]);
+  const next={...sword,...stepSetting(sword,row.key,1)};
+  expect(next.swordBlade).toBe(bladeChoices[1]);
+  expect(row.format(next)).toBe(bladeLabels[bladeChoices[1]]);
+  expect(stepSetting(next,row.key,1)).toEqual({swordBlade:bladeChoices[0]});
+});
+import type { MenuSettings } from './types';
 
 it('honors web selection and falls back to a chart that exists', () => {
   const songs = [
@@ -48,7 +66,7 @@ it('emits a single adjusted setting, with precise steps and capped ranges', () =
 
 it('opens the venue cards from settings and defaults brightness to the original look', () => {
   const rows = settingRows('other', defaultSettings);
-  expect(rows.find(row => row.key === 'environments')).toEqual({ key: 'environments', label: '배경' });
+  expect(rows.find(row => row.key === 'environments')).toMatchObject({ key: 'environments', label: '배경' });
   expect(defaultSettings.mood).toBe('day');
   const mood = rows.find(row => row.key === 'mood');
   expect(mood?.label).toBe('낮밤');
@@ -57,26 +75,35 @@ it('opens the venue cards from settings and defaults brightness to the original 
   expect(stepSetting({ ...defaultSettings, mood: 'night' }, 'mood', 1)).toEqual({ mood: 'day' });
 });
 
-it('groups both volume controls with the strike and coach settings in lobby and pause', () => {
-  for(const paused of [false,true]){
-    const rows = settingRows('voice',defaultSettings,paused,!paused);
-    expect(rows.slice(0,4).map(row=>row.key)).toEqual(['musicVolume','hitVolume','hitSound','hitImpact']);
-    for(const [key,label,value] of [
-      ['musicVolume','음악 음량','100%'],
-      ['hitVolume','타격음 음량','100%'],
-      ['voiceVolume','코치 음량','80%'],
-    ]){
-      const row = rows.find(row=>row.key===key);
-      expect(row?.label).toBe(label);
-      expect(row && 'format' in row && row.format(defaultSettings)).toBe(value);
-    }
+it('uses the same two hit sound labels while displaying and stepping the selected mode’s values',()=>{
+  const settings={...defaultSettings,hitVolume:80,swordHitVolume:30,hitSound:'B' as const,cutSfx:'sliceAir' as const};
+  for(const [mode,volume,choice,percent,value] of [
+    ['boxing','hitVolume','hitSound','80%','B 짧고 단단하게'],
+    ['sword','swordHitVolume','cutSfx','30%','날 선 바람'],
+  ] as const){
+    const profile={...settings,mode};
+    const rows=settingRows('voice',profile,true).filter(row=>'format' in row);
+    expect(rows.slice(0,4).map(row=>[row.key,row.label,row.format(profile)])).toEqual([
+      ['musicVolume','음악 음량','100%'],['lobbyMusicEnabled','로비 음악','켬'],[volume,'타격음 음량',percent],[choice,'타격음 종류',value],
+    ]);
   }
-  for(const key of ['musicVolume','hitVolume'] as const){
+  expect(stepSetting(settings,'hitSound',1)).toEqual({hitSound:'C'});
+  expect(stepSetting({...settings,mode:'sword'},'cutSfx',1)).toEqual({cutSfx:'sliceQuick'});
+  for(const key of ['musicVolume','hitVolume','swordHitVolume'] as const){
     expect(stepSetting(defaultSettings,key,1)).toEqual({});
     expect(stepSetting(defaultSettings,key,-1)).toEqual({[key]:90});
     expect(stepSetting({...defaultSettings,[key]:10},key,-1)).toEqual({[key]:0});
     expect(stepSetting({...defaultSettings,[key]:0},key,-1)).toEqual({});
   }
+});
+
+it('migrates an older hit volume once, including silence, and persists independent values',()=>{
+  expect(readSettingsVolumes({})).toEqual({musicVolume:100,hitVolume:100,swordHitVolume:100});
+  expect(readSettingsVolumes({hitVolume:0}).swordHitVolume).toBe(0);
+  const saved=JSON.parse(JSON.stringify(readSettingsVolumes({musicVolume:80,hitVolume:63})));
+  expect(saved).toEqual({musicVolume:80,hitVolume:60,swordHitVolume:60});
+  expect(readSettingsVolumes({...saved,hitVolume:90})).toEqual({musicVolume:80,hitVolume:90,swordHitVolume:60});
+  expect(readSettingsVolumes({...saved,hitVolume:90,swordHitVolume:0}).swordHitVolume).toBe(0);
 });
 
 it('prefers analyzable chorus or high energy, keeping the full excerpt in the song', () => {
@@ -93,4 +120,123 @@ it('balances coach lines at word boundaries and avoids orphaned punctuation or w
   expect(speechLines('확인했어 . 오늘은 뭐 칠래?', 11, measure)).toEqual(['확인했어.', '오늘은 뭐 칠래?']);
   expect(speechLines('천천히 골라. 아직 안 시작했어.', 12, measure)).toEqual(['천천히 골라.', '아직 안 시작했어.']);
   expect(speechLines('잘 쳤어.', 12, measure)).toEqual(['잘 쳤어.']);
+});
+it('keeps sword shell and cut sound choices separate from boxing settings',()=>{
+  const sword={...defaultSettings,mode:'sword' as const};
+  expect(settingRows('hands',sword).map(row=>row.label)).toEqual([
+    '트리거로 맞추기','칼 길이','칼 각도 X','칼 각도 Y','칼 각도 Z','칼 위치 X','칼 위치 Y','칼 위치 Z','기본값으로','주먹 맞추기',
+  ]);
+  expect(defaultSettings.cutSfx).toBe('sliceAir');expect(defaultSettings.hitSound).toBe('A');
+  for(const mode of ['boxing','sword'] as const)
+    expect(settingRows('voice',{...defaultSettings,mode}).map(row=>row.label)).not.toContain('검 휘두르는 소리');
+  const labels:string[]=[];
+  let current:MenuSettings={...sword,hitSound:'C'};
+  for(let n=0;n<3;n++){
+    labels.push((settingRows('voice',current).find(row=>row.key==='cutSfx') as {format(p:typeof current):string}).format(current));
+    current={...current,...stepSetting(current,'cutSfx',1)};
+    expect(current.hitSound).toBe('C');
+  }
+  expect(labels).toEqual(['날 선 바람','짧은 연타 바람','얇은 금속 잔향']);
+  expect(stepSetting(sword,'cutSfx',1)).toEqual({cutSfx:'sliceQuick'});
+  expect(stepSetting({...sword,cutSfx:'sliceQuick'},'cutSfx',1)).toEqual({cutSfx:'sliceMetal'});
+  expect(stepSetting({...sword,cutSfx:'sliceMetal'},'cutSfx',1)).toEqual({cutSfx:'sliceAir'});
+  expect(stepSetting(sword,'cutSfx',-1)).toEqual({cutSfx:'sliceMetal'});
+  expect(current.cutSfx).toBe('sliceAir');
+  expect(stepSetting(sword,'lobbyMusicEnabled',1)).toEqual({lobbyMusicEnabled:false});
+});
+
+const boxingAxes=[
+  'glovePositionX','glovePositionY','glovePositionZ','gloveX','gloveY','gloveZ',
+];
+const swordAxes=[
+  'bladeLength','bladeAngleX','bladeAngleY','bladeAngleZ','bladeOffsetX','bladeOffsetY','bladeOffsetZ',
+];
+const coachControls=['voiceEnabled','voiceVolume','voiceDuck','voiceLanguage'];
+const boxingSound=['musicVolume','lobbyMusicEnabled','hitVolume','hitSound','missCueEnabled'];
+const swordSound=['musicVolume','lobbyMusicEnabled','swordHitVolume','cutSfx','missCueEnabled'];
+const boxingHands=['triggerAlign','recalibrate','gloveShape','gloveSize','separateHands','editGloveHand',...boxingAxes,'resetGlove'];
+const swordHands=['triggerAlign',...swordAxes,'resetBlade','recalibrate'];
+const boxingPlay=[
+  'orbSpeedMode','orbSpeed','flightLead','objectScale','orbHeightCm','duckDepth','powerSpeed','contactMargin','offsetMs','weight',
+];
+const swordPlay=[
+  'orbSpeedMode','orbSpeed','flightLead','objectScale','swordSpread','duckDepth','cutSpeed','offsetMs','weight',
+];
+
+it.each([
+  ['boxing','lobby',[boxingPlay,boxingHands,boxingSound,coachControls,['fx','art','housing','hitImpact']]],
+  ['boxing','paused',[
+    ['orbSpeedMode','orbSpeed','flightLead','orbHeightCm','duckDepth','powerSpeed','contactMargin'],
+    ['triggerAlign','recalibrate','gloveSize','separateHands','editGloveHand',...boxingAxes,'resetGlove'],
+    boxingSound,coachControls,['mood','hitImpact'],
+  ]],
+  ['boxing','normal',[boxingPlay,boxingHands,boxingSound,['coach',...coachControls],['environments','mood','fx','art','housing','hitImpact']]],
+  ['sword','lobby',[swordPlay,swordHands,swordSound,coachControls,['fx','art','swordBlade','swordBead','swordShell']]],
+  ['sword','paused',[
+    ['orbSpeedMode','orbSpeed','flightLead','duckDepth','cutSpeed'],swordHands,swordSound,coachControls,['mood','swordBlade','swordBead','swordShell'],
+  ]],
+  ['sword','normal',[swordPlay,swordHands,swordSound,['coach',...coachControls],['environments','mood','fx','art','swordBlade','swordBead','swordShell']]],
+] as const)('orders every row and keeps its individual binding in %s / %s',(mode,context,expected)=>{
+  const profile={...defaultSettings,mode,orbSpeedMode:'manual' as const,separateHands:true};
+  const paused=context==='paused',lobby=context==='lobby';
+  expect(settingPages).toEqual(['play','hands','voice','coach','other']);
+  const tabs=settingPages.map(tab=>settingRows(tab,profile,paused,lobby));
+  expect(tabs.map(rows=>rows.map(row=>row.key))).toEqual(expected);
+  const keys=tabs.flat().map(row=>row.key);
+  expect(new Set(keys).size).toBe(keys.length);
+  expect(tabs[0].filter(row=>row.label.endsWith(' (다음 곡)')).map(row=>row.key)).toEqual(paused?['orbSpeedMode','flightLead']:[]);
+  expect(settingRows('play',{...profile,orbSpeedMode:'auto'},paused,lobby).map(row=>row.key)).not.toContain('orbSpeed');
+  for(const rows of tabs){
+    const count=settingRowsPage(rows,0).count;
+    const pages=Array.from({length:count},(_,page)=>settingRowsPage(rows,page).rows);
+    expect(pages.flat()).toEqual(rows);
+    expect(pages.every(page=>page.length<=9)).toBe(true);
+    for(const row of rows){
+      const forward=stepSetting(profile,row.key,1),back=stepSetting(profile,row.key,-1);
+      if('step' in row){
+        expect([forward,back].some(patch=>Object.keys(patch).length>0),row.key).toBe(true);
+        for(const patch of [forward,back])if(Object.keys(patch).length){
+          expect(Object.keys(patch)).toEqual([row.key]);
+          expect(patch[row.key]).not.toBe(profile[row.key]);
+        }
+      }else{
+        expect(forward).toEqual({});
+        expect(back).toEqual({});
+      }
+    }
+  }
+});
+
+it('retains the prior setting keys once, including the separately adjustable right hand',()=>{
+  const shared=[
+    'triggerAlign','orbSpeedMode','orbSpeed','flightLead','duckDepth','objectScale','musicVolume','lobbyMusicEnabled','missCueEnabled',
+    'coach','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage','environments','mood','fx','art','offsetMs','weight',
+  ];
+  // The old hands page exposed these keys in both modes. They tune the boxing glove and remain
+  // available in sword's calibration guide wherever they affect the blade pose.
+  const oldHands=[
+    'recalibrate','separateHands','editGloveHand','glovePositionX','glovePositionY','glovePositionZ',
+    'gloveX','gloveY','gloveZ','rightGlovePositionX','rightGlovePositionY','rightGlovePositionZ',
+    'rightGloveX','rightGloveY','rightGloveZ','gloveSize','resetGlove',
+  ];
+  const boxing=[...shared,...oldHands,'powerSpeed','contactMargin','orbHeightCm','hitVolume','hitSound','hitImpact','gloveShape','housing'];
+  const sword=[...shared,'recalibrate','swordSpread','cutSfx','bladeLength','bladeAngleX','bladeAngleY','bladeAngleZ',
+    'bladeOffsetX','bladeOffsetY','bladeOffsetZ','cutSpeed','swordBlade','swordBead','swordShell','swordHitVolume','resetBlade'];
+  for(const [mode,wanted] of [['boxing',boxing],['sword',sword]] as const){
+    const profile={...defaultSettings,mode,orbSpeedMode:'manual' as const,separateHands:true};
+    const primary=settingPages.flatMap(tab=>settingRows(tab,profile).map(row=>row.key));
+    const otherHand=settingRows('hands',profile,false,false,1).filter(row=>row.key.startsWith('rightGlove'));
+    expect([...primary,...otherHand.map(row=>row.key)].sort()).toEqual([...wanted].sort());
+    for(const row of otherHand){
+      const patch=stepSetting(profile,row.key,1);
+      expect(Object.keys(patch)).toEqual([row.key]);
+      if('step' in row)expect(patch[row.key]).not.toBe(profile[row.key]);
+    }
+  }
+});
+
+it('resets just the seven blade pose settings',()=>{
+  expect(resetBladeSettings()).toEqual({
+    bladeLength:1,bladeAngleX:0,bladeAngleY:0,bladeAngleZ:0,bladeOffsetX:0,bladeOffsetY:0,bladeOffsetZ:0,
+  });
 });

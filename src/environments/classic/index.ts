@@ -1,3 +1,4 @@
+import {skyProbe} from '../zenithAssets';
 import type { EnvironmentContext, EnvironmentSettings } from '../types';
 import { assemble, clouds, motion, skyDome } from '../kit';
 import { nightSky } from './nightSky';
@@ -15,5 +16,5 @@ export function createEnvironment(context:EnvironmentContext){
     {...day,mood(night){day.object.visible=!night;}},
     nightSky(moonDirection,1.7,false,true),
     cloudSea(clock),cloudBanks(clock),
-  ],{probe:'environments/classic/probe-night.png',direction:moonDirection});
+  ],{probe:skyProbe('classic',true),direction:moonDirection});
 }

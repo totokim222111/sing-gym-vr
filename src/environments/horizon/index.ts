@@ -1,3 +1,4 @@
+import {skyProbe} from '../zenithAssets';
 import * as T from 'three';
 import type {EnvironmentContext,EnvironmentSettings} from '../types';
 import {assemble,color,finish,hullPlatesGLSL,imageAsset,motion,pairedRow,routeProps,seeded,vertexWorld} from '../kit';
@@ -28,7 +29,7 @@ export const settings:EnvironmentSettings={
   lighting:{direction,key:'#ffdbad',sky:'#839ebf',ground:'#2c3549',rim:'#dfb98c',fog:'#0b1321',
     deck:{material:'hull',pigment:graphite,ring:'#657e8b'}},
   lights:{direction,ambient:'#394a66',tint:'#dfd7c9'},fog:{color:'#0b1321',near:84,far:340},
-  exposure:1,probe:'environments/horizon/probe.png',floor:deckHeight,
+  exposure:1,probe:skyProbe('horizon'),floor:deckHeight,
 };
 
 function hull(){

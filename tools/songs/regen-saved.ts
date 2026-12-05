@@ -1,21 +1,25 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { generate, levels } from '../../src/chartgen/generate';
 import { savedRuleSettings, type Settings } from '../../src/chartgen/settings';
-import { restoreAnalysis, type Analysis } from '../../src/chartgen/analysis';
+import { restoreAnalysis, sampleRate, type Analysis } from '../../src/chartgen/analysis';
 import { saveStudioAnalysis } from '../../src/lab/chartMakerSong';
 import { readSongChart } from '../../src/game/chart';
 import { readChart as readNasChart } from '../../server/song-format.mjs';
 import { checkGeneratedRules } from './checkRules';
 import { headings, measure, metricRow } from './chart8-metrics';
+import { decode } from './decode';
+import { measureLoudness } from '../../src/chartgen/loudness';
 
 export function regenSaved(folder: string, out: string, { useSavedSettings = true, writeReport = true } = {}) {
   const json = (name: string) => JSON.parse(readFileSync(join(folder, name + '.json'), 'utf8'));
   const stored = json('song'),
     raw = json('analysis') as Analysis & { studio?: { settings?: Settings } };
   const a = restoreAnalysis(raw);
+  const audio = join(folder, stored.audio);
+  if (!a.loudness && existsSync(audio)) a.loudness = measureLoudness(decode(audio), sampleRate);
   const saved = raw.studio?.settings;
   const s = savedRuleSettings(
     {

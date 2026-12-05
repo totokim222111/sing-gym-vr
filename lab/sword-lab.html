@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><base href="/"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>양손검 연구실 · VR GYM</title><link rel="stylesheet" href="/src/lab/swordLab.css"></head>
+<body><main>
+<header><div class="title"><span>VR GYM</span><h1>양손검 연구실</h1></div>
+<nav aria-label="보기"><button data-view="near">노트 도감</button><button data-view="beads">구슬</button><button data-view="cones">원뿔</button><button data-view="combos">조합</button><button data-view="vs">복싱 비교</button><button data-view="far">거리 비교</button><button data-view="play">플레이</button><button data-view="sabers">광검</button><button data-view="wave">웨이브</button></nav>
+<label class="place">구슬 <select id="bead"></select></label><label class="place">원뿔 <select id="cone"></select></label>
+<label class="place">장소 <select id="place"><option value="lake">산정 호수</option><option value="rooftop">네온 옥상</option><option value="mirror">하늘 거울</option><option value="geode">수정 대공동</option></select></label></header>
+<section id="stage" aria-label="양손검 3D 미리보기"><div id="labels" aria-hidden="true"></div></section>
+<footer><div class="actions"><button id="cut">베기</button><button id="clang">튕기기</button><label><input id="auto" type="checkbox" checked> 자동 스윙</label>
+<label>검 길이 <input id="length" type="range" min="80" max="120" value="100"><output id="cm">100 cm</output></label></div><p id="hint" aria-live="polite">조명을 불러오는 중…</p></footer>
+</main><script type="module" src="/src/lab/swordLab.ts"></script></body></html>

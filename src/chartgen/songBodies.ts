@@ -33,7 +33,7 @@ export function fitsLegLoad(
 
 const overlaps = (a: Span, b: Span) => a.start <= b.end + eps && a.end >= b.start - eps;
 const runSpan = (r: StemRun) => ({ start: r.events[0].t, end: r.events.at(-1)!.t });
-export function shortMeasuredRun(run: StemRun) {
+function shortMeasuredRun(run: StemRun) {
   const { start, end } = runSpan(run);
   return end - start <= 6 + eps || end - start <= maxPunchStretch + eps && run.events.length <= 50;
 }
@@ -151,9 +151,8 @@ export function arrangeBodyLayer(plan: LevelPlan, m: PlanMusic, s: Settings, d: 
   const protectedRuns = plan.runs.map(runSpan);
   const longStreams = measuredStreams(plan.runs);
   plan.longStreams = longStreams;
-  // A chain separated by less than a breather counts as one passage. Only a
-  // chain past the workout limit may yield to a recovery on a bar line.
-  const uncut = plan.runs.filter((r) => shortMeasuredRun(r) && !longStreams.some((span) => overlaps(runSpan(r), span)));
+  const uncut = d === 'hard' ? plan.runs :
+    plan.runs.filter((r) => shortMeasuredRun(r) && !longStreams.some((span) => overlaps(runSpan(r), span)));
   const squats: Extract<BodyNote, { k: 'squat' }>[] = [];
   let weave = 0,
     step = 0;

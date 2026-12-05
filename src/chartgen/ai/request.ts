@@ -7,7 +7,7 @@ import { round } from '../analysis';
 import { planSong } from '../generate';
 import { planPacing, type Span } from '../pacing';
 import { stemProfiles } from '../songPlan';
-import { levels, presets, resolveTuning, type Settings } from '../settings';
+import { levels, phraseHandLimit, resolveRateLimits, resolveTuning, ruleDefaults, type Settings } from '../settings';
 import { STEM_ORDER } from '../stemTypes';
 
 export interface ArrangementInput {
@@ -84,7 +84,9 @@ export function buildArrangementRequest(input: ArrangementInput) {
   const payload = JSON.stringify({
     seconds: round(analysis.duration, 3), range: range ? [round(range.start, 3), round(range.end, 3)] : 'all',
     difficulties, settings,
-    ladder: difficulties.map((d) => [d, presets[d].hpm / 60, presets[d].gap, resolveTuning(settings, d).sameHandMax]),
+    ladder: difficulties.map((d) => [d, (settings.hpm?.[d] ?? ruleDefaults.hpm[d]) / 60,
+      d === 'hard' ? null : resolveRateLimits(settings, d), phraseHandLimit(settings, d)]),
+    effectiveEnd: analysis.loudness?.effectiveEnd,
     engine: {
       firstNoteSeconds: LEAD_IN_SECONDS, maxTargetHitsPerSecond: 8, minPunchGap: punchGap,
       sameHandStraight: straightRecovery, sameHandPower: powerRecovery, bodyLead, bodyRecovery,
@@ -98,7 +100,8 @@ export function buildArrangementRequest(input: ArrangementInput) {
     'Read the song sheet below. Section rows are [startSeconds,endSeconds,name,stems,automatic].',
     'Stems are in order ' + STEM_ORDER.join(', ') + ' (드럼, 베이스, 멜로디, 보컬); each is [eventsPerSecond,sustainShare,level].',
     'Automatic rows follow difficulties order: [lead,support,style,targetHitsPerSecond,bodyKinds,bodyPerMinute].',
-    'Ladder rows are [difficulty (쉬움/보통/어려움),defaultHitsPerSecond,defaultGap,sameHandMax].',
+    'Ladder rows are [difficulty (쉬움/보통/어려움),targetHitsPerSecond,rateLimits,sameHandMax].',
+    'Easy and normal rateLimits override requested density. Hard keeps measured runs whole. Every difficulty ends by effectiveEnd when supplied.',
     'Priority: engine and physical safety, then owner wish, then automatic plan. The generator places all notes.',
     'With a wish, target the named times, sections and difficulties. Keep automatic defaults for unmentioned areas.',
     'With no wish, vary leads and styles between musical sections, and explain why in Korean comments.',

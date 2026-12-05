@@ -1,3 +1,4 @@
+import {skyProbe} from '../zenithAssets';
 import * as T from 'three';
 import {assemble,finish,fogGLSL,fogUniforms,imageAsset,motion,pairedRow,seeded,vertexWorld} from '../kit';
 import {Architecture} from '../kit/rooftop-architecture';
@@ -222,9 +223,11 @@ export function createEnvironment(context:EnvironmentContext){
           bounce+=hearthStrength(hearth.y)*wrap*exp(-.23*dot(toFire,toFire));
         }
         bounce*=.95+.05*sin(time*2.7+float(station));
-        return stone*(1.-.55*range)+bounce*(.36+albedo)*vec3(.37,.170,.062)+bowl*hearthStrength(world.z)*vec3(.48,.27,.089);
+        lit=stone*(1.-.55*range)+bounce*(.36+albedo)*vec3(.37,.170,.062)+bowl*hearthStrength(world.z)*vec3(.48,.27,.089);
+      }else{
+        lit=shade*lit*mix(1.,.67,range)+bowl*hearthStrength(world.z)*vec3(.37,.20,.066);
       }
-      return shade*lit*mix(1.,.67,range)+bowl*hearthStrength(world.z)*vec3(.37,.20,.066);
+      return lit;
     }`);
   const route=props.object.getObjectByName('pillar') as T.InstancedMesh<T.BufferGeometry,T.ShaderMaterial>;
   route.material.defines.AUTHORED_NIGHT=1;
@@ -240,5 +243,5 @@ export function createEnvironment(context:EnvironmentContext){
     nightSky(moon,2.35,true),
     {...ground,mood(night){ground.object.material.uniforms.haze.value.set(night?nightHaze:haze);}},
     gate(),duneField(),{...props,mood(night){route.material.uniforms.haze.value.set(night?nightHaze:haze);}},fire,
-  ],{probe:'environments/ruins/probe-night.png',direction:moon});
+  ],{probe:skyProbe('ruins',true),direction:moon});
 }

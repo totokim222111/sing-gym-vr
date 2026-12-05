@@ -1,9 +1,10 @@
 import type { GeneratedChart } from '../chartgen/generate';
 import { endOf } from '../chartgen/generate';
 import type { Analysis } from '../chartgen/analysis';
+import { relativeDb } from '../chartgen/loudness';
 import type { IntensityPoint, Span } from '../chartgen/pacing';
 import type { Tap } from '../chartgen/taps';
-import type { BodyNote, Direction } from '../game/types';
+import type { BodyNote, Direction, SwordChart } from '../game/types';
 import { SQUAT_PUNCH_ENTRY,SQUAT_PUNCH_EXIT } from '../game/bodyJudge';
 import { squatPunchIndices } from '../game/punchLayout';
 import { LEAD_IN_SECONDS } from '../game/chart';
@@ -235,7 +236,7 @@ export class Timeline {
     ctx.fillStyle = '#edf6ff';
     ctx.fillRect(x(time), 0, 1, 42);
   }
-  draw(a: Analysis, c: GeneratedChart, time: number, follow: boolean, preview?: { curve: IntensityPoint[]; midRest?: Span }) {
+  draw(a: Analysis, c: GeneratedChart, time: number, follow: boolean, preview?: { curve: IntensityPoint[]; midRest?: Span }, sword?: SwordChart) {
     this.layout(c.duration, c.bpm);
     if (follow && (time < this.start || time > this.start + this.length * 0.85)) this.center(time);
     const w = this.width,
@@ -254,6 +255,27 @@ export class Timeline {
       g.fillStyle = px >= winX && px <= winEnd ? '#e3efff' : '#8792aa';
       g.fillRect(px, 38 - amp, 1.5, Math.max(1, amp * 2));
     }
+    if (a.loudness && waveWidth >= 180) {
+      const curve = a.loudness;
+      g.beginPath();
+      for (let px = 0; px < waveWidth; px += 2) {
+        const db = relativeDb(curve, px * c.duration / waveWidth);
+        const y = 69 - 17 * Math.max(0, Math.min(1, (db + 24) / 24));
+        if (px === 0) g.moveTo(px, y);
+        else g.lineTo(px, y);
+      }
+      g.strokeStyle = '#f2bf75';
+      g.lineWidth = 1.25;
+      g.stroke();
+      g.font = '11px sans-serif';
+      if (curve.effectiveEnd < c.duration - 0.05) {
+        const endX = curve.effectiveEnd / c.duration * waveWidth;
+        g.fillStyle = '#ffd298';
+        g.fillRect(endX, 6, 1.5, 64);
+        const label = '음악 끝';
+        g.fillText(label, Math.max(7, endX - g.measureText(label).width - 5), 16);
+      }
+    }
     g.fillStyle = '#070e1c70';
     g.fillRect(0, 0, Math.min(1, LEAD_IN_SECONDS / c.duration) * waveWidth, 76);
     g.strokeStyle = '#c0edff';
@@ -265,6 +287,12 @@ export class Timeline {
     }
     g.fillStyle = '#fff';
     g.fillRect(Math.min(waveWidth - 2, (time / c.duration) * waveWidth), 0, 2, 76);
+    if (a.loudness && waveWidth >= 180) {
+      g.fillStyle = '#0d1929';
+      g.fillRect(5, 59, 27, 14);
+      g.fillStyle = '#ffd298';
+      g.fillText('음량', 7, 70);
+    }
     if (preview) this.drawIntensity(c.duration, time, preview);
     if (!this.scroll.clientWidth) return;
     const ctx = surface(this.canvas, w, height),
@@ -286,7 +314,7 @@ export class Timeline {
         ctx.fillRect(boundary, 14, 1, height - 16);
       }
     }
-    if (this.selection) {
+    if (!sword && this.selection) {
       const a = Math.max(left, x(this.selection.start)), b = Math.min(w-right, x(this.selection.end));
       if (b > a) {
         ctx.fillStyle = '#b5dfff30'; ctx.fillRect(a, 23, b-a, height-25);
@@ -326,7 +354,7 @@ export class Timeline {
     const radius = Math.min(15, this.pixels * 0.205);
     let bodyLabelEnd = -Infinity;
 
-    const squatHits=squatPunchIndices(c.notes);
+    const squatHits=squatPunchIndices(sword ? [] : c.notes);
     for(const i of new Set(squatHits.values())){
       const squat=c.notes[i] as Extract<BodyNote,{k:'squat'}>;
       const x1=x(Math.max(start,squat.t+SQUAT_PUNCH_ENTRY));
@@ -336,9 +364,16 @@ export class Timeline {
       ctx.fillRect(x1,rows[2]-35,x2-x1,67);
     }
 
-    for (const n of c.notes) {
+    for (const n of sword?.notes ?? c.notes) {
       if (n.t > end) break;
-      if (n.k === 'punch') {
+      if (n.k === 'slash') {
+        if(n.t<start)continue;
+        const size=Math.max(2,radius);
+        const y=rows[2-n.row]+(n.hand==='L'?-1:1)*(size+1.5);
+        ctx.fillStyle=n.hand==='L'?'#66e7b6':'#ff967e';
+        ctx.fillRect(x(n.t)-size,y-size,2*size,2*size);
+        if(size>=4)direction(ctx,n.dir==='any'?'F':n.dir,x(n.t),y,size);
+      } else if (n.k === 'punch') {
         if (n.t < start) continue;
         const y =
           punchRow(n.row) + (n.hand === 'L' ? -1 : 1) * (radius + 1.5);
@@ -368,7 +403,7 @@ export class Timeline {
         ctx.font = '12px sans-serif';
       }
     }
-    for (const tap of this.tapMarks ?? []) {
+    for (const tap of sword ? [] : this.tapMarks ?? []) {
       if (tap.t < start || tap.t > end) continue;
       const pos = x(tap.t);
       ctx.fillStyle = tap.hand === 'L' ? '#66e7b6' : tap.hand === 'R' ? '#ff967e' : '#f4f8ff';

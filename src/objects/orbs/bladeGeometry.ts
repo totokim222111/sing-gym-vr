@@ -1,58 +1,46 @@
 import * as T from 'three';
-import {DUCK_BAR_HALF_WIDTH,SQUAT_TUNNEL_SKIRT,STEP_WALL_HEIGHT,STEP_WALL_WIDTH,WEAVE_SLOPE} from '../../game/bodyJudge';
+import {STEP_WALL_HEIGHT,WEAVE_SLOPE} from '../../game/bodyJudge';
+import type {BodyKind} from '../../game/types';
 
-type Kind='squat'|'weave'|'step'|'guard';
+// Keep the emitter feet within the sightline between the two HUD wings.
+export const GATE_HALF=.80;
+export const WALL_WIDTH=.86;
 
-/** A flat membrane with raster support on the open side of the cutting edge. */
-function stepWall(){
-  const geo=new T.PlaneGeometry(1,1,2);
-  const position=geo.getAttribute('position');
-  for(let i=0;i<position.count;i++){
-    const x=position.getX(i);
-    position.setXY(i,x<0?-.12:x*2*STEP_WALL_WIDTH,(position.getY(i)+.5)*STEP_WALL_HEIGHT);
+/** A ruled wedge with a raised spine. UV.y measures across the glowing section. */
+export function bladeGeometry(kind:BodyKind){
+  if(kind==='guard')return new T.PlaneGeometry(.86,.52);
+  if(kind==='step')return new T.PlaneGeometry(WALL_WIDTH,STEP_WALL_HEIGHT)
+    .translate(WALL_WIDTH/2,STEP_WALL_HEIGHT/2,0);
+  const positions:number[]=[],uv:number[]=[],indices:number[]=[];
+  for(let i=0;i<=8;i++){
+    const u=i/8,x=(2*u-1)*GATE_HALF;
+    const edge=kind==='weave'?WEAVE_SLOPE*x:0;
+    const width=kind==='weave'?.12+.13*u:.20;
+    for(const [v,depth] of [[0,0],[.23,.045],[.48,.058],[1,-.018]]){
+      positions.push(x,edge+(v-.23)*width,depth);
+      uv.push(u,v);
+    }
+    if(i)for(let j=0;j<3;j++){
+      const a=4*(i-1)+j;indices.push(a,a+4,a+1,a+1,a+4,a+5);
+    }
   }
-  return geo;
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return g;
 }
 
-/** Cross sections run from the honed edge to a raised bevel and a tapered spine.
- * The y attribute is signed physical distance from the edge, independent of blade width. */
-export function bladeGeometry(kind:Kind,night=true){
-  if(kind==='step')return stepWall();
-  if(night&&kind==='guard')return new T.PlaneGeometry(1.08,.72);
-  const position:number[]=[],coord:number[]=[],spine:number[]=[],bladeKind:number[]=[],indices:number[]=[];
-  const stations=kind==='weave'?24:32,rowCount=night?6:5;
-  for(let i=0;i<=stations;i++){
-    const t=i/stations,u=t*2-1,s=Math.sin(t*Math.PI);
-    let x=0,y=0,width=0,nx=0,ny=1;
-    if(kind==='guard'){
-      x=.22*u;y=-.215+.22*Math.pow(Math.abs(u),1.3);
-      width=(.37+.04*Math.cos(u*5.))*Math.pow(s,.65);
-    }else{
-      x=DUCK_BAR_HALF_WIDTH*u;
-      if(kind==='weave'){
-        y=WEAVE_SLOPE*x;
-        nx=-WEAVE_SLOPE/Math.hypot(1,WEAVE_SLOPE);ny=1/Math.hypot(1,WEAVE_SLOPE);
-        width=.22*Math.pow(s,.85)*(1.24-.64*t);
-      }else{
-        width=(night?.18:.15)*Math.min(1,3.1*(1-Math.abs(u)))*(.88+.12*s);
-      }
-    }
-    // Give the shader transparent raster support on both sides of the tip.
-    // A physically tapered mesh alone would clip the distance-based pixel floor.
-    const skirt=kind==='squat'?SQUAT_TUNNEL_SKIRT*Math.pow(s,.35):night?.14+.08*u**4:.019*Math.pow(s,.4);
-    const skirtUV=night?-skirt/(kind==='squat'?SQUAT_TUNNEL_SKIRT:.035):-1;
-    const rows=[[-skirt,skirtUV,-.001],[0,0,0],[.15*width,.15,.011*s],[.72*width,.72,.025*s],[width,1,-.003*s]];
-    if(night)rows.push([Math.max(.18+.10*u**4,width+.012),1.1,-.003*s]);
-    for(const [d,v,z] of rows){
-      position.push(x+nx*d,y+ny*d,z);coord.push(u,d,v);spine.push(width-d);
-      bladeKind.push(kind==='squat'?1:0);
-    }
-    if(i>0)for(let j=0;j<rowCount-1;j++){
-      const a=(i-1)*rowCount+j,b=a+rowCount;indices.push(a,b,a+1,a+1,b,b+1);
-    }
+/** One flanged, bevelled extrusion serves as a mast, socket, cross rail or plinth. */
+export function emitterGeometry(){
+  const pts:number[]=[],indices:number[]=[],roles:number[]=[];
+  const section=[[-.34,-.5],[.34,-.5],[.5,-.32],[.5,.32],[.34,.5],[-.34,.5],[-.5,.32],[-.5,-.32]];
+  const profile=[[0,.87,1],[.025,1,1],[.11,1,0],[.12,.79,1],[.17,.79,0],[.18,.88,1],
+    [.82,.88,0],[.83,.79,1],[.88,.79,0],[.89,1,1],[.975,1,0],[1,.87,1]];
+  for(const [y,r,role] of profile)for(const [x,z] of section){pts.push(x*r,y-.5,z*r);roles.push(role);}
+  for(let i=0;i<profile.length-1;i++)for(let j=0;j<8;j++){
+    const a=i*8+j,b=i*8+(j+1)%8;indices.push(a,a+8,b,b,a+8,b+8);
   }
-  const geo=new T.BufferGeometry();geo.setIndex(indices);geo.setAttribute('position',new T.Float32BufferAttribute(position,3));
-  geo.setAttribute('bladeCoord',new T.Float32BufferAttribute(coord,3));geo.setAttribute('spineDistance',new T.Float32BufferAttribute(spine,1));
-  geo.setAttribute('bladeKind',new T.Float32BufferAttribute(bladeKind,1));geo.computeVertexNormals();return geo;
+  const last=(profile.length-1)*8;
+  for(let j=1;j<7;j++)indices.push(0,j,j+1,last,last+j+1,last+j);
+  const g=new T.BufferGeometry();g.setIndex(indices);g.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+  g.setAttribute('finish',new T.Float32BufferAttribute(roles,1));const flat=g.toNonIndexed();g.dispose();flat.computeVertexNormals();return flat;
 }
 

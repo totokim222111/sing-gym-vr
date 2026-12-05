@@ -2,6 +2,7 @@ import { beatGrid, sampleRate, type Analysis } from '../chartgen/analysis';
 import type { GeneratedChart, Settings } from '../chartgen/generate';
 import { songId, validId } from '../songs/format';
 import type { StudioAnalysis } from './chartMakerNas';
+import { ladderVersion } from '../chartgen/settings';
 
 const fileTitle = (name: string) => name.replace(/\.[^.]+$/, '');
 
@@ -32,6 +33,6 @@ export function saveStudioAnalysis(analysis: Analysis, settings: Settings, chart
     offset,
     beats: beatGrid(analysis.duration, bpm, offset),
     sections: chart.sections,
-    studio: { settings, ...extras },
+    studio: { settings: { ...settings, ladderVersion }, ...extras },
   };
 }

@@ -1,21 +1,25 @@
-import { planSong, type Directive } from './songPlan';
+import { musicalEnd, planSong, type Directive } from './songPlan';
 import { realizePlan, type ArrangementRecord } from './realizePlan';
 export { planSong, realizePlan };
 export type { Directive, SongPlan } from './songPlan';
 export { alternativesFor, regeneratePlanRange as regenerateRange } from './planRange';
 import type { Difficulty } from '../songs/library';
-import { chartStats, type MenuChart } from '../records/chartStats';
+import type { MenuChart } from '../records/chartStats';
 import { LEAD_IN_SECONDS } from '../game/chart';
-import { restoreAnalysis, round, type Analysis, type Section } from './analysis';
-import { planBodies,planSquatPunches } from './body';
+import { at, restoreAnalysis, round, type Analysis, type Section } from './analysis';
+import { bodyLead, bodyRecovery, endOf, planBodies, planSquatPunches } from './body';
 import { makeCombos, type ComboRun } from './combos';
 import { planPacing, type IntensityPoint, type Span } from './pacing';
-import { levels, presets, rates, resolveTuning, seededRandom, type Settings } from './settings';
+import { candidateSettings, levels, presets, rates, resolveTuning, ruleDefaults, seededRandom, type Settings } from './settings';
 import { densityBands, peakLimits, planPunchTimes } from './timing';
 import { barGroups, nudgeLimit, readRhythm, type Rhythm } from './rhythm';
 import { repeatBodies, type Omission } from './repeatBodies';
 import { accentBodies, motifSlots, type Motif } from './motifs';
 import { arrangeIntervals, type IntervalPlan } from './intervals';
+import { balanceRuleLadder, finishRuleChart } from './ruleLimits';
+import { lowerBound } from './stemAnalysis';
+import { scheduleMusicalRests, type MusicalRest } from './musicalRests';
+import { arrangePhraseHands } from './phraseCombos';
 
 export { endOf } from './body';
 export { levels, presets, type Settings } from './settings';
@@ -25,6 +29,7 @@ export type GeneratedChart = MenuChart & {
   cues: never[];
   editGrid?: Rhythm;
   editRests?: Span[];
+  musicalRests?: MusicalRest[];
   editWork?: Span[];
   omissions?: Omission[];
   motifs?: Motif[];
@@ -43,7 +48,15 @@ interface GeneratedDetails {
   measuredTimes?: Set<number>;
 }
 
-export function generateDetailed(a: Analysis, s: Settings, d: Difficulty): GeneratedDetails {
+export function generateDetailed(a: Analysis, settings: Settings, d: Difficulty): GeneratedDetails {
+  const details = generateBase(a, settings, d);
+  const chart = addMusicalRests(details.chart, a, settings);
+  updateDetails(details, arrangePhraseHands(chart, a, settings, musicalChartEnd(chart, a)));
+  return details;
+}
+
+function generateBase(a: Analysis, settings: Settings, d: Difficulty): GeneratedDetails {
+  const s = candidateSettings(settings);
   if (
     !Number.isFinite(s.bpm) ||
     s.bpm < 40 ||
@@ -60,8 +73,8 @@ export function generateDetailed(a: Analysis, s: Settings, d: Difficulty): Gener
   const pace = planPacing(a, s, tuning);
   const period = 60 / s.bpm;
   if (a.stems || !a.energy.some(Boolean) && !a.onsetBands.low.some(Boolean)) {
-    const plan = planSong(a,s,[],[d]);
-    const chart = realizePlan(plan,a,s,d);
+    const plan = planSong(a,settings,[],[d]);
+    const chart = realizePlan(plan,a,settings,d);
     if (!chart.notes.length) throw Error(`${LEAD_IN_SECONDS}초 이후에 배치할 노트가 없습니다.`);
     const layer=plan.arrangement[d];
     const punches=chart.notes.filter(n=>n.k==='punch');
@@ -73,7 +86,8 @@ export function generateDetailed(a: Analysis, s: Settings, d: Difficulty): Gener
       const body=chart.notes.find(n=>n.k!=='punch' && n.t>=r.start-1e-7 && n.t<r.end);
       return {...r,kind:body?.k==='squat'?'squat' as const:body?.k==='step'?'step' as const:'weave' as const};
     });
-    return {chart,rhythm:plan.rhythm,combos:[],curve,rests:layer.breathers,omissions:[],targets,
+    return {chart,rhythm:plan.rhythm,combos:[],curve,rests:layer.breathers,omissions:[],targets: { ...targets,
+        hpm: settings.hpm?.[d] ?? ruleDefaults.hpm[d] },
       intervals:d==='hard'?{active:layer.beats.filter(b=>b.active),work:layer.work,breathers,extraBreathers:[]}:undefined,
       measuredTimes:new Set(punches.filter((_,i)=>chart.arrangement!.sources[i]!=='grid').map(n=>n.t))};
   }
@@ -246,13 +260,38 @@ export function generateDetailed(a: Analysis, s: Settings, d: Difficulty): Gener
     squatBodies = bodies, allowSquatGrid = true) {
     const stemTimes=a.stems?Object.values(a.stems.events).flatMap(events=>events.map(event=>event.t)):[];
     const squatPunches=planSquatPunches(squatBodies,punches,s,tuning.squatPunches,seededRandom(s.id+'/squat',seedLevel,s.seed),stemTimes,allowSquatGrid);
-    const hits = [
-      ...punches.map((n) => n.t),
-      ...squatPunches.map(n=>n.t),
-      ...bodies.flatMap((n) =>
-        n.k === 'guard' ? Array.from({ length: n.count }, (_, j) => n.t + j * n.interval) : [],
-      ),
-    ].sort((a, b) => a - b);
+    const chart: GeneratedChart = {
+      format: 2, songId: s.id, title: s.title, audio: s.audio, duration: a.duration, bpm: s.bpm, offset: s.offset,
+      difficulty: { id: d, avgHPM: 0, peakHPM: 0, focus: 'full' },
+      sections: pace.sections, editGrid: rhythm, editRests: rests, omissions, motifs, cues: [],
+      notes: [...punches, ...bodies, ...squatPunches].sort((x, y) => x.t - y.t),
+    };
+    const locked = new Map(motifs.flatMap((m) => m.hits.map((t) => [t, m] as const)));
+    const hitsBeforeLimits = [...punches, ...squatPunches];
+    const chosen = new Set(hitsBeforeLimits.map((n) => n.t));
+    if (d !== 'hard' && !motifs.length) {
+      for (const { points } of rhythm.bars) for (const point of points) {
+        const { t, b } = point;
+        if (!point.strong || point.audible === false || chosen.has(t) || t < LEAD_IN_SECONDS || t >= a.duration ||
+            rests.some((r) => t >= r.start && t < r.end) ||
+            bodies.some((n) => t >= n.t - bodyLead && t <= endOf(n) + bodyRecovery)) continue;
+        hitsBeforeLimits.push({ k: 'punch', t, b, hand: 'L', dir: 'F', row: 'mid', col: -1 });
+        chosen.add(t);
+      }
+    }
+    const finished = finishRuleChart(chart, a, settings, hitsBeforeLimits.map((note, i) => {
+      const section = pace.sections[lowerBound(pace.sections, note.t + 1e-8) - 1];
+      const onset = Math.max(0, ...Object.values(a.onsetBands).filter((band) => band.length)
+        .map((band) => at(band, note.t / a.hopSeconds)));
+      const motif = locked.get(note.t);
+      return { note, source: 'unknown', strength: Math.min(onset, 10) + 1 - Math.abs(note.b - Math.round(note.b)) +
+          (i < punches.length + squatPunches.length ? 1 : 0) + (motif?.kind === 'accents' ? 2 : 0),
+        intensity: section?.type === 'high' ? 1 : section?.energy ?? 0.5,
+        run: motif, cadence: motif?.kind === 'accents' ? motif : undefined,
+        fixedShape: motif?.kind === 'accents' || !!settings.tuning?.[d]?.punchMix };
+    }), true);
+    const hits = finished.notes.flatMap((n) => n.k === 'punch' ? [n.t] : n.k === 'guard'
+      ? Array.from({ length: n.count }, (_, j) => n.t + j * n.interval) : []).sort((x, y) => x - y);
     const curve = [];
     let hit = 0;
     for (let start = 0; start < a.duration; start += 8 * period) {
@@ -266,37 +305,85 @@ export function generateDetailed(a: Analysis, s: Settings, d: Difficulty): Gener
         rest: !!midRest && start < midRest.end && end > midRest.start,
       });
     }
-    if (!punches.length && !bodies.length) throw Error(`${LEAD_IN_SECONDS}초 이후에 배치할 노트가 없습니다. 곡 길이와 첫 박을 확인해 주세요.`);
-    const chart: GeneratedChart = {
-      format: 2,
-      songId: s.id,
-      title: s.title,
-      audio: s.audio,
-      duration: a.duration,
-      bpm: s.bpm,
-      offset: s.offset,
-      difficulty: { id: d, avgHPM: 0, peakHPM: 0, focus: 'full' },
-      sections: pace.sections,
-      editGrid: rhythm,
-      editRests: rests,
-      omissions,
-      motifs,
-      cues: [],
-      notes: [...punches, ...bodies, ...squatPunches].sort((x, y) => x.t - y.t),
-    };
-    const stats = chartStats(chart);
-    chart.difficulty.avgHPM = round(stats.avgHPM, 2);
-    chart.difficulty.peakHPM = stats.peakHPM;
-    return { chart, combos: runs, curve, rests, midRest, rhythm, omissions, targets };
+    if (!finished.notes.length) throw Error(`${LEAD_IN_SECONDS}초 이후에 배치할 노트가 없습니다. 곡 길이와 첫 박을 확인해 주세요.`);
+    return { chart: finished, combos: runs, curve, rests, midRest, rhythm, omissions,
+      targets: { ...targets, hpm: settings.hpm?.[d] ?? ruleDefaults.hpm[d] } };
   }
 }
 
 export type GeneratedCharts = Record<Difficulty, GeneratedChart>;
+
+export function musicalChartEnd(chart: GeneratedChart, a: Analysis) {
+  return Math.min(a.loudness?.effectiveEnd ?? chart.duration,
+    a.stems ? musicalEnd(a.stems, chart.duration) : chart.duration);
+}
+
+function addMusicalRests(chart: GeneratedChart, a: Analysis, s: Settings) {
+  return scheduleMusicalRests(chart, a, s, musicalChartEnd(chart, a));
+}
+
+function updateDetails(details: GeneratedDetails, chart: GeneratedChart) {
+  if (chart === details.chart) return;
+  details.chart = chart;
+  details.rests = chart.editRests ?? details.rests;
+  const hits = chart.notes.flatMap((n) => n.k === 'punch' ? [n.t] : n.k === 'guard'
+    ? Array.from({ length: n.count }, (_, i) => n.t + i * n.interval) : []).sort((x, y) => x - y).map((t) => ({ t }));
+  details.curve = details.curve.map((p) => ({
+    ...p, rate: (lowerBound(hits, p.end) - lowerBound(hits, p.start)) * 60 / (p.end - p.start),
+    rest: p.rest || !!chart.musicalRests?.some((rest) => p.start < rest.end && p.end > rest.start),
+  }));
+}
+
+export function generateRuleSet(a: Analysis, s: Settings, onError?: (d: Difficulty, error: unknown) => GeneratedDetails) {
+  const charts: Partial<GeneratedCharts> = {};
+  const versions = Object.fromEntries(levels.map((d) => {
+    try {
+      const details = generateBase(a, s, d);
+      charts[d] = details.chart;
+      return [d, details];
+    }
+    catch (error) {
+      if (!onError) throw error;
+      return [d, onError(d, error)];
+    }
+  })) as Record<Difficulty, GeneratedDetails>;
+  scheduleRuleSet(charts, a, s);
+  for (const d of levels) {
+    const chart = charts[d];
+    if (chart) updateDetails(versions[d], chart);
+  }
+  return versions;
+}
+
+function scheduleRuleSet(charts: Partial<GeneratedCharts>, a: Analysis, s: Settings) {
+  balanceRuleLadder(charts, a, s);
+  for (const d of levels) {
+    const chart = charts[d];
+    if (chart) charts[d] = addMusicalRests(chart, a, s);
+  }
+  balanceRuleLadder(charts, a, s);
+  // Rest planning still uses the initial hands for the light punches and
+  // seams. Choreograph the work once the final slots and rest hands are set.
+  for (const d of levels) {
+    const chart = charts[d];
+    if (chart) charts[d] = arrangePhraseHands(chart, a, s, musicalChartEnd(chart, a));
+  }
+}
+
 export function generate(a:Analysis,s:Settings,directives?:readonly Directive[]):GeneratedCharts;
 export function generate(a:Analysis,s:Settings,d:Difficulty):GeneratedChart;
 export function generate(a:Analysis,s:Settings,option:Difficulty|readonly Directive[]=[]):GeneratedCharts|GeneratedChart {
   if(typeof option==='string') return generateDetailed(a,s,option).chart;
-  if(!a.stems && !option.length) return Object.fromEntries(levels.map(d=>[d,generateDetailed(a,s,d).chart])) as GeneratedCharts;
+  if (!option.length && !a.stems) {
+    const versions = generateRuleSet(a, s);
+    return Object.fromEntries(levels.map((d) => [d, versions[d].chart])) as GeneratedCharts;
+  }
   const plan=planSong(a,s,option);
-  return Object.fromEntries(levels.map(d=>[d,realizePlan(plan,a,s,d)])) as GeneratedCharts;
+  const charts = Object.fromEntries(levels.map((d) => [d, realizePlan(plan, a, s, d)])) as GeneratedCharts;
+  if (!option.length) scheduleRuleSet(charts, a, s);
+  else for (const d of levels) {
+    if (option.some((directive) => !directive.difficulties || directive.difficulties.includes(d))) continue;
+    charts[d] = arrangePhraseHands(charts[d], a, s, musicalChartEnd(charts[d], a));
+  }
+  return charts;
 }

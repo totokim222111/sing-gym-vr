@@ -29,6 +29,14 @@ export interface SongEntry {
 }
 
 export interface MenuSettings extends VoiceSettings, AudioVolumes {
+  mode:import('../game/types').GameMode;
+  bladeLength:number;cutSpeed:number;swordSpread:number;
+  bladeAngleX:number;bladeAngleY:number;bladeAngleZ:number;bladeOffsetX:number;bladeOffsetY:number;bladeOffsetZ:number;
+  swordShell:import('../objects/swords/shells').ShellChoice;
+  swordBlade:import('../objects/swords/blades').BladeStyle;
+  swordBead:import('../objects/swords/shells').BeadStyle;
+  lobbyMusicEnabled:boolean;
+  cutSfx:import('../objects/swords/cutSynthesis').CutSfx;
   mood: 'night'|'day';
   housing: string;
   contactMargin: import('../game/judge').ContactMargin;
@@ -37,6 +45,8 @@ export interface MenuSettings extends VoiceSettings, AudioVolumes {
   art: ArtMode;
   gloveShape: GloveShape;
   hitSound: 'A' | 'B' | 'C';
+  swordHitVolume: number;
+  missCueEnabled: boolean;
   hitImpact: HitImpact;
   duckDepth: DuckDepth;
   objectScale: number;
@@ -81,13 +91,18 @@ export interface MenuHost {
   scene: Object3D;
   eyeHeight(): number;
   songs: readonly SongEntry[];
-  loadChart(id: string, difficulty: Difficulty): MenuChart | Promise<MenuChart>;
+  loadChart(id: string, difficulty: Difficulty): import('../game/types').PlayChart | Promise<import('../game/types').PlayChart>;
   profile(difficulty: Difficulty): MenuSettings;
-  lobbyChoices?(): import('../flow/songConditions').LobbyChoices;
+  selectMode?(mode:import('../game/types').GameMode):boolean|void;
+  lobbyHitsBlocked?():boolean;
+  lobbyFrameGap?():boolean;
+  lobbyChoices?(mode?:import('../game/types').GameMode): import('../flow/songConditions').LobbyChoices;
+  modeSongs?(mode:import('../game/types').GameMode):readonly SongEntry[];
+  modeCaptions?(language:import('../coach/voice/script').VoiceLanguage):readonly string[];
   favorites?: FavoritesStore;
   lobbySelection?(selection: Selection | undefined): void;
   warmCoach?(root:Object3D,signal:AbortSignal):Promise<void>;
-  changeLobbyChoice?(kind: keyof import('../flow/songConditions').LobbyChoices, id: string): void;
+  changeLobbyChoice?(kind: import('../flow/songConditions').LobbyChoiceKind, id: string): void;
   inputs(): readonly MenuInput[];
   haptic(hand: MenuHand, intensity: number, ms: number): void;
   audioContext?: AudioContext;
@@ -123,6 +138,7 @@ export interface MenuEvents {
   restart: undefined;
   settingsChanged: Partial<MenuSettings>;
   recalibrateGlove: undefined;
+  triggerAlign: undefined;
   resetGlove: undefined;
   align: undefined;
   practice: { hand?: MenuHand };
@@ -138,6 +154,10 @@ export interface PunchTarget {
 }
 
 export interface MenuController {
+  prepareModeVeil():import('three').Mesh;
+  setModeChanging(changing:boolean):void;
+  showMode():void;
+  prepareModePanels(mode:import('../game/types').GameMode,upload:(texture:import('three').Texture)=>void,tick?:boolean):boolean;
   readonly root: Object3D;
   readonly ready: Promise<void>;
   readonly view: MenuView | null;

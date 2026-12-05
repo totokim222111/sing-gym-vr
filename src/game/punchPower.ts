@@ -32,41 +32,42 @@ function supports(current:Segment,neighbor:Segment|undefined){
 
 /** Stage-space knuckle velocity with tracking discontinuity rejection. */
 export class ControllerPowerHistory {
-  private last?:{x:number;y:number;z:number;time:number};
-  private segments:Segment[]=[];
+  private x=0;private y=0;private z=0;private time=NaN;
+  private segments=Array.from({length:64},()=>({start:0,end:0,x:0,y:0,z:0,speed:0}));
+  private count=0;private cursor=0;
+  // A slow chord across missed frames can sweep without supporting a POWER peak.
+  contactContinuous=false;
+  reset(){this.time=NaN;this.count=this.cursor=0;this.contactContinuous=false;}
 
-  reset(){this.last=undefined;this.segments.length=0;}
-
-  /** Returns whether the latest segment can be used for contact. */
   sample(x:number,y:number,z:number,time:number){
-    if(![x,y,z,time].every(Number.isFinite)){this.reset();return false;}
-    const previous=this.last;
-    this.last={x,y,z,time};
-    if(!previous)return true;
-    const dt=time-previous.time;
-    if(dt<=0||dt>TRACKING_GAP){this.segments.length=0;return false;}
-    const vx=(x-previous.x)/dt,vy=(y-previous.y)/dt,vz=(z-previous.z)/dt;
-    const speed=Math.hypot(vx,vy,vz);
-    if(speed>MAX_TRACKED_SPEED+1e-9){this.segments.length=0;return false;}
-    const current={start:previous.time,end:time,x:vx,y:vy,z:vz,speed};
-    // Hold on to an unsupported fast frame so a subsequent matching sample can
-    // establish a real stroke. Its unconfirmed displacement cannot sweep a pad.
-    const sweep=speed<=UNCONFIRMED_SWEEP_LIMIT||supports(current,this.segments.at(-1));
-    this.segments.push(current);
-    // Keep one neighboring segment for confirming the oldest velocity in the window.
-    while(this.segments.length>2&&this.segments[1].end<time-POWER_WINDOW-TRACKING_GAP)this.segments.shift();
-    return sweep;
+    if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z)||!Number.isFinite(time)){this.reset();return false;}
+    const start=this.time,dt=time-start,dx=x-this.x,dy=y-this.y,dz=z-this.z;
+    this.x=x;this.y=y;this.z=z;this.time=time;this.contactContinuous=false;
+    if(Number.isNaN(start))return true;
+    if(dt<=0||dt>.15){this.count=0;return false;}
+    const vx=dx/dt,vy=dy/dt,vz=dz/dt,speed=Math.hypot(vx,vy,vz);
+    if(dt>TRACKING_GAP){
+      this.count=0;this.contactContinuous=speed<=UNCONFIRMED_SWEEP_LIMIT&&Math.hypot(dx,dy,dz)<=.35;
+      return false;
+    }
+    if(speed>MAX_TRACKED_SPEED+1e-9){this.count=0;return false;}
+    const previous=this.count?this.segments[(this.cursor+63)%64]:undefined;
+    const current=this.segments[this.cursor];
+    current.start=start;current.end=time;current.x=vx;current.y=vy;current.z=vz;current.speed=speed;
+    this.contactContinuous=speed<=UNCONFIRMED_SWEEP_LIMIT||supports(current,previous);
+    this.cursor=(this.cursor+1)%64;this.count=Math.min(64,this.count+1);
+    return this.contactContinuous;
   }
 
   peakAt(time:number){
-    let peak=0;
-    for(let i=0;i<this.segments.length;i++){
-      const current=this.segments[i];
-      if(current.start>=time||current.end<time-POWER_WINDOW||current.speed<=peak)continue;
-      // An isolated jump or a jump followed by a snap back cannot set the peak.
-      for(const neighbor of [this.segments[i-1],this.segments[i+1]]){
-        if(neighbor&&neighbor.start<time&&supports(current,neighbor)){peak=current.speed;break;}
-      }
+    let peak=0,next:Segment|undefined;
+    for(let n=1;n<=this.count;n++){
+      const index=(this.cursor+64-n)%64,current=this.segments[index];
+      if(current.end<time-POWER_WINDOW)break;
+      const previous=n<this.count?this.segments[(index+63)%64]:undefined;
+      if(current.start<time&&current.speed>peak&&
+        (supports(current,previous)||(next&&next.start<time&&supports(current,next))))peak=current.speed;
+      next=current;
     }
     return peak;
   }

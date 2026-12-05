@@ -1,14 +1,15 @@
+import {skyProbe} from '../zenithAssets';
 import * as T from 'three';
 import { assemble, finish, motion, routeProps, seeded, type EnvironmentPart, type Motion, type Placement } from '../kit';
 import type { EnvironmentContext,EnvironmentSettings } from '../types';
-import { causeway,dust,grotto,lakeY,plateUV } from './grotto';
+import { causeway,dust,grotto,lakeY,galleryShader } from './grotto';
 
 export const meta={id:'geode',fixedMood:'day' as const,title:'수정 대공동',description:'검은 지하 호수를 가로지르는 돌길에서 천장 틈의 햇살과 공중에 뜬 수정을 만납니다.',thumb:'environments/geode/thumb.webp'};
 const direction=[.83,.51,-.28] as const;
 const settings:EnvironmentSettings={lights:{direction,ambient:'#9e97bb',tint:'#f6e4cd'},
   lighting:{direction,key:'#ffe6bd',sky:'#b2a6ce',ground:'#645975',rim:'#f7dbac',fog:'#575064',
     deck:{material:'hull',pigment:'#5c5463',ring:'#9e8b85'}},
-  fog:{color:'#575064',near:24,far:127},probe:'environments/geode/probe.png',
+  fog:{color:'#575064',near:24,far:127},probe:skyProbe('geode'),
   floor:(x,z)=>Math.abs(x)<4.5&&z>=-90&&z<=38?-.25:undefined};
 
 function veins(){
@@ -53,15 +54,18 @@ function floatCrystals(part:EnvironmentPart){
 
 // Single-pass optical approximation. Each facet samples the far gallery along its refracted
 // direction, then receives its own tinted absorption, milky inclusion and specular edge.
-function optics(part:EnvironmentPart,wall:T.Texture,clock:Motion){
+function optics(part:EnvironmentPart,wall:T.Texture,clock:Motion,cap?:T.Texture){
   const material=(part.object.children[0] as T.InstancedMesh<T.BufferGeometry,T.ShaderMaterial>).material;
   material.uniforms.gallery={value:wall};
-  material.fragmentShader='uniform sampler2D gallery;'+plateUV+material.fragmentShader;
+  if(cap)material.uniforms.ceiling={value:cap};
+  material.fragmentShader='uniform sampler2D gallery;'+galleryShader(cap)+material.fragmentShader;
   material.fragmentShader=material.fragmentShader.replace('gl_FragColor=vec4(aerial',`
     if(rough<.32){
       float fres=pow(1.-abs(dot(v,n)),3.);
-      vec3 behind=texture2D(gallery,plateUV(refract(-v,n,.67)),1.4).rgb;
-      vec3 reflection=texture2D(gallery,plateUV(reflect(-v,n)),1.).rgb;
+      vec3 transmitted=refract(-v,n,.67);
+      vec3 behind=galleryColor(gallery,transmitted,plateUV(transmitted),1.4);
+      vec3 bounced=reflect(-v,n);
+      vec3 reflection=galleryColor(gallery,bounced,plateUV(bounced),1.);
       vec2 section=vec2(local.x+.43*local.z,local.y+.22*local.z);
       vec2 cut=abs(fract(section*.67+v.xy*.13)*2.-1.);
       vec3 inclusion=texture2D(gallery,vec2(.08,.74)+cut*vec2(.16,.21)).rgb;
@@ -109,5 +113,5 @@ export function createEnvironment(context:EnvironmentContext){
   const pools=minerals.filter(p=>p.y===lakeY&&p.z<0&&p.z> -44);
   const props=routeProps(meta.id,settings,[...minerals,...suspended]);
   floatCrystals(props);
-  return assemble(meta,context,settings,clock,[vault.part,causeway(vault.texture,pools),props,optics(props,vault.texture,clock),dust(clock)]);
+  return assemble(meta,context,settings,clock,[vault.part,causeway(vault.texture,pools,vault.cap),props,optics(props,vault.texture,clock,vault.cap),dust(clock)]);
 }

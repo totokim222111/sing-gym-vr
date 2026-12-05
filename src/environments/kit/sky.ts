@@ -1,3 +1,5 @@
+import {imageAsset} from './assets';
+import {backgroundGLSL,backgroundPath} from './background';
 import * as T from 'three';
 import { color, finish, vertexWorld } from './core';
 import type { EnvironmentPart, Motion } from './core';
@@ -75,16 +77,19 @@ export interface PanoramaOptions { url:string; radius?:number; height?:number; c
 /** Front is the image centre (u=.5); rear +Z holds the wrap seam. The shader
  * overlaps the first/last 2% on BOTH sides, in addition to offline seam blending. */
 export function panorama(o:PanoramaOptions,clock:Motion):EnvironmentPart {
-  const loader=new T.TextureLoader();let resolve!:()=>void,reject!:(reason:unknown)=>void;const ready=new Promise<void>((a,b)=>{resolve=a;reject=b;});
-  const map=loader.load(o.url,()=>resolve(),undefined,reject);map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=1;
+  const source=new URL(o.url,'http://localhost/');
+  const key=source.pathname.match(/environments\/(.+?)(?:-hires)?\.webp$/)?.[1]??'';
+  const {texture:map,ready}=imageAsset(backgroundPath(o.url));
+  map.wrapS=T.RepeatWrapping;map.anisotropy=1;
   const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,transparent:(o.opacity??1)<1,uniforms:{map:{value:map},top:color(o.top),bottom:color(o.bottom),horizon:color(o.horizon??o.bottom),horizonV:{value:.5-(o.centerY??65)/(o.height??240)},horizonAmount:{value:o.horizon ? .16 : 0},pulse:clock.beat,alpha:{value:o.opacity??1},time:clock.time,drift:{value:o.drift??0}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform sampler2D map;uniform vec3 top,bottom,horizon;uniform float alpha,time,drift,horizonV,horizonAmount,pulse;varying vec2 vUv;
-void main(){vec2 q=vec2(fract(vUv.x+time*drift),vUv.y);vec3 c=texture2D(map,q).rgb;
-float edge=min(q.x,1.-q.x);vec3 other=texture2D(map,vec2(fract(1.-q.x),q.y)).rgb;c=mix(mix(c,other,.5),c,smoothstep(0.,.022,edge));
+${backgroundGLSL(key)}
+void main(){vec2 q=vec2(fract(vUv.x+time*drift),vUv.y);vec3 c=sampleBackground(map,q,0.).rgb;
+float edge=min(q.x,1.-q.x);vec3 other=sampleBackground(map,vec2(fract(1.-q.x),q.y),0.).rgb;c=mix(mix(c,other,.5),c,smoothstep(0.,.022,edge));
 c=mix(top,c,1.-smoothstep(.85,.99,q.y));c=mix(bottom,c,smoothstep(0.,.12,q.y));
 c=mix(c,horizon,(1.-smoothstep(.008,.14,abs(q.y-horizonV)))*horizonAmount*pulse);
 gl_FragColor=vec4(c,alpha);${finish}}`});
   const object=new T.Mesh(new T.CylinderGeometry(o.radius??300,o.radius??300,o.height??240,128,1,true),material);
   // Cylinder's u=0 initially faces +Z; no rotation is needed.
-  object.position.y=o.centerY??65;object.renderOrder=-99;
+  object.userData.backgroundKey=key;object.position.y=o.centerY??65;object.renderOrder=-99;
   return {object,ready};
 }

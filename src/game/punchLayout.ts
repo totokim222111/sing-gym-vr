@@ -1,7 +1,7 @@
 import { shoulderHeight,type DuckDepth } from './playerHeight';
 import { HEAD_CLEARANCE,SQUAT_TUNNEL_SKIRT,isSquatPunch,squatLine,squatPoseEye } from './bodyJudge';
 import { DEFAULT_POWER_SPEED,readPowerSpeed } from './punchPower';
-import type { Chart,Direction,Note,PunchNote,PunchRow,SquatNote } from './types';
+import type { Chart,Direction,PlayNote as Note,PunchNote,PunchRow,SquatNote } from './types';
 
 export const ORB_SCALES = [1, 1.125, 1.25, 1.375, 1.5, 1.75, 2] as const;
 export const DEFAULT_ORB_SCALE = 1.25;
@@ -41,14 +41,17 @@ export interface PunchPoint {x:number;y:number;z:number;scale:number;squatEye?:n
 // enough for the largest orb (scale 2, radius .32) to sit under the ceiling.
 export const punchHeightFloor=(dir:Direction,eye:number)=>dir.startsWith('U')
   ?Math.min(shoulderHeight(eye)-.12,eye-.03-PAD_RADIUS*2):.55*eye;
+/** A down strike's centre stays at least this far below shoulder height, but never under its 0.55 × eye floor. */
+export const DOWN_CEILING=.33;
 export const punchHeightCeiling=(dir:Direction,eye:number,radius:number)=>Math.min(eye-.03-radius,
-  dir.startsWith('D')?shoulderHeight(eye)-.13:Infinity);
+  dir.startsWith('D')?Math.max(shoulderHeight(eye)-DOWN_CEILING,.55*eye):Infinity);
 
 const placement = {
   straight: {x:[.09,.15], y:{low:-.02,mid:.01,high:.04}, depth:.80},
   hook: {x:[.12,.20], y:{low:-.04,mid:-.01,high:.02}, depth:.72},
   upper: {x:[.08,.14], y:{low:.02,mid:.035,high:.055}, depth:.72},
-  down: {x:[.10,.17], y:{low:-.26,mid:-.22,high:-.18}, depth:.72},
+  // Down strikes sit low: the lit face is on top, so the fist comes down onto it from above.
+  down: {x:[.10,.17], y:{low:-.46,mid:-.42,high:-.38}, depth:.72},
 } as const;
 
 // Historical showcase lane measurements used by capture scripts.

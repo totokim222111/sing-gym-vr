@@ -38,7 +38,11 @@ export class Hud implements SkinHud {
     this.ready=Promise.all([fontsReady,...['deadpan','smug','delight','shock','apology'].map(expression=>new Promise<void>((resolve,reject)=>{const image=new Image();image.onload=()=>{this.images.set(expression,image);resolve();};image.onerror=()=>reject(new Error(`초상화 읽기 실패: ${expression}`));image.src=new URL(`assets/coach/chatjip/chibi/expr/${expression}.png`,document.baseURI).href;}))]).then(()=>{this.drawPortrait();this.lastScore=-1;});
     this.playing(false);
   }
-  place(eye:number){this.left.position.set(-.95,eye-.15,-1.55);this.right.position.set(.95,eye-.15,-1.55);this.left.rotation.y=Math.atan2(.95,1.55);this.right.rotation.y=-Math.atan2(.95,1.55);this.info.mesh.position.set(0,eye-.12,-2.2);}
+  place(eye:number,sword=false){
+    const x=sword?1.61:.95,d=sword?2.06:1.55;
+    this.left.position.set(-x,eye+(sword?.48:-.15),-d);this.right.position.set(x,eye+(sword?.20:-.15),-d);
+    this.left.rotation.y=Math.atan2(x,d);this.right.rotation.y=-Math.atan2(x,d);this.info.mesh.position.set(0,eye-.12,-2.2);
+  }
   playing(value:boolean){this.left.visible=value;this.right.visible=value;this.info.mesh.visible=!value;}
   panel(value:string,visible=true){this.info.mesh.visible=visible;if(value)this.info.draw(value);}
   state(s:HudState){

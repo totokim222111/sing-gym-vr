@@ -5,11 +5,12 @@ import { chartStats } from '../records/chartStats';
 import type { Analysis } from './analysis';
 import type { GeneratedCharts, GeneratedChart } from './generate';
 import { clearsBody, handRecovery, punchGap } from './playability';
-import { levels, resolveTuning, savedRuleSettings, type Settings } from './settings';
+import { levels, phraseHandLimit, resolveTuning, savedRuleSettings, type Settings } from './settings';
 import { lowerBound } from './stemAnalysis';
 import { fitsLegLoad } from './songBodies';
 import { realizePlan } from './realizePlan';
 import { order, planSong, type Directive, type TimeRange, type Style, type PunchSource } from './songPlan';
+import { constrainEditedNotes } from './ruleLimits';
 
 function checkRange(a: Analysis, [start, end]: TimeRange) {
   if (!(start >= 0 && start < end && end <= a.duration + 1e-6)) throw Error('Range must be inside the song');
@@ -113,7 +114,7 @@ function splicePreview(old: GeneratedChart, fresh: GeneratedChart, range: TimeRa
           run++;
         }
       }
-      if (run > tuning.sameHandMax) {
+      if (run > phraseHandLimit(s, old.difficulty.id)) {
         dropped++;
         continue;
       }
@@ -121,7 +122,10 @@ function splicePreview(old: GeneratedChart, fresh: GeneratedChart, range: TimeRa
     notes.splice(position, 0, n);
   }
   notes.sort((x, y) => x.t - y.t);
-  const times = new Set(notes.filter((n) => n.k === 'punch').map((n) => n.t));
+  const playable = constrainEditedNotes(notes, new Set(fixed), s, old.difficulty.id, undefined, undefined,
+    phraseHandLimit(s, old.difficulty.id));
+  dropped += notes.length - playable.length;
+  const times = new Set(playable.filter((n) => n.k === 'punch').map((n) => n.t));
   const motifs = [
     ...(old.motifs ?? []).filter((m) => m.end <= start || m.start >= end),
     ...(fresh.motifs ?? []).filter((m) => inside(m.start) && m.end <= end && m.hits.every((t) => times.has(t))),
@@ -140,17 +144,18 @@ function splicePreview(old: GeneratedChart, fresh: GeneratedChart, range: TimeRa
       .sort((a, b) => a.start - b.start);
   const chart: GeneratedChart = {
     ...old,
-    notes,
+    notes: playable,
     motifs,
     editWork: replaceSpans(old.editWork, fresh.editWork),
     editRests: replaceSpans(old.editRests, fresh.editRests),
+    musicalRests: old.musicalRests?.filter((r) => r.end <= start || r.start >= end),
     arrangement: {
       settings: s,
       limits: [
         ...(old.arrangement?.limits ?? []).filter((l) => l.range[1] <= start || l.range[0] >= end),
         ...limits,
       ],
-      sources: notes.filter((n) => n.k === 'punch').map((n) => sources.get(n) ?? 'unknown'),
+      sources: playable.filter((n) => n.k === 'punch').map((n) => sources.get(n) ?? 'unknown'),
       handovers: [
         ...(old.arrangement?.handovers ?? []).filter((t) => !inside(t)),
         ...fresh.arrangement!.handovers.filter(inside),

@@ -1,3 +1,4 @@
+import {environmentTextureLimit} from '../textureBudget';
 import {localScenery} from '../kit/testSceneryLoader';
 import * as T from 'three';
 import {afterEach,expect,it,vi} from 'vitest';
@@ -9,8 +10,8 @@ afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 function mockPaintings() {
   localScenery('isles');
   return vi.spyOn(T.TextureLoader.prototype,'load').mockImplementation((url,onLoad)=>{
-    const sizes:Record<string,number[]>={'daylight':[2048,680],'cloud-bank-v2-quest':[960,480],'tufts-v2-quest':[768,768],
-      'cloud-floor':[768,768],'meadow-v2':[768,768],'left-quest':[768,960],'right-quest':[832,760],'far-quest':[768,512],'workshop':[512,512],'day-shadows':[224,896]};
+    const sizes:Record<string,number[]>={'daylight-hires':[5504,432],'cloud-bank-v2-hires':[2048,648],'tufts-v2-quest':[768,768],
+      'cloud-floor':[768,768],'meadow-v2':[768,768],'left':[1122,1402],'right':[1312,1199],'far':[1536,1024],'workshop':[512,512],'day-shadows':[224,896]};
     const dims=sizes[new URL(url).pathname.split('/').pop()!.replace('.webp','')]??[256,512];
     const map=new T.Texture<HTMLImageElement>({width:dims[0],height:dims[1]} as HTMLImageElement);
     queueMicrotask(()=>onLoad?.(map));return map;
@@ -19,7 +20,7 @@ function mockPaintings() {
 it('discovers 하늘섬 and resolves every painting before ready',async()=>{
   mockPaintings();expect(environmentId('isles')).toBe('isles');expect(environments).toContainEqual(meta);
   const scene=new T.Scene(),env=createEnvironment({scene});await env.ready;
-  expect(env.root.parent).toBe(scene);expect(env.stats.textureBytes).toBeLessThan(32_000_000);
+  expect(env.root.parent).toBe(scene);expect(env.stats.textureBytes).toBeLessThanOrEqual(environmentTextureLimit(meta.id));
   let lights=0;env.root.traverse(o=>{if(o instanceof T.Light)lights++;});expect(lights).toBe(2);
   expect(env.root.getObjectByName('left-twin-waterfall-island')).toBeTruthy();env.dispose();
 });

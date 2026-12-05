@@ -12,12 +12,35 @@ export type MaxRun = 6 | 8 | 12 | 'all';
 /** Runs are played in full by default: what one instrument plays, two hands can play. */
 export const defaultMaxRun: MaxRun = 'all';
 export const maxHpm = 400;
-export const ladderVersion = 9;
+export const ladderVersion = 10;
 export const idleLimits = {
   easy: { target: 3, max: 4.5 }, normal: { target: 2, max: 3 }, hard: { target: 1, max: 2 },
 } as const;
 export const minBodyRate = { easy: 5, normal: 7, hard: 8 } as const;
 export const minLadderRatio = 1.35;
+export type CappedDifficulty = Exclude<Difficulty, 'hard'>;
+export interface RateLimits {
+  punchGap: number;
+  sameHandGap: number;
+  notes15s: number;
+  burst: number;
+  breather: number;
+}
+export const rateLimitBounds = {
+  punchGap: [0.16, 2], sameHandGap: [0.3, 3], notes15s: [1, 100],
+  burst: [1, 15], breather: [0.5, 5],
+} as const;
+
+export interface RestLimits {
+  targetSeconds: number;
+  maxSeconds: number;
+  minSeconds: number;
+  density: number;
+}
+
+export const restLimitBounds = {
+  targetSeconds: [10, 60], maxSeconds: [20, 60], minSeconds: [8, 32], density: [0, 1],
+} as const;
 
 export interface Tuning {
   mpm: number;
@@ -38,7 +61,27 @@ export interface Tuning {
   intensity: number;
 }
 
+export interface SwordLimits {
+  gap: number;
+  sameHandGap: number;
+  reset: number;
+  notes15s: number;
+  burst: number;
+  breather: number;
+  doubles: number;
+}
+
+export const swordPatterns=['cardinal','diagonal','full'] as const;
+export type SwordPatternSet=typeof swordPatterns[number];
+export type SwordRules=SwordLimits & {patterns:SwordPatternSet};
+
+export const swordBounds = {
+  gap: [.06, 1], sameHandGap: [.12, 2], reset: [.2, 2], notes15s: [0, 150],
+  burst: [0, 15], breather: [.2, 5], doubles: [0, .5],
+} as const;
+
 export interface Settings {
+  sword?: Partial<Record<Difficulty, Partial<SwordRules>>>;
   id: string;
   title: string;
   audio: string;
@@ -48,6 +91,8 @@ export interface Settings {
   beatsPerBar?: 2 | 3 | 4;
   preset?: PresetName;
   hpm?: Partial<Record<Difficulty, number>>;
+  limits?: Partial<Record<CappedDifficulty, Partial<RateLimits>>>;
+  rests?: Partial<Record<Difficulty, Partial<RestLimits>>>;
   maxRun?: MaxRun;
   bodyFrequency?: number;
   tuning?: Partial<Record<Difficulty, Partial<Tuning>>>;
@@ -70,7 +115,7 @@ export const presets = {
 
 export const tuningLimits = {
   mpm: [0, 24], squatGap: [3, 20], weaveMax: [1, 4], weaveMs: [500, 3000],
-  stepMax: [1, 2], repeats: [2, 4], comboBodyChance: [0, 1], sameHandMax: [1, 3],
+  stepMax: [1, 2], repeats: [2, 4], comboBodyChance: [0, 1], sameHandMax: [1, 4],
   shortRest: [0, 8], midRest: [0, 32], intensity: [0, 2],
 } as const;
 export const tuningRanges = { squatBeats: [1, 8], comboLength: [2, 6] } as const;
@@ -128,8 +173,66 @@ export function seededRandom(id: string, difficulty: Difficulty, seed = 0) {
 
 export const ruleDefaults = {
   preset: 'balanced', seed: 0, bodyFrequency: 1, maxRun: defaultMaxRun,
-  hpm: { easy: presets.easy.hpm, normal: presets.normal.hpm, hard: presets.hard.hpm }, ladderVersion,
+  hpm: { easy: 96, normal: 126, hard: 300 },
+  sword: {
+    easy: { patterns:'cardinal', gap: .33, sameHandGap: .60, reset: .60, notes15s: 30, burst: 3, breather: 1.5, doubles: .10 },
+    normal: { patterns:'diagonal', gap: .20, sameHandGap: .36, reset: .45, notes15s: 48, burst: 4, breather: 1.2, doubles: .18 },
+    hard: { patterns:'full', gap: .125, sameHandGap: .22, reset: .35, notes15s: 0, burst: 0, breather: 1.2, doubles: .23 },
+  },
+  limits: {
+    easy: { punchGap: 0.45, sameHandGap: 0.71, notes15s: 24, burst: 3, breather: 1.5 },
+    normal: { punchGap: 0.31, sameHandGap: 0.50, notes15s: 36, burst: 4, breather: 1.2 },
+  },
+  rests: {
+    easy: { targetSeconds: 30, maxSeconds: 60, minSeconds: 8, density: 0.5 },
+    normal: { targetSeconds: 30, maxSeconds: 60, minSeconds: 8, density: 0.6 },
+    hard: { targetSeconds: 30, maxSeconds: 60, minSeconds: 8, density: 0.8 },
+  },
+  ladderVersion,
 } as const;
+
+export function resolveSwordLimits(settings: Pick<Settings, 'sword'>, d: Difficulty): SwordRules {
+  const result: SwordRules = { ...ruleDefaults.sword[d] };
+  const patterns=settings.sword?.[d]?.patterns;
+  if(patterns && swordPatterns.includes(patterns))result.patterns=patterns;
+  for (const k of Object.keys(swordBounds) as (keyof SwordLimits)[])
+    result[k] = bound(settings.sword?.[d]?.[k], result[k], swordBounds[k]);
+  result.notes15s = Math.round(result.notes15s);
+  return result;
+}
+
+export function resolveRestLimits(settings: Pick<Settings, 'rests'>, d: Difficulty): RestLimits {
+  const result: RestLimits = { ...ruleDefaults.rests[d] };
+  for (const key of Object.keys(restLimitBounds) as (keyof RestLimits)[])
+    result[key] = bound(settings.rests?.[d]?.[key], result[key], restLimitBounds[key]);
+  result.targetSeconds = Math.min(result.targetSeconds, result.maxSeconds);
+  return result;
+}
+
+export function resolveRateLimits(settings: Pick<Settings, 'limits'>, d: CappedDifficulty): RateLimits {
+  const result: RateLimits = { ...ruleDefaults.limits[d] };
+  for (const key of Object.keys(rateLimitBounds) as (keyof RateLimits)[])
+    result[key] = bound(settings.limits?.[d]?.[key], result[key], rateLimitBounds[key]);
+  result.notes15s = Math.floor(result.notes15s);
+  return result;
+}
+
+export function phraseHandLimit(settings: Pick<Settings, 'tuning'>, d: Difficulty) {
+  return Math.round(bound(settings.tuning?.[d]?.sameHandMax, d === 'hard' ? 3 : 4, tuningLimits.sameHandMax));
+}
+
+/** Keep the existing musical candidate pools and the squat inheritance used by hard. */
+/** Only boxing controls belong in the serialized boxing arrangement. */
+export function boxingSettings({sword: _sword, ...boxing}: Settings): Settings {
+  return boxing;
+}
+
+export function candidateSettings(settings: Settings): Settings {
+  const hpm = { ...settings.hpm };
+  for (const d of ['easy', 'normal'] as const)
+    if (hpm[d] === ruleDefaults.hpm[d]) hpm[d] = presets[d].hpm;
+  return { ...boxingSettings(settings), hpm };
+}
 
 export function usesRuleDensity(settings: Settings, d: Difficulty) {
   return (settings.preset ?? ruleDefaults.preset) === ruleDefaults.preset &&
@@ -143,7 +246,9 @@ export function usesRuleBody(settings: Settings, d: Difficulty) {
 
 /** Upgrade stock sliders while retaining the owner's custom controls. */
 export function savedRuleSettings(defaults: Settings, saved?: Partial<Settings>): Settings {
-  const previous = saved?.ladderVersion === 6 || saved?.ladderVersion === undefined && saved?.hpm?.hard === 300
+  const previous = saved?.ladderVersion !== undefined && saved.ladderVersion >= 7 && saved.ladderVersion < 10
+    ? { easy: 110, normal: 151.5, hard: 300 }
+    : saved?.ladderVersion === 6 || saved?.ladderVersion === undefined && saved?.hpm?.hard === 300
     ? { easy: 110, normal: 148.5, hard: 300 } : { easy: 70, normal: 110, hard: 148.5 };
   const hpm = { ...ruleDefaults.hpm } as Record<Difficulty, number>;
   for (const d of levels) {

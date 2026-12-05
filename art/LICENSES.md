@@ -19,4 +19,6 @@ The closed sports glove is original procedural artwork authored in `sport_hand.p
 
 - Fredoka, Jua, Noto Sans KR and Oxanium are distributed under the SIL Open Font License 1.1. The individual notices are in `public/fonts/*-OFL.txt`.
 - ZzFX and the vendored player in `public/audio/` retain the MIT notice at `public/licenses/ZzFX-MIT.txt`. The game synthesizes its UI and hit effects.
-- Project-authored coach art and coach recordings are covered by [the asset license](../LICENSE-ASSETS.md).
+- Opening and lobby music: "Brain Dance" and "Floating Cities" by Kevin MacLeod (incompetech.com), CC BY 4.0. The notice is at `public/licenses/Music-KevinMacLeod-CC-BY-4.0.txt`, linked from the game's entry screen.
+- Dual-sword hit sounds: three CC0 1.0 recordings by Joseph Sardin (BigSoundBank) and xkeril (Freesound). Sources and edits are in `public/licenses/Sounds-CC0.txt`.
+- Everything the project authored, coach art and coach recordings included, is released under [the Unlicense](../LICENSE). The overview is in [LICENSE-ASSETS.md](../LICENSE-ASSETS.md).

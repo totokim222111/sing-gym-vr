@@ -1,18 +1,22 @@
 import type { SessionSummary,Progress } from '../progress';
+import {modes} from '../game/modes';
 import { periods,workoutTime } from './workout';
 import { difficulties,setupArchive } from './webArchive';
 import { latestArtwork } from './achievements';
+import { GAME_NAME } from './tuning';
 import './landing.css';
 import './title.css';
 
 const el=(id:string)=>document.getElementById(id)!;
 export function mountLanding(){
   const root=document.createElement('main');root.id='landing';
-  root.innerHTML=`<section class="title-art"><h1><img src="assets/title/wordmark.svg" alt="VR GYM"></h1>
+  root.innerHTML=`<section class="title-art"><div class="title-hero"><div class="title-lockup">
+    <h1>${GAME_NAME}</h1><p>음악에 맞춰 치는 VR 복싱</p></div></div>
     <footer class="title-footer"><div class="gate">
     <div class="load-meter" role="progressbar" aria-label="입장 준비" aria-valuemin="0" aria-valuemax="100"><div class="meter"><i></i></div><span>0%</span></div>
-    <p id="landing-status" role="status"></p><button id="launch" hidden disabled>VR 입장</button></div>
-    <nav><a href="#records">기록</a><a href="#milestones">마일스톤</a></nav></footer></section>
+    <p id="landing-status" role="status"></p><div class="launch-actions"><button id="launch" hidden disabled>VR 입장</button>
+    <div class="entry-secondary"><button id="preview-launch" hidden>PC에서 미리보기</button>
+    <nav aria-label="운동 기록"><a href="#records">기록</a><a href="#milestones">마일스톤</a><a href="licenses/Music-KevinMacLeod-CC-BY-4.0.txt" target="_blank" rel="noopener">음악 출처</a></nav></div></div></div></footer></section>
     <section class="web-recap" hidden>
       <article class="recap-panel bracket-glass">
         <div class="recap-heading"><h2>이번 운동</h2><span class="recap-count"></span></div>
@@ -23,7 +27,6 @@ export function mountLanding(){
         <footer class="recap-footer"><div class="recap-enter"></div><nav><a href="#records">기록</a><a href="#milestones">마일스톤</a></nav></footer>
       </article>
     </section>`;
-  const logo=root.querySelector('img')!;logo.onerror=()=>logo.replaceWith(document.createTextNode('VR GYM'));
   document.body.append(root);setupArchive(root);
 }
 export function entryProgress(value:number){
@@ -38,7 +41,7 @@ export function refreshLanding(session:SessionSummary,p:Progress){
   const recap=home.querySelector<HTMLElement>('.web-recap')!;
   recap.hidden=!session.results.length;
   home.classList.toggle('home-result',!recap.hidden);
-  home.querySelector(recap.hidden?'.gate':'.recap-enter')?.append(el('landing-status'),el('launch'));
+  home.querySelector(recap.hidden?'.gate':'.recap-enter')?.append(el('landing-status'),home.querySelector('.launch-actions')!);
   if(recap.hidden)return;
 
   const completed=session.results.filter(run=>!run.partial);
@@ -59,13 +62,15 @@ export function refreshLanding(session:SessionSummary,p:Progress){
   awardStrip.querySelector('div')!.replaceChildren(...awards.map(stage=>{
     const badge=make('figure'),image=make('img');
     image.src=new URL(stage.imagePath,document.baseURI).href;image.alt=stage.title;image.width=image.height=768;
+    const fallback=stage.fallbackImagePath;
+    if(fallback)image.onerror=()=>{image.onerror=null;image.src=new URL(fallback,document.baseURI).href;};
     badge.title=stage.title+' · '+stage.description;
     badge.append(image,make('figcaption',stage.name));return badge;
   }));
 
   recap.querySelector('.recap-songs')!.replaceChildren(...session.results.map(run=>{
     const row=make('li'),title=make('div','','recap-song-title');
-    title.append(make('b',run.title),make('span',difficulties[run.difficulty]));
+    title.append(make('b',run.title),make('span',modes[run.mode??'boxing'].title+' · '+difficulties[run.difficulty]));
     row.append(title,make('span',run.partial?'중단':run.rank,run.partial?'':'grade grade-'+run.rank),
       make('span',run.score.toLocaleString()+'점','recap-points'));
     return row;
@@ -89,7 +94,9 @@ export async function enableLanding(count:number,start:(vr:boolean)=>void){
   const xr=!!await navigator.xr?.isSessionSupported('immersive-vr').catch(()=>false);
   el('landing-status').textContent=!count?'등록된 곡이 없어요.':xr?'':'퀘스트 브라우저에서 열면 바로 입장할 수 있어요';
   const button=el('launch') as HTMLButtonElement;
+  const preview=el('preview-launch') as HTMLButtonElement;
   entryProgress(100);document.querySelector<HTMLElement>('.load-meter')!.hidden=true;
   button.hidden=false;button.disabled=false;button.classList.toggle('preview',!xr);
   button.textContent=xr?'VR 입장':'PC에서 미리보기';button.onclick=()=>start(xr);
+  preview.hidden=!xr;preview.onclick=()=>start(false);
 }

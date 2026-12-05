@@ -2,26 +2,29 @@
 
 # VR GYM
 
-**음악에 맞춰 날아오는 타깃을 치고, 숙이고, 피하는 WebXR 복싱 피트니스 리듬 게임**
+**음악에 맞춰 날아오는 타깃을 치고, 베고, 숙이고, 피하는 WebXR 피트니스 리듬 게임 — 복싱과 듀얼 소드**
 
-[라이브 데모](https://sing-gym-vr.pages.dev) · [내 음악으로 만들기](#나만의-음악으로-게임-만들기) · [AI 에이전트에게 맡기기](#ai-에이전트에게-맡기기) · [자동 채보](tools/songs/README.md) · [악기 분석](tools/stems/README.md)
+[라이브 데모](https://sing-gym-vr.pages.dev) · [내 음악으로 만들기](#나만의-음악으로-게임-만들기) · [BeatSaver·osu! 맵 가져오기](docs/맵-가져오기.md) · [AI 에이전트에게 맡기기](#ai-에이전트에게-맡기기) · [자동 채보](tools/songs/README.md) · [악기 분석](tools/stems/README.md)
 
 ![링 앞에서 주먹을 든 VR GYM 코치 다섯 명](public/assets/title/key.webp)
 
 </div>
 
-> **VR GYM** is a WebXR boxing-fitness rhythm game for Meta Quest, built with three.js, Vite and TypeScript. Punch orbs that arrive on the beat, squat through tunnels, weave under blades, step aside and guard, with five voiced coaches and 19 venues. Drop in your own music and a rule-based chart generator (optionally helped by Demucs stem separation) builds easy, normal and hard charts; the static build then deploys to your own Cloudflare Pages. The repository ships **no music**: add only tracks you have the rights to use. The docs are in Korean, and AI coding agents can follow [AGENTS.md](AGENTS.md) end to end. Try the [live demo](https://sing-gym-vr.pages.dev) in the Quest browser or on a desktop.
+> **VR GYM** is a WebXR fitness rhythm game for Meta Quest, built with three.js, Vite and TypeScript, with two modes: **boxing** (punch orbs that arrive on the beat, squat through tunnels, weave under blades, step aside and guard) and **dual sword** (cut cone-shielded orbs from their open side with two energy blades). Five voiced coaches and 19 venues. Drop in your own music and a rule-based chart generator (optionally helped by Demucs stem separation) builds easy, normal and hard charts for both modes; the static build then deploys to your own Cloudflare Pages. When you run it yourself, the chart studio can also import BeatSaver maps and osu! beatmaps for private play ([guide](docs/맵-가져오기.md)). The repository ships **no songs**: add only tracks you have the rights to use. Released under [the Unlicense](LICENSE); third-party material keeps its own licence ([list](LICENSE-ASSETS.md)). The docs are in Korean, and AI coding agents can follow [AGENTS.md](AGENTS.md) end to end. Try the [live demo](https://sing-gym-vr.pages.dev) in the Quest browser or on a desktop.
 
 ## 특징
 
 - **설치 없이 웹에서**: 퀘스트 브라우저로 주소를 열고 **VR 입장**을 누르면 됩니다. PC에서는 **PC에서 미리보기**로 화면을 확인할 수 있습니다.
+- **두 가지 모드**: 복싱과 듀얼 소드를 로비에서 바로 바꿉니다. 모든 곡에 두 모드의 쉬움·보통·어려움 채보가 있습니다.
 - **박자와 힘으로 치는 펀치**: 타깃은 정면에서 일직선으로 날아옵니다. 손 색(왼손 민트, 오른손 코랄)으로 빛나는 면을 맞는 손으로 치세요. 점수에는 박자 타이밍과 펀치 세기(POWER)가 함께 들어갑니다.
 - **몸 동작**: 스쿼트 터널, 대각선 위빙, 스텝 벽, 가드 네 가지를 머리 위치로 판정합니다.
-- **코치**: 다섯 명이 통화 창에서 상황에 맞춰 말합니다. 한국어 음성 560줄이 들어 있고, 음성이 없는 대사는 자막으로 나옵니다.
+- **듀얼 소드**: 양손에 빛의 검을 들고, 단단한 원뿔에 싸인 구슬을 드러난 쪽에서 표시된 방향으로 벱니다. 원뿔 쪽에서 베면 막힙니다. 검 종류(빛줄기·불꽃 플라스마), 구슬 3종과 원뿔 3종, 검 길이와 각도를 고릅니다.
+- **코치**: 다섯 명이 통화 창에서 상황에 맞춰 말합니다. 한국어 음성 705줄이 들어 있고, 음성이 없는 대사는 자막으로 나옵니다.
 - **배경 19곳**과 낮·밤, **타깃 모양 8종**, 주먹 모양(기계팔 기본, 스포츠 장갑)을 고르거나 무작위로 정합니다.
 - **로비**: 즐겨찾기, 곡 미리듣기(대표 구간 24초), 장소·낮밤·코치·기물 빠른 선택이 있습니다.
 - **기록**: 곡 결과와 마일스톤(10종 × 20단계), 칼로리 추정(몸무게를 비워 두면 65 kg 기준)을 남깁니다.
-- **내 곡이 바로 게임이 됩니다**: 음원을 넣으면 쉬움·보통·어려움 채보가 자동으로 만들어집니다.
+- **내 곡이 바로 게임이 됩니다**: 음원을 넣으면 두 모드의 쉬움·보통·어려움 채보가 자동으로 만들어집니다.
+- **BeatSaver·osu! 맵 가져오기**: 직접 구동할 때 채보 스튜디오(`/note`)에서 맵 번호·주소나 zip, `.osz`로 가져와 개인 플레이할 수 있습니다. [가이드](docs/맵-가져오기.md)
 
 | 산정 호수 | 고리 행성의 아침 | 멈춘 시간의 정원 | 하늘 거울 |
 |---|---|---|---|
@@ -31,8 +34,8 @@
 
 | 시스템 | 하는 일 | 문서 |
 |---|---|---|
-| **메인 게임** | three.js와 WebXR로 만든 복싱 리듬 게임. 로비, 플레이, 코치, 기록 | 이 문서 |
-| **자동 채보** | 곡 분석 → 규칙 채보 세 난이도. 명령줄 가져오기, 채보 스튜디오(`chart-maker.html`), 선택 사항인 자체 호스팅 스튜디오와 AI 채보 | [tools/songs/README.md](tools/songs/README.md) |
+| **메인 게임** | three.js와 WebXR로 만든 복싱·듀얼 소드 리듬 게임. 로비, 플레이, 코치, 기록 | 이 문서 |
+| **자동 채보** | 곡 분석 → 두 모드의 규칙 채보 세 난이도. 명령줄 가져오기, 채보 스튜디오(`chart-maker.html`), BeatSaver·osu! 맵 가져오기, 선택 사항인 자체 호스팅 스튜디오와 AI 채보 | [tools/songs/README.md](tools/songs/README.md), [맵 가져오기](docs/맵-가져오기.md) |
 | **악기 분석** | Demucs로 드럼·베이스·반주·보컬을 나눠 악기별 타점과 구간을 분석. 로컬 도우미와 **곡 보내기** 페이지 | [tools/stems/README.md](tools/stems/README.md) |
 
 ## 빠르게 시작하기
@@ -66,7 +69,7 @@ npm run dev
 
 ## 나만의 음악으로 게임 만들기
 
-> **음원 권리**: 저장소에는 음악이 없습니다. 직접 만든 곡, 이용 조건이 게임 사용과 공개 배포를 허락하는 AI 생성 곡, 정식으로 이용 허락을 받은 곡만 넣으세요. 배포한 사이트는 주소를 아는 누구나 열 수 있고 음원 파일도 내려받을 수 있습니다.
+> **음원 권리**: 저장소에는 플레이할 곡이 없습니다(입구·로비 배경 음악만 CC BY 4.0으로 들어 있습니다). 직접 만든 곡, 이용 조건이 게임 사용과 공개 배포를 허락하는 AI 생성 곡, 정식으로 이용 허락을 받은 곡만 넣으세요. 배포한 사이트는 주소를 아는 누구나 열 수 있고 음원 파일도 내려받을 수 있습니다.
 
 1. **코드 받기와 설치**: 위의 [실행](#실행)처럼 `git clone` 후 `npm ci`를 실행하세요.
 2. **FFmpeg 확인**: `ffmpeg -version`이 버전을 출력해야 합니다. 악기별 분석을 쓰려면 Windows에서 `npm run stems:setup`을 한 번 실행하세요(약 6.5 GB). 건너뛰면 원곡을 그대로 분석합니다. [악기 분석 안내](tools/stems/README.md)
@@ -127,6 +130,8 @@ sing-gym-vr에 D:\Music\new 폴더의 곡을 추가하고 다시 빌드해서 my
 | `npm run dev:https` | 같은 포트를 HTTPS로. 퀘스트에서 LAN 주소로 접속 |
 | `npm run songs:import -- "<파일 또는 폴더>"` | 곡 가져오기와 자동 채보. `--mix`는 원곡 분석 |
 | `npm run songs:add -- <파일> [옵션]` | 제목·BPM·시드·프리셋을 직접 지정해 가져오기. `--help` |
+| `npm run songs:beatsaver -- convert <번호·주소·zip> --out public/songs [--fill]` | BeatSaver 맵을 개인 플레이용 곡으로 가져오기. [가이드](docs/맵-가져오기.md) |
+| `npm run songs:osu -- convert <파일.osz> --out public/songs [--fill]` | osu! 비트맵을 개인 플레이용 곡으로 가져오기 |
 | `npm run stems:setup` | 악기 분리 환경 설치(Windows) |
 | `npm run stems` | 악기 분리 도우미(127.0.0.1:8765). 채보 스튜디오의 악기별 분석에 사용 |
 | `npm run typecheck` / `npm test` | 타입 검사 / Vitest. 바쁜 PC는 `npx vitest run --maxWorkers=2` |
@@ -160,6 +165,7 @@ sing-gym-vr에 D:\Music\new 폴더의 곡을 추가하고 다시 빌드해서 my
 |---|---|
 | [AGENTS.md](AGENTS.md) | AI 에이전트용 작업 순서: 내 음악으로 만들고 배포하기 |
 | [자동 채보](tools/songs/README.md) | 채보 규칙, 난이도, 채보 스튜디오, 파일 형식 |
+| [맵 가져오기](docs/맵-가져오기.md) | 직접 구동할 때 BeatSaver·osu! 맵을 `/note`에서 주소나 zip으로 가져오기 |
 | [악기 분석](tools/stems/README.md) | Demucs 설치, 분리·분석, 곡 보내기 |
 | [게임 기획서](docs/기획서.md) | 판정·점수·채보·코치·화면의 기준 숫자 |
 | [메뉴와 설정](src/menu/README.md) | 로비와 설정에서 바꿀 수 있는 것 |
@@ -172,10 +178,9 @@ sing-gym-vr에 D:\Music\new 폴더의 곡을 추가하고 다시 빌드해서 my
 
 ## 라이선스
 
-- **코드**: [MIT](LICENSE) © 2026 sing-gym-vr contributors
-- **코치 캐릭터 그림과 코치 음성**: [CC BY-NC 4.0](LICENSE-ASSETS.md). 위 타이틀 그림을 포함해 `public/assets/`의 로딩·타이틀·마일스톤 그림도 여기에 속합니다. 재사용할 때는 `sing-gym-vr contributors`를 표시하고, 상업적으로 이용할 수 없습니다.
-- **서드파티 에셋**: 폰트(SIL OFL 1.1), ZzFX(MIT), Kenney Nature Kit(CC0) 등은 [출처와 라이선스 목록](art/LICENSES.md)을 따릅니다.
-- **음악**: 포함하지 않습니다. 사용하고 배포할 권리가 있는 음악만 추가하세요.
+- **프로젝트가 만든 모든 것**: [The Unlicense](LICENSE). 코드, 코치 캐릭터 그림과 음성, 배경, 모델, 문서를 출처 표시 없이 어떤 목적으로든 쓸 수 있습니다.
+- **서드파티 자료**: 각 원래 라이선스를 따릅니다. 입구·로비 음악(Kevin MacLeod, CC BY 4.0, 출처 표시 필요), 듀얼 소드 타격음(CC0), 폰트(SIL OFL 1.1), ZzFX(MIT), Kenney Nature Kit(CC0) 등입니다. [목록](LICENSE-ASSETS.md) · [자세한 출처](art/LICENSES.md)
+- **곡과 맵**: 플레이할 곡은 들어 있지 않습니다. 공개 사이트에는 배포할 권리가 있는 곡만 넣으세요. BeatSaver·osu!에서 가져온 맵과 음원은 개인 플레이에만 쓰세요.
 
 ## 사용한 오픈소스
 

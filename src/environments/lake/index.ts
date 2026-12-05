@@ -1,3 +1,4 @@
+import {backgroundCapPath} from '../kit/background';
 import * as T from 'three';
 import type { EnvironmentContext, EnvironmentSettings } from '../types';
 import { assemble, birds, motion, optional, panorama, reflection, skyDome, water } from '../kit';
@@ -5,6 +6,9 @@ import {jetty,jettyFloor} from './jetty';
 import { paintedCard, paintedClouds } from './painted';
 import {goldenPath, lakeMist, waterfallSpray} from './atmosphere';
 import {lakeMoon,moonlitSky,moonlitWater} from './moonlight';
+import {imageAsset} from '../kit/assets';
+import {useZenithCap,skyProbe} from '../zenithAssets';
+import {zenithProjection} from '../kit/zenith';
 
 const sun=[-.42,.44,-.71] as const;
 
@@ -27,7 +31,22 @@ export function createEnvironment(context:EnvironmentContext){
     gl_FragColor=vec4(c,alpha);`);
   moonlitSky(horizon,lakeMoon,1.46);
   const dome=skyDome({top:'#62b5f5',horizon:settings.lighting.fog,sunDirection:sun,sunRadius:5,sunColor:'#fff3ce'},clock);
-  moonlitSky((dome.object.children[0] as T.Mesh<T.BufferGeometry,T.ShaderMaterial>).material,lakeMoon,1.46);
+  const sky=(dome.object.children[0] as T.Mesh<T.BufferGeometry,T.ShaderMaterial>).material;
+  moonlitSky(sky,lakeMoon,1.46);
+  if(useZenithCap()){
+    const cloud=imageAsset(backgroundCapPath('environments/lake/zenith.webp'));
+    dome.ready=cloud.ready;
+    sky.uniforms.cloudCap={value:cloud.texture};
+    sky.fragmentShader=zenithProjection('lake')+'uniform sampler2D cloudCap;\n'+sky.fragmentShader.replace(
+      'gl_FragColor=vec4(c,1.);',`
+      if(ray.y>capStart){
+        vec3 paint=texture2D(cloudCap,capUV(ray)).rgb;
+        float coverage=smoothstep(.13,.72,paint.r);
+        vec3 cap=landscapeAmount>.5?mix(c,vec3(.042,.059,.092),coverage*.76):paint;
+        c=mix(c,cap,capWeight(ray.y));
+      }
+      gl_FragColor=vec4(c,1.);`);
+  }
   const surface=water({y:-.5,sunDirection:sun,deep:'#398eaa',reflectedSky:'#8bc9e8',waveHeight:.012},settings,clock);
   goldenPath(surface,sun);
   const waterMaterial=((surface.object as T.Group).children[0] as T.Mesh<T.BufferGeometry,T.ShaderMaterial>).material;
@@ -49,7 +68,7 @@ export function createEnvironment(context:EnvironmentContext){
     q+=shore*vec2(.0031*chop,.0042*chop+.0027*wave);
     vec3 c=tint;`).replace('c*bands,alpha','c*bands,alpha*(1.-shore*.36)*smoothstep(.12,4.8,waterLevel-vWorld.y)');
 
-  return assemble(meta,context,settings,clock,[
+  return assemble(meta,context,{...settings,probe:skyProbe('lake')},clock,[
     dome,painting,surface,mountainReflection,
     paintedCard({name:'forest-cliff',url:url('cliff'),yaw:-43,radius:108,width:67,height:48,waterfall:true},settings,clock),
     paintedCard({name:'left-pine-islet',url:url('islet'),yaw:-56,radius:49,width:17,height:13,haze:.02},settings,clock),
@@ -59,5 +78,5 @@ export function createEnvironment(context:EnvironmentContext){
     optional(waterfallSpray(clock)),paintedClouds(url('cloud'),clock),
     birds({count:18,distance:115,altitude:37,spread:125,color:'#315d80',seed:31},clock),
     ...jetty(settings),
-  ],{probe:'environments/lake/probe-night.png'});
+  ],{probe:skyProbe('lake',true)});
 }

@@ -18,6 +18,7 @@ import { arrangeStems } from './stemChart';
 import { arrangeIntervals } from './intervals';
 import { clearsBody, handRecovery, punchGap } from './playability';
 import type { Slot } from './timing';
+import { constrainEditedNotes } from './ruleLimits';
 
 export const focusNames = {
   jab: '잽',
@@ -34,7 +35,7 @@ export interface RangeOptions {
   applyToRepeats?: boolean;
   southpaw?: boolean;
   density?: number;
-  settings?: Pick<Settings, 'preset' | 'tuning' | 'hpm' | 'maxRun'>;
+  settings?: Pick<Settings, 'preset' | 'tuning' | 'hpm' | 'maxRun' | 'limits'>;
 }
 const isBody = (kind: Focus) => ['squat', 'weave', 'step', 'guard'].includes(kind);
 const other = (h: Hand): Hand => (h === 'L' ? 'R' : 'L');
@@ -175,7 +176,9 @@ export function regenerateRange(input:GeneratedChart|GeneratedCharts, analysis:P
           .filter((p) => p.t >= start && p.t < end && p.b >= bar.index * rhythm.beatsPerUnit),
       ),
   );
-  const rests = stemPlan ? stemPlan.holds.map(h=>({start:h.start+0.028,end:h.end-0.014})) : chart.editRests ?? [];
+  const musical = (span: Span) => chart.musicalRests?.some((r) => r.start === span.start && r.end === span.end);
+  const rests = stemPlan ? stemPlan.holds.map(h=>({start:h.start+0.028,end:h.end-0.014})) :
+    (chart.editRests ?? []).filter((r) => !musical(r));
   const inRest = (n: Note) =>
     rests.some((r) =>
       n.k === 'punch'
@@ -183,6 +186,8 @@ export function regenerateRange(input:GeneratedChart|GeneratedCharts, analysis:P
         : n.t - bodyLead < r.end && endOf(n) + bodyRecovery > r.start,
     );
   const untouched = new Set(chart.notes);
+  const originalSources = new Map(chart.notes.filter((n) => n.k === 'punch')
+    .map((n, i) => [n, chart.arrangement?.sources[i]] as const));
   const before = chart.notes.filter((n) => n.t < start),
     after = chart.notes.filter((n) => n.t >= end);
   const bodyReset = p.bodyMix.filter((x) => x > 0).length === 1 ? 8 * period - 1e-6 : Infinity;
@@ -429,13 +434,33 @@ export function regenerateRange(input:GeneratedChart|GeneratedCharts, analysis:P
       h = advance(h, n, bodyReset, editedRolls);
     }
     if (!ok || (rhythm && !stemPlan && !legalEditedStreams(replacement, untouched, rhythm, d, editedRolls))) continue;
-    resultingMotifs = resultingMotifs.map((m) => m.body !== undefined &&
+    const matches = (n: Note) => n.k !== 'punch' ? focus.includes(n.k) :
+      n.dir === 'F' ? focus.includes(n.hand === front ? 'jab' : 'straight') :
+      n.dir === 'U' ? focus.includes('upper') : focus.includes('hook');
+    const focusedPriority = (n: Note) => matches(n) || resultingMotifs.some((m) => m.hits.includes(n.t) || m.body === n.t);
+    const limits = { ...chart.arrangement?.settings, ...options.settings };
+    const uncapped = replacement;
+    replacement = constrainEditedNotes(replacement, untouched, limits, d, analysis.loudness,
+      focusedPriority, chart.arrangement ? undefined : p.sameHandMax);
+    const fresh = replacement.filter((n) => !untouched.has(n));
+    if (uncapped.length !== replacement.length && fresh.length &&
+      fresh.filter(focusedPriority).length < 0.7 * fresh.length && !resultingMotifs.length) continue;
+    const kept = new Set(replacement.filter((n) => n.k === 'punch').map((n) => n.t));
+    resultingMotifs = resultingMotifs.filter((m) => m.hits.every((t) => kept.has(t))).map((m) => m.body !== undefined &&
       !replacement.some((n) => n.t === m.body && (n.k === 'squat' || n.k === 'weave')) ? { ...m, body: undefined } : m);
     const result = {
       ...chart,
       notes: replacement,
+      ...(chart.musicalRests?.length && {
+        musicalRests: chart.musicalRests.filter((r) => editedSpans.every((s) => r.end <= s.start || r.start >= s.end)),
+        editRests: chart.editRests?.filter((r) => !musical(r) || editedSpans.every((s) => r.end <= s.start || r.start >= s.end)),
+      }),
       ...(rhythm ? { omissions } : {}),
       ...(chart.motifs || resultingMotifs.length ? { motifs: resultingMotifs.sort((a, b) => a.start - b.start) } : {}),
+      ...(chart.arrangement && { arrangement: {
+        ...chart.arrangement,
+        sources: replacement.filter((n) => n.k === 'punch').map((n) => originalSources.get(n) ?? 'unknown'),
+      } }),
       difficulty: { ...chart.difficulty },
     };
     const stats = chartStats(result);

@@ -71,11 +71,11 @@ it('warns once for a missing glyph and substitutes the question mark',()=>{
     expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('★'));
   }finally{warn.mockRestore();}
 });
-it('bakes glyph tiles for all 1120 subtitles with zero question-mark substitutions',()=>{
+it('bakes glyph tiles for all 1420 subtitles with zero question-mark substitutions',()=>{
   const source=Object.values(voiceScripts).flatMap(doc=>doc.lines.flatMap(line=>[line.ko,line.en]));
   const glyphs=new Set(source.join('').normalize('NFC'));
   const missing=[...glyphs].filter(key=>key!=='?'&&ui.atlas.get(key)===ui.atlas.get('?'));
-  expect(source).toHaveLength(1120);
+  expect(source).toHaveLength(1420);
   expect(missing).toEqual([]);
 });
 it('keeps score arrivals silent and sends only the intended percussion cues',()=>{

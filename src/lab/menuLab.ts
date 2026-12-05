@@ -69,7 +69,11 @@ function loadChart(id: string, difficulty: Selection['difficulty']) {
   if (!path) throw new Error('선택한 난이도의 채보가 없습니다.');
   let pending = charts.get(path);
   if (!pending) {
-    pending = responseJSON(new URL(path, indexURL)).then(readChart);
+    pending = responseJSON(new URL(path, indexURL)).then(value=>{
+      const parsed=readChart(value);
+      if(parsed.mode==='sword')throw Error('복싱 채보를 선택하세요.');
+      return parsed as Chart;
+    });
     charts.set(path, pending);
     void pending.catch(() => { if (charts.get(path) === pending) charts.delete(path); });
   }
