@@ -59,7 +59,7 @@ if curl -fsS --max-time 3 http://127.0.0.1:61680/api/health >/dev/null 2>&1; the
 `;
 const check = `
 rc=0
-for delay in 0 1 1 2 2; do
+for delay in 0 1 1 2 2 3 5 5 5; do
   sleep "$delay"
   if result=$(curl -fsS --max-time 5 http://127.0.0.1:61680/api/health 2>/dev/null); then rc=0; break; else rc=$?; fi
 done
@@ -69,7 +69,7 @@ case "$rc" in
      echo '컨테이너 미설치';;
   *) echo "서버 상태 확인 실패 (curl $rc)" >&2; exit "$rc";;
 esac
-ls -la; du -sh releases/* server data inbox
+ls -la; du -sh releases/* server data inbox 2>/dev/null || true
 `;
 if (rollback) {
   await ssh(

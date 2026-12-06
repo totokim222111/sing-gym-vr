@@ -96,7 +96,7 @@ npm run dev
 
 ## AI 에이전트에게 맡기기
 
-Claude Code, Codex 같은 코딩 에이전트에게 아래 문장 중 하나를 붙여 넣고 경로와 이름만 바꾸세요. 에이전트는 [AGENTS.md](AGENTS.md)의 순서대로 준비물을 확인하고, 음악 폴더와 음원 권리, 배포할 프로젝트 이름을 묻습니다. Cloudflare 로그인은 브라우저에서 직접 허용하면 되고, 비밀번호나 토큰을 알려 줄 필요는 없습니다.
+Claude Code, Codex 같은 코딩 에이전트에게 아래 문장 중 하나를 붙여 넣고 경로와 이름만 바꾸세요. 에이전트는 [AGENTS.md](AGENTS.md)의 순서대로 준비물을 확인하고, 음악 폴더와 음원 권리, 배포할 프로젝트 이름을 묻습니다. 곡마다 복싱과 듀얼 소드의 세 난이도 채보가 자동으로 만들어집니다. Cloudflare 로그인은 브라우저에서 직접 허용하면 되고, 비밀번호나 토큰을 알려 줄 필요는 없습니다.
 
 **받아서 만들고 배포하기**
 
@@ -120,6 +120,20 @@ sing-gym-vr에 악기 분리(Demucs)를 설치하고 D:\Music 폴더의 곡을 �
 
 ```text
 sing-gym-vr에 D:\Music\new 폴더의 곡을 추가하고 다시 빌드해서 my-vr-gym에 배포해 줘. AGENTS.md의 '곡 바꾸기'를 따라.
+```
+
+**내 NAS에 게임과 채보 스튜디오 설치하기**
+
+```text
+https://github.com/totokim222111/sing-gym-vr 를 받아서 내 Synology NAS에 게임과 채보 스튜디오(/note)를 설치해 줘. NAS 주소는 nas.local, SSH 사용자는 me, 설치 경로는 /volume1/docker/vrgym, 게임 주소는 https://vrgym.example.com 이야. sudo와 비밀번호는 내가 직접 입력할게. 순서는 AGENTS.md의 11단계를 따라.
+```
+
+에이전트는 PC에서 빌드해 SSH로 올리고, `sudo docker compose`, DSM의 역방향 프록시와 인증서, 스튜디오 첫 비밀번호처럼 사용자가 직접 할 단계는 명령과 값을 알려 주고 결과를 확인합니다. 설치가 끝나면 스튜디오의 대기 폴더에 음원을 넣고 **채보 만들기**로 두 모드의 채보를 만듭니다. [NAS 설치 안내](deploy/nas/README.md)
+
+**BeatSaver·osu! 맵으로 개인 플레이**
+
+```text
+sing-gym-vr 개발 서버를 켜고 BeatSaver 맵 1a0b6을 개인 플레이용으로 가져와 줘. 공개 배포에는 넣지 마. 순서는 docs/맵-가져오기.md를 따라.
 ```
 
 ## 자주 쓰는 명령

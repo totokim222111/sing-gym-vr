@@ -2,6 +2,8 @@
 
 게임 주소는 `https://<your-nas-host>/`이고, 채보 스튜디오는 주소창에 `https://<your-nas-host>/note/`를 입력해 엽니다. 스튜디오에서 게임으로 돌아갈 수 있습니다.
 
+AI 코딩 에이전트에게 맡길 때는 [AGENTS.md의 11단계](../../AGENTS.md#11-nas에-설치-자체-호스팅)를 따르게 하세요. 에이전트가 할 일과 사용자가 직접 할 일(`sudo`, DSM 설정, 비밀번호)이 나뉘어 있습니다.
+
 ## 처음 한 번
 
 `config.example.json`을 `.local/config.json`으로 복사하고 `nasSshTarget`, `nasRoot`, `nasContainerUser`, `nasUrl`, `nasInboxPath`를 설정하세요. SSH 별칭은 키로 로그인할 수 있어야 하고, 컨테이너 사용자는 NAS 저장 경로에 쓸 수 있어야 합니다. PC에서 `npm run deploy:nas`를 실행하면 게임과 스튜디오, 서버 코드, `compose.yaml`이 NAS에 준비됩니다. 컨테이너가 없는 첫 배포는 ‘컨테이너 미설치’로 끝납니다. NAS의 SSH 터미널에서 아래 명령을 실행하세요. 첫 실행에는 컨테이너 이미지를 내려받는 시간이 걸릴 수 있습니다.
