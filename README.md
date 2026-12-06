@@ -82,7 +82,7 @@ npm run dev
 
 5. **플레이해 보기**: `npm run dev`(퀘스트는 `npm run dev:https`)로 열고 곡 목록을 확인하세요. 개발 서버가 켜져 있었다면 게임 페이지를 새로고침하세요.
 6. **빌드**: `npm run build`가 `.local/dist-public/`에 정적 사이트를 만듭니다. 가져온 곡이 함께 들어갑니다. 파일이 20,000개를 넘거나 25 MiB가 넘는 파일이 있으면 빌드가 멈춥니다.
-7. **내 Cloudflare Pages에 배포**: 로그인은 브라우저에서 직접 허용합니다. 프로젝트 만들기는 처음 한 번만 합니다.
+7. **내 Cloudflare Pages에 배포**: Cloudflare 계정이 없으면 <https://dash.cloudflare.com/sign-up>에서 무료로 만드세요. 로그인은 브라우저에서 직접 허용합니다. 프로젝트 만들기는 처음 한 번만 합니다.
 
    ```sh
    npx wrangler login
@@ -90,9 +90,9 @@ npm run dev
    npx wrangler pages deploy .local/dist-public --project-name <your-project> --branch main
    ```
 
-   배포가 끝나면 출력에 나온 `https://<your-project>.pages.dev` 같은 주소를 퀘스트 브라우저에서 여세요. pages.dev는 HTTPS라 바로 **VR 입장**이 됩니다. Cloudflare 계정이 여러 개면 `CLOUDFLARE_ACCOUNT_ID`를 지정하세요. AI 에이전트가 이 명령을 실행할 때의 주의 사항은 [AGENTS.md](AGENTS.md#9-배포-사용자의-cloudflare-pages)에 있습니다.
+   배포가 끝나면 출력에 나온 `https://<your-project>.pages.dev` 같은 주소를 퀘스트 브라우저에서 여세요. pages.dev는 HTTPS라 바로 **VR 입장**이 됩니다. 로비에서 곡과 모드를 고르고 **시작** 타깃을 치면(듀얼 소드는 **베어서 시작**을 베면) 곡이 시작됩니다. 기록과 설정은 그 기기의 브라우저에 저장됩니다. Cloudflare 계정이 여러 개면 `CLOUDFLARE_ACCOUNT_ID`를 지정하세요. AI 에이전트가 이 명령을 실행할 때의 주의 사항은 [AGENTS.md](AGENTS.md#9-배포-사용자의-cloudflare-pages)에 있습니다.
 
-곡을 더하거나 바꿀 때는 가져오기 → 빌드 → 배포를 다시 하면 됩니다. `public/songs/`는 Git에서 제외되어 있으니 곡은 커밋되지 않습니다. 곡 하나를 다시 만들려면 그 곡 폴더를 지운 뒤 다시 가져오세요. 채보를 직접 손보려면 [채보 스튜디오](tools/songs/README.md#채보-스튜디오)를 쓰세요.
+곡을 더하거나 바꿀 때는 가져오기 → 빌드 → 배포를 다시 하면 됩니다. NAS에 설치했다면 곡은 NAS의 채보 스튜디오(`/note`)로 반영합니다([곡과 채보 반영하기](AGENTS.md#곡과-채보-반영하기)). `public/songs/`는 Git에서 제외되어 있으니 곡은 커밋되지 않습니다. 곡 하나를 다시 만들려면 그 곡 폴더를 지운 뒤 다시 가져오세요. 채보를 직접 손보려면 [채보 스튜디오](tools/songs/README.md#채보-스튜디오)를 쓰세요.
 
 ## AI 에이전트에게 맡기기
 
@@ -116,10 +116,10 @@ https://github.com/totokim222111/sing-gym-vr 를 받아서 D:\Music 폴더의 �
 sing-gym-vr에 악기 분리(Demucs)를 설치하고 D:\Music 폴더의 곡을 악기별 분석으로 가져와 줘. 설치가 실패하면 원곡 분석으로 진행해. 순서는 AGENTS.md를 따라.
 ```
 
-**나중에 곡 추가하기**
+**나중에 곡 추가하기 (Cloudflare Pages)**
 
 ```text
-sing-gym-vr에 D:\Music\new 폴더의 곡을 추가하고 다시 빌드해서 my-vr-gym에 배포해 줘. AGENTS.md의 '곡 바꾸기'를 따라.
+sing-gym-vr에 D:\Music\new 폴더의 곡을 추가하고 다시 빌드해서 my-vr-gym에 배포해 줘. AGENTS.md의 '곡과 채보 반영하기'를 따라.
 ```
 
 **내 NAS에 게임과 채보 스튜디오 설치하기**
@@ -129,6 +129,14 @@ https://github.com/totokim222111/sing-gym-vr 를 받아서 내 Synology NAS에 �
 ```
 
 에이전트는 PC에서 빌드해 SSH로 올리고, `sudo docker compose`, DSM의 역방향 프록시와 인증서, 스튜디오 첫 비밀번호처럼 사용자가 직접 할 단계는 명령과 값을 알려 주고 결과를 확인합니다. 설치가 끝나면 스튜디오의 대기 폴더에 음원을 넣고 **채보 만들기**로 두 모드의 채보를 만듭니다. [NAS 설치 안내](deploy/nas/README.md)
+
+**나중에 곡 추가하기 (NAS)**
+
+```text
+D:\Music\new 폴더의 곡을 내 NAS(https://vrgym.example.com)로 보내 줘. 채보는 NAS의 /note에서 다듬어서 게임에 추가할게. AGENTS.md의 '곡과 채보 반영하기'를 따라.
+```
+
+곡과 채보는 각자 자기 PC에서 만들고, Cloudflare Pages를 쓰면 로컬 빌드에 넣어 다시 배포하고, NAS를 쓰면 NAS의 채보 스튜디오(`/note`)로 보내 다듬은 뒤 **게임에 추가**합니다.
 
 **BeatSaver·osu! 맵으로 개인 플레이**
 
