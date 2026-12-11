@@ -1,7 +1,6 @@
 import type { GameMode } from '../game/types';
 import { LobbyPanelPreparation } from './lobbyPanelPreparation';
-import {modes} from '../game/modes';
-import {modeIcon} from './modeIcon';
+import {drawLobbyNav} from './lobbyNav';
 import * as T from 'three';
 import { chartStats, createRecordsStore, estimateKcal, runFromResult } from '../records';
 import type { Difficulty, RunReceipt } from '../records';
@@ -12,7 +11,7 @@ import { Board, SongRows, centerRect, drawPause, drawResult, drawSelect, drawSet
 import type { Area } from './boards';
 import { MenuCoach } from './coach';
 import { cycleChoice, drawLobbySongList, drawLobbySongs, lobbyBounds, lobbyHeight, lobbyWidth, makeLobbyListBoard, moodFixed, QuickChoices, type LobbyFocus } from './quickChoices';
-import { clampListScroll, clampLobbyScroll, ensureLobbyRowVisible, listScrollbar, listScrollFromThumb, lobbyContentHeight, lobbyListBounds, lobbyScrollbarId, lobbySongList, lobbyStickDelta } from './lobbySongs';
+import { clampListScroll, clampLobbyScroll, ensureLobbyRowVisible, listScrollbar, listScrollFromThumb, lobbyContentHeight, lobbyListBounds, lobbyPageSize, lobbyScrollbarId, lobbySongList, lobbyStickDelta, stepOrder, type LibraryOrder, type LibraryView } from './lobbySongs';
 import { quickScrollbarId, type quickListLayout } from './quickList';
 import { createFavorites, type FavoritesStore } from '../songs/favorites';
 import type { LobbyChoiceKind } from '../flow/songConditions';
@@ -47,7 +46,7 @@ type Section = NonNullable<Parameters<typeof previewStart>[1]>[number];
 type ChartState = Parameters<typeof drawSelect>[3];
 type Pressed = { id: string; board: Board; area: Area; until: number; hand: MenuHand };
 const chartKey = ({ songId, difficulty }: Selection) => JSON.stringify([songId, difficulty]);
-const isLobbyListArea = (id?:string) => id===lobbyScrollbarId||!!id?.startsWith('song/');
+const isLobbyListArea = (id?:string) => id===lobbyScrollbarId||!!id?.startsWith('song/')||!!id?.startsWith('libraryPage/');
 const isScrollbar = (id?:string) => id===lobbyScrollbarId||id===quickScrollbarId;
 const isQuickStripArea = (id?:string) => !!id&&(id.startsWith('quickStep/')||id.startsWith('quickList/'));
 
@@ -85,11 +84,12 @@ class VRMenu implements MenuController {
   private lobbyFocus?:LobbyFocus;
   private readonly favorites: FavoritesStore;
   private lobbySongs: ReturnType<typeof lobbySongList>;
-  private lobbyOpened = false;
+  private order:LibraryOrder='library';
+  private recentOnly=false;
   private lobbyOffset = 0;
   private lobbyListDirty = true;
   private lobbyDrag?: { hand: MenuHand; grab: number };
-  private modePanel=new Board(306,220,'mode-selection',{x:6,y:6,w:294,h:208},2);
+  private modePanel=new Board(306,614,'mode-selection',{x:6,y:6,w:294,h:602},2);
   private modeVeil?: Surface;
   private modeChanging = false;
   private modePanels = new LobbyPanelPreparation();
@@ -332,7 +332,7 @@ class VRMenu implements MenuController {
     const captions=this.host.modeCaptions?.(voiceLanguage)??[];
     const songId=this.selection.songId,level=this.preference.preferred,offset=this.lobbyOffset;
     const favorites=this.favorites;
-    this.modePanels.plan([mode,songs,songId,level,offset,this.favoriteRevision,favorites.only,weight,
+    this.modePanels.plan([mode,songs,songId,level,offset,this.favoriteRevision,favorites.only,this.recentOnly,this.order,weight,
       this.host.workout?.progress,choices.venue,choices.mood,choices.housing,choices.coach,
       this.quick.revision,this.coach.lobbyCaptionKey,...captions],
       ()=>this.modePanelSteps(mode,songs,songId,level,offset,weight,choices,captions,upload));
@@ -343,8 +343,8 @@ class VRMenu implements MenuController {
   private *modePanelSteps(mode:GameMode,songs:readonly SongEntry[],songId:string,level:Difficulty,offset:number,weight:number,
     choices:ReturnType<NonNullable<MenuHost['lobbyChoices']>>,captions:readonly string[],upload:(texture:T.Texture)=>void){
     const favorites=this.favorites;
-    const list=lobbySongList(songs,favorites);
-    const selected=resolveSelection(songs,{songId,difficulty:level});
+    const list=this.library(songs,mode);
+    const selected=this.selectionIn(list,songs,resolveSelection(songs,{songId,difficulty:level}));
     const selectedIndex=list.visible.findIndex(({song})=>song.id===selected.songId);
     const scroll=ensureLobbyRowVisible(clampLobbyScroll(offset,list.visible.length),selectedIndex,list.visible.length);
     const best=(id:string,difficulty:Difficulty)=>this.host.workout?.best(id,difficulty,mode);
@@ -353,7 +353,7 @@ class VRMenu implements MenuController {
     const rowPaint=drawLobbySongList(this.lobbyList,list,selected,scroll,favorites,
       id=>this.bestRank(id,mode,best,ranks),undefined,mode,true)!;
     yield* cache.upload(yield* rowPaint,upload);
-    yield* cache.upload(yield* this.drawModePanel(mode,songs,undefined,true)!,upload);
+    yield* cache.upload(yield* this.drawModePanel(mode,undefined,true)!,upload);
     const details=drawLobbySongs(this.lobby,songs.find(song=>song.id===selected.songId),selected,list,favorites,
       best(selected.songId,selected.difficulty),weight,undefined,mode,true)!;
     yield* cache.upload(yield* details,upload);
@@ -383,8 +383,25 @@ class VRMenu implements MenuController {
     const index=visible.findIndex(({song})=>song.id===this.selection.songId);
     this.setLobbyOffset(ensureLobbyRowVisible(this.lobbyOffset,index,visible.length));
   }
+  private library(songs:readonly SongEntry[],mode:GameMode){
+    const recent=this.host.workout?.progress.recent.filter(run=>(run.mode??'boxing')===mode).map(run=>run.songId);
+    const options={order:this.order,recent,showRecent:this.recentOnly};
+    const list=lobbySongList(songs,this.favorites,options);
+    // A prepared mode switch must draw the same fallback as a live switch, before touching saved filters.
+    if((list.only||list.latest)&&!list.visible.some(({song})=>hasLevels(song))&&songs.some(hasLevels)){
+      return lobbySongList(songs,{ids:this.favorites.ids,only:false},{...options,showRecent:false});
+    }
+    return list;
+  }
+  private selectionIn(list:ReturnType<typeof lobbySongList>,songs:readonly SongEntry[],current:Selection){
+    if(list.visible.some(({song})=>song.id===current.songId&&hasLevels(song)))return current;
+    const first=list.visible.find(({song})=>hasLevels(song))?.song;
+    return first?resolveSelection(songs,{songId:first.id,difficulty:this.preference.preferred}):current;
+  }
   private refreshLobbySongs(){
-    this.lobbySongs=lobbySongList(this.host.songs,this.favorites);
+    this.lobbySongs=this.library(this.host.songs,this.profile.mode);
+    this.recentOnly=this.lobbySongs.latest;
+    if(this.favorites.only&&!this.lobbySongs.only)this.favorites.setOnly(false);
     this.lobbyListDirty=true;
   }
   private showQuickList(kind?:LobbyChoiceKind){
@@ -418,16 +435,12 @@ class VRMenu implements MenuController {
     if (this.disposed) return;
     this.ranks.clear();
     this.selection = resolveSelection(this.host.songs, { ...this.selection, ...initial, difficulty: initial?.difficulty ?? this.preference.preferred });
+    this.profile = { ...this.host.profile(this.selection.difficulty) };
     if(this.host.lobbyChoices){
       this.refreshLobbySongs();
-      const list=this.lobbySongs;
-      if(this.favorites.only&&!list.hasFavorites)this.favorites.setOnly(false);
-      if(!this.lobbyOpened&&list.visible.length&&list.only&&!this.favorites.ids.has(this.selection.songId)){
-        this.selection=this.preference.select(this.host.songs,(list.visible.find(({song})=>hasLevels(song))??list.visible[0]).song.id);
-      }
-      this.lobbyOpened=true;
+      this.selection=this.selectionIn(this.lobbySongs,this.host.songs,this.selection);
+      this.profile = { ...this.host.profile(this.selection.difficulty) };
     }
-    this.profile = { ...this.host.profile(this.selection.difficulty) };
     this.enter('select');
     this.idleCue=0;
     this.nextLine = 32;
@@ -736,12 +749,12 @@ class VRMenu implements MenuController {
     const y = eye - .05;
     this.center.root.position.set(0, y, -2.3);
     this.settingsPanel.root.position.copy(this.center.root.position);
-    this.lobby.root.position.set(0,eye-.041,-2.44);
+    this.lobby.root.position.set(0,eye-.028,-2.24);
     this.modePanel.root.visible=this.view==='select'&&!this.quickList&&!!this.host.selectMode;
-    this.modePanel.root.position.set(-1.34,eye+.20,-2.38);
+    this.modePanel.root.position.set(-1.327,eye+.145,-2.115);
     this.modePanel.root.rotation.y=.30;
     this.lobbyList.root.position.copy(this.lobby.root.position);
-    this.quick.strip.root.position.set(0,eye-.700,-2.44);
+    this.quick.strip.root.position.set(0,eye-.687,-2.24);
     if(this.host.lobbyChoices)this.quick.update(this.host.lobbyChoices(),this.now,this.quickLobby&&!this.quickList,
       isQuickStripArea(this.lobbyFocus?.id)?this.lobbyFocus:undefined);
     this.left.root.position.set(-2.3 * Math.sin(LEFT_ANGLE), y, -2.3 * Math.cos(LEFT_ANGLE));
@@ -755,7 +768,7 @@ class VRMenu implements MenuController {
     this.categories.root.position.set(records?1.04:-2.46*Math.sin(.69),y,records?-2.4:-2.46*Math.cos(.69));
     this.categories.root.rotation.y=records?-.24:LEFT_ANGLE;
     const settings=this.view==='settings';
-    this.coach.layout(summary?1.76:settings?1.36:1.54,summary?-2.78:settings?-2.47:-2.15,summary?.74:settings?.92:1);
+    this.coach.layout(summary?1.76:settings?1.36:this.quickLobby?1.635:1.54,summary?-2.78:settings?-2.47:this.quickLobby?-2.22:-2.15,summary?.74:settings?.92:this.quickLobby?.85:1);
     for(const board of [...this.fullBoards,this.pause]){
       const delayed=board===this.left||board===this.quick.strip||board===this.sessionAwards||board===this.categories&&!records;
       const reveal=glassReveal(this.age-(delayed?timing.stagger:0))*this.foldValue;
@@ -768,25 +781,8 @@ class VRMenu implements MenuController {
     this.root.updateWorldMatrix(true, false);
   }
 
-  private drawModePanel(current:GameMode,songs:readonly SongEntry[],activeFocus?:LobbyFocus,prepare=false){
-    const songCount=songs.filter(hasLevels).length;
-    return this.modePanel.paint(c=>{
-          for(const [i,mode] of (['boxing','sword'] as const).entries()){
-            const id='mode/'+mode,area={x:14,y:14+i*98,w:278,h:94},selected=current===mode;
-            const focus=activeFocus?.id===id?activeFocus:undefined;
-            const fg=selected?C.navy:C.cream;
-            c.beginPath();c.roundRect(area.x,area.y,area.w,area.h,11);
-            c.fillStyle=selected?(focus?.pressed?'#e5b950':C.yellow):focus?.pressed?'#0a2032':focus?'#284e62':'#142e43';
-            c.fill();c.lineWidth=focus?3:1.5;c.strokeStyle=focus?'#f3fdff':selected?'#ffdf8e':'#6c9fb688';c.stroke();
-            modeIcon(c,mode,62,area.y+47,47,fg);
-            c.fillStyle=fg;c.font='750 38px MenuNoto,sans-serif';
-            c.textAlign='left';c.textBaseline='middle';c.fillText(modes[mode].title,103,area.y+(selected?34:46));
-            if(selected){
-              c.font='650 27px MenuOxanium,MenuNoto,sans-serif';c.fillText(songCount+'곡',104,area.y+69);
-            }
-            this.modePanel.mark(id,area);
-          }
-        },[current,songCount,activeFocus?.id,activeFocus?.pressed].join('/'),undefined,prepare);
+  private drawModePanel(current:GameMode,activeFocus?:LobbyFocus,prepare=false){
+    return drawLobbyNav(this.modePanel,current,activeFocus,prepare);
   }
 
   private paint(force=false) {
@@ -823,7 +819,7 @@ class VRMenu implements MenuController {
         if(this.prompt&&this.centerDirty)drawPrompt(this.center,this.prompt);
         break;
       case 'select':
-        if(this.centerDirty&&this.host.selectMode)this.drawModePanel(this.profile.mode,this.host.songs,this.lobbyFocus);
+        if(this.centerDirty&&this.host.selectMode)this.drawModePanel(this.profile.mode,this.lobbyFocus);
         if(this.centerDirty){
           if(this.quickLobby){
             const paintStart=performance.now();
@@ -1172,6 +1168,52 @@ class VRMenu implements MenuController {
     if(this.settingsOpen)this.turnSettingsRows(0);
   }
 
+  private filterLibrary(view:LibraryView):void{
+    if(!this.quickLobby||this.quickList)return;
+    if(view==='recent'&&!this.lobbySongs.hasRecent||view==='favorites'&&!this.lobbySongs.hasFavorites)return;
+    this.favorites.setOnly(view==='favorites');
+    this.recentOnly=view==='recent';
+    this.refreshLobbySongs();
+    const selection=this.selectionIn(this.lobbySongs,this.host.songs,this.selection);
+    const changed=selection.songId!==this.selection.songId;
+    this.selection=selection;
+    this.profile={...this.host.profile(selection.difficulty)};
+    this.keepLobbySelectionVisible();
+    this.redrawSelection();
+    if(changed)this.requestPreview();
+  }
+
+  lobbyKey(code:string,repeat=false){
+    if(!this.quickLobby||this.quickList||this.modeChanging||this.switching||this.pressed||!this.isUnfolded)return false;
+    const rows=this.lobbySongs.visible;
+    const at=rows.findIndex(({song})=>song.id===this.selection.songId);
+    const next=(id:string)=>{this.unlockAudio();this.activate(id);return true;};
+    if(['ArrowDown','ArrowUp','Home','End','PageDown','PageUp'].includes(code)){
+      const forward=code==='Home'||code==='ArrowDown'||code==='PageDown';
+      const step=forward?1:-1;
+      const start=code==='Home'?0:code==='End'?rows.length-1:
+        Math.max(0,Math.min(rows.length-1,at+step*(code.startsWith('Page')?lobbyPageSize:1)));
+      for(let i=start;i>=0&&i<rows.length;i+=step)if(hasLevels(rows[i].song)){
+        if(at!==i)next('song/'+rows[i].index);
+        break;
+      }
+      return true;
+    }
+    if(code==='ArrowLeft'||code==='ArrowRight'){
+      const dir=code==='ArrowRight'?1:-1;
+      for(let i=difficulties.indexOf(this.selection.difficulty)+dir;i>=0&&i<difficulties.length;i+=dir)
+        if(rows[at]?.song.charts[difficulties[i]])return next('difficulty/'+difficulties[i]);
+      return true;
+    }
+    if(repeat)return false;
+    if(code==='Enter')return next('start');
+    if(code==='Space'){this.unlockAudio();this.requestPreview(true);return true;}
+    if(code==='KeyM')return next('mode/'+(this.profile.mode==='sword'?'boxing':'sword'));
+    if(code==='KeyR')return next('randomSong');
+    if(code==='KeyF')return next('favorite');
+    return false;
+  }
+
   private activate(id: string, hand?: MenuHand, clickedLobbyRow=false) {
     if (!this.view || this.modeChanging) return;
     const [type, parameter, step] = id.split('/');
@@ -1214,29 +1256,24 @@ class VRMenu implements MenuController {
       case 'favorite':{
         const song=this.host.songs[this.songIndex()];
         if(!this.quickLobby||this.quickList||!song)break;
-        const list=this.lobbySongs;
-        const removingLast=list.only&&list.visible.length===1&&list.visible[0].song===song;
-        this.favorites.toggle(song.id,list.only&&!removingLast);this.favoriteRevision++;
+        this.favorites.toggle(song.id);
+        this.favoriteRevision++;
         this.refreshLobbySongs();
-        this.keepLobbySelectionVisible();
-        this.centerDirty=true;
+        this.filterLibrary(this.lobbySongs.latest?'recent':this.lobbySongs.only?'favorites':'all');
         break;
       }
-      case 'favoritesOnly':{
-        if(!this.quickLobby||this.quickList)break;
-        const list=this.lobbySongs;
-        if(!list.hasFavorites)break;
-        const selectFirst=!list.only&&!this.favorites.ids.has(this.selection.songId);
-        this.favorites.setOnly(!list.only);this.favoriteRevision++;
-        this.refreshLobbySongs();
-        if(selectFirst){
-          const visible=this.lobbySongs.visible;
-          this.selection=this.preference.select(this.host.songs,(visible.find(({song})=>hasLevels(song))??visible[0]).song.id);
-          this.profile={...this.host.profile(this.selection.difficulty)};
+      case 'allSongs':this.filterLibrary('all');break;
+      case 'recentSongs':this.filterLibrary('recent');break;
+      case 'favoritesOnly':this.filterLibrary(this.lobbySongs.only?'all':'favorites');break;
+      case 'libraryPage':
+        if(this.quickLobby&&!this.quickList){
+          this.setLobbyOffset(this.lobbyOffset+Number(parameter)*lobbyListBounds.h);
         }
-        this.keepLobbySelectionVisible();
-        if(selectFirst){this.redrawSelection();this.requestPreview();}
-        else this.centerDirty=true;
+        break;
+      case 'sortSongs':{
+        if(!this.quickLobby||this.quickList||this.lobbySongs.latest)break;
+        this.order=stepOrder(this.order);this.refreshLobbySongs();
+        this.keepLobbySelectionVisible();this.centerDirty=true;
         break;
       }
       case 'randomSong':{
@@ -1276,7 +1313,7 @@ class VRMenu implements MenuController {
       case 'song': {
         const song = this.host.songs[Number(parameter)];
         if (!song || !hasLevels(song)) return;
-        if (this.quickLobby && this.lobbySongs.only && !this.favorites.ids.has(song.id)) return;
+        if(this.quickLobby&&!this.lobbySongs.visible.some(row=>row.song.id===song.id))return;
         if (song.id === this.selection.songId) {
           if(this.view==='select')this.requestPreview(true);
           break;

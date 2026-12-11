@@ -119,10 +119,10 @@ export class MenuCoach{
     if(this.rig)this.placePortrait(this.rig);
   }
   layout(x:number,z:number,scale:number){
-    this.root.rotation.y=this.inLobby?0:-.60;
-    this.root.position.x=this.inLobby?1.497:x;
-    this.root.position.z=this.inLobby?-2.35:z;
-    this.root.scale.setScalar(this.inLobby?1:scale);
+    this.root.rotation.y=this.inLobby?-.32:-.60;
+    this.root.position.x=x;
+    this.root.position.z=z;
+    this.root.scale.setScalar(scale);
   }
   private placePortrait(rig:Portrait){
     placeCallPortrait(rig,this.root);

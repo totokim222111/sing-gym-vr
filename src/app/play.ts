@@ -50,7 +50,7 @@ import {bladePose,modes,readMode,SWORD_FEEDBACK_SPEED,SWORD_PROFILE_VERSION,swor
 import {slashRadius} from '../game/swordLayout';
 import {bladeFrame,solveBladeCalibration} from '../objects/swords/grips';
 import {BLADE_RADIUS,readBladeStyle} from '../objects/swords/blades';
-import {setSwordBlade,swordBladeMeshes} from '../objects/swords';
+import {setSwordBlade,swordBladeMeshes,setMenuBlades} from '../objects/swords';
 import {PreviewStroke} from '../game/swordPreview';
 import {goodRadius} from '../game/swingJudge';
 import {TrackedBlade,sweepBlade} from '../game/bladeSweep';
@@ -77,7 +77,7 @@ import { TransitionSound } from '../flow/sound';
 import { workout } from '../flow/workout';
 import { prepareArtwork } from '../flow/achievements';
 import { randomNext,recommendNext,workoutDay,type MilestoneStage } from '../progress';
-import { enableLanding,refreshLanding,entryProgress } from '../flow/landing';
+import { enableLanding,refreshLanding,entryProgress,syncLandingMode } from '../flow/landing';
 import { labels } from '../menu/boards';
 import { nearestLevel } from '../menu/levelChoice';
 import { orbSpeedLabel } from '../menu/settings';
@@ -295,6 +295,7 @@ uiSelect.addEventListener('change',()=>{selectUI(uiSelect.value);const url=new U
 function selectMode(mode:GameMode){
   if(profile.mode===mode || (flow.active&&flow.state!=='lobby'))return;
   profile.mode=mode;
+  syncLandingMode(mode);
   labelCourse();
   pendingConditions=undefined;
   housing=mode==='sword'?readShellStyle(profile.swordShell):housingId(choices.housing);
@@ -1644,6 +1645,7 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(menu?.view){
+    if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&menu.lobbyKey(e.code,e.repeat)){e.preventDefault();return;}
     if(!e.repeat&&(e.code==='Digit1'||e.code==='Digit2')){
       e.preventDefault();menu.unlockAudio();
       const hand=e.code==='Digit1'?'left':'right';
@@ -2493,6 +2495,7 @@ function animate(ms:number){
   readHead();if(flow.phase==='ready')updatePractice(time);syncMenuView(view);head.x-=originX;head.z-=originZ;
   const targetBeat=profile.housing==='core'&&(flow.phase==='ready'||menu?.view)?(time*(chart?.bpm??120)/60)%1:beat;
   const pinnedHead=menu?.view?menuHead:flow.phase==='ready'?practiceAnchor:null;
+  if(objects.blades)setMenuBlades(objects,!!menu?.view&&!triggerAlignment&&!gloveGuideFrom);
   objects.targets.begin(time,targetBeat,head.x,head.y,head.z,pinnedHead?pinnedHead.x-originX:0,pinnedHead?.y??engine?.eye??profileEye(),pinnedHead?pinnedHead.z-originZ:0);objects.bodies.begin(time,beat,engine?.eye??profileEye(),chart?.difficulty.id??'normal',engine?.speed??orbSpeedAtBpm(130),head.z,engine?.reach||.68,profile.duckDepth,engine?.approach);
   if(flow.phase==='ready'&&time>=practiceAt){
     if(objects.blades)objects.targets.slash?.(practiceSlash,practiceOrb.x-originX,practiceOrb.y,practiceOrb.z-originZ,profile.orbScale!);
@@ -2588,7 +2591,7 @@ const libraryReady=loadLibrary().then(async library=>{
       await Promise.all([instance.ready,flowStage.ready]);
     }
   }
-  await enableLanding(catalog.length,useVR=>void begin(useVR));
+  await enableLanding(catalog.length,useVR=>void begin(useVR),profile.mode!,selectMode);
 });
 void libraryReady.catch(error=>{
   status.textContent=String(error);const hint=document.querySelector('#landing-status');if(hint)hint.textContent=String(error);

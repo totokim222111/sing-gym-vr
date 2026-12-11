@@ -445,6 +445,14 @@ export class SwordSabers {
     o.quaternion.set(orientation.x,orientation.y,orientation.z,orientation.w);
     this.axis.copy(up).applyQuaternion(o.quaternion);o.position.copy(grip);o.scale.setScalar(1);o.updateMatrix();
     this.hilt.mesh.setMatrixAt(h,o.matrix);this.hilt.mesh.instanceMatrix.needsUpdate=true;
+    // A parked menu controller shows the grip's lit emitter. Overlapping beam
+    // end caps at very short lengths would otherwise cover nearby controls.
+    if(len<.19){
+      o.position.y=-1000;o.updateMatrix();this.blade.setMatrixAt(h,o.matrix);this.matrices.needsUpdate=true;
+      this.ribbon.clear(h);this.segments[h].time=this.lastPose[h]=-Infinity;
+      this.velocity[h].set(0,0,0);this.uniforms.swing.value[h].set(0,0,0);
+      return;
+    }
     o.position.addScaledVector(this.axis,mount);o.scale.y=len;o.updateMatrix();
     this.blade.setMatrixAt(h,o.matrix);this.matrices.needsUpdate=true;
     this.uniforms.seconds.value=time;

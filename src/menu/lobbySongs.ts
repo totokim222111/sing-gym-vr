@@ -1,8 +1,11 @@
 import type { FavoritesState } from '../songs/favorites';
 import type { SongEntry } from './types';
 
-export const lobbyListBounds = { x: 25, y: 92, w: 433, h: 508 };
-export const lobbyRowHeight = 30;
+// Keep full two-line targets and leave room for paging by trigger in a large library.
+export const lobbyRowHeight = 72;
+export const lobbyPageSize = 6;
+export const lobbyListBounds = { x: 25, y: 92, w: 433, h: lobbyRowHeight*lobbyPageSize };
+export const lobbyPaneHeight = 508;
 // 94 board units project to roughly 56 px in the wide lobby view.
 const maxRowHeight = 94;
 export const lobbyScrollbarId = 'lobbyScrollbar';
@@ -12,12 +15,40 @@ export function lobbyRowHeightFor(count: number) {
   return Math.max(lobbyRowHeight, Math.min(maxRowHeight, fit));
 }
 
-export function lobbySongList(songs: readonly SongEntry[], favorites: FavoritesState) {
+export const orders=['library','short','slow','fast'] as const;
+export type LibraryOrder=typeof orders[number];
+export type LibraryView='all'|'recent'|'favorites';
+export const orderLabels:Record<LibraryOrder,string>={library:'기본 순서',short:'짧은 순',slow:'낮은 BPM',fast:'높은 BPM'};
+
+export interface LibraryOptions {
+  order?: LibraryOrder;
+  recent?: readonly string[];
+  showRecent?: boolean;
+}
+
+/** Keep library indices in the filtered projection so a row always activates the right audio. */
+export function lobbySongList(songs: readonly SongEntry[], favorites: FavoritesState, options: LibraryOptions = {}) {
   const entries = songs.map((song, index) => ({ song, index }));
   const present = entries.filter(({ song }) => favorites.ids.has(song.id));
-  const hasFavorites = present.length > 0;
+  const recentIds = new Map<string,number>();
+  for(const id of options.recent??[])if(!recentIds.has(id))recentIds.set(id,recentIds.size);
+  const recent=entries.filter(({song})=>recentIds.has(song.id));
+  const hasFavorites = present.length > 0, hasRecent=recent.length>0;
   const only = favorites.only && hasFavorites;
-  return { visible: only ? present : entries, hasFavorites, only };
+  const latest = !!options.showRecent && hasRecent && !only;
+  const visible = only ? present : latest ? recent : entries;
+  const order = options.order??'library';
+  if(latest)visible.sort((a,b)=>recentIds.get(a.song.id)!-recentIds.get(b.song.id)!);
+  else if(order!=='library')visible.sort((a,b)=>{
+    const delta=order==='short'?a.song.duration-b.song.duration:
+      (a.song.bpm-b.song.bpm)*(order==='fast'?-1:1);
+    return delta||a.index-b.index;
+  });
+  return { visible, hasFavorites, hasRecent, only, latest, order, total:songs.length };
+}
+
+export function stepOrder(order:LibraryOrder){
+  return orders[(orders.indexOf(order)+1)%orders.length];
 }
 
 export type LobbySongList = ReturnType<typeof lobbySongList>;
@@ -56,7 +87,7 @@ export function lobbyStickVelocity(stickY: number) {
   const magnitude = Math.abs(stickY);
   if (magnitude <= deadZone) return 0;
   const strength = (Math.min(1, magnitude) - deadZone) / (1 - deadZone);
-  return Math.sign(stickY) * strength ** 2 * 16 * lobbyRowHeight;
+  return Math.sign(stickY) * strength ** 2 * (16 * lobbyRowHeight);
 }
 
 export const lobbyStickDelta = (stickY: number, dt: number) => lobbyStickVelocity(stickY) * Math.max(0, dt);

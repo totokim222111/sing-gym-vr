@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { C } from '../ui/screen/atlas';
+import { C as hudColors } from '../ui/screen/atlas';
 import { menuGlass, registerGlassBoard } from '../ui/menuGlass';
 
-export { C };
+export const C={...hudColors,lavender:'#B8D2E1'};
 export type Ink = CanvasRenderingContext2D;
 export type Rect = { x: number; y: number; w: number; h: number };
 export const baseURL = (path: string) => new URL(path, document.baseURI).href;
@@ -178,8 +178,8 @@ export function box(c: Ink, x: number, y: number, w: number, h: number, r: numbe
 }
 
 export function controlCell(c: Ink, { x, y, w, h }: Rect, action: 'secondary' | 'selected' | 'primary' = 'secondary') {
-  const fill = action === 'primary' ? C.yellow : action === 'selected' ? '#A2EBF2' : '#123044E8';
-  box(c, x, y, w, h, 10, fill, C.edge, 1.25);
+  const fill = action === 'primary' ? C.yellow : action === 'selected' ? '#82E8DC' : '#173549';
+  box(c, x, y, w, h, 4, fill, action==='secondary'?C.edge:undefined, 1);
 }
 
 export function outline(c: Ink, area: Rect) {
@@ -202,7 +202,7 @@ export function write(c: Ink, value: string | number, x: number, y: number, size
     c.strokeStyle = C.dark + 'A0';
     c.strokeText(label, x, y, maxWidth);
   }
-  c.fillStyle = size >= 70 || color === C.navy ? color : C.cream;
+  c.fillStyle = color;
   if (size >= 70 && /[A-Z0-9]/u.test(label)) {
     c.save();
     c.shadowBlur = size * .09;

@@ -1,6 +1,7 @@
 import { Scene,type Mesh,type MeshBasicMaterial,type Texture } from 'three';
 import { createMenu } from './controller';
 import { createRecordsStore } from '../records';
+import { createFavorites } from '../songs/favorites';
 import {housingOptions} from '../objects/orbs/housingRegistry';
 import {defaultSettings,stepSetting,settingRows} from './settings';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -50,14 +51,17 @@ it.each([false, true])('draws clipped hits with global song ids (favorites only:
   expect(rect).toHaveBeenCalledWith(0, 0, w, h);
   expect(clip).toHaveBeenCalledOnce();
   const rows = board.areas.filter(area => area.id.startsWith('song/'));
-  const expected = Array.from({ length: 18 }, (_, i) => only ? (i + 1) * 2 + 1 : i + 1);
+  const expected = Array.from({ length: 7 }, (_, i) => only ? i * 2 + 1 : i);
   expect(rows.map(row => row.id)).toEqual(expected.map(index => `song/${index}`));
   expect(fillText.mock.calls.filter(([title]) => /^곡 \d+$/.test(title)).map(([title]) => title))
     .toEqual(expected.map(index => songs[index].title));
-  expect(rows[0]).toMatchObject({ y: 0, h: 15 });
-  expect(rows.at(-1)).toMatchObject({ y: 495, h: 13 });
-  expect(rows.every(row => y + row.y >= 92 && y + row.y + row.h <= 600 && x + row.x + row.w === 446)).toBe(true);
+  expect(rows[0]).toMatchObject({ y: 0, h: 27 });
+  expect(rows.at(-1)).toMatchObject({ y: 387, h: 45 });
+  expect(rows.every(row => y + row.y >= 92 && y + row.y + row.h <= 524 && x + row.x + row.w === 446)).toBe(true);
   expect(board.areas[0]).toEqual({ id: lobbyScrollbarId, x: 440 - x, y: 0, w: 26, h });
+  const pageControls=board.areas.filter(area=>area.id.startsWith('libraryPage/'));
+  expect(pageControls.map(a=>a.id)).toEqual(['libraryPage/-1','libraryPage/1']);
+  expect(pageControls.every(a=>a.y>=h&&a.y+a.h<=508)).toBe(true);
 
   drawLobbySongList(board, lobbySongList(songs.slice(0, 3), favorites), selection, 45, favorites, () => null);
   expect(board.areas.map(area => area.id)).toEqual(only ? ['song/1'] : ['song/0', 'song/1', 'song/2']);
@@ -167,6 +171,52 @@ it('cycles registry titles and random in both directions in settings and the lob
     }
     expect(settings.housing).toBe('random');
   }
+});
+
+it('keeps keyboard focus, paging and favourites aligned with playable global indices',async()=>{
+  stubCanvas();
+  vi.stubGlobal('FontFace',class{async load(){return this;}});
+  Object.assign(document,{fonts:{add(){},delete(){}}});
+  vi.stubGlobal('Image',class{decode(){return new Promise(()=>{});}});
+  vi.stubGlobal('Audio',class{pause(){} removeAttribute(){} load(){}});
+  const library=songs.map((song,i)=>({...song,charts:i===1?{}:{easy:'e',hard:'h'}}));
+  const favorites=createFavorites(null);
+  const menu=createMenu({
+    scene:new Scene(),eyeHeight:()=>1.65,songs:library,records:createRecordsStore(null),favorites,
+    profile:()=>({...defaultSettings}),lobbyChoices:()=>({mode:'boxing',venue:'lake',mood:'day',coach:'random',housing:'steel'}),
+    previewAvailable:()=>false,loadChart:()=>{throw Error('Unexpected chart load');},inputs:()=>[],haptic:()=>{},
+  });
+  const controls=menu as unknown as {activate(id:string):void;lobbyOffset:number};
+  try{
+    await menu.ready;
+    menu.primeLobby({songId:songs[0].id,difficulty:'easy'});
+    controls.activate('libraryPage/1');
+    expect(controls.lobbyOffset).toBe(lobbyListBounds.h);
+    expect(menu.selected.songId).toBe(songs[0].id);
+    controls.activate('libraryPage/-1');
+    expect(controls.lobbyOffset).toBe(0);
+    expect(menu.lobbyKey('ArrowDown')).toBe(true);
+    expect(menu.selected.songId).toBe(songs[2].id);
+    menu.lobbyKey('ArrowRight');
+    expect(menu.selected.difficulty).toBe('hard');
+    menu.lobbyKey('KeyF');
+    expect(menu.lobbyKey('KeyF',true)).toBe(false);
+    menu.lobbyKey('PageDown');
+    expect(menu.selected.songId).toBe(songs[8].id);
+    controls.activate('favoritesOnly');
+    expect(menu.selected.songId).toBe(songs[2].id);
+    expect(favorites.only).toBe(true);
+    menu.lobbyKey('KeyF');
+    expect(favorites.only).toBe(false);
+    menu.lobbyKey('End');
+    expect(menu.selected.songId).toBe(songs.at(-1)!.id);
+    favorites.toggle(songs[1].id,true);
+    menu.showSelect();
+    expect(favorites.only).toBe(false);
+    expect(menu.selected.songId).toBe(songs.at(-1)!.id);
+    menu.fold(0);
+    expect(menu.lobbyKey('Enter')).toBe(false);
+  }finally{menu.dispose();}
 });
 
 it('rebuilds settled alternate-mode pages for a changed library, selection and shown settings without switching',async()=>{

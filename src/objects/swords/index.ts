@@ -12,6 +12,18 @@ import {isBeadStyle,readShellStyle} from './shells';
 
 export const meta={id:'swords',title:'듀얼 소드',description:'원뿔에 싸인 구슬과 양손 에너지 검'};
 const isVisible=(object:Object3D)=>!!object.parent&&object.visible&&object.parent.visible;
+const menuSkins=new WeakSet<GameObjects>();
+/** The menu and the movement target occupy separate vertical fields.
+ * Retract the beam at their sight line, keeping the hilt and low target visible.
+ * Gameplay, pose calibration and the tracking data are untouched. */
+export function setMenuBlades(skin:GameObjects,menu:boolean){
+  if(menu)menuSkins.add(skin);else menuSkins.delete(skin);
+}
+export function menuBeamFraction(base:Vector3,tip:Vector3,eye:Vector3){
+  const a=base.y-eye.y+.535*(eye.z-base.z),b=tip.y-eye.y+.535*(eye.z-tip.z);
+  if(b<=0)return 1;
+  return a>=0?.07:Math.max(.07,-a/(b-a));
+}
 const sabersBySkin=new WeakMap<GameObjects,SwordSabers>();
 export function setSwordBlade(skin:GameObjects,style:BladeStyle){sabersBySkin.get(skin)?.setStyle(style);}
 export function swordBladeMeshes(skin:GameObjects){return sabersBySkin.get(skin)?.warmMeshes??[];}
@@ -91,6 +103,7 @@ export function* buildObjects(context:SkinContext):Generator<void,GameObjects> {
       if(!isVisible(gloves.roots[h])){sabers.hide(hand);continue;}
       blades.segment(h,length,base,tip);blades.rotation(h,rotation);
       stage.worldToLocal(base);stage.worldToLocal(tip);
+      if(menuSkins.has(skin))tip.lerp(base,1-menuBeamFraction(base,tip,eye));
       sabers.poseSegment(hand,base,tip,rotation,time,strokes);
     }
     sabers.crossing(time,strokes);effects.update(time,eye,notes,strokes);

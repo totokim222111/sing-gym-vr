@@ -1,5 +1,7 @@
 import type { SessionSummary,Progress } from '../progress';
 import {modes} from '../game/modes';
+import type { GameMode } from '../game/types';
+import { modeIcon } from '../menu/modeIcon';
 import { periods,workoutTime } from './workout';
 import { difficulties,setupArchive } from './webArchive';
 import { awardSource, latestArtwork } from './achievements';
@@ -11,10 +13,12 @@ const el=(id:string)=>document.getElementById(id)!;
 export function mountLanding(){
   const root=document.createElement('main');root.id='landing';
   root.innerHTML=`<section class="title-art"><div class="title-hero"><div class="title-lockup">
-    <h1>${GAME_NAME}</h1><p>음악에 맞춰 치는 VR 복싱</p></div></div>
+    <h1>${GAME_NAME}</h1><p>음악에 맞춰 즐기는 전신 운동</p></div></div>
     <footer class="title-footer"><div class="gate">
     <div class="load-meter" role="progressbar" aria-label="입장 준비" aria-valuemin="0" aria-valuemax="100"><div class="meter"><i></i></div><span>0%</span></div>
-    <p id="landing-status" role="status"></p><div class="launch-actions"><button id="launch" hidden disabled>VR 입장</button>
+    <p id="landing-status" role="status"></p><div class="launch-actions">
+    <div role="group" aria-label="운동 모드" class="entry-modes" hidden></div>
+    <button id="launch" hidden disabled>VR 입장</button>
     <div class="entry-secondary"><button id="preview-launch" hidden>PC에서 미리보기</button>
     <nav aria-label="운동 기록"><a href="#records">기록</a><a href="#milestones">마일스톤</a><a href="licenses/Music-KevinMacLeod-CC-BY-4.0.txt" target="_blank" rel="noopener">음악 출처</a></nav></div></div></div></footer></section>
     <section class="web-recap" hidden>
@@ -90,10 +94,27 @@ export function refreshLanding(session:SessionSummary,p:Progress){
   }));
   window.scrollTo(0,0);
 }
-export async function enableLanding(count:number,start:(vr:boolean)=>void){
+export function syncLandingMode(mode:GameMode){
+  for(const button of document.querySelectorAll<HTMLButtonElement>('.entry-modes button')){
+    button.setAttribute('aria-pressed',String(button.value===mode));
+  }
+}
+
+export async function enableLanding(count:number,start:(vr:boolean)=>void,current:GameMode,select:(mode:GameMode)=>void){
   if(!document.querySelector('#landing'))return;
   const xr=!!await navigator.xr?.isSessionSupported('immersive-vr').catch(()=>false);
-  el('landing-status').textContent=!count?'등록된 곡이 없어요.':xr?'':'퀘스트 브라우저에서 열면 바로 입장할 수 있어요';
+  const modeGroup=document.querySelector<HTMLElement>('.entry-modes')!;
+  modeGroup.replaceChildren(...(['boxing','sword'] as const).map(mode=>{
+    const button=make('button',modes[mode].title);
+    const icon=make('canvas');
+    icon.width=icon.height=80;icon.setAttribute('aria-hidden','true');
+    const ctx=icon.getContext('2d');if(ctx)modeIcon(ctx,mode,40,40,80,'#ecfaff');
+    button.value=mode;button.prepend(icon);
+    button.onclick=()=>select(mode);
+    return button;
+  }));
+  syncLandingMode(current);modeGroup.hidden=!count;
+  el('landing-status').textContent=!count?'등록된 곡이 없어요.':xr?'':'VR로 운동하려면 퀘스트 브라우저에서 열어 주세요';
   const button=el('launch') as HTMLButtonElement;
   const preview=el('preview-launch') as HTMLButtonElement;
   entryProgress(100);document.querySelector<HTMLElement>('.load-meter')!.hidden=true;

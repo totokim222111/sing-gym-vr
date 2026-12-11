@@ -154,6 +154,8 @@ export interface PunchTarget {
 }
 
 export interface MenuController {
+  /** Returns true only when a visible lobby action consumed this key. */
+  lobbyKey(code:string,repeat?:boolean):boolean;
   prepareModeVeil():import('three').Mesh;
   setModeChanging(changing:boolean):void;
   showMode():void;

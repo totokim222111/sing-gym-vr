@@ -5,7 +5,7 @@ import type { PunchTarget } from './types';
 import type { Group } from 'three';
 
 const ids = ['start', 'practice', 'next', 'retry', 'start-sword'] as const;
-export const startLabel=(sword:boolean)=>sword?'베어서 시작':'시작';
+export const startLabel=(sword:boolean)=>sword?'베어서 시작':'쳐서 시작';
 const width = 126;
 const height = 46;
 const density = 1.65;

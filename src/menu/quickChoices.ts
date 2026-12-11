@@ -13,7 +13,7 @@ import type { BestRecord } from '../records';
 import type { ResultRank } from '../game/results';
 import { timingSpan } from '../flow/timingTrace';
 import type { FavoritesState } from '../songs/favorites';
-import { clampListScroll, clampLobbyScroll, ensureListItemVisible, listScrollbar, lobbyListBounds, lobbyRowAt, lobbyRowHeightFor, lobbyScrollbar, lobbyScrollbarId, type LobbySongList } from './lobbySongs';
+import { clampListScroll, clampLobbyScroll, ensureListItemVisible, listScrollbar, lobbyListBounds, lobbyPaneHeight, lobbyRowAt, lobbyRowHeightFor, lobbyScrollbar, lobbyScrollbarId, orderLabels, type LobbySongList } from './lobbySongs';
 import { quickListLayout, quickScrollbarId } from './quickList';
 import { hasLevels } from './levelChoice';
 
@@ -29,7 +29,7 @@ export type LobbyFocus = {id:string; pressed:boolean};
 export type ChoiceIcon = 'lock' | 'random' | 'day' | 'night' | 'venue' | 'coach' | 'housing' | 'left' | 'right' | 'check' | 'list' | 'star';
 type Option = {id:string; title:string; description?:string; thumb?:string; icon?:ChoiceIcon};
 const random:Option = {id:'random',title:'무작위',icon:'random'};
-const day:Option = {id:'day',title:'원래 모습',icon:'day'};
+const day:Option = {id:'day',title:'기본',icon:'day'};
 const night:Option = {id:'night',title:'밤',icon:'night'};
 const fixed:Option = {id:'fixed',title:'원래 모습',icon:'lock'};
 const options:Record<Choice,readonly Option[]> = {
@@ -39,9 +39,9 @@ const options:Record<Choice,readonly Option[]> = {
   coach:[random,...availableCoaches.map(id=>({id,title:coachNames[id],thumb:'assets/coach/'+id+'/thumb.webp'}))],
 };
 const swordShells:readonly Option[]=[random,...shellStyles.map(id=>({id,title:shellLabels[id]}))];
-const titles = {venue:'장소',mood:'낮밤',coach:'코치',housing:'기물'};
+const titles = {venue:'장소',mood:'시간대',coach:'코치',housing:'타깃'};
 const kinds = ['venue','mood','coach','housing'] as const;
-const tileWidth=156,arrowWidth=33,cardGap=12;
+const tileWidth=136,arrowWidth=44,cardGap=10;
 const nightThumbs=new Set(Object.keys(import.meta.glob('/public/environments/*/thumb-night.webp',{query:'?url'})).map(path=>path.slice(8)));
 export const moodFixed = (choices:LobbyChoices) => !!environments.find(place=>place.id===choices.venue)?.fixedMood;
 
@@ -170,10 +170,10 @@ export function titleLines(c:Ink,title:string,width:number,size:number,weight:nu
 
 function cell(c:Ink,r:Rect,selected=false,focus?:LobbyFocus,fill='#123044e8',radius=10) {
   const inset=2;
-  c.beginPath();c.roundRect(r.x+inset,r.y+inset,r.w-2*inset,r.h-2*inset,radius);
-  c.fillStyle=selected?'#A2EBF2':focus?.pressed?'#0a202f':fill;c.fill();
+  c.beginPath();c.roundRect(r.x+inset,r.y+inset,r.w-2*inset,r.h-2*inset,Math.min(4,radius));
+  c.fillStyle=selected?'#82E8DC':focus?.pressed?'#0a202f':fill;c.fill();
   if(focus&&!focus.pressed){c.fillStyle='#e3fcff1a';c.fill();}
-  c.strokeStyle=focus?'#ddfcff':selected?edge:'#7eacc783';
+  c.strokeStyle=focus?'#ddfcff':selected?edge:'#7eacc73D';
   c.lineWidth=focus?3.6:selected?3:1.25;c.stroke();
 }
 
@@ -231,7 +231,7 @@ function fadeListEdges(c:Ink,{x,y,w,h}:Rect,topClipped:boolean,bottomClipped:boo
 }
 
 export function makeLobbyListBoard(parent: Board) {
-  const { x, y, w, h } = lobbyListBounds;
+  const { x, y, w } = lobbyListBounds, h=lobbyPaneHeight;
   // Keep the parent board's curvature and animation origin, with a smaller canvas over its glass.
   const board = new Board(w,h,'lobby-song-list',{x:0,y:0,w:466-x,h},2,1.15,false,8);
   place(board.surface,parent.surface,x+w/2,y+h/2,.004);
@@ -252,14 +252,20 @@ export function drawLobbySongList(board:Board,list:LobbySongList,selection:Selec
   const key=mode?JSON.stringify([mode,selection.songId,offset,count,focus,
     rows.map(({song,index},i)=>[song.id,song.title,song.bpm,song.duration,song.source,hasLevels(song),index,favorites.ids.has(song.id),grades[i]])]):'';
   return board.paint(function*(c){
-    c.beginPath();c.rect(0,0,w,h);c.clip();
     if(!count){
       write(c,'등록된 곡이 없어요',w/2,h/2,29,secondary,'center');
       return;
     }
     const thumb = lobbyScrollbar(offset,count);
     // The widened scrollbar takes precedence where it overlaps the right edge of a row.
-    if(thumb)board.mark(lobbyScrollbarId,{x:440-x,y:0,w:26,h});
+    if(thumb){
+      board.mark(lobbyScrollbarId,{x:440-x,y:0,w:26,h});
+      const y=h+10;
+      action(board,c,'libraryPage/-1','',{x:0,y,w:106,h:64},focus,offset>0,'left');
+      action(board,c,'libraryPage/1','',{x:w-106,y,w:106,h:64},focus,offset<count*height-h,'right');
+      write(c,(first+1)+'–'+end+' / '+count,w/2,y+32,28,secondary,'center',650,w-226);
+    }
+    c.beginPath();c.rect(0,0,w,h);c.clip();
     for(let i=first;i>=0&&i<end;i++){
       const { song, index } = list.visible[i];
       const y=i*height-offset;
@@ -267,46 +273,32 @@ export function drawLobbySongList(board:Board,list:LobbySongList,selection:Selec
       const id='song/'+index;
       const playable=hasLevels(song);
       control(board,c,id,r,focus,state=>{
-        cell(c,r,song.id===selection.songId,state,i%2?'#102b3eee':'#132e42ee',6);
+        const selected=song.id===selection.songId, favorite=favorites.ids.has(song.id);
         const middle=y+height/2;
-        const favorite=favorites.ids.has(song.id);
         const right=438-x;
-        const selected=song.id===selection.songId;
-        const titleInk=selected?C.navy:white,metaInk=selected?C.navy:'#D1E8EF';
         const grade=grades[i-first];
-        if(height>=56){
-          const titleSize=Math.min(31,height*.43),metaSize=Math.min(25,height*.32);
-          const titleY=middle-height*.18,metaY=middle+height*.23;
-          if(favorite)drawGoldStar(c,44-x,titleY,27);
-          const titleX=(favorite?63:43)-x;
-          const titleWidth=right-titleX-6;
-          write(c,ellipsis(c,song.title,titleWidth,titleSize,790),titleX,titleY,titleSize,titleInk,'left',790);
-          const source=song.source==='local'?'  ·  기기 곡':'';
-          write(c,playable?`BPM ${Math.round(song.bpm)}  ·  ${durationText(song.duration)}${source}`:noChartLabel,43-x,metaY,metaSize,metaInk,'left',670);
-          if(grade){
-            const badgeSize=Math.min(34,height*.52),cx=right-badgeSize/2-5;
-            const badge={x:cx-badgeSize/2,y:metaY-badgeSize/2,w:badgeSize,h:badgeSize};
-            cell(c,badge,false,undefined,selected?'#79CDD6':'#0B2130',6);
-            write(c,grade,cx,metaY,Math.min(24,height*.40),titleInk,'center',780);
-          }
-          return;
+        c.fillStyle=selected?'#19485A':state?.pressed?'#143143':state?'#234459':i%2?'#102A3E':'#0D2437';
+        c.fillRect(0,y+1,r.w,height-2);
+        if(selected||state){
+          c.fillStyle=selected?'#84EADA':'#BCD9E7';
+          c.fillRect(0,y+1,selected?7:4,height-2);
         }
-        if(favorite)drawGoldStar(c,39-x,middle,26);
-        const titleX=(favorite?56:40)-x;
-        const metadata=playable?Math.round(song.bpm)+' · '+durationText(song.duration):noChartLabel;
-        // Oxanium uses equal advances for the digits, keeping the BPM and time visually aligned.
-        let titleEnd=right-textWidth(c,metadata,19,720);
-        write(c,metadata,right,middle,19,metaInk,'right',720);
-        if(grade){
-          titleEnd-=10;
-          write(c,grade,titleEnd,middle,20,metaInk,'right',750);
-          titleEnd-=textWidth(c,grade,20,750);
-        }
-        write(c,ellipsis(c,song.title,titleEnd-titleX-12,22,790),titleX,middle,22,titleInk,'left',790);
+        if(state){c.lineWidth=3;c.strokeStyle=state.pressed?C.yellow:white;c.strokeRect(2,y+2,r.w-4,height-4);}
+        const titleSize=Math.min(31,height*.40),metaSize=Math.min(25,height*.315);
+        const titleY=middle-height*.18,metaY=middle+height*.235;
+        const titleX=favorite?50:18;
+        if(favorite)drawGoldStar(c,31,titleY,25);
+        const titleWidth=right-titleX-6;
+        write(c,ellipsis(c,song.title,titleWidth,titleSize,760),titleX,titleY,titleSize,white,'left',760,titleWidth);
+        const source=song.source==='local'?'  ·  기기 곡':'';
+        const meta=playable?`${durationText(song.duration)}   ·   ${Math.round(song.bpm)} BPM${source}`:noChartLabel;
+        write(c,meta,18,metaY,metaSize,selected?'#95F4E3':'#B5CFDC','left',620,right-66);
+        if(grade)write(c,grade,right-12,metaY,Math.min(27,height*.35),grade==='S'?C.yellow:white,'right',780);
       },playable,false);
       // A song with no level in this mode stays listed but greyed out and cannot be picked.
       const top=Math.max(0,y);
-      if(playable)board.mark(id,{x:r.x,y:top,w:r.w,h:Math.min(h,y+r.h)-top});
+      const exposed=Math.min(h,y+r.h)-top;
+      if(playable&&exposed>=18)board.mark(id,{x:r.x,y:top,w:r.w,h:exposed});
       yield;
     }
     fadeListEdges(c,{x:0,y:0,w:446-x,h},offset>0,offset<count*height-h-.5,16);
@@ -322,59 +314,96 @@ export function drawLobbySongs(board:Board,selected:SongEntry|undefined,selectio
   best:BestRecord|undefined,weight:number,focus?:LobbyFocus,mode?:string,prepare=false) {
   const canRandom=list.visible.filter(({song})=>hasLevels(song)).length>1;
   const favorite=selected?favorites.ids.has(selected.id):false;
+  const ink='#0C2533',active='#82E8DC';
   const key=mode?JSON.stringify([mode,selection,selected?.title,selected?.artist,selected?.bpm,selected?.duration,
-    difficulties.map(d=>!!selected?.charts[d]),selected?.stats?.[selection.difficulty],canRandom,list.hasFavorites,list.only,favorite,weight,focus,
-    best?.rank,best?.score,best?.accuracy,best?.maxCombo,best?.plays]):'';
+    difficulties.map(d=>!!selected?.charts[d]),selected?.stats,canRandom,list.hasFavorites,list.only,list.latest,list.hasRecent,
+    list.total,list.order,favorite,weight,focus,best?.rank,best?.score,best?.accuracy,best?.maxCombo,best?.plays]):'';
   return board.paint(function*(c){
-    write(c,'곡 선택',28,49,47,white,'left',750);
-    action(board,c,'randomSong','무작위 곡',{x:206,y:24,w:180,h:48},focus,canRandom,'random');
-    action(board,c,'favoritesOnly','',{x:394,y:24,w:60,h:48},focus,list.hasFavorites,'star',list.only);
-    for(const [id,label,x,w] of [['settings','설정',462,92],['records','기록',562,92],['gallery','마일스톤',662,142],['exit','나가기',812,111]] as const){
-      action(board,c,id,label,{x,y:24,w,h:48},focus);
+    // The library stays in place while the selected track, level and action change.
+    const tabs=[
+      ['allSongs','전체 '+list.total,23,142,!list.only&&!list.latest,true],
+      ['recentSongs','최근',170,110,list.latest,list.hasRecent],
+      ['favoritesOnly','즐겨찾기',285,171,list.only,list.hasFavorites],
+    ] as const;
+    for(const [id,title,x,w,chosen,enabled] of tabs){
+      const r={x,y:19,w,h:61};
+      control(board,c,id,r,focus,state=>{
+        if(state||chosen){c.fillStyle=state?.pressed?'#236372':state?'#204D61':'#153F4D';c.fillRect(x,19,w,61);}
+        write(c,title,x+w/2,49,29,chosen?active:white,'center',chosen?800:650,w-10);
+        if(chosen){c.fillStyle=active;c.fillRect(x,77,w,5);}
+      },enabled);
     }
-    rule(c,25,79,908);
-    c.fillStyle='#7fd6e447';c.fillRect(473,91,1,502);
+    const sort={x:488,y:20,w:218,h:59};
+    control(board,c,'sortSongs',sort,focus,state=>{
+      if(state){c.fillStyle=state.pressed?'#163E4E':'#234B5D';c.fillRect(sort.x,sort.y,sort.w,sort.h);}
+      c.fillStyle=secondary;
+      for(let i=0;i<3;i++)c.fillRect(500,38+i*10,30-8*i,4);
+      write(c,list.latest?'최근 재생순':orderLabels[list.order],548,50,28,white,'left',660,152);
+    },!list.latest);
+    action(board,c,'randomSong','무작위 곡',{x:718,y:19,w:214,h:61},focus,canRandom,'random',false,28);
+    rule(c,25,85,908);
+    c.fillStyle='#7fd6e447';c.fillRect(471,102,1,476);
     yield;
-    if(selected){
-      const x=490,max=443,titleMax=383,column=151;
-      action(board,c,'favorite','',{x:881,y:96,w:52,h:52},focus,true,'star',favorite);
-      let size=textWidth(c,selected.title,49,750)<=titleMax?49:42;
-      let lines=titleLines(c,selected.title,titleMax,size,750);
-      while(lines.length>4&&size>24)lines=titleLines(c,selected.title,titleMax,--size,750);
-      if(lines.length>4)lines=wrap(c,selected.title,titleMax,size,4,750);
-      const step=47;
-      lines.forEach((line,i)=>write(c,line,x,122+i*step,size,white,'left',750));
-      if(lines.length===1&&selected.artist)write(c,ellipsis(c,selected.artist,max,28),x,171,28,secondary);
-      yield;
-      const tabs=Math.max(207,122+(lines.length-1)*step+size/2+20);
-      difficulties.forEach((difficulty,i)=>{
-        const available=!!selected.charts[difficulty];
-        action(board,c,'difficulty/'+difficulty,available?labels[difficulty]:missingLevelLabel(labels[difficulty]),
-          {x:x+column*i,y:tabs,w:141,h:53},focus,available,undefined,available&&difficulty===selection.difficulty,available?30:24);
-      });
-      yield;
-      const stats=selected.stats?.[selection.difficulty];
-      const kcal=stats?.kcalPerKg===undefined?undefined:stats.kcalPerKg*(weight||65);
-      const metrics=[
-        ['BPM',String(Math.round(selected.bpm))],['길이',durationText(selected.duration)],
-        ['평균 HPM',stats?String(Math.round(stats.hpm)):'—'],['최고 HPM',String(stats?.peakHPM??'—')],
-        ['몸 동작',stats?.bodyMoves===undefined?'—':stats.bodyMoves+'회'],
-        ['예상 kcal',kcal===undefined?'—':kcal.toFixed(1)],
-      ];
-      metrics.forEach(([label,value],i)=>{
-        const left=x+(i%3)*column,y=tabs+63+Math.floor(i/3)*72;
-        c.fillStyle='#10283be8';c.beginPath();c.roundRect(left,y,141,66,7);c.fill();
-        write(c,label,left+11,y+16,27,secondary);
-        write(c,value,left+11,y+46,36,white,'left',750);
-      });
-      const recordY=Math.max(464,tabs+225);
-      rule(c,x,recordY-24,max);
-      write(c,'최고 기록',x,recordY,27,secondary);
-      const recordLines=best?.rank&&best.score!==null
-        ? [best.rank+'  '+best.score.toLocaleString()+'점','정확도 '+best.accuracy?.toFixed(1)+'% · 콤보 '+best.maxCombo]
-        : [best?.plays?'완주 기록 없음 · 운동 '+best.plays+'회':'아직 기록이 없어요'];
-      recordLines.forEach((line,i)=>write(c,line,x+133,recordY+i*30,28,white));
+    if(!selected){
+      write(c,'재생할 곡이 없어요',706,301,37,white,'center',750);
+      write(c,'다른 모드를 선택해 보세요',706,364,28,secondary,'center');
+      return;
     }
+    const x=491,w=438;
+    const stats=selected.stats?.[selection.difficulty];
+    const titleMax=368;
+    const titleSize=textWidth(c,selected.title,46,770)<=titleMax?46:40;
+    let lines=titleLines(c,selected.title,titleMax,titleSize,770);
+    if(lines.length>2)lines=wrap(c,selected.title,titleMax,35,2,770);
+    const size=lines.length>1?36:titleSize;
+    for(let i=0;i<lines.length;i++)write(c,lines[i],x,128+i*42,size,white,'left',780,titleMax);
+    action(board,c,'favorite','',{x:867,y:98,w:63,h:64},focus,true,'star',favorite);
+    if(lines.length===1&&selected.artist)write(c,ellipsis(c,selected.artist,w,26,630),x,175,26,secondary,'left',630,w);
+    write(c,durationText(selected.duration)+'    ·    '+Math.round(selected.bpm)+' BPM',x,217,28,active,'left',720,w);
+    yield;
+    // Compare attainable effort before changing difficulty. No disabled level can be started.
+    for(const [i,d] of difficulties.entries()){
+      const available=!!selected.charts[d],chosen=available&&d===selection.difficulty;
+      const area={x:x+149*i,y:248,w:140,h:87},id='difficulty/'+d;
+      control(board,c,id,area,focus,state=>{
+        c.fillStyle=chosen?(state?'#B8FFF3':active):state?'#265269':'#163349';
+        c.fillRect(area.x,area.y,area.w,area.h);
+        const hpm=selected.stats?.[d]?.hpm;
+        const sub=available&&hpm!==undefined?Math.round(hpm)+'타/분':'';
+        write(c,available?labels[d]:missingLevelLabel(labels[d]),area.x+70,sub?274:292,available?32:24,chosen?ink:white,'center',770,131);
+        if(sub)write(c,sub,area.x+70,311,24,chosen?'#144551':secondary,'center',640,132);
+        if(state){c.strokeStyle=state.pressed?C.yellow:white;c.lineWidth=3;c.strokeRect(area.x,area.y,area.w,area.h);}
+      },available);
+    }
+    yield;
+    const kcal=stats?.kcalPerKg===undefined?undefined:stats.kcalPerKg*(weight||65);
+    const metrics=[
+      ['최대 타/분',stats?.peakHPM===undefined?'—':String(Math.round(stats.peakHPM))],
+      ['몸 동작',stats?.bodyMoves===undefined?'—':stats.bodyMoves+'회'],
+      ['예상 kcal',kcal===undefined?'—':kcal.toFixed(1)],
+    ];
+    metrics.forEach(([label,value],i)=>{
+      const left=x+149*i;
+      write(c,label,left+70,370,24,secondary,'center',620,137);
+      write(c,value,left+70,404,32,white,'center',750,136);
+    });
+    rule(c,x,431,w);
+    if(best?.rank&&best.score!==null){
+      write(c,best.rank,x+4,464,35,C.yellow,'left',800);
+      write(c,best.score.toLocaleString()+'점',x+43,464,28,white,'left',750,183);
+      write(c,'정확도 '+(best.accuracy?.toFixed(1)??'—')+'%',x+w,464,25,secondary,'right',670,195);
+    }else{
+      const hint=mode==='sword'?'손 색에 맞춰 열린 쪽에서 베세요':'같은 색의 주먹으로 타깃을 치세요';
+      write(c,hasLevels(selected)?hint:noChartLabel,x+w/2,464,26,secondary,'center',640,w);
+    }
+    const start={x,y:503,w,h:81};
+    control(board,c,'start',start,focus,state=>{
+      const label=mode==='sword'?'듀얼 소드 시작':'복싱 시작';
+      c.fillStyle=state?.pressed?'#E4AA3D':state?'#FFE892':'#FFD25A';c.fillRect(x,503,w,81);
+      const offset=x+w/2-textWidth(c,label,36,800)/2;
+      c.beginPath();c.moveTo(offset-32,528);c.lineTo(offset-32,559);c.lineTo(offset-9,543.5);c.fillStyle=ink;c.fill();
+      write(c,label,x+w/2+17,544,36,ink,'center',800,w-68);
+    },!!selected.charts[selection.difficulty]);
   },key,undefined,prepare);
 }
 
@@ -495,18 +524,21 @@ export class QuickChoices {
         self.image(option.thumb,()=>{});
         if(option.id==='random')for(const candidate of self.candidates(kind,choices.venue))self.image(candidate.thumb,()=>{});
         const w=tileWidth,y=8,h=172,r={x:x+arrowWidth,y,w,h};
-        cell(c,{x,y:y-4,w:w+2*arrowWidth,h:h+8},false,undefined,'#102c43fa');
+        c.fillStyle='#102B40';
+        c.fillRect(x,y,w+2*arrowWidth,h);
         for(const [dir,left] of [[-1,x+3],[1,r.x+w]]){
           const button={x:left,y,w:arrowWidth-3,h};
           control(self.strip,c,'quickStep/'+kind+'/'+dir,button,focus,state=>{
-            cell(c,button,false,state,'#26495e55',6);
-            write(c,dir<0?'◀':'▶',left+button.w/2,y+h/2,30,edge,'center');
+            if(state){c.fillStyle=state.pressed?'#156659':'#285369';c.fillRect(left,y,button.w,button.h);}
+            const center=left+button.w/2;
+            c.strokeStyle=state?white:'#91C3D1';c.lineWidth=4;
+            c.beginPath();c.moveTo(center-dir*6,y+h/2-11);c.lineTo(center+dir*5,y+h/2);c.lineTo(center-dir*6,y+h/2+11);c.stroke();
           },enabled);
         }
         control(self.strip,c,'quickList/'+kind,r,focus,state=>{
           const move=prepare?undefined:self.moves.get(kind),slide=move?7*move.dir*(1-(time-move.at)/.068):0;
-          write(c,titles[kind],r.x+5,y+17,32,secondary,'left',700);
-          const photoHeight=66;
+          write(c,titles[kind],r.x+w/2,y+20,26,secondary,'center',640);
+          const photoHeight=70;
           const photo={x:r.x,y:y+36,w,h:photoHeight};
           c.save();c.beginPath();c.roundRect(photo.x,photo.y,w,photoHeight,7);c.clip();
           self.art(c,{...photo,x:photo.x+slide},option,kind,choices.venue,sword);
@@ -514,12 +546,12 @@ export class QuickChoices {
           c.restore();
           c.beginPath();c.roundRect(photo.x,photo.y,w,photoHeight,7);
           c.lineWidth=state?3.6:1.4;c.strokeStyle=state?'#ddfcff':'#7eacc783';c.stroke();
-          choiceIcon(c,enabled?'list':'lock',r.x+w-17,y+17,24);
+          if(!enabled)choiceIcon(c,'lock',r.x+w-7,y+16,24);
           if(kind==='mood'&&enabled&&option.id!=='random'&&option.icon){
             self.badge(c,option.icon,photo.x+w-18,photo.y+photo.h/2,27);
           }
           const caption=kind==='housing'?option.title.replace(/ 코어$/,''):option.title;
-          tileLabel(c,caption,r.x+w/2,y+137,w-8,40,white,'strip');
+          tileLabel(c,caption,r.x+w/2,y+138,w+7,31,white,'strip');
         },true,enabled);
         x+=w+2*arrowWidth+cardGap;
         yield;
