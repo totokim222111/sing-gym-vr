@@ -31,6 +31,10 @@ export default defineConfig(({ mode }) => {
   const versionFile = JSON.stringify({ id: studioBuild });
   return {
     appType: 'mpa',
+    define: {
+      __GYM_AWARD_FILES__: JSON.stringify(readdirSync(new URL('./public/assets/milestones/',import.meta.url))
+        .filter(name=>name.endsWith('.webp')).sort().map(name=>'assets/milestones/'+name)),
+    },
     base: mode === 'nas' || mode === 'send' ? '/' : './',
     resolve: { alias: { '@rig2d': fileURLToPath(new URL('./packages/rig2d/src', import.meta.url)) } },
     plugins: mode === 'send' ? [{

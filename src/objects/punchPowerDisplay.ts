@@ -40,11 +40,12 @@ export class PunchPowerDisplay {
 
   hit(event:HitEvent){
     if((event.noteKind!=='punch'&&event.noteKind!=='slash')||event.grade==='MISS')return;
-    const power=Math.round(event.power*100),tier=powerTier(power),color=POWER_COLORS[tier];
+    const power=Math.round(event.cutPoints!==undefined?event.cutPoints*100/115:event.power*100),tier=powerTier(power),color=POWER_COLORS[tier];
     const boost=Math.round(POWER_MULTIPLIERS[tier]*100);
     this.time=event.time;
-    if(power===this.power)return;
-    this.power=power;
+    const displayKey=event.cutPoints!==undefined?event.cutPoints+101:power;
+    if(displayKey===this.power)return;
+    this.power=displayKey;
     const {ink,canvas,map}=this.meter;
     ink.clearRect(0,0,canvas.width,canvas.height);
     ink.beginPath();ink.roundRect(3,3,378,138,22);
@@ -52,9 +53,9 @@ export class PunchPowerDisplay {
     ink.strokeStyle=color;ink.lineWidth=tier===5?7:4;ink.stroke();
     ink.textBaseline='middle';
     ink.font=tier===5?'800 43px system-ui':'700 50px system-ui';ink.fillStyle=color;
-    ink.fillText(tier===5?'100 MAX':String(power),24,57);
+    ink.fillText(event.cutPoints!==undefined?String(event.cutPoints):tier===5?'100 MAX':String(power),24,57);
     ink.font='700 42px system-ui';ink.textAlign='right';
-    ink.fillText(boost+'%',356,57);ink.textAlign='left';
+    ink.fillText(event.cutPoints!==undefined?'/ 115':boost+'%',356,57);ink.textAlign='left';
     for(let i=0;i<5;i++){
       ink.fillStyle=tier===5?color:i<=tier?POWER_COLORS[i]:'#323652';
       ink.fillRect(24+i*69,104,60,13);

@@ -1,0 +1,143 @@
+import { Vector3 } from 'three';
+import type { BladePose, TrackedBlade } from './bladeSweep';
+import type { HitEvent } from './events';
+import type { Point3 } from './judge';
+import type { SlashNote } from './types';
+import { cutAxes } from './swordLayout';
+
+export type CutJudge = 'swing' | 'fitness';
+export const SWING_POINTS = 115;
+export const DIRECTION_LIMIT = 60;
+export const SWING_SPEED = .85;
+const RAD = 180 / Math.PI;
+const BEFORE = .40, AFTER = .24;
+const DEAD_BAND = .009, SAMPLE_GAP = .065;
+function continuousGrip(older: BladePose, newer: BladePose) {
+  const dt = newer.time - older.time;
+  return dt > 0 && dt <= SAMPLE_GAP && newer.base.distanceTo(older.base) <= Math.min(.33, .035 + 13 * dt);
+}
+
+// Correct approaches may catch the rim. A wrong hand or direction has to enter
+// the visible bead. This makes close crossovers and neighbouring lanes playable.
+export const goodRadius = (radius: number, thickness: number) => radius + thickness + Math.min(.055, radius * .38);
+export const badRadius = (radius: number, thickness: number) => radius * .78 + thickness * .5;
+
+export function swingPoints(before: number, after: number, offset: number, radius: number) {
+  const pre = Math.round(70 * Math.min(1, Math.max(0, before / 100)));
+  const post = Math.round(30 * Math.min(1, Math.max(0, after / 60)));
+  const center = Math.round(15 * Math.max(0, 1 - Math.abs(offset) / Math.max(.001, radius)));
+  return { pre, post, center, total: pre + post + center };
+}
+
+/** Newest lateral motion at the actual contact point. A stationary tip should
+ * not cut a moving target, even if there was a fast swing on the previous beat. */
+export class SwingMotion {
+  private readonly point = new Vector3();
+  private readonly old = new Vector3();
+  private readonly delta = new Vector3();
+  dx = 0; dy = 0; dz = 0; speed = 0; angle = 0;
+  read(blade: TrackedBlade, u: number, note: SlashNote) {
+    const end = blade.current;
+    this.speed = this.angle = 0;
+    if (blade.pending || blade.count < 2 || end.time - blade.previous.time > SAMPLE_GAP) return false;
+    // A fast tip may pivot around a steady grip. A jump of the grip itself
+    // between lanes is a tracking discontinuity, not a stroke through both.
+    if (!continuousGrip(blade.previous, end)) return false;
+    this.point.lerpVectors(end.base, end.tip, u);
+    for (let i = 1; i < blade.count; i++) {
+      const p = blade.at(i), dt = end.time - p.time;
+      if (dt > SAMPLE_GAP || dt <= 0) break;
+      this.old.lerpVectors(p.base, p.tip, u);
+      const delta = this.delta.subVectors(this.point, this.old);
+      const lateral = Math.hypot(delta.x, delta.y);
+      if (lateral < DEAD_BAND) {
+        if (dt > .024 || (i === 1 && lateral < .0008)) return false;
+        continue;
+      }
+      this.speed = lateral / dt;
+      this.dx = delta.x; this.dy = delta.y; this.dz = delta.z;
+      if (this.speed < SWING_SPEED - 1e-8 || lateral < .18 * delta.length()) return false;
+      if (note.dir !== 'any') {
+        const [x, y] = cutAxes[note.dir];
+        this.angle = Math.acos(Math.min(1, Math.max(-1, (delta.x * x + delta.y * y) / lateral))) * RAD;
+      }
+      return true;
+    }
+    return false;
+  }
+}
+
+/** One pending cut. All samples are projected onto the plane at contact.
+ * Using a signed angle from a fixed axis avoids scoring accumulated tracking
+ * noise, motion out of plane, or a second stroke after a reversal. */
+export class SwingCut {
+  private readonly axis = new Vector3();
+  private readonly tangent = new Vector3();
+  private readonly scratch = new Vector3();
+  private blade?: TrackedBlade;
+  private generation = 0;
+  private contact = 0;
+  private last = 0;
+  private done = false;
+  private sampled = false;
+  private offset = 0;
+  private radius = 1;
+  before = 0;
+  after = 0;
+  multiplier = 1;
+  ordinal = 0;
+  readonly hit: HitEvent = { index: -1, hand: 'L', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+    grade: 'GOOD', noteKind: 'slash', points: 0, score: 0, power: 0, speed: 0, streak: 0, time: 0 };
+
+  private angle(pose: BladePose) {
+    const v = this.scratch.subVectors(pose.tip, pose.base).normalize();
+    const x = v.dot(this.axis), y = v.dot(this.tangent);
+    if (x * x + y * y < .5) return NaN;
+    return Math.atan2(y, x) * RAD;
+  }
+
+  start(blade: TrackedBlade, t: number, axis: Point3, normal: Point3, offset: number, radius: number) {
+    this.blade = blade;
+    this.generation = blade.generation;
+    this.axis.copy(axis).normalize();
+    this.tangent.crossVectors(normal, this.axis).normalize();
+    this.offset = offset;
+    this.radius = radius;
+    this.before = this.after = 0;
+    const p = blade.previous, q = blade.current;
+    this.contact = this.last = p.time + (q.time - p.time) * t;
+    this.done = this.sampled = false;
+    let newer = this.contact;
+    for (let i = 1; i < blade.count && this.before < 100; i++) {
+      const pose = blade.at(i);
+      if (newer - pose.time > SAMPLE_GAP || this.contact - pose.time > BEFORE || !continuousGrip(pose, blade.at(i - 1))) break;
+      const arc = -this.angle(pose);
+      if (!Number.isFinite(arc) || arc < this.before - 5) break;
+      this.before = Math.max(this.before, arc);
+      newer = pose.time;
+    }
+    // The unused portion of the contact frame belongs to follow-through.
+    this.observe(q.time);
+    return this.points();
+  }
+
+  observe(time: number) {
+    const input = this.blade;
+    if (this.done || !input || !input.count || input.generation !== this.generation) return this.done = true;
+    const pose = input.current;
+    if (!input.pending && pose.time > this.last + 1e-9) {
+      if (!continuousGrip(input.previous, pose) || pose.time - this.last > SAMPLE_GAP || pose.time - this.contact > AFTER + SAMPLE_GAP) return this.done = true;
+      const arc = this.angle(pose);
+      if (!Number.isFinite(arc) || arc < this.after - 5) return this.done = true;
+      const fraction = Math.min(1, Math.max(0, (this.contact + AFTER - this.last) / (pose.time - this.last)));
+      this.after = Math.max(this.after, this.after + (arc - this.after) * fraction);
+      this.last = pose.time;
+      this.sampled = true;
+      if (this.after >= 60) return this.done = true;
+    }
+    return this.done = time >= this.contact + AFTER || (this.sampled && time - this.last > SAMPLE_GAP);
+  }
+
+  points() { return swingPoints(this.before, this.after, this.offset, this.radius); }
+  release() { this.blade = undefined; }
+}

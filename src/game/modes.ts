@@ -45,6 +45,7 @@ export function swordSettings(profile: Partial<Profile>) {
     swordProfileVersion: SWORD_PROFILE_VERSION,
     bladeLength: setting(profile.bladeLength, 1, .8, 1.2, .05),
     bladeAngleX, bladeAngleY, bladeAngleZ, bladeOffsetX, bladeOffsetY, bladeOffsetZ,
+    cutJudge: profile.cutJudge === 'fitness' ? 'fitness' as const : 'swing' as const,
     cutSpeed: readCutSpeed(profile.cutSpeed),
     swordSpread: setting(profile.swordSpread, 100, SWORD_SPREAD_MIN, SWORD_SPREAD_MAX, SWORD_SPREAD_STEP),
     swordBlade: readBladeStyle(profile.swordBlade),

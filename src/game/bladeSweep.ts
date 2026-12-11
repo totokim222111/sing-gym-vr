@@ -15,6 +15,7 @@ export class TrackedBlade {
   private frames=Array.from({length:64},()=>new BladePose());
   private cursor=0;
   count=0;
+  generation=0;
   pending=false;
   private unavailable=false;
   get current(){return this.frames[this.cursor];}
@@ -22,7 +23,7 @@ export class TrackedBlade {
   get songTime(){return this.current.songTime;}
   get headZ(){return this.current.headZ;}
   at(age:number){return this.frames[(this.cursor-age+64)%64];}
-  reset(){this.count=0;this.pending=this.unavailable=false;}
+  reset(){this.generation++;this.count=0;this.pending=this.unavailable=false;}
   missing(time:number){
     if(!this.count||time-this.current.time>=.15)this.reset();
     else this.pending=this.unavailable=true;

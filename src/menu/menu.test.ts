@@ -160,7 +160,7 @@ const boxingPlay=[
   'orbSpeedMode','orbSpeed','flightLead','objectScale','orbHeightCm','duckDepth','powerSpeed','contactMargin','offsetMs','weight',
 ];
 const swordPlay=[
-  'orbSpeedMode','orbSpeed','flightLead','objectScale','swordSpread','duckDepth','cutSpeed','offsetMs','weight',
+  'orbSpeedMode','orbSpeed','flightLead','objectScale','swordSpread','duckDepth','cutJudge','cutSpeed','offsetMs','weight',
 ];
 
 it.each([
@@ -221,7 +221,7 @@ it('retains the prior setting keys once, including the separately adjustable rig
   ];
   const boxing=[...shared,...oldHands,'powerSpeed','contactMargin','orbHeightCm','hitVolume','hitSound','hitImpact','gloveShape','housing'];
   const sword=[...shared,'recalibrate','swordSpread','cutSfx','bladeLength','bladeAngleX','bladeAngleY','bladeAngleZ',
-    'bladeOffsetX','bladeOffsetY','bladeOffsetZ','cutSpeed','swordBlade','swordBead','swordShell','swordHitVolume','resetBlade'];
+    'bladeOffsetX','bladeOffsetY','bladeOffsetZ','cutSpeed','cutJudge','swordBlade','swordBead','swordShell','swordHitVolume','resetBlade'];
   for(const [mode,wanted] of [['boxing',boxing],['sword',sword]] as const){
     const profile={...defaultSettings,mode,orbSpeedMode:'manual' as const,separateHands:true};
     const primary=settingPages.flatMap(tab=>settingRows(tab,profile).map(row=>row.key));

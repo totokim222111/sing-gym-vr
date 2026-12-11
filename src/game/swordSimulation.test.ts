@@ -13,7 +13,7 @@ import {BLADE_RADIUS,DEFAULT_BLADE_STYLE} from '../objects/swords/blades';
 import {HitRecorder,type HitRecord} from './hitRecorder';
 import {attachSabers,fistRotation} from '../objects/swords/grips';
 
-const profile:Profile={height:170,weight:70,reach:.7,maxSpeed:5,offsetMs:0,mode:'sword'};
+const profile:Profile={height:170,weight:70,reach:.7,maxSpeed:5,offsetMs:0,mode:'sword',cutJudge:'fitness'};
 const note:SlashNote={t:5,b:10,k:'slash',hand:'L',col:-2,row:1,dir:'R'};
 const chart:SwordChart={format:2,mode:'sword',duration:9,songId:'s',title:'연습',audio:'audio.ogg',bpm:120,offset:0,
   difficulty:{id:'hard',avgHPM:60,peakHPM:120,focus:'베기'},notes:[note]};
@@ -25,7 +25,7 @@ it('예전 스윙 소리 설정을 무시하고 검 모양을 읽는다',()=>{
   const unknown:Profile['swordBlade']=JSON.parse('"unknown"');
   expect(swordSettings({swordBlade:unknown}).swordBlade).toBe(DEFAULT_BLADE_STYLE);
 });
-describe('소드 판정',()=>{
+describe('피트니스 소드 판정',()=>{
   it('lays out all lanes, rows, scales and floor clearance',()=>{
     for(const scale of [1,1.25,2])for(const col of [-2,-1,0,1,2] as const)for(const row of [0,1,2] as const){
       const p=slashPoint({...note,col,row},1.6,scale);
@@ -274,7 +274,7 @@ function rig(settings:BladeSettings){
     return {base,tip};
   };
 }
-function trial(kind:Example,hz:number,seed:number,mode:Rig='legacy'){
+function trial(kind:Example,hz:number,seed:number,mode:Rig='legacy',cutJudge:Profile['cutJudge']='fitness'){
   let state=seed;
   const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
   const jitter=()=>.003*(2*rand()-1);
@@ -282,7 +282,7 @@ function trial(kind:Example,hz:number,seed:number,mode:Rig='legacy'){
   const n:SlashNote={...note,dir,hand:seed%2?'L':'R',col:kind==='crossover'?(seed%2?2:-2):0};
   const isDouble=kind==='double',notes:SlashNote[]=[n];
   if(isDouble)notes.push({...n,t:n.t+.09,b:n.b+.18,arc:true});
-  const e=new GameEngine({...chart,notes},profile,new GameEvents());
+  const e=new GameEngine({...chart,notes},{...profile,cutJudge},new GameEvents());
   const input=new TrackedBlade(),base=new Vector3(),tip=new Vector3();
   const grasp=mode==='x90'?rig({angles:[90,0,0],offset:[0,0,0]}):undefined;
   const origin=new Vector3(),forward=new Vector3(),thumb=new Vector3();
@@ -315,12 +315,21 @@ function trial(kind:Example,hz:number,seed:number,mode:Rig='legacy'){
         tip.set(x+ax*along(1)+jx,y+ay*along(1)+jy,-.11-Math.cos(angle)+jz);
       }
     }
-    input.sample(base,tip,time,time,0);e.time=time;
+    input.sample(base,tip,time,time,0);e.time=time;e.updateSwings(time,time);
     for(let i=0;i<notes.length;i++)e.strikeBlade(i,hand,input,time);
   }
+  e.finishSwings();
   return {hits:[...e.states].filter(x=>x===1).length,expected:notes.length,clangs,unmeasuredHits};
 }
 const kinds=['arc','flick','double','crossover','rest','wrong_dir','wrong_hand'] as const;
+it('default swing rules keep valid strokes through the grip and reject stale, reversed and wrong-hand contacts',()=>{
+  for(const kind of kinds)for(const hz of [72,90,120])for(let seed=1;seed<=96;seed++){
+    const r=trial(kind,hz,seed,'x90','swing');
+    const bad=kind==='wrong_hand'||kind==='wrong_dir';
+    expect(r.hits,`${kind} ${hz} Hz #${seed}`).toBe(bad||kind==='rest'?0:r.expected);
+    expect(r.clangs).toBe(Number(bad));
+  }
+});
 function campaign(mode:Rig){
   let good=0,total=0,incorrect=0,unmeasuredReverse=0;
   const report:Record<string,string>={},rows:Record<string,{hits:number;clangs:number}[]>={};
@@ -359,11 +368,11 @@ it('scores the existing scripted swings exactly the same through the grip at 칼
  * blade sweeps through the target in the cut direction. At contact the forearm points 45° toward
  * the cut and the blade 45° away from it, both in the plane of the cut and the line of sight.
  */
-function uprightTrial(hz:number,seed:number,dir:Exclude<SlashNote['dir'],'any'>,settings:BladeSettings,alongPunch=false,reach=.55){
+function uprightTrial(hz:number,seed:number,dir:Exclude<SlashNote['dir'],'any'>,settings:BladeSettings,alongPunch=false,reach=.55,cutJudge:Profile['cutJudge']='fitness'){
   let state=seed;
   const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
   const n:SlashNote={...note,dir,hand:seed%2?'L':'R',col:seed%2?-1:1,row:1};
-  const e=new GameEngine({...chart,notes:[n]},profile,new GameEvents());
+  const e=new GameEngine({...chart,notes:[n]},{...profile,cutJudge},new GameEvents());
   const input=new TrackedBlade(),grasp=rig(settings),h=Number(n.hand==='R');
   const speeds:number[]=[];e.events.on('hit',v=>{speeds.push(v.speed);});
   const [ax,ay]=cutAxes[dir],cut=new Vector3(ax,ay,0);
@@ -386,18 +395,18 @@ function uprightTrial(hz:number,seed:number,dir:Exclude<SlashNote['dir'],'any'>,
     turn.setFromAxisAngle(axis,theta);
     forward.copy(forearm).applyQuaternion(turn);thumb.copy(alongPunch?across.clone().negate():across).applyQuaternion(turn);
     const {base,tip}=grasp(h,hand,forward,thumb);
-    input.sample(base,tip,time,time,0);e.time=time;
+    input.sample(base,tip,time,time,0);e.time=time;e.updateSwings(time,time);
     e.strikeBlade(0,n.hand,input,time);
   }
   return {hit:e.states[0]===1,speeds,intended:v};
 }
-it('scores a wrist-and-forearm arc in all eight directions with the new upright default',()=>{
+it.each(['fitness','swing'] as const)('scores a wrist-and-forearm arc in all eight directions upright with %s rules',cutJudge=>{
   const report:Record<string,string>={};
   let speedRatio=0,count=0;
   for(const dir of ['U','D','L','R','UL','UR','DL','DR'] as const){
     let hits=0,total=0;
     for(const hz of [72,90,120])for(let i=1;i<=48;i++){
-      const r=uprightTrial(hz,i,dir,{angles:[0,0,0],offset:[0,0,0]});
+      const r=uprightTrial(hz,i,dir,{angles:[0,0,0],offset:[0,0,0]},false,.55,cutJudge);
       total++;if(r.hit){hits++;speedRatio+=r.speeds[0];count++;}
     }
     report[dir]=hits+'/'+total;

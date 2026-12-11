@@ -1,4 +1,4 @@
-import { getMilestoneValues,milestones,milestoneIds,swordArtFallback,type Progress,type MilestoneStage,type MilestoneId } from '../progress';
+import { getMilestoneValues,milestones,milestoneArt,milestoneIds,swordArtFallback,type Progress,type MilestoneStage,type MilestoneId } from '../progress';
 export const gradeNames=['브론즈','실버','골드','플래티넘','다이아'];
 export const metals=['#D99C78','#C4D6E2','#FFD45A','#85E4D5','#81CFFF'];
 const signs=['◷','✦','♨','◎','↔','♫','✧','Σ','☀','∞'];
@@ -22,6 +22,10 @@ export const latestArtwork=(stages:readonly MilestoneStage[])=>[...new Map(stage
 export const cumulative=(row:ReturnType<typeof ladder>)=>`누적 ${Math.floor(row.value).toLocaleString()} ${row.unit}`;
 export const nextStage=(row:ReturnType<typeof ladder>)=>row.next?`다음 단계까지 ${row.remaining.toLocaleString()} ${row.unit}`:'모든 단계 달성';
 
+// Resolve unshipped sword artwork against the build inventory before requesting it.
+declare const __GYM_AWARD_FILES__: string[];
+const assets=new Set(typeof __GYM_AWARD_FILES__==='undefined'?[]:__GYM_AWARD_FILES__);
+export const awardSource=(stage:MilestoneStage)=>milestoneArt(stage,path=>assets.has(path));
 const artwork=new Map<string,HTMLImageElement>();
 export const artImage=(stage:MilestoneStage)=>artwork.get(stage.imagePath);
 const pendingArt=new Map<string,Promise<void>>();
@@ -31,12 +35,13 @@ function decode(path:string){
 }
 /** Loads a stage's own art, or its borrowed art while the stage's file does not exist yet. Cached under the stage's own path. */
 export function prepareArtwork(stages:readonly MilestoneStage[]){
-  return Promise.all(latestArtwork(stages).map(({imagePath,fallbackImagePath})=>{
+  return Promise.all(latestArtwork(stages).map(stage=>{
+    const {imagePath,fallbackImagePath}=stage;
     if(artwork.has(imagePath))return;
     const pending=pendingArt.get(imagePath);
     if(pending)return pending;
-    const own=decode(imagePath);
-    const load=(fallbackImagePath?own.catch(()=>decode(fallbackImagePath)):own)
+    const path=awardSource(stage),own=decode(path);
+    const load=(fallbackImagePath&&path!==fallbackImagePath?own.catch(()=>decode(fallbackImagePath)):own)
       .then(image=>{artwork.set(imagePath,image);},()=>{/* medal fallback */})
       .finally(()=>pendingArt.delete(imagePath));
     pendingArt.set(imagePath,load);

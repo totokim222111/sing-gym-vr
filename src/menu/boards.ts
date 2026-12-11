@@ -467,15 +467,29 @@ export function drawWorkout(board: Board, result: LastResult, receipt: RunReceip
       write(c,value,x,y+31,33,C.cream,'left',210,'',700);
     });
     rule(c,48,347,444);
-    const counts=result.powerCounts??[];
-    const average=counts.some(Boolean)?result.averagePower.toFixed(1):'—';
-    write(c,`POWER  ·  평균 ${average}`,53,373,26,C.cream,'left',undefined,'',700);
-    for(const [i,color] of POWER_COLORS.entries()){
-      const x=84+i*74;
-      box(c,x-32,394,64,55,6,'#102A3C');
-      c.fillStyle=color;c.fillRect(x-21,394,42,3);
-      write(c,i===5?'100':`${i*20}–${i*20+19}`,x,410,23,C.lavender,'center',60);
-      write(c,counts[i]??'—',x,435,28,C.cream,'center',60,'',700);
+    if(result.cutStats){
+      const {before,center,after}=result.cutStats;
+      write(c,'평균 베기 점수',53,373,25,C.cream,'left',220,'',700);
+      write(c,(before+center+after).toFixed(1)+' / 115',486,373,29,C.mint,'right',200,'',700);
+      const parts=[['진입',before,70],['중심',center,15],['마무리',after,30]] as const;
+      parts.forEach(([label,actual,max],i)=>{
+        const x=53+148*i;
+        write(c,label,x,407,22,C.lavender,'left',124,'',600);
+        write(c,actual.toFixed(1)+' / '+max,x,437,25,C.cream,'left',133,'',700);
+        c.fillStyle='#30495C';c.fillRect(x,450,126,4);
+        c.fillStyle=C.mint;c.fillRect(x,450,126*actual/max,4);
+      });
+    }else{
+      const counts=result.powerCounts??[];
+      const average=counts.some(Boolean)?result.averagePower.toFixed(1):'—';
+      write(c,`POWER  ·  평균 ${average}`,53,373,26,C.cream,'left',undefined,'',700);
+      for(const [i,color] of POWER_COLORS.entries()){
+        const x=84+i*74;
+        box(c,x-32,394,64,55,6,'#102A3C');
+        c.fillStyle=color;c.fillRect(x-21,394,42,3);
+        write(c,i===5?'100':`${i*20}–${i*20+19}`,x,410,23,C.lavender,'center',60);
+        write(c,counts[i]??'—',x,435,28,C.cream,'center',60,'',700);
+      }
     }
     if(!showTotals)return;
     rule(c,48,461,444);

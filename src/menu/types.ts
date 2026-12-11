@@ -30,7 +30,7 @@ export interface SongEntry {
 
 export interface MenuSettings extends VoiceSettings, AudioVolumes {
   mode:import('../game/types').GameMode;
-  bladeLength:number;cutSpeed:number;swordSpread:number;
+  bladeLength:number;cutSpeed:number;cutJudge:import('../game/swingJudge').CutJudge;swordSpread:number;
   bladeAngleX:number;bladeAngleY:number;bladeAngleZ:number;bladeOffsetX:number;bladeOffsetY:number;bladeOffsetZ:number;
   swordShell:import('../objects/swords/shells').ShellChoice;
   swordBlade:import('../objects/swords/blades').BladeStyle;

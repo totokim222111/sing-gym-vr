@@ -7,6 +7,12 @@ export type ResultRank='S'|'A'|'B'|'C'|'D';
 export function resultRank(accuracy:number,missFraction:number):ResultRank{return accuracy>=90&&missFraction<=.02?'S':accuracy>=80&&missFraction<=.05?'A':accuracy>=65?'B':accuracy>=50?'C':'D';}
 export class RunStats {
   score=0; combo=0; maxCombo=0; raw=0; speedSum=0; speedMax=0; punches=0;
+  private cuts=0;private pre=0;private post=0;private center=0;
+  swingScore(pre:number,post:number,center:number){this.cuts++;this.pre+=pre;this.post+=post;this.center+=center;}
+  private swingSummary(){
+    if(!this.cuts)return {};
+    return {cutStats:{count:this.cuts,before:this.pre/this.cuts,after:this.post/this.cuts,center:this.center/this.cuts}};
+  }
   private powerSum=0;private powerHits=0;private powerCounts:PowerCounts=[0,0,0,0,0,0];
   punchPower(value:number){this.powerSum+=value;this.powerHits++;this.powerCounts[powerTier(value)]++;}
   counts: Record<Grade,number>={PERFECT:0,GREAT:0,GOOD:0,WEAK:0,MISS:0};
@@ -41,7 +47,7 @@ export class RunStats {
       ? {calorieModel:2,calorieBreakdown:motion.breakdown(motion.elapsed)} : {};
     const kcal=motion?.measured ? motion.value(motion.elapsed) : this.loadCalories(profile,duration);
     const total=Object.values(this.counts).reduce((a,b)=>a+b,0);
-    return {mode:chart.mode??'boxing' as const,songId:chart.songId,title:chart.title,difficulty:chart.difficulty.id,partial:duration<chart.duration-.1,rank:resultRank(total?this.raw/total:0,total?this.counts.MISS/total:1),bodySuccess:{...this.bodySuccess},bodyAttempts:{...this.bodyAttempts},squatHoldSeconds:this.squatHoldSeconds,bodyUnits:this.bodyUnitTotal,score:this.score,counts:{...this.counts},maxCombo:this.maxCombo,accuracy:total?this.raw/total:0,averageSpeed:this.punches?this.speedSum/this.punches:0,maxSpeed:this.speedMax,punches:this.punches,duration,calories:kcal,...measurement,estimated:true,weight:profile.weight||DEFAULT_CALORIE_WEIGHT,defaultWeight:!profile.weight,createdAt:new Date().toISOString(),averagePower:this.powerHits?this.powerSum/this.powerHits:0,powerCounts:[...this.powerCounts] as PowerCounts};
+    return {...this.swingSummary(),mode:chart.mode??'boxing' as const,songId:chart.songId,title:chart.title,difficulty:chart.difficulty.id,partial:duration<chart.duration-.1,rank:resultRank(total?this.raw/total:0,total?this.counts.MISS/total:1),bodySuccess:{...this.bodySuccess},bodyAttempts:{...this.bodyAttempts},squatHoldSeconds:this.squatHoldSeconds,bodyUnits:this.bodyUnitTotal,score:this.score,counts:{...this.counts},maxCombo:this.maxCombo,accuracy:total?this.raw/total:0,averageSpeed:this.punches?this.speedSum/this.punches:0,maxSpeed:this.speedMax,punches:this.punches,duration,calories:kcal,...measurement,estimated:true,weight:profile.weight||DEFAULT_CALORIE_WEIGHT,defaultWeight:!profile.weight,createdAt:new Date().toISOString(),averagePower:this.powerHits?this.powerSum/this.powerHits:0,powerCounts:[...this.powerCounts] as PowerCounts};
   }
 }
 export type RunResult = ReturnType<RunStats['result']>;

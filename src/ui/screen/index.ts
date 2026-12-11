@@ -49,6 +49,7 @@ export class ScreenUI implements GameUI {
   /** Song time left; hidden until a state carries it (-1). */
   private clock=new RollingNumber(4,0,true);private remaining=-1;
   private hitAt=-100;private scoreAt=-100;private comboAt=-100;private breakAt=-100;private energyAt=-100;private maxAt=-100;private bubbleAt=-100;private bannerAt=-100;private countAt=-100;private resultAt=-100;private failureAt=-100;
+  private swingMeter=false;
   private popupAt=-100;private popupPoints=0;private popupInk:string=C.yellow;
   private power=0;private speed=0;private expression='deadpan';private speech='';private banner='';private countdown='3';private panelText='곡을 고르고 시작하세요.';private panelVisible=true;
   private result?:LastResult;private unlock=()=>this.audio.unlock();
@@ -61,7 +62,7 @@ export class ScreenUI implements GameUI {
     this.root=root;root.name='ui-screen';this.fx=fx;this.eye=eye;this.batch=new QuadBatch(root,this.atlas,this.uniforms);this.particles=new ScreenParticles(root);root.add(this.portrait.mesh);
     this.score.reset();this.powerNumber.reset();this.resultNumber.reset();this.calories.reset();this.place();
     this.off.push(
-      events.on('reset',()=>this.reset()),events.on('state',s=>this.state(s)),events.on('hit',h=>this.hit(h)),
+      events.on('reset',()=>this.reset()),events.on('state',s=>this.state(s)),events.on('hit',h=>this.hit(h)),events.on('swingScore',h=>this.hit(h)),
       events.on('fx',v=>{this.fx=v.value;}),events.on('layout',v=>{this.eye=v.eye;this.place();}),
       events.on('mode',v=>{this.sword=v.value==='sword';this.place();}),
       events.on('phase',v=>{if(this.phase!==v.value)this.phaseAt=v.time;this.phase=v.value;if(v.value!=='results')this.result=undefined;else if(!this.result)this.reactions.play('finish',v.time);if(v.value==='playing'||v.value==='countdown')this.panelVisible=false;}),
@@ -117,17 +118,20 @@ export class ScreenUI implements GameUI {
     }
   }
   private hit(h:HitEvent){
+    if(h.pendingSwing){this.hitAt=h.time;return;}
     this.reactions.hit(h);this.hitAt=h.time;this.judgementAt=h.time;this.judgement=h.grade;if(h.grade==='MISS'){this.failureAt=h.time;return;}
     const hand=(h.noteKind==='punch'||h.noteKind==='slash')?(h.hand==='L'?0:1):2,tint=hand===0?C.mint:hand===1?C.coral:C.yellow,n=h.grade==='PERFECT'?6:h.grade==='GREAT'?5:3;
     this.flights.launch(h.score,h.points,h.x,h.y,h.z,hand,n,h.time);
-    this.popupAt=h.time;this.popupPoints=h.points;this.popupInk=gradeInk[h.grade];
+    this.popupAt=h.time;this.popupPoints=h.cutPoints??h.points;this.popupInk=gradeInk[h.grade];
     if(this.fx!=='low'){
       const x=scoreColumn.x,y=.25,z=.05,co=Math.cos(this.left.ry),si=Math.sin(this.left.ry);
       const tx=this.left.x+x*co+z*si,ty=this.left.y+y,tz=this.left.z-x*si+z*co;
       for(let j=0;j<n;j++)this.particles.put(h.time,.45,h.x,h.y,h.z,tx,ty,tz,(noise(j+h.index*9)-.5)*1.1,.6+noise(j+2)*.8,(noise(j+4)-.5)*.4,tint,.055+j%2*.015);
     }
     if(h.noteKind!=='punch'&&h.noteKind!=='slash')return;
-    this.power=Math.round(Math.min(1,Math.max(0,h.power))*100)/100;this.speed=h.speed;this.powerNumber.set(this.power*100,h.time);
+    this.swingMeter=h.cutPoints!==undefined;
+    this.power=h.cutPoints!==undefined?h.cutPoints/115:Math.round(Math.min(1,Math.max(0,h.power))*100)/100;
+    this.speed=h.speed;this.powerNumber.set(h.cutPoints??this.power*100,h.time);
     if(this.power>=1){this.maxAt=h.time;this.audio.play('max');}
   }
   private energyChange(level:number,previous:number,time:number){
@@ -153,6 +157,7 @@ export class ScreenUI implements GameUI {
   private reset(){
     this.spoken=undefined;this.speech='';this.speechLines=[];
     this.reactions.reset();this.expression='deadpan';this.flights.reset();this.particles.reset();this.score.reset();this.powerNumber.reset();this.resultNumber.reset();this.calories.reset();this.clock.reset();this.remaining=-1;
+    this.swingMeter=false;
     this.combo=this.energy=this.power=this.speed=this.progress=this.nextProgress=0;this.multiplier=1;this.result=undefined;
     this.hitAt=this.scoreAt=this.comboAt=this.breakAt=this.energyAt=this.maxAt=this.bubbleAt=this.bannerAt=this.countAt=this.resultAt=this.failureAt=this.popupAt=-100;
     this.judgementAt=this.comboGlassAt=-100;
@@ -341,14 +346,15 @@ export class ScreenUI implements GameUI {
     const {x,boostHeight,speedUnitHeight,rollSeconds}=powerLayout;
     const start=this.powerNumber.at;
     // The bar follows whichever number occupies most of the rolling digit window.
-    const power=Number(time-start<rollSeconds*.2?this.powerNumber.previous:this.powerNumber.value);
+    const reading=Number(time-start<rollSeconds*.2?this.powerNumber.previous:this.powerNumber.value);
+    const power=this.swingMeter?reading*100/115:reading;
     const color=POWER_COLORS[powerTier(power)];
     this.uniforms.uPower.value=power/100;
     this.panel(f,x,.02,.65,1.95,.90,2);
-    this.text(f,'POWER',x,.77,.155,C.cream,.51);
+    this.text(f,this.swingMeter?'CUT':'POWER',x,.77,.155,C.cream,.51);
     this.roll(f,this.powerNumber,x,.54,.235,.43,C.cream,false,rollSeconds);
     this.quad(f,x,.016,.004,.40,.64,'white',color,5);
-    if(this.speed>0)this.text(f,`${Math.round(powerMultiplier(power)*100)}%`,x,-.42,boostHeight,color,.50);
+    if(this.speed>0)this.text(f,this.swingMeter?'/115':`${Math.round(powerMultiplier(power)*100)}%`,x,-.42,boostHeight,color,.50);
     this.text(f,this.speed.toFixed(1),x,-.63,.20,C.cream,.53);
     this.text(f,'m/s',x,-.818,speedUnitHeight,C.lavender,.55);
     const ma=time-this.maxAt;

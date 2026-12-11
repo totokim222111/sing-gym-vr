@@ -37,6 +37,7 @@ export interface RunRecord {
   punches: number;
   averagePower?: number;
   powerCounts?: PowerCounts;
+  cutStats?: LastResult['cutStats'];
   body: Record<BodyKind, BodyRate>;
 }
 
@@ -55,6 +56,7 @@ export function runFromResult(result: LastResult, songId = result.songId, diffic
       calorieModel: result.calorieModel, calorieBreakdown: { ...result.calorieBreakdown },
     }),
     averageSpeed: result.averageSpeed, maxSpeed: result.maxSpeed, punches: result.punches, body,
+    ...(result.cutStats && {cutStats:{...result.cutStats}}),
     averagePower:result.averagePower,powerCounts:[...result.powerCounts],
   };
 }
@@ -79,6 +81,11 @@ export function validRun(value: unknown): value is RunRecord {
     const breakdown = value.calorieBreakdown;
     if (value.calorieModel !== 2 || !object(breakdown) ||
         ![breakdown.base, breakdown.arms, breakdown.legs, breakdown.move].every(numeric)) return false;
+  }
+  if(value.cutStats!==undefined){
+    const v=value.cutStats;
+    if(value.mode!=='sword'||!object(v)||!integer(v.count)||!v.count||!numeric(v.before)||v.before>70||
+      !numeric(v.center)||v.center>15||!numeric(v.after)||v.after>30)return false;
   }
   if(value.averagePower!==undefined&&(!numeric(value.averagePower)||value.averagePower>100))return false;
   if(value.powerCounts!==undefined&&(!Array.isArray(value.powerCounts)||value.powerCounts.length!==6||!value.powerCounts.every(integer)))return false;

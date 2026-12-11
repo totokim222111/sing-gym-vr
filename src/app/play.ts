@@ -52,6 +52,7 @@ import {bladeFrame,solveBladeCalibration} from '../objects/swords/grips';
 import {BLADE_RADIUS,readBladeStyle} from '../objects/swords/blades';
 import {setSwordBlade,swordBladeMeshes} from '../objects/swords';
 import {PreviewStroke} from '../game/swordPreview';
+import {goodRadius} from '../game/swingJudge';
 import {TrackedBlade,sweepBlade} from '../game/bladeSweep';
 import {readCutSfx} from '../objects/swords/cutSynthesis';
 import {readBeadStyle,readShellChoice,readShellStyle} from '../objects/swords/shells';
@@ -475,7 +476,8 @@ const triggerAlignGuide=new TriggerAlignGuide();
 scene.add(gloveGuide.mesh,triggerAlignGuide.mesh);
 const menuAnchor=new T.Group(),menuInputs=new MenuInputs(camera,controllers,grips);scene.add(menuAnchor);
 const powerDisplay=new PunchPowerDisplay(world,menuAnchor);
-events.on('hit',hit=>powerDisplay.hit(hit));
+events.on('hit',hit=>{if(!hit.pendingSwing)powerDisplay.hit(hit);});
+events.on('swingScore',hit=>powerDisplay.hit(hit));
 events.on('reset',()=>powerDisplay.reset());
 const menuForward=new T.Vector3(),menuOrbPosition=new T.Vector3(),menuWorldPosition=new T.Vector3();
 const menuHistories=[new FistHistory(),new FistHistory()],menuRespawn=new Map<PunchTarget['id'],number>();
@@ -762,7 +764,12 @@ function animatePreviewBlades(time:number){
       if(n.k==='slash'&&n.hand===hand&&Math.abs(dt)<best){closest=i;best=Math.abs(dt);}
     }
     const n=chart.notes[closest];
-    if(n?.k==='slash')stroke.place(n,hand,engine.x(closest),engine.y(closest),engine.beatAt(closest),engine.eye,
+    if(n?.k==='slash'&&profile.cutJudge!=='fitness'){
+      const radius=goodRadius(engine.radiusAt(closest),BLADE_RADIUS);
+      const lever=Math.sqrt(Math.max(.01,(.74*profile.bladeLength!)**2-radius**2));
+      stroke.swing(n,engine.x(closest),engine.y(closest),engine.beatAt(closest),profile.bladeLength!,radius,
+        Math.max(-1.25,Math.min(1.45,(songTime-n.t)*SWORD_FEEDBACK_SPEED/lever)));
+    }else if(n?.k==='slash')stroke.place(n,hand,engine.x(closest),engine.y(closest),engine.beatAt(closest),engine.eye,
       profile.bladeLength!,engine.radiusAt(closest)+.03,SWORD_FEEDBACK_SPEED,songTime-n.t);
     else {stroke.grip.set(h ? .25 : -.25,engine.eye-.46,-.27);stroke.axis.set(h ? .18 : -.18,.38,-1).normalize();}
     const pose=glovePoses[h];
@@ -2153,6 +2160,7 @@ events.on('hit',hit=>{
   if(flow.phase!=='playing'||!engine||!chart||songTime>=Math.min(chart.duration,testDuration||chart.duration))return;
   const note=chart.notes[hit.index];
   if(hit.noteKind!=='punch'&&hit.noteKind!=='slash'||!note)return;
+  if(hit.grade==='MISS'&&hit.noteKind==='slash'&&hit.speed>0)return;
   if(hit.grade==='MISS')updateMissCue({kind:'miss',time:songTime,beat:note.t,x:hit.x});
   else updateMissCue({kind:'hit',time:songTime});
 });
@@ -2427,6 +2435,7 @@ function animate(ms:number){
         if(!swingReady[h]&&swingIndex[h]>=0)engine.updateSwing(swingIndex[h],peak);
       }else{tracking[h]=false;blades[h].missing(ms/1000);trackedHands[h].missing(ms/1000);if(!automatic||!objects.blades)objects.gloves.sample(h===0?'L':'R',0,0,0,0,time,false);}
     }
+    if(objects.blades&&renderer.xr.isPresenting&&!automatic)engine.updateSwings(ms/1000,time);
     if(engine.motionCalories){
       const p=alignmentRequested?undefined:xrHeadPosition;
       engine.motionCalories.sample(audio!.time(0),p?energyHead.set(p.x-originX,p.y,p.z-originZ):null,
@@ -2440,7 +2449,10 @@ function animate(ms:number){
     if(!bodyPose.leftTracked)guardHistory[0].reset();if(!bodyPose.rightTracked)guardHistory[1].reset();
     if(syncBodyAfterPause){engine.syncPose(bodyPose);syncBodyAfterPause=false;}
     engine.advanceBodies(songTime,time,bodyPose,automatic);
-    if(renderer.xr.isPresenting&&!automatic)for(let i=engine.first;i<chart.notes.length;i++){const note=chart.notes[i];if(songTime<engine.appearAt(i))break;if(engine.states[i]||!isHandNote(note))continue;for(let h=0;h<2;h++){if(!tracking[h])continue;const hand=h===0?'L':'R';
+    if(renderer.xr.isPresenting&&!automatic)for(let i=engine.first;i<chart.notes.length;i++){const note=chart.notes[i];if(songTime<engine.appearAt(i))break;if(engine.states[i]||!isHandNote(note))continue;for(let pass=0;pass<2;pass++){
+      // Resolve same-frame hand ties in favour of the intended hand.
+      const h=note.k==='slash'&&note.hand==='R'?1-pass:pass;
+      if(!tracking[h])continue;const hand=h===0?'L':'R';
       const result=note.k==='slash'?engine[modes.sword.judge](i,hand,blades[h],time):engine[modes.boxing.judge](i,hand,trackedHands[h],time);
       if(result===-1)pulse(hand,objects.haptics.deflect);
       else if(result!==null)feedback(i,result.grade,result.speed,note.k==='slash',hand);

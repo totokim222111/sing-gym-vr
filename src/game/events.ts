@@ -8,9 +8,9 @@ export type FxLevel='high'|'mid'|'low';
 export type GamePhase='select'|'height'|'reach'|'ready'|'countdown'|'playing'|'results';
 export interface StateEvent {score:number;combo:number;multiplier:number;progress:number;nextMultiplier:number;energy:number;/** 지금까지의 추정 소모 kcal(기획서 7). 채우기 전에는 없을 수 있다. */calories?:number;/** 곡 끝까지 남은 초. 채우기 전에는 없을 수 있다. */remaining?:number}
 export interface BladeContact {note:SlashNote;scale:number;point:Point3;normal:Point3;path:Point3}
-export interface HitEvent {index:number;noteKind:string;x:number;y:number;z:number;vx:number;vy:number;vz:number;hand:Hand;grade:Grade;points:number;score:number;power:number;speed:number;streak:number;time:number;cut?:BladeContact}
+export interface HitEvent {pendingSwing?:boolean;cutPoints?:number;index:number;noteKind:string;x:number;y:number;z:number;vx:number;vy:number;vz:number;hand:Hand;grade:Grade;points:number;score:number;power:number;speed:number;streak:number;time:number;cut?:BladeContact}
 export interface GameEventMap {
-  reset:{count:number}; state:StateEvent; hit:HitEvent;
+  reset:{count:number}; state:StateEvent; hit:HitEvent; swingScore:HitEvent;
   deflect:{kind?:'clang';normal?:Point3;metal?:boolean;index:number;vx:number;vy:number;vz:number;hand:Hand;time:number;x:number;y:number;z:number;cut?:BladeContact};
   housing:{id:string}; hitImpact:{value:HitImpact};
   mode:{value:GameMode};

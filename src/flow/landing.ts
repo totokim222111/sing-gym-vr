@@ -2,7 +2,7 @@ import type { SessionSummary,Progress } from '../progress';
 import {modes} from '../game/modes';
 import { periods,workoutTime } from './workout';
 import { difficulties,setupArchive } from './webArchive';
-import { latestArtwork } from './achievements';
+import { awardSource, latestArtwork } from './achievements';
 import { GAME_NAME } from './tuning';
 import './landing.css';
 import './title.css';
@@ -61,9 +61,10 @@ export function refreshLanding(session:SessionSummary,p:Progress){
   const awards=latestArtwork(session.unlocked);awardStrip.hidden=!awards.length;
   awardStrip.querySelector('div')!.replaceChildren(...awards.map(stage=>{
     const badge=make('figure'),image=make('img');
-    image.src=new URL(stage.imagePath,document.baseURI).href;image.alt=stage.title;image.width=image.height=768;
+    const path=awardSource(stage);
+    image.src=new URL(path,document.baseURI).href;image.alt=stage.title;image.width=image.height=768;
     const fallback=stage.fallbackImagePath;
-    if(fallback)image.onerror=()=>{image.onerror=null;image.src=new URL(fallback,document.baseURI).href;};
+    if(fallback&&path!==fallback)image.onerror=()=>{image.onerror=null;image.src=new URL(fallback,document.baseURI).href;};
     badge.title=stage.title+' · '+stage.description;
     badge.append(image,make('figcaption',stage.name));return badge;
   }));

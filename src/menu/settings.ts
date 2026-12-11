@@ -44,7 +44,7 @@ export function readSettingsVolumes(saved:Partial<AudioVolumes & Pick<Profile,'s
 const {angles:defaultAngles,position:defaultPosition}=gloveDefaults();
 const rightDefaultPosition=mirrorGlovePosition(defaultPosition);
 export const defaultSettings: MenuSettings = {
-  mode:'boxing',bladeLength:1,cutSpeed:CUT_SPEED_DEFAULT,swordSpread:100,swordShell:'steel',swordBlade:DEFAULT_BLADE_STYLE,swordBead:DEFAULT_BEAD,cutSfx:DEFAULT_CUT_SFX,missCueEnabled:true,lobbyMusicEnabled:true,
+  mode:'boxing',bladeLength:1,cutSpeed:CUT_SPEED_DEFAULT,cutJudge:'swing',swordSpread:100,swordShell:'steel',swordBlade:DEFAULT_BLADE_STYLE,swordBead:DEFAULT_BEAD,cutSfx:DEFAULT_CUT_SFX,missCueEnabled:true,lobbyMusicEnabled:true,
   bladeAngleX:0,bladeAngleY:0,bladeAngleZ:0,bladeOffsetX:0,bladeOffsetY:0,bladeOffsetZ:0,
   coach:currentCoach(),flightLead:FLIGHT_LEAD,mood:'day', housing:'core', contactMargin:DEFAULT_CONTACT_MARGIN, environment: 'lake', fx: 'high', art:'new', gloveShape:'mechanical', hitSound: 'A', hitImpact: 'normal', objectScale: DEFAULT_ORB_SCALE, orbHeightCm:0, duckDepth:'normal',
   gloveX:defaultAngles[0],gloveY:defaultAngles[1],gloveZ:defaultAngles[2],
@@ -94,7 +94,8 @@ const play:readonly Row[]=[
   {...range('swordSpread','타깃 간격',SWORD_SPREAD_MIN,SWORD_SPREAD_MAX,SWORD_SPREAD_STEP,n=>n+' %'),mode:'sword',hide:'paused'},
   cycle('duckDepth','숙이기 깊이',DUCK_DEPTHS,DUCK_DEPTHS.map(depth=>DUCK_LABELS[depth])),
   {...range('powerSpeed','강타 기준 속도',POWER_SPEED_MIN,POWER_SPEED_MAX,POWER_SPEED_STEP,n=>n+' m/s'),mode:'boxing'},
-  {...range('cutSpeed','베기 기준 속도',CUT_SPEED_MIN,CUT_SPEED_MAX,CUT_SPEED_STEP,n=>n+' m/s'),mode:'sword'},
+  {...cycle('cutJudge','베기 판정',['swing','fitness'],['스윙','피트니스']),mode:'sword',hide:'paused'},
+  {...range('cutSpeed','파워 기준 속도',CUT_SPEED_MIN,CUT_SPEED_MAX,CUT_SPEED_STEP,n=>n+' m/s'),mode:'sword'},
   {...cycle('contactMargin','메뉴·연습 타격 여유',['wide','normal','narrow'],['넓게','보통','좁게']),mode:'boxing'},
   {...range('offsetMs','싱크',-200,200,10,n=>signed(n)+' ms'),hide:'paused'},
   {...range('weight','몸무게',0,250,1,n=>n?n+' kg':'미입력'),hide:'paused'},
@@ -106,7 +107,7 @@ const gloveValue=(n:number)=>n<0?`−${-n}`:n>0?`+${n}`:'0';
 export const gloveAngleKeys=['gloveX','gloveY','gloveZ','rightGloveX','rightGloveY','rightGloveZ'] as const;
 export const glovePositionKeys=['glovePositionX','glovePositionY','glovePositionZ','rightGlovePositionX','rightGlovePositionY','rightGlovePositionZ'] as const;
 const bladePoseKeys=['bladeLength','bladeAngleX','bladeAngleY','bladeAngleZ','bladeOffsetX','bladeOffsetY','bladeOffsetZ'] as const;
-export const bladeSettingKeys=[...bladePoseKeys,'cutSpeed'] as const;
+export const bladeSettingKeys=[...bladePoseKeys,'cutSpeed','cutJudge'] as const;
 export const resetBladeSettings=():Partial<MenuSettings>=>Object.fromEntries(bladePoseKeys.map(key=>[key,defaultSettings[key]]));
 export const gloveSettingKeys=[...gloveAngleKeys,...glovePositionKeys,'separateHands','gloveSize'] as const;
 const gloveAxes=[0,1].map(hand=>[
