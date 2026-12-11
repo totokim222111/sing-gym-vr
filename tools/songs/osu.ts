@@ -1,10 +1,10 @@
 /**
  * Import osu! beatmap sets (.osz) as songs for a private server, arranged into boxing and dual sword by our rules.
  *
- *   npm run songs:osu -- convert <file.osz> --out <songs dir> [--fill]
+ *   npm run songs:osu -- convert <file.osz> --out <songs dir> [--no-fill] [--density]
  *   npm run songs:osu -- report [<folder of set folders with .osu files>]   (.local/review/osu/import-report.md)
  *
- * A level no arranged difficulty lands on is left out; `--fill` thins the nearest harder source, then uses our auto chart.
+ * By default, assign ranked sources to hard, normal and easy, deriving lower levels when missing.
  * The report reads chart text only (no audio): each set runs on a synthetic steady-loudness analysis at its own BPM,
  * the same shape as the BeatSaver test fixture. Archives are read in memory; nothing is written under an archive name.
  */
@@ -39,7 +39,7 @@ function decodeAudio(bytes: Uint8Array) {
   return new Float32Array(run.stdout.buffer, run.stdout.byteOffset, run.stdout.length / 4);
 }
 
-async function convert(input: string, out: string, fillEmpty: boolean) {
+async function convert(input: string, out: string, fillEmpty: boolean, order: 'rank' | 'density') {
   if (!/\.osz$/i.test(input) || !existsSync(input)) throw new MapError('.osz 파일 경로를 입력해 주세요 · ' + input);
   if (statSync(input).size > 60 * 1024 * 1024) throw new MapError('.osz 파일이 너무 커요.');
   const set = await openOsz(new Uint8Array(readFileSync(input)));
@@ -47,7 +47,7 @@ async function convert(input: string, out: string, fillEmpty: boolean) {
   const settings = osuImportSettings(set);
   const boxing = generate(analysis, settings);
   const sword = generateSwordSet(analysis, settings, boxing);
-  const c = convertOsu({ set, analysis, settings, auto: { boxing, sword }, fillEmpty });
+  const c = convertOsu({ set, analysis, settings, auto: { boxing, sword }, fillEmpty, order });
   const { meta } = c;
   const pkg: SongPackage = {
     id: meta.id,
@@ -128,7 +128,7 @@ function runSet(folder: string): SetRun {
   const settings = osuImportSettings(set);
   const boxing = generate(analysis, settings);
   const sword = generateSwordSet(analysis, settings, boxing);
-  const c = convertOsu({ set, analysis, settings, auto: { boxing, sword } });
+  const c = convertOsu({ set, analysis, settings, auto: { boxing, sword }, order: 'density' });
   // Every arranged chart: our own rule checks.
   const checks: SetRun['checks'] = [];
   for (const d of levels) {
@@ -311,18 +311,19 @@ async function report(dir: string, compare?: string) {
 }
 
 async function main() {
-  const { positionals, values } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, fill: { type: 'boolean' }, compare: { type: 'string' }, help: { type: 'boolean' } } });
+  const { positionals, values } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, fill: { type: 'boolean' }, 'no-fill': { type: 'boolean' }, density: { type: 'boolean' }, compare: { type: 'string' }, help: { type: 'boolean' } } });
   const [command, ...rest] = positionals;
   if (values.help || !command) {
     console.log(`사용법:
-  npm run songs:osu -- convert <비트맵.osz> --out <곡 폴더 루트> [--fill: 빈 난이도는 더 어려운 원본을 줄이거나 자동 채보로 채우기]
+  npm run songs:osu -- convert <비트맵.osz> --out <곡 폴더 루트> [--no-fill: 빈 단계 유지] [--density: 기존 운동 강도 기준으로 배정]
   npm run songs:osu -- report [<세트 폴더들이 있는 폴더>] [--compare <이전 보고서.md>]   (기본 .local/osu-study/samples, 결과 .local/review/osu/import-report.md)
 ${osuNotice}`);
     return;
   }
   if (command === 'convert') {
     if (rest.length !== 1 || !values.out) throw Error('convert에는 .osz 하나와 --out이 필요해요.');
-    await convert(rest[0], values.out, !!values.fill);
+    if (values.fill && values['no-fill']) throw Error('--fill과 --no-fill 중 하나만 선택하세요.');
+    await convert(rest[0], values.out, !values['no-fill'], values.density ? 'density' : 'rank');
   } else if (command === 'report') await report(rest[0] ?? '.local/osu-study/samples', values.compare);
   else throw Error('알 수 없는 명령이에요 · ' + command);
 }

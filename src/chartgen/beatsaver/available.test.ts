@@ -54,14 +54,14 @@ function fixture(): Analysis {
   };
 }
 let shared: { a: Analysis; auto: Parameters<typeof convertMap>[0]['auto'] } | undefined;
-async function convert(files: Record<string, Uint8Array>, difficulties: Diff[], fillEmpty = false) {
+async function convert(files: Record<string, Uint8Array>, difficulties: Diff[], fillEmpty = false, order: 'density' | 'rank' = 'density') {
   const map = await openMap(zipSync({ 'Info.dat': json(info(difficulties)), 'song.egg': ogg, ...files }), { key: 'abc12' });
   const s = importSettings(map);
   if (!shared) {
     const a = fixture(), boxing = generate(a, s);
     shared = { a, auto: { boxing, sword: generateSwordSet(a, s, boxing) } };
   }
-  return convertMap({ files: map.files, identity: map.identity, analysis: shared.a, settings: s, auto: shared.auto, fillEmpty });
+  return convertMap({ files: map.files, identity: map.identity, analysis: shared.a, settings: s, auto: shared.auto, fillEmpty, order });
 }
 const rows = (c: Awaited<ReturnType<typeof convert>>) =>
   Object.fromEntries(c.reports.map((r) => [r.mode + '/' + r.level, r.from ? [r.from, r.treatment] : r.treatment]));
@@ -207,5 +207,45 @@ describe('다른 모드와 난이도 판정', () => {
     expect(judged.map((s) => [s.name, s.level, s.used])).toEqual([
       ['Easy', 'easy', 'easy'], ['Normal', 'normal', undefined], ['Hard', 'normal', undefined], ['Expert', 'normal', 'normal'],
     ]);
+  });
+});
+
+describe('원본 순서 배정', () => {
+  it('원본 5개가 모두 고밀도여도 서로 다른 상위 3개를 두 모드에 배정한다', async () => {
+    const names = ['Normal', 'Expert', 'Hard', 'Easy', 'ExpertPlus'];
+    const files = Object.fromEntries(names.map((name, i) => [name + '.dat', v2(stream(0.45 + .02 * i, 2, 225))]));
+    const c = await convert(files, names.map((name) => ({ name, file: name + '.dat' })), false, 'rank');
+    for (const mode of ['sword', 'boxing'] as const) {
+      expect(['hard', 'normal', 'easy'].map((d) => c.source.levels[mode][d as 'hard' | 'normal' | 'easy']?.from))
+        .toEqual(['Expert+', 'Expert', 'Hard']);
+      expect(c.judged[mode].filter((j) => j.used)).toHaveLength(3);
+    }
+    expect(c.sword.hard!.notes.filter((n) => n.k === 'slash').map((n) => n.t)).toEqual(
+      stream(.45 + .02 * 4, 2, 225).map((n) => Number(n._time) / 2).filter((t) => t >= 5).map((t) => Number(t.toFixed(6))));
+  });
+
+  it('원본이 둘이면 어려움·보통을 쓰고 동급의 다른 모드를 쉬움에 복제하지 않는다', async () => {
+    const files = { 'a.dat': v2(stream(.4, 2, 224)), 'b.dat': v2(stream(.5, 2, 224)), 'c.dat': v2(stream(.3, 2, 224)) };
+    const c = await convert(files, [{ name: 'Hard', file: 'b.dat' }, { name: 'Expert', file: 'a.dat' },
+      { name: 'Expert', characteristic: 'OneSaber', file: 'c.dat' }], false, 'rank');
+    expect(convertedLevels(c)).toEqual({ boxing: ['normal', 'hard'], sword: ['normal', 'hard'] });
+    expect(c.source.levels.sword.hard!.from).toBe('Expert');
+    expect(c.source.levels.sword.normal!.from).toBe('Hard');
+    expect(c.source.levels.boxing.normal!.from).toBe('Hard');
+  });
+
+  it('한 원본의 빈 단계는 손 교대와 간격을 지키며 실제 원본 박자만 써서 줄인다', async () => {
+    const c = await convert({ 'x.dat': v2(stream(.5, 0, 225)) }, [{ name: 'ExpertPlus', file: 'x.dat' }], true, 'rank');
+    const hits = (d: 'easy' | 'normal' | 'hard') => c.sword[d]!.notes.filter((n) => n.k === 'slash');
+    const times = new Set(hits('hard').map((n) => n.t));
+    expect(hits('normal').length).toBeLessThan(times.size);
+    expect(hits('easy').length).toBeLessThan(hits('normal').length);
+    for (const d of ['easy', 'normal'] as const) {
+      expect(c.source.levels.sword[d]).toMatchObject({ from: 'Expert+', kind: 'thinned' });
+      expect(hits(d).length).toBeGreaterThan(60);
+      expect(hits(d).every((n) => times.has(n.t))).toBe(true);
+      expect(hits(d).slice(1).every((n, i) => n.t - hits(d)[i].t >= (d === 'easy' ? .33 : .2) - 1e-6)).toBe(true);
+      expect(readChart(c.sword[d])).toBeDefined();
+    }
   });
 });

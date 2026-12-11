@@ -33,7 +33,14 @@
       .beatsaver-summary tr[data-treatment=auto] td:nth-child(6),
       .beatsaver-summary tr:is([data-treatment=missing], [data-treatment=unused]) td { color: var(--dim); }
       .beatsaver-summary .table-scroll { overflow-x: auto; }
-      .beatsaver-form .beatsaver-fill { flex: 1 0 100%; margin-left: 0; }
+      .beatsaver-form .beatsaver-fill { flex: 1 1 auto; margin: 0; min-height: 44px; }
+      .beatsaver-form .order { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+      .beatsaver-form .order select { color: var(--ink); background: #0c1729; border: 1px solid #516981; padding: 0 10px; min-height: 44px; border-radius: 0; }
+      .beatsaver-form .order select:focus-visible, .pick-label:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+      .beatsaver-form .options { flex-basis: 100%; display: flex; gap: 4px 24px; flex-wrap: wrap; align-items: center; }
+      .beatsaver-summary tr[data-treatment=thinned] td:nth-child(6) { color: #75dccc; }
+      .beatsaver-summary table { min-width: 590px; }
+      .beatsaver-summary td { word-break: keep-all; overflow-wrap: anywhere; }
       .beatsaver-summary .hint { margin: 10px 0 0; }
       .nas-pane .beatsaver { margin: 18px 0 0; padding: 16px 0 0; background: none; border: 0; border-top: 1px solid var(--line);
         border-radius: 0; box-shadow: none; }
@@ -231,14 +238,22 @@
         <div class="beatsaver-copy">
           <h2 id="beatsaver-title">BeatSaver·osu! 맵 가져오기</h2>
           <p class="hint">BeatSaver 맵은 번호·주소나 zip으로, osu! 비트맵은 사이트에서 직접 받은 .osz 파일로 가져와요.</p>
-          <p class="hint">BeatSaver는 듀얼 소드에 맵의 노트를 그대로, 복싱에 맵의 박자를 써요. osu!는 박자만 쓰고 손·방향·펀치는 우리 규칙으로 짜요. 맵에 없는 난이도는 비워 둬요.</p>
+          <p class="hint" id="import-order-hint">원본 상위 3개를 어려움 → 보통 → 쉬움 순으로 배정해요. osu!는 노트 밀도로 순위를 정해요.</p>
         </div>
         <form id="beatsaver-form" class="beatsaver-form">
           <input id="beatsaver-key" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="200"
             placeholder="예: 1a0b6 또는 https://beatsaver.com/maps/1a0b6" aria-label="BeatSaver 맵 번호 또는 주소" />
           <button id="beatsaver-fetch" type="submit" class="primary">가져오기</button>
           <label class="pick-label button">맵 zip·.osz 선택<input id="beatsaver-zip" class="pick-map" type="file" accept=".zip,.osz,application/zip" /></label>
-          <label class="switch beatsaver-fill"><input id="beatsaver-fill" type="checkbox" role="switch" /><i aria-hidden="true"></i>빈 난이도는 자동 채보로 채우기 (osu!는 더 어려운 원본을 줄여 먼저 채움)</label>
+          <div class="options">
+            <label class="order">난이도 배정
+              <select id="import-order">
+                <option value="rank">원본 높은 순</option>
+                <option value="density">운동 강도 기준</option>
+              </select>
+            </label>
+            <label class="switch beatsaver-fill"><input id="beatsaver-fill" type="checkbox" role="switch" checked /><i aria-hidden="true"></i>빈 단계도 자동으로 만들기</label>
+          </div>
         </form>
         <p id="beatsaver-status" class="notice" role="status"></p>
         <p class="hint">가져온 맵과 osu! 비트맵은 개인 플레이용입니다. 다시 배포하려면 맵 제작자의 허락이 필요합니다.</p>

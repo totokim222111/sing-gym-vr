@@ -11,7 +11,7 @@ import { levels, minBodyRate, resolveSwordLimits, ruleDefaults } from './setting
 import { generateSwordSet, type GeneratedSword } from './swordChart';
 import { flows, handRest, reachable, bladeClear } from './swordMotion';
 import { burstViolation } from './ruleLimits';
-import { inSpan } from './swordScore';
+import { inSpan, swordTiming } from './swordScore';
 
 const settings = {
   ...ruleDefaults,
@@ -212,5 +212,18 @@ describe('음악 기반 듀얼 소드', () => {
     }
     expect(roll.filter((t) => set.hard.notes.some((n) => n.k === 'slash' && n.t === t))).toEqual(roll);
     if (seed === 0) expect(generateSwordSet(a, s, boxing)).toEqual(set);
+  });
+});
+
+describe('두 모드의 리듬 기준', () => {
+  it('합성 격자만 허용 범위 안에서 음악에 맞추고 연주 시점과 먼 격자는 그대로 둔다', () => {
+    const band = Array.from({ length: 800 }, (_, i) => i === 623 ? 1 : 0);
+    const timing = swordTiming({ ...fixture(), onsetBands: { low: band, mid: band, high: band }, hopSeconds: .01 });
+    expect(timing(6.2, .5, 12).t).toBeCloseTo(6.23, 6);
+    expect(timing(6.2, .5).t).toBe(6.2);
+    expect(timing(6.2, .5).accent).toBeGreaterThan(0);
+    expect(timing(6.2, .5, 12.25).t).toBeLessThan(6.23);
+    expect(timing(6.4, .5, 13)).toEqual({ t: 6.4, accent: 0 });
+    expect(swordTiming(fixture())(6.2, .5, 12)).toEqual({ t: 6.2, accent: 0 });
   });
 });

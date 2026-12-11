@@ -16,6 +16,7 @@ import {
 } from './settings';
 import { between, type SongPlan } from './songPlan';
 import { lowerBound } from './stemAnalysis';
+import { nudgeLimit, strongPeaks } from './rhythm';
 import { families, type Family, type SwordBody } from './swordMotion';
 
 export const inSpan = (t: number, p: Span) => t >= p.start && t < p.end;
@@ -29,6 +30,23 @@ export interface Slot {
   strength: number;
   high: number;
   roll: boolean;
+}
+
+/** Shared mix evidence. The boxing grid already reads the same spectral peaks. Keep recorded
+ * stem events and rolls exact. Only nudge a synthetic subdivision, inside its own grid cell. */
+export function swordTiming(a: Analysis) {
+  const peaks = strongPeaks(a).map((frame) => ({ t: frame * a.hopSeconds }));
+  return (t: number, period: number, gridBeat?: number) => {
+    const i = lowerBound(peaks, t);
+    const late = peaks[i]?.t ?? Infinity;
+    const early = peaks[i - 1]?.t ?? -Infinity;
+    const near = t - early < late - t ? early : late;
+    const delta = near - t;
+    const limit = gridBeat === undefined ? 0 : nudgeLimit(gridBeat, period);
+    const shift = Math.abs(delta) <= .04 + limit ? Math.max(-limit, Math.min(limit, delta)) : 0;
+    const onset = Math.abs(delta - shift);
+    return { t: shift ? Number((t + shift).toFixed(6)) : t, accent: onset <= .04 ? 1.6 - 12 * onset : 0 };
+  };
 }
 
 export function phraseScore(c: GeneratedChart, a: Analysis, s: Settings, end: number, random: () => number) {
@@ -143,6 +161,8 @@ export function selectSlots(
   limits: SwordLimits,
   random: () => number,
   maxSlots: number,
+  timing: ReturnType<typeof swordTiming>,
+  foundation: readonly { t: number }[],
 ) {
   const d = c.difficulty.id,
     layer = plan.arrangement[d],
@@ -150,9 +170,13 @@ export function selectSlots(
   const candidates: Slot[] = [];
   const period = plan.period;
   const restRate = resolveRestLimits(s, d).density;
-  const anchor = (t: number, strength: number, high: number, roll = false) => {
+  const anchor = (time: number, strength: number, high: number, roll = false, gridBeat?: number) => {
+    const { t, accent } = timing(time, period, gridBeat);
     if (t < LEAD_IN_SECONDS || t >= end || !loudnessScale(a.loudness, t)) return;
-    candidates.push({ t, strength: strength + random() * 0.08, high, roll });
+    // Prefer a familiar accent from the preceding difficulty without inserting extra strikes.
+    const previous = foundation[lowerBound(foundation, t - .035)];
+    const shared = previous && previous.t <= t + .035 ? 1.45 : 0;
+    candidates.push({ t, strength: strength + accent + shared + random() * 0.08, high, roll });
   };
   for (const beat of layer.beats) {
     if (!beat.active) continue;
@@ -165,13 +189,20 @@ export function selectSlots(
           e.voice === 'high' || e.voice === 'hat' ? 2 : e.voice === 'kick' || e.voice === 'low' ? 0 : 1,
         );
     }
-    for (let j = 0; j < 4; j++) {
-      const t = s.offset + (beat.beat + j / 4) * period;
-      if (t >= beat.start - 1e-8 && t < beat.end) anchor(t, j === 0 ? 2 : j === 2 ? 1 : 0, 1);
+    const grid = c.editGrid;
+    const bar = grid?.bars[Math.floor(beat.beat / grid.beatsPerUnit)];
+    const division = (bar?.feel ?? grid?.feel) === 'ternary' ? 3 : 4;
+    for (let j = 0; j < division; j++) {
+      const b = beat.beat + j / division;
+      const t = s.offset + b * period;
+      if (t >= beat.start - 1e-8 && t < beat.end) anchor(t, j === 0 ? 2 : j === 2 ? 1 : 0, 1, false, b);
     }
   }
+  // Fast passages have much more competition from stem runs. Keep the same lead accents audible
+  // across modes, below a measured roll but above an unaccented accompaniment.
+  const sharedWeight = d === 'hard' ? 7.35 : 6.55;
   for (const n of c.notes)
-    if (n.k === 'punch') anchor(n.t, 6, n.row === 'high' ? 2 : n.row === 'low' ? 0 : 1);
+    if (n.k === 'punch') anchor(n.t, sharedWeight, n.row === 'high' ? 2 : n.row === 'low' ? 0 : 1);
   const rolls = measuredRolls(c, a, end);
   for (const run of layer.runs) {
     const first = run.events[0].t,
@@ -187,7 +218,7 @@ export function selectSlots(
   const chosen: Slot[] = [],
     occupied: { t: number }[] = [...bodies];
   const buckets = new Map<number, number>();
-  const width = 4 * period;
+  const width = (c.editGrid?.meter ?? plan.meter) * period;
   for (const hit of candidates.sort((x, y) => y.strength - x.strength || x.t - y.t)) {
     if (chosen.length >= maxSlots) break;
     const { t } = hit,

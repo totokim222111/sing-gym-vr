@@ -3,17 +3,19 @@ import type { Difficulty } from '../../songs/library';
 import { noteStats, songId, type ChartOrigin, type SongSource } from '../../songs/format';
 import type { Analysis } from '../analysis';
 import { musicalChartEnd, type GeneratedChart } from '../generate';
-import { levels, type Settings } from '../settings';
+import { levels, resolveSwordLimits, type Settings } from '../settings';
 import type { GeneratedSword } from '../swordChart';
 import type { ApiMap } from './api';
 import type { MapFiles, SourceDifficulty, InfoDifficulty } from './format';
-import { assignLevels, densityBands, momentaryRate, pickArranged, type ImportMode, type JudgedSource, type Treatment } from './levels';
+import { assignLevels, densityBands, judgeLevel, momentaryRate, pickArranged, type ImportMode, type JudgedSource, type Treatment } from './levels';
 import { arrangeBoxing, boxingDensity } from './arrange';
 import { approximate, type ApproxReport } from './approx';
 import { collapseClusters, mapBoxing, mapWalls, timeNotes, timed, type Punch, type TimedNote, type WallOutcome } from './map';
 import { bodyQuota, type BoxingResult, type Drops, type RuleContext } from './rules';
 import { literalNotes, literalSword, swordDensity, type LiteralNotes, type SwordBodies } from './sword';
 import { beatClock } from './timing';
+import { arrangeHints, reducedHints } from '../swordHints';
+import { rankedPick, rankedSources, rankTarget, type ImportOrder } from '../importOrder';
 import { MapError } from './zip';
 
 export const importNotice = '가져온 맵은 개인 플레이용입니다. 다시 배포하려면 맵 제작자의 허락이 필요합니다.';
@@ -239,16 +241,19 @@ export interface ConvertInput {
   auto: { boxing: Record<Difficulty, GeneratedChart>; sword: Record<Difficulty, SwordChart> };
   /** Fill a level no source lands on with our auto chart (the studio's "빈 난이도는 자동 채보로 채우기"). Off by default. */
   fillEmpty?: boolean;
+  order?: ImportOrder;
 }
 
 const levelOrder: Record<string, number> = { Easy: 0, Normal: 1, Hard: 2, Expert: 3, 'Expert+': 4 };
 const approxOrigin = (a: ApproxReport) => ({ dropped: a.dropped, snapped: a.snapped });
 
-export function convertMap({ files, identity, analysis, settings, auto, fillEmpty = false }: ConvertInput): Conversion {
+export function convertMap({ files, identity, analysis, settings, auto, fillEmpty = false, order = 'rank' }: ConvertInput): Conversion {
   const ident = songIdentity(files, identity);
   const timing = songTiming(files);
   const duration = auto.boxing.normal.duration;
   const { usable, skipped } = usableDifficulties(files, identity.api, timing, duration);
+  if (order === 'rank' && !usable.some((u) => u.sword.notes.length))
+    throw new MapError('첫 5초 뒤에 남는 노트가 없어요.');
   usable.sort((a, b) => (levelOrder[a.name] ?? 9) - (levelOrder[b.name] ?? 9) ||
     sourceCharacteristics.indexOf(a.characteristic) - sourceCharacteristics.indexOf(b.characteristic));
   const boxing: Conversion['boxing'] = {};
@@ -262,7 +267,21 @@ export function convertMap({ files, identity, analysis, settings, auto, fillEmpt
   };
   const rated = (mode: ImportMode) => usable.map((u) => ({ name: u.label, standard: u.characteristic === 'Standard',
     average: u.density[mode], momentary: u.momentary[mode] }));
+  const ranked = order === 'rank';
+  const ordered = rankedSources(usable.map((u) => ({
+    name: u.label, standard: u.characteristic === 'Standard', family: sourceCharacteristics.indexOf(u.characteristic),
+    rank: levelOrder[u.name] ?? u.meta.rank, average: u.density.sword, momentary: u.momentary.sword,
+  })));
+  const target = (d: Difficulty) => rankTarget(ordered, d, fillEmpty);
   const swordJudged = assignLevels('sword', rated('sword'));
+  if (ranked) {
+    for (const j of swordJudged.judged) { delete j.used; j.usedAt = []; }
+    for (const d of levels) {
+      const pick = swordJudged.judged.find((j) => j.name === target(d).source?.name);
+      swordJudged.picks[d] = pick;
+      if (pick) { pick.used = d; pick.usedAt!.push(d); }
+    }
+  }
   /** A level no source serves: our auto chart when filling, otherwise left out. */
   const empty = (mode: ImportMode, d: Difficulty, candidates: JudgedSource[]) => {
     const ctx = context(d);
@@ -277,37 +296,41 @@ export function convertMap({ files, identity, analysis, settings, auto, fillEmpt
       displaced: 0, kept: 0, drops: {}, trace: [] });
     levelsOut[mode][d] = { from: '자동 채보', kept: 0, kind: 'auto' };
   };
-  // Sword: literal (or approximated). Each source serves the one level it is judged at; the harder wins a shared level.
+  // Every real level stays literal. Only a missing lower slot goes through our motion planner.
   for (const d of levels) {
     const pick = swordJudged.picks[d];
     if (!pick) { empty('sword', d, swordJudged.judged); continue; }
     const ctx = context(d);
     const u = usable.find((x) => x.label === pick.name)!;
-    const built = literalSword(u.sword.notes, u.walls.bodies, ctx, u.beats);
+    const derived = ranked && d !== 'hard' && target(d).derived;
+    const notes = derived ? arrangeHints(reducedHints(u.sword.notes, u.sword.source, d, settings.bpm), d, settings, ctx).notes
+      : u.sword.notes;
+    if (!notes.length) { empty('sword', d, swordJudged.judged); continue; }
+    const built = literalSword(notes, u.walls.bodies, ctx, u.beats, derived ? resolveSwordLimits(settings, d).notes15s : 0);
     sword[d] = built.chart;
     const finalHits = built.chart.notes.filter((n) => n.k === 'slash').length;
     const bodies = built.chart.notes.length - finalHits;
     const kept = finalHits / Math.max(1, u.sword.sourceNotes);
-    const treatment = u.approx ? 'approx' : 'as-is';
-    reports.push({ mode: 'sword', level: d, treatment, rule: 1, candidates: swordJudged.judged, from: u.label, characteristic: u.characteristic,
-      average: pick.average, momentary: pick.momentary,
+    const treatment = derived ? 'thinned' : u.approx ? 'approx' : 'as-is';
+    reports.push({ mode: 'sword', level: d, treatment, rule: derived ? 2 : 1, candidates: swordJudged.judged, from: u.label, characteristic: u.characteristic,
+      average: notes.length / duration, momentary: derived ? momentaryRate(notes.map((n) => n.t)) : pick.momentary,
       sourceNotes: u.sword.sourceNotes, legalDensity: u.density.sword, finalHits, finalDensity: swordDensity(finalHits, built.chart.duration),
       bodies, bodyQuota: built.bodies.quota, bodiesPerMinute: bodies / minutes, displaced: built.displaced, kept,
       drops: { 'lead-in': u.sword.leadIn }, trace: [], ...(u.approx && { approx: u.approx }),
       sword: { sourceNotes: u.sword.sourceNotes, leadIn: u.sword.leadIn, outside: u.sword.outside, bodies: built.bodies } });
-    levelsOut.sword[d] = { from: u.label, kept: Number(kept.toFixed(4)), kind: treatment, ...(u.approx && { approx: approxOrigin(u.approx) }) };
+    levelsOut.sword[d] = { from: u.label, kept: Number(kept.toFixed(4)), kind: treatment, ...(!derived && u.approx && { approx: approxOrigin(u.approx) }) };
   }
-  // Boxing: our charts on the map's rhythm. At each level every source is arranged with that level's rule
-  // passes (thinned when its legal chart is above the band); an arrangement judged at that level is a
-  // candidate and the harder candidate wins. A level no arrangement lands on is missing.
+  // Boxing follows the same source order, with each slot's punch and recovery limits.
   const boxingUse = new Map<string, { usedAt: Difficulty[]; rates?: JudgedSource; hard?: JudgedSource }>(usable.map((u) => [u.label, { usedAt: [] }]));
   for (const d of levels) {
     const ctx = context(d);
     const band = densityBands.boxing[d];
     const arrange = (u: UsableDifficulty) => ({ u, ...arrangeBoxing({ punches: u.punches, wallBodies: u.walls.bodies, beats: u.beats }, d, ctx) });
-    const arranged = usable.map(arrange);
-    const { pick, judged } = pickArranged('boxing', d, arranged.map((a) => ({ name: a.u.label, standard: a.u.characteristic === 'Standard',
-      average: a.average, momentary: a.momentary })));
+    const selected = target(d);
+    const arranged = (ranked ? usable.filter((u) => u.label === selected.source?.name) : usable).map(arrange);
+    const rates = arranged.map((a) => ({ name: a.u.label, standard: a.u.characteristic === 'Standard',
+      average: a.average, momentary: a.momentary }));
+    const { pick, judged } = ranked ? rankedPick('boxing', d, rates, selected.source?.name) : pickArranged('boxing', d, rates);
     for (const j of judged) {
       const use = boxingUse.get(j.name)!;
       if (j.used) { use.usedAt.push(d); use.rates = j; }
@@ -315,8 +338,10 @@ export function convertMap({ files, identity, analysis, settings, auto, fillEmpt
     }
     if (!pick) { empty('boxing', d, judged); continue; }
     const { u, built, trials, legalDensity, thin, goal } = arranged.find((a) => a.u.label === pick.name)!;
-    const rule: 1 | 2 | 3 = thin ? 2 : legalDensity >= band.lo - 1e-9 ? 1 : 3;
-    const treatment: LevelTreatment = u.approx ? 'approx' : thin ? 'thinned' : 'as-is';
+    if (!built.chart.notes.some((n) => n.k === 'punch')) { empty('boxing', d, judged); continue; }
+    const derived = ranked && selected.derived;
+    const rule: 1 | 2 | 3 = thin || derived ? 2 : legalDensity >= band.lo - 1e-9 ? 1 : 3;
+    const treatment: LevelTreatment = u.approx ? 'approx' : thin || derived ? 'thinned' : 'as-is';
     const r: BoxingResult = built.legal.result;
     const report: ChartReport = { mode: 'boxing', level: d, treatment, rule, candidates: judged, from: u.label,
       characteristic: u.characteristic, average: pick.average, momentary: pick.momentary,
@@ -340,7 +365,8 @@ export function convertMap({ files, identity, analysis, settings, auto, fillEmpt
   // Per source over all boxing levels: the levels it serves (rates of the highest), or its hard arrangement when it serves none.
   const boxingJudged: JudgedSource[] = usable.map((u) => {
     const use = boxingUse.get(u.label)!;
-    const base = use.rates ?? use.hard!;
+    const base = use.rates ?? use.hard ?? { name: u.label, standard: u.characteristic === 'Standard',
+      average: u.density.boxing, momentary: u.momentary.boxing, level: judgeLevel('boxing', u.density.boxing, u.momentary.boxing) };
     return { ...base, used: use.usedAt.at(-1), usedAt: use.usedAt };
   });
   return {

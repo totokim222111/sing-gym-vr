@@ -26,10 +26,10 @@ import { STEM_ORDER, type StemPcm } from '../chartgen/stemTypes';
 import { decodeStudioAudio, detectedBpm, detectedOffsetMs, newSongTitle, saveStudioAnalysis } from './chartMakerSong';
 import { chartDensitySummary } from './chartMakerDensity';
 import {
-  convertMap, convertedLevels, downloadMapZip, momentaryRate, fetchApiMap, keyFromFileName, MapError, maxArchiveBytes, openMap, parseMapKey,
+  convertedLevels, downloadMapZip, momentaryRate, fetchApiMap, keyFromFileName, MapError, maxArchiveBytes, openMap, parseMapKey,
   type ApiMap, type Conversion, type LevelTreatment, type OpenedMap,
 } from '../chartgen/beatsaver';
-import { archiveKind, convertOsu, openOsz, type OpenedOsu, type OsuConversion } from '../chartgen/osu';
+import { archiveKind, openOsz, type OpenedOsu, type OsuConversion } from '../chartgen/osu';
 
 mountStudioControls();
 const stemControls = mountStemControls();
@@ -431,7 +431,10 @@ function change(immediate = false) {
     get('track').textContent = s.title;
     notice('edit-status', '');
     const storedCharts = !charts && !opened?.remake ? opened?.stored?.charts : undefined;
-    const send = () => worker?.postMessage({ settings: s, revision: current, storedCharts });
+    const importOptions = imported ? {
+      order: get<HTMLSelectElement>('import-order').value, fillEmpty: input('beatsaver-fill').checked,
+    } : undefined;
+    const send = () => worker?.postMessage({ settings: s, revision: current, storedCharts, importOptions });
     if (immediate) send();
     else timer = setTimeout(send, 45);
   } catch (e) {
@@ -1004,6 +1007,12 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
     worker.onmessage = async ({ data }) => {
       if (job !== session) return;
       if (data.error) {
+        if (data.revision !== revision) return;
+        if (data.mapError) {
+          if (!charts) { picker(data.error, true); mapStatus(data.error, true); }
+          else notice('edit-status', data.error, true);
+          return;
+        }
         if (!charts)
           picker(
             data.error === '분석할 소리가 없습니다.'
@@ -1034,25 +1043,13 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
         change(true);
       } else if (data.revision === revision && data.charts) {
         if (imported) {
-          // Replace our generated charts with the map's wherever its densities allow.
-          try {
-            const auto = { boxing: data.charts, sword: data.sword.charts }, fillEmpty = input('beatsaver-fill').checked;
-            const conversion = imported.kind === 'osu'
-              ? (imported.conversion = convertOsu({ set: imported.set, analysis: analysis!, settings: settings(), auto, fillEmpty }))
-              : (imported.conversion = convertMap({ files: imported.map.files, identity: imported.map.identity, analysis: analysis!,
-                settings: settings(), auto, fillEmpty }));
-            // Levels the map does not give keep our auto charts in the workspace only; saving leaves them out.
-            data.charts = { ...data.charts, ...conversion.boxing };
-            data.sword = { charts: { ...data.sword.charts, ...conversion.sword } };
-            showImportSummary(conversion, imported.kind);
-          } catch (e) {
-            const message = e instanceof MapError ? e.message : '맵을 채보로 바꾸지 못했어요. 다른 맵으로 다시 시도해 주세요.';
-            if (!charts) {
-              picker(message, true);
-              mapStatus(message, true);
-            } else notice('edit-status', message, true);
-            return;
-          }
+          const conversion = data.conversion;
+          if (!conversion) { picker('맵을 다시 열어 주세요.', true); return; }
+          imported.conversion = conversion;
+          // Missing levels remain editable placeholders only. The save path filters by provenance.
+          data.charts = { ...data.charts, ...conversion.boxing };
+          data.sword = { charts: { ...data.sword.charts, ...conversion.sword } };
+          showImportSummary(conversion, imported.kind);
         }
         const first = !charts;
         const draft = first && stored && !options?.remake ? {...data.charts,...stored.charts} : data.charts;
@@ -1129,7 +1126,12 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
     };
     const transfers: Transferable[] = channels.map((c) => c.buffer);
     if (stems) for (const name of STEM_ORDER) transfers.push(stems[name].buffer as ArrayBuffer);
-    worker.postMessage({ restored, channels, ...(stems && { stems }), revision }, transfers);
+    // Decoded PCM is already transferred. The map worker needs timing and notation, not another audio copy.
+    const empty = new Uint8Array();
+    const mapInput = !imported ? undefined : imported.kind === 'osu'
+      ? { kind: imported.kind, set: { ...imported.set, audio: empty } }
+      : { kind: imported.kind, files: { ...imported.map.files, audio: empty }, identity: imported.map.identity };
+    worker.postMessage({ restored, channels, ...(stems && { stems }), imported: mapInput, revision }, transfers);
     stems = undefined;
   } catch (error) {
     if (job !== session) return;
@@ -1201,7 +1203,9 @@ function renderSummary(heading: string, automapper: boolean, reports: SummaryRow
   get('beatsaver-extra-head').textContent = kind === 'osu' ? '원본 대비 남은 타격' : '근사: 뺀 노트 · 옮긴 노트';
   get('beatsaver-song').textContent = heading;
   show('beatsaver-ai', automapper);
-  const rows = (['boxing', 'sword'] as const).flatMap((mode) => reports.filter((r) => r.mode === mode)).map((r) => {
+  const order = ['hard', 'normal', 'easy', undefined];
+  const rows = (['sword', 'boxing'] as const).flatMap((mode) => reports.filter((r) => r.mode === mode)
+    .sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level))).map((r) => {
     const row = document.createElement('tr');
     const target = r.level ? labels[r.level] : '–';
     const origin = r.treatment === 'missing' ? '맞는 원본 없음' : r.treatment === 'auto' ? '자동 채보' : r.from ?? '–';
@@ -1211,7 +1215,8 @@ function renderSummary(heading: string, automapper: boolean, reports: SummaryRow
       r.hits === undefined ? '–' : String(r.hits),
       r.average === undefined ? '–' : r.average.toFixed(2),
       r.momentary === undefined ? '–' : r.momentary.toFixed(2),
-      treatmentLabels[r.treatment] + (r.thinned ? ' · 줄임' : ''),
+      r.treatment === 'as-is' && (kind === 'osu' || r.mode === 'boxing') ? '박자 편곡'
+        : treatmentLabels[r.treatment] + (r.thinned ? ' · 줄임' : ''),
       kind === 'osu' ? (r.kept === undefined ? '–' : Math.round(r.kept * 100) + '%') : r.approx ? `${r.approx.dropped} · ${r.approx.snapped}` : '–',
     ]) {
       const cell = document.createElement('td');
@@ -1226,7 +1231,8 @@ function renderSummary(heading: string, automapper: boolean, reports: SummaryRow
 }
 async function importBeatSaver(source: { key: string } | { file: File }) {
   const job = ++importJob;
-  const controls = [button('beatsaver-fetch'), input('beatsaver-key'), input('beatsaver-zip')];
+  const controls = [button('beatsaver-fetch'), input('beatsaver-key'), input('beatsaver-zip'),
+    get<HTMLSelectElement>('import-order'), input('beatsaver-fill')];
   for (const el of controls) el.disabled = true;
   try {
     let bytes: Uint8Array, api: ApiMap | undefined, key: string | undefined;
@@ -1274,6 +1280,11 @@ async function importBeatSaver(source: { key: string } | { file: File }) {
     for (const el of controls) el.disabled = false;
   }
 }
+get<HTMLSelectElement>('import-order').onchange = () => {
+  get('import-order-hint').textContent = get<HTMLSelectElement>('import-order').value === 'rank'
+    ? '원본 상위 3개를 어려움 → 보통 → 쉬움 순으로 배정해요. osu!는 노트 밀도로 순위를 정해요.'
+    : '평균과 가장 바쁜 5초의 타격 수로 단계를 나눠요. 같은 단계에서는 더 어려운 채보를 써요.';
+};
 get<HTMLFormElement>('beatsaver-form').onsubmit = (e) => {
   e.preventDefault();
   const key = parseMapKey(input('beatsaver-key').value);

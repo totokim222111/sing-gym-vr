@@ -13,6 +13,7 @@ import {
 import { bodyQuota, type BoxingResult, type RuleContext } from '../beatsaver/rules';
 import { literalSword, swordDensity, type LiteralSword } from '../beatsaver/sword';
 import { swordRuleViolations } from '../beatsaver/validate';
+import { rankedPick, rankedSources, rankTarget, type ImportOrder } from '../importOrder';
 import { MapError } from '../beatsaver/zip';
 import { arrangeSword, hitCount, osuBeats, osuGuards, osuHits, osuPunches, type OsuHit, type SwordArrangement } from './arrange';
 import type { OpenedOsu } from './osz';
@@ -50,10 +51,10 @@ export const overCeiling = (mode: ImportMode, r: { average: number; momentary: n
  * Hard: in-range candidates are preferred and the harder wins; only when no candidate is in range
  * is the least-over one returned for thinning.
  */
-export function pickHard(mode: ImportMode, arranged: readonly RatedSource[]) {
+export function pickHard(mode: ImportMode, arranged: readonly RatedSource[], byRank = false) {
   const judged: (JudgedSource & { inRange: boolean })[] = arranged.map((s) => ({ ...s, level: judgeLevel(mode, s.average, s.momentary),
     inRange: inHardRange(mode, s) }));
-  const hard = judged.filter((s) => s.level === 'hard');
+  const hard = judged.filter((s) => byRank ? s.average > 0 : s.level === 'hard');
   const pick = harder(hard.filter((s) => s.inRange));
   if (pick) {
     pick.used = 'hard';
@@ -190,13 +191,14 @@ export interface OsuConvertInput {
   auto: { boxing: Record<Difficulty, GeneratedChart>; sword: Record<Difficulty, SwordChart> };
   /** Fill a level no source lands on: thin the nearest harder source first, our auto chart last. Off by default. */
   fillEmpty?: boolean;
+  order?: ImportOrder;
 }
 
 const levelRank: Record<Difficulty, number> = { easy: 0, normal: 1, hard: 2 };
 const fromLabel = (label: string) => label.slice(0, 40);
 const slashes = (c: { notes: readonly { k: string }[] }) => c.notes.filter((n): n is SlashNote => n.k === 'slash');
 
-export function convertOsu({ set, analysis, settings, auto, fillEmpty = false }: OsuConvertInput): OsuConversion {
+export function convertOsu({ set, analysis, settings, auto, fillEmpty = false, order = 'rank' }: OsuConvertInput): OsuConversion {
   const duration = auto.boxing.normal.duration;
   const { usable, skipped } = osuDifficulties(set, duration);
   if (!usable.length) {
@@ -215,6 +217,15 @@ export function convertOsu({ set, analysis, settings, auto, fillEmpty = false }:
     for (const u of taiko)
       skipped.push({ name: u.label, characteristic: modeNames[1], reason: 'standard 난이도가 있어 쓰지 않음(taiko는 standard가 없을 때만 복싱 원본)' });
 
+  // osu! Version names are free text. Rank the unarranged playable rhythm, before our
+  // pacing rules compress different maps to almost identical hit rates.
+  const ranked = order === 'rank';
+  const sourceOrder = (pool: OsuSourceDifficulty[]) => rankedSources(pool.map((u) => {
+    const times = u.hits.filter((h) => h.t >= 5).map((h) => h.t);
+    return { name: u.label, standard: true, average: times.length / duration, momentary: momentaryRate(times) };
+  }));
+  const swordOrder = sourceOrder(standard);
+  const boxingOrder = sourceOrder(boxingSources);
   const minutes = duration / 60;
   const context = (d: Difficulty): RuleContext => {
     const base = auto.boxing[d];
@@ -292,9 +303,11 @@ export function convertOsu({ set, analysis, settings, auto, fillEmpty = false }:
       continue;
     }
     const ctx = context(d);
-    const arranged = standard.map((u) => buildSword(u, d, ctx));
+    const target = rankTarget(swordOrder, d, fillEmpty);
+    const pool = ranked ? standard.filter((u) => u.label === target.source?.name) : standard;
+    const arranged = pool.map((u) => buildSword(u, d, ctx));
     if (d === 'hard') {
-      const { pick, thin, judged } = pickHard('sword', rated(arranged));
+      const { pick, thin, judged } = pickHard('sword', rated(arranged), ranked);
       track('sword', d, judged);
       if (pick) { swordReport(d, arranged.find((x) => x.u.label === pick.name)!, 'as-is', judged); continue; }
       if (thin) {
@@ -302,7 +315,8 @@ export function convertOsu({ set, analysis, settings, auto, fillEmpty = false }:
         const n = u.hits.filter((h) => h.t >= 5).length;
         // Weakest beats first until the 5-s window is inside the ceiling; the result must still be a hard chart.
         const fit = thinToFit(n, (keep) => buildSword(u, d, ctx, keep), (r) => inHardRange('sword', r));
-        if (fit.best && judgeLevel('sword', fit.best.result.average, fit.best.result.momentary) === 'hard') {
+        if (fit.best && fit.best.result.average > 0 &&
+            (ranked || judgeLevel('sword', fit.best.result.average, fit.best.result.momentary) === 'hard')) {
           thin.used = 'hard';
           thin.usedAt = ['hard'];
           track('sword', d, [thin]);
@@ -314,11 +328,12 @@ export function convertOsu({ set, analysis, settings, auto, fillEmpty = false }:
       continue;
     }
     const rescued = arranged.map((x) => rescueSword(x, d, ctx));
-    const { pick, judged } = pickArranged('sword', d, rated(rescued));
+    const { pick, judged } = ranked ? rankedPick('sword', d, rated(rescued), target.source?.name)
+      : pickArranged('sword', d, rated(rescued));
     track('sword', d, judged);
     if (pick) {
       const x = rescued.find((r) => r.u.label === pick.name)!;
-      swordReport(d, x, x.momentaryThinning ? 'thinned' : 'as-is', judged);
+      swordReport(d, x, x.momentaryThinning || (ranked && target.derived) ? 'thinned' : 'as-is', judged);
       continue;
     }
     if (fillEmpty) {
@@ -367,14 +382,16 @@ export function convertOsu({ set, analysis, settings, auto, fillEmpty = false }:
   };
   for (const d of levels) {
     if (!boxingSources.length) { empty('boxing', d, [], '복싱 원본 없음'); continue; }
+    const target = rankTarget(boxingOrder, d, fillEmpty);
+    const pool = ranked ? boxingSources.filter((u) => u.label === target.source?.name) : boxingSources;
     const ctx = context(d);
     if (d === 'hard') {
-      const arranged: BoxingBuilt[] = boxingSources.map((u) => {
+      const arranged: BoxingBuilt[] = pool.map((u) => {
         const built = buildBoxing(sources.get(u.label)!, ctx);
         const average = boxingDensity(built.chart);
         return { u, built, trials: 0, legalDensity: average, thin: false, average, momentary: momentaryRate(hitTimes(built.chart)) };
       });
-      const { pick, thin, judged } = pickHard('boxing', rated(arranged));
+      const { pick, thin, judged } = pickHard('boxing', rated(arranged), ranked);
       track('boxing', d, judged);
       if (pick) { boxingReport(d, arranged.find((x) => x.u.label === pick.name)!, 'as-is', judged); continue; }
       if (thin) {
@@ -384,7 +401,8 @@ export function convertOsu({ set, analysis, settings, auto, fillEmpty = false }:
           const built = buildBoxing(source, ctx, keep);
           return { built, average: boxingDensity(built.chart), momentary: momentaryRate(hitTimes(built.chart)) };
         }, (r) => inHardRange('boxing', r));
-        if (fit.best && judgeLevel('boxing', fit.best.result.average, fit.best.result.momentary) === 'hard') {
+        if (fit.best && fit.best.result.average > 0 &&
+            (ranked || judgeLevel('boxing', fit.best.result.average, fit.best.result.momentary) === 'hard')) {
           thin.used = 'hard';
           thin.usedAt = ['hard'];
           track('boxing', d, [thin]);
@@ -396,8 +414,9 @@ export function convertOsu({ set, analysis, settings, auto, fillEmpty = false }:
       continue;
     }
     // Easy and normal: the BeatSaver rule (each source arranged with the level's passes, thinned into the window when above the band).
-    const arranged: BoxingBuilt[] = boxingSources.map((u) => ({ u, ...arrangeBoxing(sources.get(u.label)!, d, ctx) }));
-    const { pick, judged } = pickArranged('boxing', d, rated(arranged));
+    const arranged: BoxingBuilt[] = pool.map((u) => ({ u, ...arrangeBoxing(sources.get(u.label)!, d, ctx) }));
+    const { pick, judged } = ranked ? rankedPick('boxing', d, rated(arranged), target.source?.name)
+      : pickArranged('boxing', d, rated(arranged));
     track('boxing', d, judged);
     if (!pick && fillEmpty) {
       // The nearest harder source, thinned (weakest beats first, every pass re-run) until it lands on this level.
@@ -421,13 +440,15 @@ export function convertOsu({ set, analysis, settings, auto, fillEmpty = false }:
     }
     if (!pick) { empty('boxing', d, judged, '이 난이도로 판정된 원본 없음'); continue; }
     const x = arranged.find((a) => a.u.label === pick.name)!;
-    boxingReport(d, x, x.thin ? 'thinned' : 'as-is', judged);
+    boxingReport(d, x, x.thin || (ranked && target.derived) ? 'thinned' : 'as-is', judged);
   }
 
   const judgedOf = (mode: ImportMode, list: readonly OsuSourceDifficulty[]): JudgedSource[] => list.flatMap((u) => {
     const entry = use[mode].get(u.label);
     const base = entry?.rates ?? entry?.last;
-    return base ? [{ ...base, used: entry!.usedAt.at(-1), usedAt: entry!.usedAt }] : [];
+    if (base) return [{ ...base, used: entry!.usedAt.at(-1), usedAt: entry!.usedAt }];
+    const unused = (mode === 'sword' ? swordOrder : boxingOrder).find((s) => s.name === u.label);
+    return unused ? [{ ...unused, level: judgeLevel(mode, unused.average, unused.momentary), used: undefined, usedAt: [] as Difficulty[] }] : [];
   });
   const song = set.song;
   return {

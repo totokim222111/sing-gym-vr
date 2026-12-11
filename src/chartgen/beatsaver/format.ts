@@ -10,6 +10,7 @@ export interface InfoDifficulty {
   difficulty: string;
   rank: number;
   filename: string;
+  lightshowFilename?: string;
   requirements: string[];
   mappers: string[];
 }
@@ -127,6 +128,7 @@ export function parseInfo(value: unknown): MapInfo {
         difficulty: text(d.difficulty, 40),
         rank: ranks[text(d.difficulty, 40)] ?? 0,
         filename: text(d.beatmapDataFilename),
+        lightshowFilename: text(d.lightshowDataFilename) || undefined,
         requirements: strings(custom.requirements ?? custom._requirements),
         mappers: strings(authors.mappers),
       };
@@ -350,17 +352,20 @@ export function readMapFiles(archive: MapArchive): MapFiles {
   return { info, audio, audioData, difficulties };
 }
 
-/** BeatSaver's version hash: SHA-1 of Info.dat followed by each difficulty file in Info order. */
+/** v4 includes AudioData and each paired lightshow, even when several difficulties share it. */
 export async function mapHash(archive: MapArchive, info: MapInfo) {
-  const parts = [archive.read('Info.dat'), ...info.difficulties.map((d) => archive.read(d.filename))].filter(
-    (p): p is Uint8Array => !!p,
-  );
-  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  const files = ['Info.dat', info.format === 4 && info.audioDataFilename,
+    ...info.difficulties.flatMap((d) => [d.filename, d.lightshowFilename])].filter((name): name is string => !!name);
+  const total = files.reduce((n, name) => n + (archive.size(name) ?? 0), 0);
+  if (total > 128 * 1024 * 1024) throw new MapError('맵의 채보와 조명 데이터가 너무 커요.');
+  const all = new Uint8Array(total);
   let at = 0;
-  for (const p of parts) {
+  for (const name of files) {
+    const p = archive.read(name);
+    if (!p) continue;
     all.set(p, at);
     at += p.length;
   }
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', all));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', all.subarray(0, at)));
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }

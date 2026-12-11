@@ -1,14 +1,13 @@
 import { LEAD_IN_SECONDS } from '../../game/chart';
-import type { CutDirection, GuardNote, Hand, SlashNote } from '../../game/types';
-import type { Difficulty } from '../../songs/library';
 import { loudnessScale } from '../loudness';
-import { fitsNoteWindow } from '../ruleLimits';
-import { resolveSwordLimits, type Settings } from '../settings';
-import { lowerBound } from '../stemAnalysis';
-import { swordPacer } from '../swordChart';
-import { armWindow, chooseCut, compass, handRest, opposite, type Counts } from '../swordMotion';
+import type { CutDirection, GuardNote, Hand } from '../../game/types';
+import type { Difficulty } from '../../songs/library';
+import type { Settings } from '../settings';
+import { compass, opposite } from '../swordMotion';
 import type { Punch, PunchKind } from '../beatsaver/map';
 import type { RuleContext } from '../beatsaver/rules';
+import { arrangeHints, type SwordArrangement } from '../swordHints';
+export type { SwordArrangement, SwordDrops } from '../swordHints';
 import { hitSounds, type OsuBeatmap, type OsuObject } from './parse';
 
 /**
@@ -41,7 +40,6 @@ export const rowOf = (y: number) => (2 - Math.max(0, Math.min(2, Math.floor(y / 
 const stackPixels = 3;
 const moveOf = (dx: number, dy: number): CutDirection =>
   Math.hypot(dx, dy) < stackPixels ? 'any' : compass[(Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8];
-const reverse = (d: CutDirection): CutDirection => (d === 'any' ? 'any' : compass[(compass.indexOf(d) + 4) % 8]);
 
 const isKat = (sound: number) => (sound & (hitSounds.whistle | hitSounds.clap)) !== 0;
 const isFinish = (sound: number) => (sound & hitSounds.finish) !== 0;
@@ -113,69 +111,7 @@ export function osuGuards(map: OsuBeatmap, ctx: RuleContext): GuardNote[] {
   return out;
 }
 
-export interface SwordDrops {
-  /** Before the lead-in (5 s). */
-  leadIn: number;
-  /** After the music ends or in a silent passage. */
-  loudness: number;
-  /** The level's 15-second note cap. */
-  cap: number;
-  /** `swordPacer`: the level's minimum gap between strikes and the breather after a burst. */
-  pacer: number;
-  /** `chooseCut` found no cut that keeps R1–R3, reach and hand return. */
-  cut: number;
-}
-export interface SwordArrangement {
-  notes: SlashNote[];
-  drops: SwordDrops;
-  /** Kept notes whose lane or row differ from the map's hint. */
-  moved: number;
-  /** Hits offered (inside the audio). */
-  offered: number;
-}
-
-/**
- * Sword from osu!standard: hands alternate within a run and, after `handRest` without a cut,
- * start on the hint's side; `chooseCut` picks direction, lane and row with the hint position and
- * the map's movement as preferences; `swordPacer` and the 15-second cap keep the level's spacing.
- * Arms never cross (no crossover pattern) and there are no arcs or added doubles.
- */
 export function arrangeSword(hits: readonly OsuHit[], d: Difficulty, s: Settings, ctx: Pick<RuleContext, 'a' | 'end'>,
-  /** Measurement only (the import report): leave out the pacer and the 15-second cap to see what `chooseCut` alone drops. */
   measure: { spacing: boolean } = { spacing: true }): SwordArrangement {
-  const limits = resolveSwordLimits(s, d);
-  const dirs: CutDirection[] = limits.patterns === 'cardinal' ? ['U', 'D', 'L', 'R', 'any'] : [...compass, 'any'];
-  const period = 60 / s.bpm;
-  const pace = swordPacer(limits);
-  const notes: SlashNote[] = [];
-  const last: Partial<Record<Hand, SlashNote>> = {};
-  const counts: Counts = { row: [0, 0, 0], col: [0, 0, 0, 0, 0], dir: {}, total: 0 };
-  const drops: SwordDrops = { leadIn: 0, loudness: 0, cap: 0, pacer: 0, cut: 0 };
-  let moved = 0;
-  for (const h of hits) {
-    if (h.t < LEAD_IN_SECONDS) { drops.leadIn++; continue; }
-    if (h.t >= ctx.end || !loudnessScale(ctx.a.loudness, h.t)) { drops.loudness++; continue; }
-    if (measure.spacing && limits.notes15s && !fitsNoteWindow(notes, h.t, limits.notes15s)) { drops.cap++; continue; }
-    if (measure.spacing && !pace.allows(h.t)) { drops.pacer++; continue; }
-    const lane = laneOf(h.x),
-      row = rowOf(h.y);
-    const previous = notes.at(-1);
-    const hand: Hand = !previous || h.t - previous.t >= handRest - 1e-6 ? (lane < 0 ? 'L' : 'R') : opposite(previous.hand);
-    const prior = last[hand];
-    const preferred: CutDirection = h.move !== 'any' ? h.move
-      : prior && prior.dir !== 'any' && h.t - prior.t < handRest - 1e-6 ? reverse(prior.dir) : 'D';
-    const recent = notes.slice(lowerBound(notes, h.t - armWindow + 1e-9));
-    const n = chooseCut({ t: h.t, b: round6((h.t - s.offset) / period), hand }, prior, limits, counts, dirs, preferred, lane, row,
-      [], undefined, undefined, recent, false);
-    if (!n) { drops.cut++; continue; }
-    if (n.col !== lane || n.row !== row) moved++;
-    pace.accept(h.t);
-    notes.push(n);
-    last[hand] = n;
-    counts.total++;
-    counts.row[n.row]++;
-    counts.col[n.col + 2]++;
-    counts.dir[n.dir] = (counts.dir[n.dir] ?? 0) + 1;
-  }
-  return { notes, drops, moved, offered: hits.length };
+  return arrangeHints(hits.map((h) => ({ t: h.t, lane: laneOf(h.x), row: rowOf(h.y), move: h.move })), d, s, ctx, measure);
 }

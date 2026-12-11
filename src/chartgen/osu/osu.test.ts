@@ -107,13 +107,13 @@ function fixture(): Analysis {
   };
 }
 let cache: { a: Analysis; auto: Parameters<typeof convertOsu>[0]['auto'] } | undefined;
-function convert(set: OpenedOsu, fillEmpty = false) {
+function convert(set: OpenedOsu, fillEmpty = false, order: 'density' | 'rank' = 'density') {
   const s = osuImportSettings(set);
   if (!cache) {
     const a = fixture(), boxing = generate(a, s);
     cache = { a, auto: { boxing, sword: generateSwordSet(a, s, boxing) } };
   }
-  return convertOsu({ set, analysis: cache.a, settings: s, auto: cache.auto, fillEmpty });
+  return convertOsu({ set, analysis: cache.a, settings: s, auto: cache.auto, fillEmpty, order });
 }
 const slashes = (c: { notes: readonly { k: string }[] }) => c.notes.filter((n): n is SlashNote => n.k === 'slash');
 
@@ -381,5 +381,28 @@ describe('osu! 세트를 우리 곡으로', () => {
     const c = convert(set);
     const heads = new Set(stream(0.5, 1, 110).map((l) => Number(l.split(',')[2]) / 1000));
     for (const d of levels) if (c.sword[d]) expect(slashes(c.sword[d]!).every((n) => heads.has(n.t))).toBe(true);
+  });
+});
+
+describe('osu! 원본 순서 배정', () => {
+  it('원본의 편집 전 리듬 밀도로 순위를 정하고 운동 강도와 별개로 세 단계를 남긴다', async () => {
+    const set = await openOsz(osz(Object.fromEntries([.30, .22, .25, .20].map((step, i) => [
+      'diff' + i + '.osu', osuText({ name: 'Custom ' + i, setId: 42, objects: stream(step, 1, 110) }),
+    ]))));
+    const c = convert(set, false, 'rank');
+    for (const mode of ['sword', 'boxing'] as const) {
+      expect(c.source.levels[mode].hard?.from).toBe('Custom 3');
+      expect(c.source.levels[mode].normal?.from).toBe('Custom 1');
+      expect(c.source.levels[mode].easy?.from).toBe('Custom 2');
+      expect(c.judged[mode].filter((j) => j.used)).toHaveLength(3);
+      expect(c.reports.find((r) => r.mode === mode && r.level === 'hard')!.inRange).toBe(true);
+    }
+  });
+  it('느린 원본 하나만 있어도 가장 높은 슬롯에 배정한다', async () => {
+    const set = await openOsz(osz({ 'one.osu': osuText({ name: 'Calm', setId: 46, objects: stream(.95, 1, 110) }) }));
+    const c = convert(set, false, 'rank');
+    expect(Object.keys(c.sword)).toEqual(['hard']);
+    expect(Object.keys(c.boxing)).toEqual(['hard']);
+    expect(c.source.levels.sword.hard?.from).toBe('Calm');
   });
 });

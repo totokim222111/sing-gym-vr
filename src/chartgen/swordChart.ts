@@ -20,7 +20,7 @@ import {
   type Counts,
   type Family,
 } from './swordMotion';
-import { inSpan, phraseScore, selectSlots, swordBodies, type SwordPhrase } from './swordScore';
+import { inSpan, phraseScore, selectSlots, swordBodies, swordTiming, type SwordPhrase } from './swordScore';
 import { intenseSpans, scheduleMusicalRests, type MusicalRest } from './musicalRests';
 import { resolveRestLimits } from './settings';
 
@@ -67,6 +67,8 @@ function realize(
   s: Settings,
   c: GeneratedChart,
   plan: SongPlan,
+  timing: ReturnType<typeof swordTiming>,
+  foundation: readonly SlashNote[],
   minimumBodies: number,
   maxCuts = Infinity,
 ): GeneratedSword {
@@ -87,6 +89,8 @@ function realize(
     limits,
     random,
     Math.max(1, Math.floor(maxCuts * (1 - limits.doubles / 2))),
+    timing,
+    foundation,
   );
   const dirs: CutDirection[] =
     limits.patterns === 'cardinal' ? ['U', 'D', 'L', 'R', 'any'] : [...compass, 'any'];
@@ -266,11 +270,14 @@ export function generateSwordSet(
   boxing: Record<Difficulty, GeneratedChart>,
 ): SwordSet {
   const plan = planSong(a, s),
+    timing = swordTiming(a),
     charts = {} as SwordSet;
   function levelChart(d: Difficulty, bodyMinimum: number, maxCuts = Infinity) {
     let c = boxing[d];
     const end = musicalChartEnd(c, a);
-    let sword = realize(a, s, c, plan, bodyMinimum, maxCuts);
+    const lower = d === 'hard' ? charts.normal : d === 'normal' ? charts.easy : undefined;
+    const foundation = lower?.notes.filter((n): n is SlashNote => n.k === 'slash') ?? [];
+    let sword = realize(a, s, c, plan, timing, foundation, bodyMinimum, maxCuts);
     // Re-evaluate effort after adding doubles and measured rolls. Reuse the boxing
     // rest planner on strike times when this realization creates a longer work span.
     const rest = resolveRestLimits(s, d);
@@ -305,7 +312,7 @@ export function generateSwordSet(
         ...scheduled.notes.filter((n) => added.some((p) => inSpan(n.t, p)) && (n.k !== 'punch' || !forced)),
       ].sort((x, y) => x.t - y.t);
       c = { ...c, notes, musicalRests: rests };
-      sword = realize(a, s, c, plan, bodyMinimum, maxCuts);
+      sword = realize(a, s, c, plan, timing, foundation, bodyMinimum, maxCuts);
     }
     return sword;
   }

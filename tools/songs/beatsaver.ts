@@ -1,10 +1,10 @@
 /**
  * Import BeatSaver maps as songs for a private server.
  *
- *   npm run songs:beatsaver -- convert <key|url|zip> --out <songs dir> [--fill]
+ *   npm run songs:beatsaver -- convert <key|url|zip> --out <songs dir> [--no-fill] [--density]
  *   npm run songs:beatsaver -- report <key…>
  *
- * A level no map difficulty lands on is left out; `--fill` fills it with our auto chart.
+ * By default, assign ranked sources to hard, normal and easy, deriving lower levels when missing.
  *
  * Downloads are cached in .local/beatsaver-cache/. Archives are read in memory
  * by the names their Info.dat gives; nothing is written under an archive name.
@@ -54,7 +54,7 @@ function decodeOgg(bytes: Uint8Array) {
 async function load(input: string): Promise<{ bytes: Uint8Array; api?: ApiMap; key?: string }> {
   mkdirSync(cache, { recursive: true });
   if (/\.zip$/i.test(input) && existsSync(input)) {
-    if (statSync(input).size > 60 * 1024 * 1024) throw new MapError('맵 zip이 너무 커요.');
+    if (statSync(input).size > 256 * 1024 * 1024) throw new MapError('맵 zip이 너무 커요.');
     return { bytes: new Uint8Array(readFileSync(input)), key: keyFromFileName(basename(input)) };
   }
   const key = parseMapKey(input);
@@ -90,7 +90,7 @@ interface Imported {
   /** The usable difficulties by label, as convertMap saw them (approximated data for extension maps). */
   usable: Map<string, UsableDifficulty>;
 }
-async function importMap(input: string, fillEmpty = false): Promise<Imported> {
+async function importMap(input: string, fillEmpty = false, order: 'rank' | 'density' = 'rank'): Promise<Imported> {
   const { bytes, api, key } = await load(input);
   const map = await openMap(bytes, { api, key });
   const analysis = analyze(decodeOgg(map.files.audio));
@@ -98,14 +98,14 @@ async function importMap(input: string, fillEmpty = false): Promise<Imported> {
   const boxing = generate(analysis, settings);
   const sword = generateSwordSet(analysis, settings, boxing);
   const started = performance.now();
-  const conversion = convertMap({ files: map.files, identity: map.identity, analysis, settings, auto: { boxing, sword }, fillEmpty });
+  const conversion = convertMap({ files: map.files, identity: map.identity, analysis, settings, auto: { boxing, sword }, fillEmpty, order });
   const seconds = (performance.now() - started) / 1000;
   const { usable } = usableDifficulties(map.files, map.identity.api, songTiming(map.files), boxing.normal.duration);
   return { map, analysis, conversion, settings, seconds, usable: new Map(usable.map((u) => [u.label, u])) };
 }
 
-async function convert(input: string, out: string, fillEmpty: boolean) {
-  const { map, analysis, conversion, settings } = await importMap(input, fillEmpty);
+async function convert(input: string, out: string, fillEmpty: boolean, order: 'rank' | 'density') {
+  const { map, analysis, conversion, settings } = await importMap(input, fillEmpty, order);
   const { meta } = conversion;
   const pkg: SongPackage = {
     id: meta.id,
@@ -114,7 +114,7 @@ async function convert(input: string, out: string, fillEmpty: boolean) {
     audio: new Blob([map.files.audio as BlobPart]),
     charts: Object.fromEntries(levels.flatMap((d) => (conversion.boxing[d] ? [[d, trimChartLeadIn(conversion.boxing[d])]] : []))),
     sword: { charts: conversion.sword },
-    analysis: saveStudioAnalysis(analysis, settings, conversion.boxing.normal ?? Object.values(conversion.boxing)[0]!),
+    analysis: saveStudioAnalysis(analysis, settings, conversion.boxing.normal ?? Object.values(conversion.boxing)[0] ?? boxing.normal),
   };
   const root = resolve(out);
   mkdirSync(root, { recursive: true });
@@ -488,7 +488,7 @@ async function report(keys: string[]) {
     console.log('맵 ' + key + ' …');
     let imported: Imported;
     try {
-      imported = await importMap(key);
+      imported = await importMap(key, false, 'density');
     } catch (e) {
       sections.push(`## ${key}\n\n가져오기 실패: ${(e as Error).message}\n`);
       diffTable.push(`| ${key} | 가져오기 실패 | | | | | | | | | | ${(e as Error).message} |`);
@@ -569,18 +569,19 @@ async function report(keys: string[]) {
 }
 
 async function main() {
-  const { positionals, values } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, fill: { type: 'boolean' }, help: { type: 'boolean' } } });
+  const { positionals, values } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, fill: { type: 'boolean' }, 'no-fill': { type: 'boolean' }, density: { type: 'boolean' }, help: { type: 'boolean' } } });
   const [command, ...rest] = positionals;
   if (values.help || !command) {
     console.log(`사용법:
-  npm run songs:beatsaver -- convert <맵 번호|주소|zip> --out <곡 폴더 루트> [--fill: 빈 난이도는 자동 채보로 채우기]
+  npm run songs:beatsaver -- convert <맵 번호|주소|zip> --out <곡 폴더 루트> [--no-fill: 빈 단계 유지] [--density: 기존 운동 강도 기준으로 배정]
   npm run songs:beatsaver -- report <맵 번호…>   (.local/review/beatsaver/report.md)
 ${importNotice}`);
     return;
   }
   if (command === 'convert') {
     if (rest.length !== 1 || !values.out) throw Error('convert에는 맵 하나와 --out이 필요해요.');
-    await convert(rest[0], values.out, !!values.fill);
+    if (values.fill && values['no-fill']) throw Error('--fill과 --no-fill 중 하나만 선택하세요.');
+    await convert(rest[0], values.out, !values['no-fill'], values.density ? 'density' : 'rank');
   } else if (command === 'report') {
     if (!rest.length) throw Error('report에는 맵 번호가 하나 이상 필요해요.');
     await report(rest);

@@ -4,6 +4,12 @@ import { generateSwordSet } from './swordChart';
 import { rates, resolveTuning } from './settings';
 import type { Difficulty } from '../songs/library';
 import type { StemPcm } from './stemTypes';
+import { convertMap, MapError, type MapFiles, type MapIdentity } from './beatsaver';
+import { convertOsu, type OpenedOsu } from './osu';
+import type { ImportOrder } from './importOrder';
+
+type ImportInput = { kind: 'beatsaver'; files: MapFiles; identity: MapIdentity } | { kind: 'osu'; set: OpenedOsu };
+let imported: ImportInput | undefined;
 let analysis: Analysis;
 self.onmessage = (
   event: MessageEvent<{
@@ -13,11 +19,14 @@ self.onmessage = (
     stems?: StemPcm;
     settings?: Settings;
     storedCharts?: Partial<Record<Difficulty, GeneratedChart>>;
+    imported?: ImportInput;
+    importOptions?: { order: ImportOrder; fillEmpty: boolean };
     revision: number;
   }>,
 ) => {
   const { channels, settings, revision } = event.data;
   try {
+    if (channels?.length || event.data.restored) imported = event.data.imported;
     if (channels?.length) {
       const pcm = channels[0];
       if (channels.length > 1)
@@ -58,9 +67,21 @@ self.onmessage = (
         }),
       );
       const sword = { charts: generateSwordSet(analysis, settings, charts) };
-      self.postMessage({ charts, sword, previews, revision });
+      // Share the same analysis and native generation pass. Chart conversion and its repeated
+      // motion checks can take seconds on dense maps and must not block playback or cancellation.
+      const common = { analysis, settings, auto: { boxing: charts, sword: sword.charts }, ...event.data.importOptions };
+      const conversion = !imported ? undefined : imported.kind === 'osu'
+        ? convertOsu({ ...common, set: imported.set })
+        : convertMap({ ...common, files: imported.files, identity: imported.identity });
+      if (conversion) {
+        for (const report of conversion.reports) {
+          // Per-hit diagnostics are for the offline report only.
+          report.trace = [];
+        }
+      }
+      self.postMessage({ charts, sword, previews, revision, conversion });
     }
   } catch (e) {
-    self.postMessage({ error: e instanceof Error ? e.message : String(e), revision });
+    self.postMessage({ error: e instanceof Error ? e.message : String(e), mapError: e instanceof MapError, revision });
   }
 };

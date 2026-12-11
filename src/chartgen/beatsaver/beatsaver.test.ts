@@ -360,7 +360,7 @@ describe('맵 하나를 우리 곡으로', () => {
     const a = fixture(), boxing = generate(a, s);
     const sword = generateSwordSet(a, s, boxing);
     generated = { a, auto: { boxing, sword } };
-    const c = convertMap({ files: map.files, identity: map.identity, analysis: a, settings: s, auto: { boxing, sword } });
+    const c = convertMap({ files: map.files, identity: map.identity, analysis: a, settings: s, auto: { boxing, sword }, order: 'density' });
     // The Noodle-only Expert+ is no longer skipped: it is approximated (nothing to snap here) and, being harder, wins hard.
     expect(c.skipped).toEqual([]);
     const pick = Object.fromEntries(c.reports.map((r) => [r.mode + '/' + r.level, [r.from, r.treatment]]));
@@ -428,7 +428,7 @@ describe('맵 하나를 우리 곡으로', () => {
     const s = importSettings(map);
     const a = generated?.a ?? fixture();
     const auto = generated?.auto ?? (() => { const boxing = generate(a, s); return { boxing, sword: generateSwordSet(a, s, boxing) }; })();
-    const c = convertMap({ files: map.files, identity: map.identity, analysis: a, settings: s, auto });
+    const c = convertMap({ files: map.files, identity: map.identity, analysis: a, settings: s, auto, order: 'density' });
     const r = c.reports.find((x) => x.mode === 'sword' && x.level === 'easy')!;
     expect([r.from, r.treatment]).toEqual(['Easy', 'as-is']);
     expect(c.reports.filter((x) => x.mode === 'sword' && x.level !== 'easy').map((x) => x.treatment)).toEqual(['missing', 'missing']);
@@ -451,4 +451,18 @@ describe('맵 하나를 우리 곡으로', () => {
     expect(r.bodies).toBe(bodies.length);
     expect(readChart(chart)).toBeTruthy();
   });
+});
+
+it('v4 해시에 오디오 정보와 각 난이도의 공유 조명을 순서대로 포함한다', async () => {
+  const info = json({ version: '4.0.0', song: { title: 'Test' },
+    audio: { bpm: 120, songFilename: 'song.ogg', audioDataFilename: 'Audio.dat' },
+    difficultyBeatmaps: ['Hard', 'Expert'].map((difficulty) => ({
+      characteristic: 'Standard', difficulty, beatmapDataFilename: difficulty + '.dat', lightshowDataFilename: 'Light.dat',
+    })) });
+  const audio = json({ version: '4.0.0' }), h = json({ version: '4.0.0', colorNotes: [] }), x = json({ version: '4.0.1' });
+  const light = json({ version: '4.0.0', basicEvents: [] });
+  const map = await openMap(zipSync({ 'Info.dat': info, 'song.ogg': ogg, 'Audio.dat': audio, 'Hard.dat': h,
+    'Expert.dat': x, 'Light.dat': light }), { key: 'abba' });
+  const digest = await crypto.subtle.digest('SHA-1', new Uint8Array([...info, ...audio, ...h, ...light, ...x, ...light]));
+  expect(map.identity.hash).toEqual(Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, '0')).join(''));
 });
