@@ -121,7 +121,7 @@ export class PartnerKit {
     this.blades=batch('lightsticks',baton(),2);
     this.beads=batch('notes',pad(),32);
     this.tips=batch('directions',tip(),32);
-    this.bits=batch('sparks',sparkle(),56);
+    this.bits=batch('sparks',sparkle(),96);
     this.bars=batch('movement',lit(new T.BoxGeometry()),8);
     this.groups=[this.gloves,this.blades,this.beads,this.tips,this.bits,this.bars];
   }

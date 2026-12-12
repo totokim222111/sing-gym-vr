@@ -84,6 +84,31 @@ describe('스윙 판정과 점수',()=>{
       expect(simulate({shift,cutSpeed}).result.score).toBe(115);
     expect(simulate({speed:22,hz:72,skip:5}).result.score).toBe(115);
   });
+  it('judges every dot in a wide same-hand stack independently, including on a partial sweep',()=>{
+    const stack:SlashNote[]=([-2,-1,1,2] as const).map(col=>({...note,col,dir:'any'}));
+    const score=(hz:number,end:number)=>{
+      const e=engine(stack,{orbSpeedMode:'manual',orbSpeed:11}),blade=new TrackedBlade();
+      const phase=.37,seen:number[]=[],center=new Vector3(0,e.y(0),e.beatAt(0)+.69);
+      e.events.on('swingScore',h=>seen.push(h.index));
+      for(let frame=-Math.ceil(.30*hz);frame<=Math.ceil(.32*hz);frame++){
+        const delta=(frame+phase)/hz,t=5+delta;
+        const a=Math.max(-2.4,Math.min(end,18*delta));
+        const grip=center.clone();
+        grip.x=Math.max(-.24,Math.min(.24,2.4*Math.min(end/18,delta)));
+        const direction=new Vector3(Math.sin(a),0,-Math.cos(a));
+        blade.sample(grip.clone().addScaledVector(direction,.12),grip.add(direction),t+40,t,0);
+        e.time=t;e.updateSwings(t+40,t);
+        for(let i=0;i<stack.length;i++)e.strikeBlade(i,'L',blade,t);
+        e.resolveMisses((i,s,a,b,c,miss)=>e.break(i,s,a,b,c,t,miss),[blade,blade]);
+      }
+      e.finishSwings();
+      return seen.sort();
+    };
+    for(const hz of [72,90,120]){
+      expect(score(hz,1.55)).toEqual([0,1,2,3]);
+      expect(score(hz,.1)).toEqual([0,1]);
+    }
+  });
   it('clips wrong-direction and wrong-hand collisions to the small core, and accepts dots from any side',()=>{
     for(const deviation of [-60,60,0])expect(simulate({deviation}).result.score).toBe(115);
     for(const deviation of [-60.1,60.1,180]){

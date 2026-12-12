@@ -8,11 +8,36 @@ const limit=(n:number)=>Math.max(0,Math.min(1,n));
 export function ease(x:number){const k=limit(x);return k*k*(3-2*k);}
 export const sideOf=(hand:Hand)=>hand==='L'?1:-1;
 const EPS=1e-6;
+const sameTime=1e-5;
+const flurry=.072;
 export const LEAD=.76;
 export const BURST=.19;
 export type Cue={t:number;note:PlayNote;index:number;point:Vector3;axis:Vector3};
-export type Strike=Cue & {note:HandNote};
+export type Strike=Cue & {note:HandNote;stack?:boolean};
 export type BodyCue=Cue & {note:BodyNote};
+
+/** An imported map can put two to four targets on a single sweep. The hand
+ * traverses their common axis, while each token retains its own time and lane.
+ * Fit the two outer points, so changing the order of a stack in a file doesn't
+ * reverse the swing or leave the middle of an uneven triple off-centre. */
+function sweep(keys:Strike[],first:number,end:number):Strike{
+  const key=keys[first],preferred=new Vector3();
+  let a=key.point,b=a,lengthSq=0;
+  for(let j=first;j<end;j++){
+    const target=keys[j];
+    if(target.note.k==='slash'&&target.note.dir!=='any')preferred.add(target.axis);
+    for(let k=first;k<j;k++){
+      const start=keys[k].point,d=start.distanceToSquared(target.point);
+      if(d>lengthSq){lengthSq=d;a=start;b=target.point;}
+    }
+  }
+  if(!lengthSq)return key;
+  const axis=new Vector3().subVectors(b,a).normalize();
+  if(preferred.lengthSq()<EPS)preferred.copy(key.axis);
+  const dot=axis.dot(preferred);
+  if(dot<-EPS||Math.abs(dot)<=EPS&&(axis.y>EPS||Math.abs(axis.y)<=EPS&&axis.x<0))axis.negate();
+  return {...key,point:new Vector3().lerpVectors(a,b,.5),axis,stack:true};
+}
 
 // The avatar looks along +Z. Its anatomical left is +X, hence the reflected chart X.
 function strike(note:HandNote,index:number):Strike {
@@ -39,8 +64,8 @@ function lowerBound(keys:readonly Cue[],time:number){
   return l;
 }
 
-// Each contact remains on its own chart timestamp, including very short one-hand rolls.
-// Compress the preparation and recovery only where the neighbouring stroke overlaps.
+// Each token keeps its time, including dot rolls and one-hand stacks. Only the
+// wrist path is shared across a stack, passing through its centre on the beat.
 export class ArmMotion {
   readonly wrist=new Vector3();
   readonly tip=new Vector3();
@@ -51,6 +76,30 @@ export class ArmMotion {
   private readonly guard=new Vector3();
   private readonly restTip=new Vector3();
   constructor(readonly sign:number){}
+  compile(){
+    const keys=this.hits;
+    let count=0;
+    for(let i=0;i<keys.length;){
+      let j=i+1;
+      if(keys[i].note.k==='slash'){
+        while(j<keys.length&&keys[j].note.k==='slash'&&keys[j].t-keys[i].t<sameTime)j++;
+      }
+      keys[count++]=j===i+1?keys[i]:sweep(keys,i,j);
+      i=j;
+    }
+    keys.length=count;
+    // A dot following an arrow at 10–70 ms is part of the same sweep. Let the
+    // direction of the line govern the free tip instead of snapping to a fixed
+    // diagonal. Do not modify the chart-facing cues used to place the tokens.
+    for(let i=0;i<count;i++){
+      const c=keys[i],prev=keys[i-1],next=keys[i+1];
+      if(c.stack||c.note.k!=='slash'||c.note.dir!=='any')continue;
+      const a=prev&&c.t-prev.t<flurry?prev:c,b=next&&next.t-c.t<flurry?next:c;
+      if(a===b)continue;
+      const axis=new Vector3().subVectors(b.point,a.point);
+      if(axis.lengthSq()>EPS)keys[i]={...c,axis:axis.normalize()};
+    }
+  }
   sample(t:number,guard:number,breath:number,duck:number){
     const keys=this.hits,i=lowerBound(keys,t),last=keys[i-1],next=keys[i];
     const gap=last&&next?Math.max(EPS,next.t-last.t):Infinity;
@@ -60,8 +109,15 @@ export class ArmMotion {
     if(this.sign>0)this.restTip.set(.31,.365+breath,.35);
     else this.restTip.set(-.245,.658+breath,.324);
     this.wrist.copy(this.guard);this.tip.copy(this.restTip);
-    if(last)this.blend(last,t-last.t,Math.min(gap,.27),duck);
-    if(next)this.blend(next,t-next.t,Math.min(gap,.245),duck);
+    if(gap<flurry&&last.note.k==='slash'&&next.note.k==='slash'){
+      const phase=limit((t-last.t)/gap);
+      this.tip.lerpVectors(last.point,next.point,phase);
+      this.wrist.set(.075*this.sign+this.tip.x*.29,.421+(this.tip.y-.462)*.35,.138);
+      this.force=1;
+    }else{
+      if(last)this.blend(last,t-last.t,Math.min(gap,.27),duck);
+      if(next)this.blend(next,t-next.t,Math.min(gap,.245),duck);
+    }
     this.force=Math.min(1,this.force);
   }
   private blend(c:Strike,dt:number,span:number,duck:number){
@@ -112,6 +168,7 @@ export class PartnerTrack {
         if(note.k==='guard')for(let i=1;i<note.count;i++)this.cues.push({...key,t:guardBeatTime(note,i)});
       }
     }
+    this.left.compile();this.right.compile();
     // Interleaved guard beats are the only additional events. The chart arrays are read-only.
     this.cues.sort((a,b)=>a.t-b.t);
   }

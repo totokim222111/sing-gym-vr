@@ -19,6 +19,48 @@ it('preserves time, hand, lane and direction, with no writes to the player chart
   tr.sample(1.125,0);expect(tr.left.tip.distanceTo(tr.cues[2].point)).toBeLessThan(1e-8);
   expect(JSON.stringify(input)).toBe(saved);
 });
+it('traces a single continuous chord regardless of stack order and keeps every token on time',()=>{
+  const stack:PlayNote[]=[-2,-1,1,2].map(col=>({
+    t:1,b:2,k:'slash',dir:'R',hand:'R',row:1,col:col as -2|-1|1|2,
+  }));
+  const a=new PartnerTrack(chart(stack)),b=new PartnerTrack(chart([...stack].reverse()));
+  const closest=stack.map(()=>Infinity);
+  expect(a.right.hits).toHaveLength(1);
+  expect(a.cues.map(c=>c.t)).toEqual([1,1,1,1]);
+  for(let i=-45;i<=45;i++){
+    const t=1+i*.001;
+    a.sample(t,0);b.sample(t,0);
+    expect(a.right.tip.distanceTo(b.right.tip)).toBeLessThan(1e-8);
+    for(const [j,c] of a.cues.entries())closest[j]=Math.min(closest[j],a.right.tip.distanceTo(c.point));
+  }
+  expect(Math.max(...closest)).toBeLessThan(.03);
+  a.sample(1-.000001,0);
+  const tip=a.right.tip.clone(),wrist=a.right.wrist.clone();
+  a.sample(1+.000001,0);
+  expect(a.right.tip.x).toBeLessThan(tip.x); // reflected chart X
+  expect(a.right.tip.distanceTo(tip)).toBeLessThan(.00002);
+  expect(a.right.wrist.distanceTo(wrist)).toBeLessThan(.000005);
+  expect(a.impact).toBeCloseTo(1,6);
+});
+
+it('follows the line between ten-millisecond dots with no return to guard or skipped cues',()=>{
+  const chain:PlayNote[]=[-2,-1,1,2].map((col,i)=>({
+    t:2+i*.011,b:4+i*.022,k:'slash',dir:i?'any':'R',hand:'L',row:1,col:col as -2|-1|1|2,
+  }));
+  const a=new PartnerTrack(chart(chain));
+  for(const c of a.cues){
+    a.sample(c.t,0);
+    expect(a.left.tip.distanceTo(c.point)).toBeLessThan(1e-7);
+  }
+  let x=Infinity;
+  for(let i=0;i<=33;i++){
+    a.sample(2+i*.001,0);
+    expect(a.left.force).toBeCloseTo(1,6);
+    expect(a.left.tip.x).toBeLessThan(x);
+    x=a.left.tip.x;
+  }
+});
+
 it('hits every key on a fast roll independently of sampling interval, misses and seeks',()=>{
   const notes=Array.from({length:92},(_,i)=>punch(.24+i*.126));
   const tr=new PartnerTrack(chart(notes));

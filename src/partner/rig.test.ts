@@ -128,6 +128,22 @@ it('covers all 270 hand, lane, row and direction combinations with the miniature
     expect(distance).toBeLessThan(.381);
   }
 });
+it('renders a spark at every token in a dense burst without losing the last notes',async()=>{
+  const {rig}=await fixture(),stage=new T.Group(),kit=new PartnerKit(stage);
+  const notes:PlayNote[]=Array.from({length:12},(_,i)=>({
+    t:2+.012*i,b:4+.024*i,k:'slash',hand:i%2?'R':'L',row:1,col:i%2?1:-1,dir:'any',
+  }));
+  const tr=new PartnerTrack({...song(notes),mode:'sword'});
+  const count=(name:string)=>(stage.getObjectByName('partner-'+name) as T.InstancedMesh).count;
+  const sample=(t:number)=>{tr.sample(t,0);rig.update(t,0,tr);kit.update(tr,rig,t);};
+  sample(1.97);
+  expect(count('notes')).toBe(12);
+  sample(2.14);
+  expect(count('notes')).toBe(0);expect(count('sparks')).toBe(72);
+  sample(2.5);
+  expect(count('sparks')).toBe(0);
+});
+
 it('waves only during the countdown and recovers to guard before the opening note',async()=>{
   const {rig}=await fixture();
   const tr=new PartnerTrack(song([]));
