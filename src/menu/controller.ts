@@ -68,7 +68,7 @@ class VRMenu implements MenuController {
   private gallery = new Board(960,657,'archive-panel',{x:12,y:10,w:936,h:637});
   private categories = new Board(620,657,'archive-side',{x:10,y:10,w:600,h:637});
   private sessionBoard = new Board(960,775,'session-panel',{x:12,y:10,w:936,h:755});
-  private sessionAwards = new Board(410,350,'session-awards',{x:9,y:10,w:392,h:330});
+  private sessionAwards = new Board(464,454,'session-awards',{x:9,y:10,w:446,h:434});
   private awardBoard = new Board(1200,816,'award-panel',awardBounds,10,.85,false);
   private awardPlate = new Surface(1200,816,'award-glass',10,.50,0);
   private awardArt = new AwardArt();
@@ -764,7 +764,7 @@ class VRMenu implements MenuController {
     const records=this.view==='records',summary=this.view==='summary';
     this.gallery.root.position.set(records?-.46:.18,y,-2.4);
     this.sessionBoard.root.position.set(.08,y+.02,-2.47);
-    this.sessionAwards.root.position.set(-1.41,y+.02,-2.47);
+    this.sessionAwards.root.position.set(-1.46,y+.02,-2.47);
     this.awardBoard.root.position.set(0,y+.04,-2.12);
     this.shade.position.y=eye;
     this.categories.root.position.set(records?1.04:-2.46*Math.sin(.69),y,records?-2.4:-2.46*Math.cos(.69));

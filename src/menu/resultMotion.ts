@@ -1,3 +1,4 @@
+import {scoreText} from '../records/scoreText';
 import { C, flame, write } from './graphics';
 import type { Rect } from './graphics';
 import type { Board } from './boards';
@@ -15,7 +16,6 @@ const ribbonTile = { x: 492, y: 154, w: 334, h: 126 };
 const glintTile={x:1031,y:157,w:80,h:80};
 const fireTile = { x: 852, y: 154, w: 146, h: 158 };
 const kcalTile = { x: 26, y: 154, w: 166, h: 94 };
-const formatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
 function drawDigits(sprites: Sprites, text: string, x: number, y: number, height: number, spacing = .88) {
   const unit = height * tileW / tileH;
@@ -96,17 +96,17 @@ export class ResultMotion {
       batch.begin();
       const hit = Math.max(0, Math.min(1, (age-timing.rank) / .28));
       const recoil = Math.sin(Math.PI * Math.max(0, Math.min(1, (hit - .61) / .39))) * .1;
-      const rankScale = 1.52 * (1 + 1.2 * (1 - hit) ** 5 - recoil);
+      const rankScale = 1.12 * (1 + .76 * (1 - hit) ** 5 - recoil);
       const rankOpacity = Math.max(0, Math.min(1, (age-timing.rank) / .087));
-      put(batch, rankRect(this.result.rank), this.center, 180, 183 - 44 * (1 - hit) ** 2, rankOpacity, rankScale);
-      const score=formatter.format(this.result.score*counter);
+      put(batch, rankRect(this.result.rank), this.center, 162, 184 - 22 * (1 - hit) ** 2, rankOpacity, rankScale);
+      const score=scoreText(this.result.score*counter);
       const height=Math.min(.147,(this.newBest?.53:.80)/(score.length*.54));
-      drawDigits(batch,score,((this.newBest?446:547)-400)/500,(275-164)/500,height*1.10);
+      drawDigits(batch,score,((this.newBest?443:519)-400)/500,(275-149)/500,height*1.10);
       if (this.newBest) {
         const slide = Math.max(0, Math.min(1, (age-timing.best) / .3));
         const flash=Math.sin(Math.PI*slide);
-        put(batch,ribbonTile,this.center,685,163,slide,1.02+.10*flash);
-        if(flash>.01)put(batch,glintTile,this.center,617+133*slide,143,flash,.65+.35*flash);
+        put(batch,ribbonTile,this.center,685,149,slide,1.02+.10*flash);
+        if(flash>.01)put(batch,glintTile,this.center,617+133*slide,129,flash,.65+.35*flash);
       }
       batch.end();
       this.settled = age >= timing.results;

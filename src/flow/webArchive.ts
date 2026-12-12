@@ -1,3 +1,4 @@
+import {scoreText} from '../records/scoreText';
 import {modes} from '../game/modes';
 import { getTotalScore,getSongBest,milestoneIds,milestones,type Progress,type MilestoneStage } from '../progress';
 import { archive,workoutTime } from './workout';
@@ -35,14 +36,14 @@ export function setupArchive(home:HTMLElement){
   window.addEventListener('hashchange',()=>void render());void render();
 }
 function records(page:HTMLElement,p:Progress,refresh:()=>Promise<void>){
-  const score=node('div','','archive-score');score.append(node('span','곡별 최고 합계'),node('strong',getTotalScore(p).toLocaleString()+'점'));page.append(score);
+  const score=node('div','','archive-score');score.append(node('span','곡별 최고 합계'),node('strong',scoreText(getTotalScore(p))+'점'));page.append(score);
   const life=p.lifetime;page.append(node('p',`누적 운동 ${workoutTime(life.seconds)}　·　${life.kcal.toFixed(1)} kcal　·　타격 ${life.hits.toLocaleString()}회`,'fine'));
   const list=node('div','','record-list');
   for(const {songId:id,mode} of new Map(p.records.map(r=>[JSON.stringify([r.songId,r.mode??'boxing']),r])).values()){
     const rows=p.records.filter(r=>r.songId===id&&(r.mode??'boxing')===(mode??'boxing')),best=getSongBest(p,id,mode),row=node('article');
     const rank=best?.run?.rank,score=node('div','','record-best');
     if(rank)score.append(node('span',rank,'grade grade-'+rank));
-    score.append(node('strong',best?best.score.toLocaleString()+'점':'완주 전'));
+    score.append(node('strong',best?scoreText(best.score)+'점':'완주 전'));
     const title=node('div','','record-title');
     title.append(node('h3',best?.run?.title??p.recent.find(r=>r.songId===id)?.title??id));
     const dates=rows.flatMap(record=>record.lastPlayedAt?[record.lastPlayedAt]:[]).sort();
@@ -51,7 +52,7 @@ function records(page:HTMLElement,p:Progress,refresh:()=>Promise<void>){
     const levels=node('div','','record-levels');
     for(const r of rows){
       const detail=node('span',`${modes[r.mode??'boxing'].title} · ${difficulties[r.difficulty]} · ${r.plays}회`);
-      if(r.best&&r.best.score!==best?.score)detail.append(document.createTextNode(' · '+r.best.score.toLocaleString()+'점'));
+      if(r.best&&r.best.score!==best?.score)detail.append(document.createTextNode(' · '+scoreText(r.best.score)+'점'));
       levels.append(detail);
     }
     row.append(levels);list.append(row);

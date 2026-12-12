@@ -35,6 +35,8 @@ export const flat = (map?: T.Texture) => new T.MeshBasicMaterial({
   premultipliedAlpha: false, alphaTest: .006,
 });
 
+// Dense score and session tables stay legible against daylight and moving scenery.
+const scorePanels=new Set(['menu:center-panel','menu:left-panel','menu:session-panel','menu:session-awards','menu:archive-panel','menu:archive-side']);
 const windowAreas = new WeakMap<Ink, Rect>();
 type SurfacePage = {canvas:HTMLCanvasElement;ink:Ink;texture:T.Texture;area?:Rect};
 export const pendingPageBitmaps=new WeakSet<T.Texture>();
@@ -141,7 +143,7 @@ export class Surface {
         (this.h / 2 - area.y - area.h / 2) / 500, area.w / 1000, area.h / 1000);
       this.glass.uArMode.value = 1;
       const board = this.mesh.renderOrder === 10 && this.mesh.parent;
-      this.glass.uArOpacity.value = this.mesh.name==='menu:session-panel'||this.mesh.name==='menu:session-awards' ? .89
+      this.glass.uArOpacity.value = scorePanels.has(this.mesh.name) ? .965
         : !board ? .70 : this.w < 500 ? .78 : .71;
       if (board) registerGlassBoard(board, this.w);
       else if(this.unfoldStandalone)this.glass.uArStarted.value = performance.now() / 1000;

@@ -1,0 +1,73 @@
+import { describe,expect,it,vi } from 'vitest';
+import { scoreText } from '../records/scoreText';
+import type { LastResult } from '../game/results';
+import type { Recommendation } from '../progress';
+import { centerRect,drawResult,type Board,type Area } from './boards';
+import { drawNext } from './progressBoards';
+import type { Ink } from './graphics';
+import type { SongEntry } from './types';
+
+function panel(){
+  const labels:string[]=[],areas:Area[]=[],keys:string[]=[];
+  const ink=new Proxy({
+    fillText:(label:string)=>labels.push(label),
+    measureText:(text:string)=>({width:[...text].length*17}),
+  },{get:(o,k)=>Reflect.get(o,k)??vi.fn()}) as unknown as Ink;
+  const board={
+    paint(draw:(c:Ink)=>void,key:string){keys.push(key);areas.length=labels.length=0;draw(ink);},
+    mark(id:string,area:Area){areas.push({...area,id});},
+  } as unknown as Board;
+  return {board,areas,labels,keys};
+}
+
+function checkControls(areas:Area[]){
+  const {x,y,w,h}=centerRect;
+  for(const [i,a] of areas.entries()){
+    expect(a.h).toBeGreaterThanOrEqual(62);
+    expect(a.x>=x&&a.x+a.w<=x+w&&a.y>=y&&a.y+a.h<=y+h).toBe(true);
+    for(const b of areas.slice(i+1))expect(a.x>=b.x+b.w||a.y>=b.y+b.h||a.x+a.w<=b.x||a.y+a.h<=b.y).toBe(true);
+  }
+}
+
+describe('post-workout panels',()=>{
+  it('shows accuracy alongside hit rate and keeps mode visible for long titles',()=>{
+    const {board,labels,areas}=panel();
+    drawResult(board,{
+      mode:'sword',title:'긴 제목 '.repeat(50),difficulty:'hard',accuracy:77.2,maxCombo:90,
+      counts:{PERFECT:50,GREAT:30,GOOD:10,WEAK:0,MISS:10},
+      bodyAttempts:{squat:2,weave:0,step:0,guard:0},bodySuccess:{squat:1,weave:0,step:0,guard:0},
+    } as LastResult,true);
+    expect(labels).toEqual(expect.arrayContaining(['듀얼 소드 · 어려움','정확도','77.2%','명중률','90.0%','스쿼트','50%']));
+    expect(labels).not.toContain('위빙');
+    expect(labels).not.toContain('가드');
+    expect(areas.map(a=>a.id)).toEqual(['afterResult']);
+    checkControls(areas);
+  });
+
+  it('uses the HUD integer in session, high score and tally text without changing fractional scores',()=>{
+    expect(scoreText(234382.5)).toBe('234,383');
+    expect(scoreText(801.49)).toBe('801');
+  });
+  it('offers reachable actions only, even when songs have different difficulties',()=>{
+    const {board,areas,labels,keys}=panel();
+    const choice={songId:'one',difficulty:'hard' as const};
+    const song:SongEntry={id:'one',title:'첫 번째',duration:65,bpm:129,charts:{hard:'one.json'}};
+    const other:SongEntry={...song,id:'two',title:'두 번째',charts:{easy:'twoE.json',hard:'two.json'}};
+    const recommend:Recommendation={song:{
+      ...other,source:'bundled',artist:'',audioUrl:'two.ogg',difficulties:['easy','hard'],
+      chartUrl:{easy:'twoE.json',normal:undefined,hard:'two.json'},
+    },reason:'처음 하는 곡'};
+    drawNext(board,recommend,choice,[song,other]);
+    checkControls(areas);
+    expect(labels).toContain('1:05  ·  129 BPM');
+    expect(areas.map(a=>a.id)).toEqual(['nextDifficulty/easy','next','random','toSelect','retry','summary']);
+    drawNext(board,recommend,choice,[{...song,charts:{normal:'oneN.json'}},other]);
+    expect(areas.map(a=>a.id)).toEqual(['nextDifficulty/easy','nextDifficulty/normal','next','random','toSelect','summary']);
+    expect(keys[0]).not.toEqual(keys[1]);
+    drawNext(board,undefined,choice,[song]);
+    checkControls(areas);
+    expect(areas.map(a=>a.id)).toEqual(['retry','toSelect','summary']);
+    drawNext(board,undefined,choice,[]);
+    expect(areas.map(a=>a.id)).toEqual(['toSelect','summary']);
+  });
+});

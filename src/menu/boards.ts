@@ -1,3 +1,4 @@
+import {scoreText} from '../records/scoreText';
 import * as T from 'three';
 import type { BestRecord, RunReceipt } from '../records';
 import type { chartStats } from '../records/chartStats';
@@ -151,7 +152,7 @@ export class SongRows {
           if(selected)controlCell(c,{x:2,y:2,w:rowW-4,h:rowH-4},'selected');
           const ink=selected?C.navy:C.cream,stroke=selected?'':C.dark;
           write(c,ellipsis(c,song.title,341,31,700),24,20,31,ink,'left',341,stroke,700);
-          const meta=!playable[i]?'이 모드 채보 없음':`BPM ${Math.round(song.bpm)} · ${durationText(song.duration)}`+(song.source==='local'?'  ·  기기 곡':'')+(scores[i]!==undefined?'  ·  '+scores[i]!.toLocaleString()+'점':'');
+          const meta=!playable[i]?'이 모드 채보 없음':`BPM ${Math.round(song.bpm)} · ${durationText(song.duration)}`+(song.source==='local'?'  ·  기기 곡':'')+(scores[i]!==undefined?'  ·  '+scoreText(scores[i]!)+'점':'');
           write(c,meta,24,47,24,ink,'left',338,stroke);
           badge(c,ranks[i],rowW-36,32,22);
           c.restore();
@@ -247,13 +248,15 @@ function metricChip(c: Ink, x: number, y: number, width: number, label: string, 
 
 function bodyChip(c: Ink, x: number, y: number, width: number, kind: BodyKind, value: number | string) {
   const label = bodyLabels[kind];
-  const labelWidth = textWidth(c, label, 22);
-  const valueWidth = Math.min(width > 130 ? 58 : 30, textWidth(c, value, 25));
-  const left = x + (width - (22 + 5 + labelWidth + 6 + valueWidth)) / 2;
-  box(c, x, y - 23, width, 46, 9, C.dark);
-  bodyIcon(c, kind, left + 11, y, C.mint, .88);
-  write(c, label, left + 27, y, 22, C.lavender);
-  write(c, value, left + 33 + labelWidth, y, 25, C.cream, 'left', width > 130 ? 58 : 30);
+  const roomy=width>=210, labelSize=roomy?27:22, valueSize=roomy?29:25;
+  const maxWidth=roomy?77:width>130?58:30;
+  const labelWidth=textWidth(c,label,labelSize);
+  const valueWidth=Math.min(maxWidth,textWidth(c,value,valueSize));
+  const left=x+(width-(33+labelWidth+valueWidth))/2;
+  box(c,x,y-23,width,46,9,C.dark);
+  bodyIcon(c,kind,left+11,y,C.mint,roomy?1:.88);
+  write(c,label,left+27,y,labelSize,C.lavender);
+  write(c,value,left+33+labelWidth,y,valueSize,C.cream,'left',maxWidth);
 }
 
 export function drawSelect(board: Board, song: SongEntry | undefined, selection: Selection,
@@ -411,52 +414,56 @@ function settingsGrid(board:Board,c:Ink,profile:MenuSettings,rows:ReturnType<typ
 
 export function drawResult(board: Board, result: LastResult,postgame=false) {
   board.paint(c => {
-    if(result.mode==='sword'){
-      write(c,ellipsis(c,result.title,444,35,700),50,59,35,C.lavender,'left',444,C.dark,700);
-      modeIcon(c,'sword',526,59,34,C.mint);
-      write(c,'듀얼 소드 · '+labels[result.difficulty],747,59,27,C.mint,'right',201,C.dark,700);
-    }else write(c, ellipsis(c, result.title+' · 복싱 · '+labels[result.difficulty], 695, 35, 700), 400, 59, 35, C.lavender, 'center', undefined, C.dark, 700);
-    rule(c, 48, 85, 702);
-    const total = GRADES.reduce((sum, grade) => sum + result.counts[grade], 0);
-    const rate=total?100*(total-result.counts.MISS)/total:0;
-    metricChip(c,344,213,196,'명중률',rate.toFixed(1)+'%');
-    metricChip(c, 554, 213, 196, '최대 콤보', result.maxCombo);
-    box(c, 48, 283, 702, 12, 6, C.dark);
-    if (total) {
-      c.save();
-      c.beginPath();
-      c.roundRect(48, 283, 702, 12, 6);
-      c.clip();
-      let x = 48;
-      GRADES.forEach((grade, i) => {
-        const width = 702 * result.counts[grade] / total;
-        c.fillStyle = gradeColors[i];
-        c.fillRect(x, 283, width, 12);
-        x += width;
+    const mode=result.mode??'boxing';
+    const modeLabel=(mode==='sword'?'듀얼 소드':'복싱')+' · '+labels[result.difficulty];
+    const labelWidth=Math.min(206,textWidth(c,modeLabel,28,700));
+    const titleWidth=702-labelWidth-68;
+    write(c,ellipsis(c,result.title,titleWidth,36,700),48,55,36,C.cream,'left',titleWidth,'',700);
+    modeIcon(c,mode,725-labelWidth,55,36,C.mint);
+    write(c,modeLabel,750,55,28,C.mint,'right',labelWidth,'',700);
+    rule(c,48,86,702);
+    const total=GRADES.reduce((sum,grade)=>sum+result.counts[grade],0);
+    const metrics=[
+      ['정확도',total?result.accuracy.toFixed(1)+'%':'—'],
+      ['명중률',total?(100*(total-result.counts.MISS)/total).toFixed(1)+'%':'—'],
+      ['최대 콤보',number(result.maxCombo)],
+    ];
+    metrics.forEach(([label,value],i)=>{
+      const x=364+i*155;
+      write(c,label,x,211,25,C.lavender,'center',143,'',600);
+      write(c,value,x,248,36,i===0?C.mint:C.cream,'center',143,'',700);
+    });
+    const actions=bodyKinds.filter(kind=>result.bodyAttempts[kind]&&(mode!=='sword'||kind!=='guard'));
+    const y=actions.length?282:298;
+    if(!total){c.fillStyle=C.dark;c.fillRect(48,y,702,10);}
+    let offset=0;
+    GRADES.forEach((grade,i)=>{
+      const x=118+i*140;
+      if(total){
+        const width=702*result.counts[grade]/total;
+        c.fillStyle=gradeColors[i];
+        c.fillRect(48+offset,y,width,10);
+        offset+=width;
+      }
+      write(c,grade,x,y+33,26,gradeColors[i],'center',136,'',700);
+      write(c,number(result.counts[grade]),x,y+68,35,C.cream,'center',136,'',700);
+    });
+    if(actions.length){
+      const stride=Math.min(251,712/actions.length);
+      actions.forEach((kind,i)=>{
+        const value=Math.round(result.bodySuccess[kind]*100/result.bodyAttempts[kind])+'%';
+        bodyChip(c,399-stride*actions.length/2+i*stride+5,397,stride-10,kind,value);
       });
-      c.restore();
     }
-    GRADES.forEach((grade, i) => {
-      const x = 118 + i * 140;
-      write(c, grade, x, 312, 25, gradeColors[i], 'center');
-      write(c, result.counts[grade], x, 338, 28, C.cream, 'center');
-    });
-    const actions=result.mode==='sword'?bodyKinds.filter(kind=>kind!=='guard'):bodyKinds;
-    actions.forEach((kind, i) => {
-      const value = result.bodyAttempts[kind] ? Math.round(result.bodySuccess[kind] * 100 / result.bodyAttempts[kind]) + '%' : '—';
-      bodyChip(c, 48 + i * (result.mode==='sword'?237:178), 368, result.mode==='sword'?227:168, kind, value);
-    });
-    rule(c,48,411,702);
-    if(result.hitSummary)write(c,result.hitSummary,748,441,22,C.lavender,'right',700);
+    const debug=result.hitSummary;
+    if(debug)write(c,debug,399,435,21,C.lavender,'center',702);
+    const footer=debug?{y:453,h:62}:{y:437,h:74};
     if(postgame){
-      const footer={x:260,y:459,w:280,h:50};
-      button(board,c,'afterResult','다음으로',footer,true,true,30,true);
+      button(board,c,'afterResult','다음으로',{x:199,w:400,...footer},true,true,36,true);
       return;
     }
-    button(board, c, 'toSelect', '곡 선택', { x: 48, y: 459, w: 145, h: 50 },true,true,29,true);
-
-    button(board,c,'exit','그만하기',{x:205,y:459,w:145,h:50});
-
+    button(board,c,'toSelect','곡 선택',{x:74,w:316,...footer},true,true,34,true);
+    button(board,c,'exit','그만하기',{x:408,w:316,...footer},false,true,32);
   });
 }
 
@@ -465,35 +472,35 @@ export function drawWorkout(board: Board, result: LastResult, receipt: RunReceip
     write(c, '소모 칼로리', 43, 64, 39, C.cream, 'left', undefined, C.dark, 700);
     write(c, '추정치', 496, 63, 26, C.lavender, 'right');
     const shares = calorieShares(result);
-    box(c, 42, 86, 456, 114, 12, C.dark);
-    if (shares) write(c, shares, 270, 163, 21, C.lavender, 'center', 416);
-    if (result.defaultWeight) write(c, '몸무게를 넣으면 더 정확해요', 270, shares ? 185 : 173, 21, C.lavender, 'center');
+    c.fillStyle='#112E43';c.fillRect(42,86,456,114);
+    if (shares) write(c, shares, 270, 164, 23, C.lavender, 'center', 426);
+    if (result.defaultWeight) write(c, '몸무게를 입력하면 더 정확해요', 270, shares ? 187 : 176, 22, C.lavender, 'center',426);
     const rows = [
       ['운동 시간', durationText(result.duration)], [result.mode==='sword'?'총 베기 수':'총 타격 수', result.punches + '회'],
       [result.mode==='sword'?'평균 베기 속도':'평균 펀치 속도', result.averageSpeed.toFixed(1) + ' m/s'], [result.mode==='sword'?'최고 베기 속도':'최고 펀치 속도', result.maxSpeed.toFixed(1) + ' m/s'],
     ];
     rows.forEach(([label, value], i) => {
       const x=53+i%2*227,y=221+Math.floor(i/2)*71;
-      write(c,label,x,y,24,C.lavender,'left',210,'',600);
-      write(c,value,x,y+31,33,C.cream,'left',210,'',700);
+      write(c,label,x,y,26,C.lavender,'left',210,'',600);
+      write(c,value,x,y+33,35,C.cream,'left',210,'',700);
     });
     rule(c,48,347,444);
     if(result.cutStats){
       const {before,center,after}=result.cutStats;
-      write(c,'평균 베기 점수',53,373,25,C.cream,'left',220,'',700);
-      write(c,(before+center+after).toFixed(1)+' / 115',486,373,29,C.mint,'right',200,'',700);
+      write(c,'평균 베기 점수',53,373,27,C.cream,'left',220,'',700);
+      write(c,(before+center+after).toFixed(1)+' / 115',486,373,31,C.mint,'right',200,'',700);
       const parts=[['진입',before,70],['중심',center,15],['마무리',after,30]] as const;
       parts.forEach(([label,actual,max],i)=>{
         const x=53+148*i;
-        write(c,label,x,407,22,C.lavender,'left',124,'',600);
-        write(c,actual.toFixed(1)+' / '+max,x,437,25,C.cream,'left',133,'',700);
+        write(c,label,x,406,24,C.lavender,'left',124,'',600);
+        write(c,actual.toFixed(1)+' / '+max,x,435,27,C.cream,'left',133,'',700);
         c.fillStyle='#30495C';c.fillRect(x,450,126,4);
         c.fillStyle=C.mint;c.fillRect(x,450,126*actual/max,4);
       });
     }else{
       const counts=result.powerCounts??[];
       const average=counts.some(Boolean)?result.averagePower.toFixed(1):'—';
-      write(c,`POWER  ·  평균 ${average}`,53,373,26,C.cream,'left',undefined,'',700);
+      write(c,`파워  ·  평균 ${average}`,53,373,26,C.cream,'left',undefined,'',700);
       for(const [i,color] of POWER_COLORS.entries()){
         const x=84+i*74;
         box(c,x-32,394,64,55,6,'#102A3C');
@@ -509,8 +516,8 @@ export function drawWorkout(board: Board, result: LastResult, receipt: RunReceip
     ];
     totals.forEach(([label, value], i) => {
       const x = 116 + i * 154;
-      write(c, label, x, 480, 20, C.lavender, 'center',140,'',600,'alphabetic');
-      write(c, value, x, 512, 29, C.mint, 'center',140,'',700,'alphabetic');
+      write(c, label, x, 485, 23, C.lavender, 'center',140,'',600,'alphabetic');
+      write(c, value, x, 516, 29, C.mint, 'center',140,'',700,'alphabetic');
     });
   },'workout/'+result.createdAt+'/'+showTotals);
 }

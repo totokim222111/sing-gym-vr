@@ -442,7 +442,7 @@ export class ScreenUI implements GameUI {
       if(age<.6)for(let i=0;i<5;i++){const a=i*TAU/5;this.quad(f,Math.cos(a)*(.48+age*.3),.94+Math.sin(a)*(.35+age*.2),.05,.11,.11,'white',C.gold,11,-100,0,0,1-age/.6,a);}
     }
     this.text(f,r.rank,0,.94,.67*rankScale,C.cream,1.0,.05,0,-100,false,true);
-    const tally=Math.floor(r.score*Math.min(1,Math.max(0,age-.28)/1.1));this.resultNumber.set(tally,time,false);
+    const tally=Math.round(r.score*Math.min(1,Math.max(0,age-.28)/1.1));this.resultNumber.set(tally,time,false);
     this.roll(f,this.resultNumber,0,.49,.36,1.65);
     for(let i=0;i<8;i++){
       const t=Math.max(0,Math.min(1,(age-.40-i*.085)/.22));if(t<=0)continue;const slide=(1-t)**3*.22,y=.16-i*.195;

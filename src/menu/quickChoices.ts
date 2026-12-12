@@ -1,3 +1,4 @@
+import {scoreText} from '../records/scoreText';
 import {housings} from '../objects/orbs/housingRegistry';
 import {shellLabels,shellStyles} from '../objects/swords/shells';
 import { Board, durationText, labels } from './boards';
@@ -397,7 +398,7 @@ export function drawLobbySongs(board:Board,selected:SongEntry|undefined,selectio
     rule(c,x,431,w);
     if(best?.rank&&best.score!==null){
       write(c,best.rank,x+4,464,35,C.yellow,'left',800);
-      write(c,best.score.toLocaleString()+'점',x+43,464,28,white,'left',750,183);
+      write(c,scoreText(best.score)+'점',x+43,464,28,white,'left',750,183);
       write(c,'정확도 '+(best.accuracy?.toFixed(1)??'—')+'%',x+w,464,25,secondary,'right',670,195);
     }else{
       const hint=mode==='sword'?'손 색에 맞춰 열린 쪽에서 베세요':'같은 색의 주먹으로 타깃을 치세요';

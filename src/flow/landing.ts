@@ -1,3 +1,4 @@
+import {scoreText} from '../records/scoreText';
 import type { SessionSummary,Progress } from '../progress';
 import {modes} from '../game/modes';
 import type { GameMode } from '../game/types';
@@ -77,7 +78,7 @@ export function refreshLanding(session:SessionSummary,p:Progress){
     const row=make('li'),title=make('div','','recap-song-title');
     title.append(make('b',run.title),make('span',modes[run.mode??'boxing'].title+' · '+difficulties[run.difficulty]));
     row.append(title,make('span',run.partial?'중단':run.rank,run.partial?'':'grade grade-'+run.rank),
-      make('span',run.score.toLocaleString()+'점','recap-points'));
+      make('span',scoreText(run.score)+'점','recap-points'));
     return row;
   }));
 

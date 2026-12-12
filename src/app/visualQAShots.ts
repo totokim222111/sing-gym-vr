@@ -11,7 +11,8 @@ import { GameEngine } from '../game/engine';
 import { readChart } from '../game/chart';
 import { GameEvents } from '../game/events';
 import { createBodyPose } from '../game/bodyJudge';
-import { aimedStrikeDirection,coreFaceDepth,strikeFaceAxis } from '../game/judge';
+import { aimedStrikeDirection,SWEEP_DEPTH_TOLERANCE,strikeFaceAxis } from '../game/judge';
+import { TrackedHand } from '../game/trackedHand';
 import type { PlayChart as Chart,Hand,Profile,SlashNote,PlayNote } from '../game/types';
 import {SWORD_FEEDBACK_SPEED} from '../game/modes';
 import {PreviewStroke} from '../game/swordPreview';
@@ -296,10 +297,17 @@ export function installVisualQAShots(qa:VisualQA,host:Host){
         host.strike(index,note.hand,vx*speed,vy*speed,vz*speed,time,speed);
         if(contact?.grade!=='PERFECT')throw Error('Fixture did not make a perfect hit');
       }else{
-        const radius=active.radiusAt(index),axis=strikeFaceAxis('core',note.dir,-cx,eye-cy,-cz,new T.Vector3(),-active.beatAt(index));
-        const depth=coreFaceDepth(radius);
-        active.strike(index,note.hand,depth+active.fistRadius,0,0,-speed,clock,cz,axis.x*depth,axis.y*depth,axis.z*depth,cx,cy,active.head,axis,time,speed);
-        if(active.deflects===before||contact?.metal!==true)throw Error('Fixture did not make a metal deflect');
+        // A rear-only pass emits metal on *exit*. Sweep across the closed side
+        // so this exercises the same two tracked hand samples as a player.
+        const axis=new T.Vector3(),hand=new TrackedHand();
+        strikeFaceAxis('core',note.dir,-cx,active.punchEyeAt(index)-cy,-cz,axis,-active.beatAt(index));
+        const rear=new T.Vector3(cx,cy,cz-Math.sign(axis.z)*SWEEP_DEPTH_TOLERANCE)
+          .addScaledVector(axis,-.97*(active.radiusAt(index)+active.fistRadius));
+        const tangent=new T.Vector3(-axis.y,axis.x,0).normalize().multiplyScalar(.10);
+        hand.sample(rear.x-tangent.x,rear.y-tangent.y,rear.z,clock-.20/speed,time,active.head.z);
+        hand.sample(rear.x+tangent.x,rear.y+tangent.y,rear.z,clock,time,active.head.z);
+        const bounce=active.strikeTracked(index,note.hand,hand,clock);
+        if(bounce!==-1||active.deflects!==before+1||active.states[index]||contact?.metal!==true)throw Error('Fixture did not make a metal deflect');
       }
       off();deflected();
       const h=Number(note.hand==='R');grips[h].position.set(cx*.86,cy-.10,cz+.26);
