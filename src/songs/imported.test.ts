@@ -25,6 +25,8 @@ it('빠진 난이도가 있는 가져온 곡을 저장하고 다시 읽는다 (�
     await saveLocal(pkg);
     const library = await localLibrary();
     const [entry] = library;
+    expect(entry.imported).toEqual(source);
+    expect(modeListing(library,'sword')[0].imported?.levels.sword.normal?.from).toBe('Lawless Hard');
     expect(entry.difficulties).toEqual(['hard']);
     expect(entry.sword?.difficulties).toEqual(['normal']);
     expect(modeLibrary(library, 'sword')[0].chartUrl).toMatchObject({ easy: undefined, normal: expect.any(String), hard: undefined });

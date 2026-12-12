@@ -913,7 +913,7 @@ function chartURL(id:string,level:Difficulty){
 async function loadChart(id:string,level:Difficulty){
   const url=chartURL(id,level).href;let pending=chartCache.get(url);
   if(!pending){
-    pending=fetch(url,{cache:'force-cache'}).then(response=>{if(!response.ok)throw new Error('채보를 읽지 못했습니다.');return response.json();}).then(readSongChart);
+    pending=fetch(url,{cache:lobbyPrefetch.chartCache(url)}).then(response=>{if(!response.ok)throw new Error('채보를 읽지 못했습니다.');return response.json();}).then(readSongChart);
     chartCache.set(url,pending);
     void pending.catch(()=>{if(chartCache.get(url)===pending)chartCache.delete(url);});
   }

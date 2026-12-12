@@ -17,4 +17,6 @@
 
 개발 환경에서 `node tools/check-xr-entry.mjs`로 입장과 재입장을 확인합니다. `node tools/check-xr-workout.mjs`는 IWER의 양안 카메라, 실제 곡과 테스트용 주사율을 사용해 두 모드를 재생하고 종료 시 설정 복구를 확인합니다. 에뮬레이터의 수치는 실기 벤치마크에 사용할 수 없습니다.
 
+`node tools/check-xr-workout.mjs --hands`는 자동 플레이를 끄고, 20초짜리 무음 테스트 곡에 맞춰 가상 양손 컨트롤러의 위치와 회전만 바꿉니다. 정지, 역방향, 틀린 손, 준비 각도, 후속 각도, 중심 오차와 아홉 가지 방향 표식을 확인합니다. 설치된 곡과 저장 기록은 바뀌지 않습니다.
+
 [Meta의 주사율 조절 안내](https://developers.meta.com/vr/documentation/web/webxr-frames/)와 [WebXR의 XRSession 규격](https://www.w3.org/TR/webxr/#xrsession-interface)을 따릅니다.

@@ -1,4 +1,5 @@
 import { localLibrary, libraryEvent } from './local';
+import { readSongSource, type SongSource } from './format';
 
 import {modes} from '../game/modes';
 import type { GameMode } from '../game/types';
@@ -19,6 +20,8 @@ export interface SongEntry {
   mode?: GameMode;
   sword?: Pick<SongEntry,'difficulties'|'chartUrl'|'stats'>;
   source: 'bundled' | 'local';
+  /** Storage location and the difficulty an imported map was made from are independent. */
+  imported?: SongSource;
 }
 
 interface ManifestRow
@@ -28,6 +31,13 @@ interface ManifestRow
   audio?: string;
   analysis?: string;
   cover?: string;
+  source?: SongSource;
+}
+
+function importedMap(value:unknown) {
+  if(value===undefined)return;
+  // Metadata in older libraries was optional. A bad tag should not hide a valid chart.
+  try{return readSongSource(value);}catch{return;}
 }
 
 async function bundledLibrary(): Promise<SongEntry[]> {
@@ -41,7 +51,7 @@ async function bundledLibrary(): Promise<SongEntry[]> {
     for (const d of difficulties) chartUrl[d] = new URL(charts[d]!, base).href;
     return {chartUrl,difficulties};
   }
-  return rows.map(({charts,sword,audio,analysis,cover,...meta})=>({
+  return rows.map(({charts,sword,audio,analysis,cover,source,...meta})=>({
       ...meta,
       audioUrl: new URL(audio ?? meta.id + '/audio.mp3', base).href,
       analysis: analysis && new URL(analysis, base).href,
@@ -49,6 +59,7 @@ async function bundledLibrary(): Promise<SongEntry[]> {
       ...paths(charts),
       ...(sword && {sword:{...paths(sword.charts),stats:sword.stats}}),
       source:'bundled',
+      imported:importedMap(source),
   }));
 }
 export function modeLibrary(library: readonly SongEntry[], mode: GameMode): SongEntry[] {

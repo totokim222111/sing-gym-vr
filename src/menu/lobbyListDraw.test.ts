@@ -179,7 +179,8 @@ it('keeps keyboard focus, paging and favourites aligned with playable global ind
   Object.assign(document,{fonts:{add(){},delete(){}}});
   vi.stubGlobal('Image',class{decode(){return new Promise(()=>{});}});
   vi.stubGlobal('Audio',class{pause(){} removeAttribute(){} load(){}});
-  const library=songs.map((song,i)=>({...song,charts:i===1?{}:{easy:'e',hard:'h'}}));
+  const imported:SongEntry['imported']={kind:'osu',id:'',url:'',mapper:'A',levels:{sword:{},boxing:{}}};
+  const library=songs.map((song,i)=>({...song,charts:i===1?{}:{easy:'e',hard:'h'},imported:[2,33].includes(i)?imported:undefined}));
   const favorites=createFavorites(null);
   const menu=createMenu({
     scene:new Scene(),eyeHeight:()=>1.65,songs:library,records:createRecordsStore(null),favorites,
@@ -208,6 +209,19 @@ it('keeps keyboard focus, paging and favourites aligned with playable global ind
     expect(favorites.only).toBe(true);
     menu.lobbyKey('KeyF');
     expect(favorites.only).toBe(false);
+    menu.lobbyKey('End');
+    expect(menu.selected.songId).toBe(songs.at(-1)!.id);
+    expect(menu.lobbyKey('KeyI')).toBe(true);
+    expect(menu.selected.songId).toBe(songs[2].id);
+    menu.lobbyKey('KeyF');
+    menu.lobbyKey('End');
+    expect(menu.selected.songId).toBe(songs[33].id);
+    controls.activate('randomSong');
+    expect(menu.selected.songId).toBe(songs[2].id);
+    expect(favorites.ids.has(songs[2].id)).toBe(true);
+    menu.lobbyKey('KeyF');
+    expect(favorites.ids.size).toBe(0);
+    controls.activate('allSongs');
     menu.lobbyKey('End');
     expect(menu.selected.songId).toBe(songs.at(-1)!.id);
     favorites.toggle(songs[1].id,true);

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   clampLobbyScroll, ensureLobbyRowVisible, lobbyContentHeight, lobbyListBounds, lobbyRowAt, lobbyRowHeightFor,
-  lobbyScrollbar, lobbyScrollFromThumb, lobbySongList, lobbyStickDelta, lobbyStickVelocity, stepOrder,
+  lobbyScrollbar, lobbyScrollFromThumb, lobbySongList, lobbyStickDelta, lobbyStickVelocity, sourceLabel, stepOrder,
 } from './lobbySongs';
 import type { SongEntry } from './types';
 
@@ -9,10 +9,29 @@ const songs: SongEntry[] = Array.from({ length: 7 }, (_, index) => ({
   id: `local/${index}`, title: `곡 ${index}`, bpm: 120, duration: 90, charts: { normal: 'chart.json' },
 }));
 
+it('keeps the original level names separate per mode in the imported view',()=>{
+  const imported:SongEntry['imported']={kind:'osu',id:'',url:'',mapper:'A',levels:{
+    sword:{normal:{from:'Insane',kind:'as-is',kept:.9}},
+    boxing:{normal:{from:'Hard',kind:'thinned',kept:.5},easy:{from:'auto',kind:'auto',kept:0}},
+  }};
+  const map={...songs[1],imported};
+  const fav={ids:new Set<string>(),only:false};
+  const view=lobbySongList([songs[0],map,songs[2],{...songs[3],imported,bpm:142}],fav,{showImports:true,order:'fast'});
+  expect(view.imports).toBe(true);
+  expect(view.visible.map(row=>row.index)).toEqual([3,1]);
+  expect(sourceLabel(map,'sword','normal')).toBe('osu! · 원본 Insane');
+  expect(sourceLabel(map,'boxing','normal')).toBe('osu! · 간소화 Hard');
+  expect(sourceLabel(map,'boxing','easy')).toBe('osu! · 자동 채보');
+  expect(sourceLabel(songs[0],'boxing','easy')).toBeUndefined();
+  const empty=lobbySongList([songs[0],{...map,charts:{}}],fav,{showImports:true});
+  expect(empty.hasImports).toBe(false);
+  expect(empty.visible).toHaveLength(2);
+});
+
 it('filters present favorites in library order with their global indices', () => {
   const ids = new Set(['missing', songs[6].id, songs[1].id]);
   expect(lobbySongList(songs, { ids, only: true })).toEqual({
-    visible: [{ song: songs[1], index: 1 }, { song: songs[6], index: 6 }], hasFavorites: true, only: true, latest:false, order:'library', hasRecent:false,total:7,
+    visible: [{ song: songs[1], index: 1 }, { song: songs[6], index: 6 }], hasFavorites: true, only: true, latest:false, order:'library', hasRecent:false,hasImports:false,imports:false,total:7,
   });
   expect(lobbySongList(songs, { ids, only: false }).visible.map(entry => entry.song)).toEqual(songs);
   expect(lobbySongList(songs, { ids: new Set(['missing']), only: true })).toMatchObject({

@@ -40,7 +40,7 @@ export class PunchLabels {
       const tile = tileFor(index);
       this.paintLabel(index,id,label);
       const yaw = Math.atan2(-position.x, -position.z);
-      const gap=id==='start'?(sword?-.007:.028):.048;
+      const gap=id==='start'?(sword?.019:.028):.048;
       this.sprites.quad(tile, position.x, position.y + SHELL_RADIUS*scale + gap, position.z+.018, width*scale*(id==='start'?.86:1) / 500, height*scale*(id==='start'?.74:1) / 500, 1, 0, id==='start'?0:yaw);
     }
     this.sprites.end();

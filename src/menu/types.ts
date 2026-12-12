@@ -19,6 +19,7 @@ export interface SongEntry {
   title: string;
   artist?: string;
   source?: 'bundled' | 'local';
+  imported?: import('../songs/format').SongSource;
   bpm: number;
   duration: number;
   charts: Partial<Record<Difficulty, string>>;

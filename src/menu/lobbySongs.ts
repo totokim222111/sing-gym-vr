@@ -1,5 +1,6 @@
 import type { FavoritesState } from '../songs/favorites';
 import type { SongEntry } from './types';
+import {hasLevels} from './levelChoice';
 
 // Keep full two-line targets and leave room for paging by trigger in a large library.
 export const lobbyRowHeight = 72;
@@ -17,13 +18,14 @@ export function lobbyRowHeightFor(count: number) {
 
 export const orders=['library','short','slow','fast'] as const;
 export type LibraryOrder=typeof orders[number];
-export type LibraryView='all'|'recent'|'favorites';
+export type LibraryView='all'|'recent'|'favorites'|'imports';
 export const orderLabels:Record<LibraryOrder,string>={library:'기본 순서',short:'짧은 순',slow:'낮은 BPM',fast:'높은 BPM'};
 
 export interface LibraryOptions {
   order?: LibraryOrder;
   recent?: readonly string[];
   showRecent?: boolean;
+  showImports?: boolean;
 }
 
 /** Keep library indices in the filtered projection so a row always activates the right audio. */
@@ -33,10 +35,13 @@ export function lobbySongList(songs: readonly SongEntry[], favorites: FavoritesS
   const recentIds = new Map<string,number>();
   for(const id of options.recent??[])if(!recentIds.has(id))recentIds.set(id,recentIds.size);
   const recent=entries.filter(({song})=>recentIds.has(song.id));
+  const maps=entries.filter(({song})=>song.imported!==undefined);
+  const hasImports=maps.some(({song})=>hasLevels(song));
   const hasFavorites = present.length > 0, hasRecent=recent.length>0;
   const only = favorites.only && hasFavorites;
   const latest = !!options.showRecent && hasRecent && !only;
-  const visible = only ? present : latest ? recent : entries;
+  const imports=!!options.showImports&&hasImports&&!latest&&!only;
+  const visible = only ? present : latest ? recent : imports ? maps : entries;
   const order = options.order??'library';
   if(latest)visible.sort((a,b)=>recentIds.get(a.song.id)!-recentIds.get(b.song.id)!);
   else if(order!=='library')visible.sort((a,b)=>{
@@ -44,7 +49,18 @@ export function lobbySongList(songs: readonly SongEntry[], favorites: FavoritesS
       (a.song.bpm-b.song.bpm)*(order==='fast'?-1:1);
     return delta||a.index-b.index;
   });
-  return { visible, hasFavorites, hasRecent, only, latest, order, total:songs.length };
+  return { visible, hasFavorites, hasRecent, hasImports, only, latest, imports, order, total:songs.length };
+}
+
+export function sourceLabel(song:SongEntry|undefined,mode:string|undefined,level: keyof SongEntry['charts']){
+  const map=song?.imported;
+  if(!map)return;
+  const from=map.levels[mode==='sword'?'sword':'boxing'][level];
+  const name=map.kind==='osu'?'osu!':'BeatSaver';
+  if(!from)return name;
+  if(from.kind==='auto')return name+' · 자동 채보';
+  const treatment=from.kind==='thinned'?'간소화':from.kind==='approx'?'근사 변환':'원본';
+  return name+' · '+treatment+' '+from.from;
 }
 
 export function stepOrder(order:LibraryOrder){

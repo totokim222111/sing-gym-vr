@@ -102,6 +102,7 @@ export async function localLibrary(): Promise<SongEntry[]> {
       ...s.meta,
       id,
       source: 'local',
+      imported:s.meta.source,
       audioUrl,
       difficulties: [],
       stats: {},

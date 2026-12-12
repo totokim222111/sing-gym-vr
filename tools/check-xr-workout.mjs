@@ -5,9 +5,11 @@ import {spawn} from 'node:child_process';
 import {chromium} from '@playwright/test';
 import {createServer} from 'vite';
 import {withCaptureLock} from './gen/env/zenith/capture-lock.mjs';
+import {checkHands,installInputTrack} from './xr-input.mjs';
 
 if(process.platform==='win32')assert(spawn[Symbol.for('codex.isolatedChromium')],'BrowserStation preload missing');
 const port=5476;
+const manual=process.argv.includes('--hands');
 async function workout(browser,mode,venue){
   const context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1});
   const errors=[];
@@ -22,15 +24,17 @@ async function workout(browser,mode,venue){
     const p=await context.newPage();
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
     p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,250));}});
-    await p.goto(`http://127.0.0.1:${port}/?emulate=quest&devui=0&autoplay&xrperf=1&env=${venue}&mood=day&fx=high&testDuration=16`,{waitUntil:'commit'});
+    if(manual)await installInputTrack(p);
+    await p.goto(`http://127.0.0.1:${port}/?emulate=quest&devui=0${manual?'':'&autoplay'}&xrperf=1&env=${venue}&mood=day&fx=high&testDuration=16`,{waitUntil:'commit'});
     const ready=predicate=>p.waitForFunction(predicate,null,{timeout:55000,polling:80});
     const enter=p.locator('#launch');
     await enter.waitFor({state:'visible',timeout:55000});
-    await p.evaluate(()=>{
+    await p.evaluate(manual=>{
       const r=vrgym.renderer;
       quest.stereoEnabled=true;quest.position.set(0,1.64,0);
       quest.controllers.left.position.set(-.48,1.21,-.34);
       quest.controllers.right.position.set(.48,1.21,-.34);
+      if(manual)for(const c of Object.values(quest.controllers))c.quaternion.set(0,0,0,1);
       const check=window.stereoTest={eyes:[0,0],requests:[],states:[],maximum:[0,0],horizontal:[],calls:0,hidden:[]};
       // Ask for a supported rate using an artificial initial 60 Hz runtime.
       // Preserve IWER's normal rAF scheduler and the game's own timing code.
@@ -53,7 +57,7 @@ async function workout(browser,mode,venue){
           if(eye===0||eye===1){
             // The midpoint can be inside a narrow eye projection while the
             // moving hair is clipped. Sample actual morphed and skinned vertices.
-            if(check.eyes[eye]%60===0){
+            if(!manual&&check.eyes[eye]%60===0){
               const v=vrgym.camera.position.clone();
               for(let i=0;i<geometry.attributes.position.count;i++){
                 node.getVertexPosition(i,v).applyMatrix4(node.matrixWorld).project(camera);
@@ -71,12 +75,13 @@ async function workout(browser,mode,venue){
       };
       new MutationObserver(()=>check.states.push(document.body.dataset.flow))
         .observe(document.body,{attributes:true,attributeFilter:['data-flow']});
-    });
+    },manual);
     await enter.click();
     await ready(()=>vrgym.snapshot().flow==='lobby'&&vrgym.menu()?.view==='select'&&vrgym.menu()?.isUnfolded);
     await p.evaluate(()=>vrgym.menu().activate('start'));
     await ready(()=>vrgym.snapshot().flow==='playing');
-    await ready(()=>vrgym.snapshot().songTime>=9.5);
+    if(manual)await checkHands(p);
+    else await ready(()=>vrgym.snapshot().songTime>=9.5);
     const report=await p.evaluate(()=>{
       const s=vrgym.snapshot();
       return {mode:s.objects,venue:s.environment,time:s.songTime,score:s.score,eyeCount:vrgym.renderer.xr.getCamera().cameras.length,
@@ -111,7 +116,7 @@ await withCaptureLock(process.cwd(),async()=>{
     await server.listen();
     const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--autoplay-policy=no-user-gesture-required']});
     try{
-      await workout(browser,'boxing','lake');
+      if(!manual)await workout(browser,'boxing','lake');
       await workout(browser,'sword','eclipse');
     }finally{await browser.close();}
   }finally{await server.close();}

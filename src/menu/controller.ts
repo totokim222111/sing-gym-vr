@@ -86,6 +86,7 @@ class VRMenu implements MenuController {
   private lobbySongs: ReturnType<typeof lobbySongList>;
   private order:LibraryOrder='library';
   private recentOnly=false;
+  private importsOnly=false;
   private lobbyOffset = 0;
   private lobbyListDirty = true;
   private lobbyDrag?: { hand: MenuHand; grab: number };
@@ -332,7 +333,7 @@ class VRMenu implements MenuController {
     const captions=this.host.modeCaptions?.(voiceLanguage)??[];
     const songId=this.selection.songId,level=this.preference.preferred,offset=this.lobbyOffset;
     const favorites=this.favorites;
-    this.modePanels.plan([mode,songs,songId,level,offset,this.favoriteRevision,favorites.only,this.recentOnly,this.order,weight,
+    this.modePanels.plan([mode,songs,songId,level,offset,this.favoriteRevision,favorites.only,this.recentOnly,this.importsOnly,this.order,weight,
       this.host.workout?.progress,choices.venue,choices.mood,choices.housing,choices.coach,
       this.quick.revision,this.coach.lobbyCaptionKey,...captions],
       ()=>this.modePanelSteps(mode,songs,songId,level,offset,weight,choices,captions,upload));
@@ -385,11 +386,11 @@ class VRMenu implements MenuController {
   }
   private library(songs:readonly SongEntry[],mode:GameMode){
     const recent=this.host.workout?.progress.recent.filter(run=>(run.mode??'boxing')===mode).map(run=>run.songId);
-    const options={order:this.order,recent,showRecent:this.recentOnly};
+    const options={order:this.order,recent,showRecent:this.recentOnly,showImports:this.importsOnly};
     const list=lobbySongList(songs,this.favorites,options);
     // A prepared mode switch must draw the same fallback as a live switch, before touching saved filters.
-    if((list.only||list.latest)&&!list.visible.some(({song})=>hasLevels(song))&&songs.some(hasLevels)){
-      return lobbySongList(songs,{ids:this.favorites.ids,only:false},{...options,showRecent:false});
+    if((list.only||list.latest||list.imports)&&!list.visible.some(({song})=>hasLevels(song))&&songs.some(hasLevels)){
+      return lobbySongList(songs,{ids:this.favorites.ids,only:false},{...options,showRecent:false,showImports:false});
     }
     return list;
   }
@@ -401,6 +402,7 @@ class VRMenu implements MenuController {
   private refreshLobbySongs(){
     this.lobbySongs=this.library(this.host.songs,this.profile.mode);
     this.recentOnly=this.lobbySongs.latest;
+    this.importsOnly=this.lobbySongs.imports;
     if(this.favorites.only&&!this.lobbySongs.only)this.favorites.setOnly(false);
     this.lobbyListDirty=true;
   }
@@ -1171,8 +1173,10 @@ class VRMenu implements MenuController {
   private filterLibrary(view:LibraryView):void{
     if(!this.quickLobby||this.quickList)return;
     if(view==='recent'&&!this.lobbySongs.hasRecent||view==='favorites'&&!this.lobbySongs.hasFavorites)return;
+    if(view==='imports'&&!this.lobbySongs.hasImports)return;
     this.favorites.setOnly(view==='favorites');
     this.recentOnly=view==='recent';
+    this.importsOnly=view==='imports';
     this.refreshLobbySongs();
     const selection=this.selectionIn(this.lobbySongs,this.host.songs,this.selection);
     const changed=selection.songId!==this.selection.songId;
@@ -1211,6 +1215,7 @@ class VRMenu implements MenuController {
     if(code==='KeyM')return next('mode/'+(this.profile.mode==='sword'?'boxing':'sword'));
     if(code==='KeyR')return next('randomSong');
     if(code==='KeyF')return next('favorite');
+    if(code==='KeyI'&&this.lobbySongs.hasImports)return next('importedSongs');
     return false;
   }
 
@@ -1259,11 +1264,12 @@ class VRMenu implements MenuController {
         this.favorites.toggle(song.id);
         this.favoriteRevision++;
         this.refreshLobbySongs();
-        this.filterLibrary(this.lobbySongs.latest?'recent':this.lobbySongs.only?'favorites':'all');
+        this.filterLibrary(this.lobbySongs.latest?'recent':this.lobbySongs.only?'favorites':this.lobbySongs.imports?'imports':'all');
         break;
       }
       case 'allSongs':this.filterLibrary('all');break;
       case 'recentSongs':this.filterLibrary('recent');break;
+      case 'importedSongs':this.filterLibrary(this.lobbySongs.imports?'all':'imports');break;
       case 'favoritesOnly':this.filterLibrary(this.lobbySongs.only?'all':'favorites');break;
       case 'libraryPage':
         if(this.quickLobby&&!this.quickList){

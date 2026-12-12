@@ -13,7 +13,7 @@ import type { BestRecord } from '../records';
 import type { ResultRank } from '../game/results';
 import { timingSpan } from '../flow/timingTrace';
 import type { FavoritesState } from '../songs/favorites';
-import { clampListScroll, clampLobbyScroll, ensureListItemVisible, listScrollbar, lobbyListBounds, lobbyPaneHeight, lobbyRowAt, lobbyRowHeightFor, lobbyScrollbar, lobbyScrollbarId, orderLabels, type LobbySongList } from './lobbySongs';
+import { clampListScroll, clampLobbyScroll, ensureListItemVisible, listScrollbar, lobbyListBounds, lobbyPaneHeight, lobbyRowAt, lobbyRowHeightFor, lobbyScrollbar, lobbyScrollbarId, orderLabels, sourceLabel, type LobbySongList } from './lobbySongs';
 import { quickListLayout, quickScrollbarId } from './quickList';
 import { hasLevels } from './levelChoice';
 
@@ -249,8 +249,8 @@ export function drawLobbySongList(board:Board,list:LobbySongList,selection:Selec
   const first=lobbyRowAt(0,offset,count),end=Math.min(count,Math.ceil((offset+h)/height));
   const rows=list.visible.slice(Math.max(0,first),end);
   const grades=rows.map(({song})=>rank(song.id));
-  const key=mode?JSON.stringify([mode,selection.songId,offset,count,focus,
-    rows.map(({song,index},i)=>[song.id,song.title,song.bpm,song.duration,song.source,hasLevels(song),index,favorites.ids.has(song.id),grades[i]])]):'';
+  const key=mode?JSON.stringify([mode,selection.songId,offset,count,list.imports,focus,
+    rows.map(({song,index},i)=>[song.id,song.title,song.bpm,song.duration,song.source,song.imported?.kind,hasLevels(song),index,favorites.ids.has(song.id),grades[i]])]):'';
   return board.paint(function*(c){
     if(!count){
       write(c,'등록된 곡이 없어요',w/2,h/2,29,secondary,'center');
@@ -290,7 +290,7 @@ export function drawLobbySongList(board:Board,list:LobbySongList,selection:Selec
         if(favorite)drawGoldStar(c,31,titleY,25);
         const titleWidth=right-titleX-6;
         write(c,ellipsis(c,song.title,titleWidth,titleSize,760),titleX,titleY,titleSize,white,'left',760,titleWidth);
-        const source=song.source==='local'?'  ·  기기 곡':'';
+        const source=song.imported?(list.imports?'':'  ·  '+(song.imported.kind==='osu'?'osu!':'BeatSaver')):song.source==='local'?'  ·  기기 곡':'';
         const meta=playable?`${durationText(song.duration)}   ·   ${Math.round(song.bpm)} BPM${source}`:noChartLabel;
         write(c,meta,18,metaY,metaSize,selected?'#95F4E3':'#B5CFDC','left',620,right-66);
         if(grade)write(c,grade,right-12,metaY,Math.min(27,height*.35),grade==='S'?C.yellow:white,'right',780);
@@ -314,13 +314,19 @@ export function drawLobbySongs(board:Board,selected:SongEntry|undefined,selectio
   best:BestRecord|undefined,weight:number,focus?:LobbyFocus,mode?:string,prepare=false) {
   const canRandom=list.visible.filter(({song})=>hasLevels(song)).length>1;
   const favorite=selected?favorites.ids.has(selected.id):false;
+  const origin=sourceLabel(selected,mode,selection.difficulty);
   const ink='#0C2533',active='#82E8DC';
   const key=mode?JSON.stringify([mode,selection,selected?.title,selected?.artist,selected?.bpm,selected?.duration,
     difficulties.map(d=>!!selected?.charts[d]),selected?.stats,canRandom,list.hasFavorites,list.only,list.latest,list.hasRecent,
-    list.total,list.order,favorite,weight,focus,best?.rank,best?.score,best?.accuracy,best?.maxCombo,best?.plays]):'';
+    list.total,list.order,list.hasImports,list.imports,origin,favorite,weight,focus,best?.rank,best?.score,best?.accuracy,best?.maxCombo,best?.plays]):'';
   return board.paint(function*(c){
     // The library stays in place while the selected track, level and action change.
-    const tabs=[
+    const tabs=list.hasImports?[
+      ['allSongs','전체',23,84,!list.only&&!list.latest&&!list.imports,true],
+      ['recentSongs','최근',112,80,list.latest,list.hasRecent],
+      ['favoritesOnly','즐겨찾기',197,137,list.only,list.hasFavorites],
+      ['importedSongs','외부 맵',339,117,list.imports,true],
+    ] as const:[
       ['allSongs','전체 '+list.total,23,142,!list.only&&!list.latest,true],
       ['recentSongs','최근',170,110,list.latest,list.hasRecent],
       ['favoritesOnly','즐겨찾기',285,171,list.only,list.hasFavorites],
@@ -359,7 +365,8 @@ export function drawLobbySongs(board:Board,selected:SongEntry|undefined,selectio
     for(let i=0;i<lines.length;i++)write(c,lines[i],x,128+i*42,size,white,'left',780,titleMax);
     action(board,c,'favorite','',{x:867,y:98,w:63,h:64},focus,true,'star',favorite);
     if(lines.length===1&&selected.artist)write(c,ellipsis(c,selected.artist,w,26,630),x,175,26,secondary,'left',630,w);
-    write(c,durationText(selected.duration)+'    ·    '+Math.round(selected.bpm)+' BPM',x,217,28,active,'left',720,w);
+    const detail=origin?ellipsis(c,origin,w,28,720):durationText(selected.duration)+'    ·    '+Math.round(selected.bpm)+' BPM';
+    write(c,detail,x,217,28,active,'left',720,w);
     yield;
     // Compare attainable effort before changing difficulty. No disabled level can be started.
     for(const [i,d] of difficulties.entries()){
