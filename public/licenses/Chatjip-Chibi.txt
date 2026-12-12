@@ -16,4 +16,5 @@ https://creativecommons.org/publicdomain/zero/1.0/
 For this game, the dressed mesh was simplified and packed into one textured,
 skinned draw. The eyelids and smile were refitted for intermediate expressions.
 The original fingers and half-gloves under the sports mitts were removed.
+Jacket weights were refitted to the spine, clavicles and arms for punches.
 The skeleton and idle loop were retained. Exercise movements follow the chart.

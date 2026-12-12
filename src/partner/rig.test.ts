@@ -255,6 +255,49 @@ it('drives a cross from the hips through the chest to the shoulder and pivots ov
   expect(rig.wrist(-1).z).toBeLessThan(.070);
 });
 
+it('keeps shoulder and sleeve seams attached through full turns and folded elbows',async()=>{
+  const {scene,model,rig}=await fixture();
+  const {geometry}=model,ix=geometry.index!,v=geometry.attributes;
+  const armBones=new Set(model.skeleton.bones.flatMap((bone,i)=>
+    /_(Shoulder|UpperArm|LowerArm)$/.test(bone.name)?[i]:[]));
+  const seam=new Map<string,number>(),pairs:[number,number][]=[];
+  const rest:T.Vector3[]=[],active=new Set<number>();
+  for(let i=0;i<v.position.count;i++){
+    const point=rest[i]=new T.Vector3().fromBufferAttribute(v.position,i);
+    const key=point.toArray().join(','),same=seam.get(key);
+    if(same!==undefined)pairs.push([same,i]);
+    else seam.set(key,i);
+    for(let k=0;k<4;k++){
+      if(v.skinWeight.getComponent(i,k)>0&&armBones.has(v.skinIndex.getComponent(i,k)))active.add(i);
+    }
+  }
+  const edges:[number,number,number][]=[];
+  for(let i=0;i<ix.count;i++){
+    const a=ix.getX(i),b=ix.getX(i%3===2?i-2:i+1);
+    const length=rest[a].distanceTo(rest[b]);
+    if(length>.005&&(active.has(a)||active.has(b)))edges.push([a,b,length]);
+  }
+  expect(edges.length).toBeGreaterThan(500);
+  const posed=rest.map(()=>new T.Vector3());
+  let gap=0,stretch=0;
+  const tr=new PartnerTrack(song([
+    {k:'punch',t:2,b:4,hand:'R',dir:'F',row:'high',col:1},
+    {k:'punch',t:3,b:6,hand:'L',dir:'L',row:'low',col:-1},
+    {k:'punch',t:4,b:8,hand:'R',dir:'U',row:'mid',col:1},
+    {k:'punch',t:4.10,b:8.2,hand:'L',dir:'F',row:'low',col:-1},
+  ]));
+  for(const t of [-2.4,1.95,2,2.12,2.94,3,3.06,3.95,4,4.06,4.10,4.19]){
+    tr.sample(t,t*2);rig.update(t,t*2,tr);scene.updateMatrixWorld(true);
+    for(let i=0;i<posed.length;i++)model.getVertexPosition(i,posed[i]);
+    for(const [a,b] of pairs)gap=Math.max(gap,posed[a].distanceTo(posed[b]));
+    for(const [a,b,length] of edges)stretch=Math.max(stretch,posed[a].distanceTo(posed[b])/length);
+  }
+  // UV duplicates must agree in every pose. The previous shoulder weights
+  // stretched a short edge more than fourfold in this sequence.
+  expect(gap).toBeLessThan(.0001);
+  expect(stretch).toBeLessThan(2.2);
+});
+
 it('keeps the real glove at each strike through slips, low hooks and rapid alternating notes',async()=>{
   const {rig}=await fixture(),root=new T.Group(),kit=new PartnerKit(root);
   const notes:PlayNote[]=[
