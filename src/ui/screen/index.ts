@@ -1,3 +1,4 @@
+import {boardPose,eyeLimit} from '../../render/stereoFraming';
 import * as T from 'three';
 import type { GameUI,UiContext } from '../types';
 import { currentCoach } from '../../flow/coachSelection';
@@ -92,10 +93,20 @@ export class ScreenUI implements GameUI {
     return this.portrait.ready;
   }
   get displayedScore(){return this.flights.displayed;}
+  private leftLimit=Infinity;
+  private rightLimit=Infinity;
+  setEyeViews(views:readonly T.Camera[]|undefined){
+    const left=eyeLimit(views,-1),right=eyeLimit(views,1);
+    if(left===this.leftLimit&&right===this.rightLimit)return;
+    this.leftLimit=left;this.rightLimit=right;
+    this.place();
+  }
   private place(){
     const left=this.sword?4.87:2.4,right=this.sword?3.83:2.4,d=this.sword?5.55:5;
-    Object.assign(this.left,frame(-left,this.eye+(this.sword?swordBoardHeight.left:scoreColumn.eyeOffset),-d,Math.atan2(left,d)));
-    Object.assign(this.right,frame(right,this.eye+(this.sword?swordBoardHeight.right:boxingPowerHeight),-d,-Math.atan2(right,d)));
+    const score=boardPose(-left,d,1.03,this.leftLimit);
+    const power=boardPose(right,d,powerLayout.x+.41,this.rightLimit);
+    Object.assign(this.left,frame(score.x,this.eye+(this.sword?swordBoardHeight.left:scoreColumn.eyeOffset),score.z,score.yaw));
+    Object.assign(this.right,frame(power.x,this.eye+(this.sword?swordBoardHeight.right:boxingPowerHeight),power.z,power.yaw));
     Object.assign(this.middle,frame(0,this.eye+.1,-4.2));Object.assign(this.ribbon,frame(0,this.eye+2.05,-6));
     this.left.radius=10;this.right.radius=10;this.middle.radius=12;this.ribbon.radius=12;
   }

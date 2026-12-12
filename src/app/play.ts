@@ -20,6 +20,7 @@ import { GameEvents } from '../game/events';
 import type { FxLevel,GamePhase } from '../game/events';
 import { createUiDemo } from './uiDemo';
 import { LayerMetrics } from './layerMetrics';
+import { XrPacing,xrReport } from './xrPacing';
 import { DesktopBodyInput,GuardHistory } from './bodyInput';
 import { createBodyPose,bodyEnd,virtualBodyPose } from '../game/bodyJudge';
 import { LayerRenderer } from './renderLayers';
@@ -101,7 +102,7 @@ function flowMetrics(){
     if(bins)for(let i=0;i<bins.length;i++){sum+=bins[i];if(sum>=samples*.95){p95=i;break;}}
     return [state,{...stats,p95Ms:p95}];
   }));
-  return {loads:loadMetrics,frames};
+  return {loads:loadMetrics,frames,xr:pacing.snapshot()};
 }
 let preferredEnvironment:string;
 let lobbyBackdrop=false,pendingConditions:SongConditions|undefined;
@@ -209,8 +210,10 @@ function loadPartner(){return profile.partnerEnabled?partner.load():Promise.reso
 const debugRoot=new T.Group();world.add(debugRoot);
 const hitDebug=params.get('hitdebug')==='1'?(await import('./hitDebug')).startHitDebug(debugRoot,events):undefined;
 let fx:FxLevel=['high','mid','low'].includes(params.get('fx')||'')?params.get('fx') as FxLevel:savedFx;
+const pacing=new XrPacing(fx,value=>events.emit('fx',{value}));
+const venueContext={scene,quality:()=>pacing.detail};
 let selectedUIId=uiId(params.get('ui')??savedUI);
-const createHUD=(id:string)=>loadUI(id,{root:uiRoot,events,fx,mode:profile.mode,eye:fallbackEye((profile.height||170)/100),coach,legacyCoachArt:!cinematic});
+const createHUD=(id:string)=>loadUI(id,{root:uiRoot,events,fx:pacing.detail,mode:profile.mode,eye:fallbackEye((profile.height||170)/100),coach,legacyCoachArt:!cinematic});
 let ui:GameUI|undefined=!cinematic||params.get('demo')==='ui'?createHUD(selectedUIId):undefined;
 // All cosmetic shells use the existing pressed-core contact model.
 profile.housing='core';
@@ -257,7 +260,7 @@ function selectHousing(id:string){
 housingSelect.addEventListener('change',()=>selectHousing(housingSelect.value));
 const uiSelect=$<HTMLSelectElement>('ui'),objectSelect=$<HTMLSelectElement>('objects'),fxSelect=$<HTMLSelectElement>('fx');
 for(const [select,list] of [[uiSelect,uis],[objectSelect,objectSets]] as const)for(const meta of list){const option=document.createElement('option');option.value=meta.id;option.textContent=meta.title;select.append(option);}uiSelect.value=selectedUIId;objectSelect.value=objects.id;fxSelect.value=fx;
-function selectFx(value:FxLevel){fx=value;fxSelect.value=fx;events.emit('fx',{value});saveProfile();const url=new URL(location.href);url.searchParams.set('fx',fx);history.replaceState(null,'',url);refreshPanel();}
+function selectFx(value:FxLevel){fx=value;fxSelect.value=fx;pacing.prefer(value);saveProfile();const url=new URL(location.href);url.searchParams.set('fx',fx);history.replaceState(null,'',url);refreshPanel();}
 /** The screen HUD shows grades in its own window, so the 3D grade words stay off there. */
 function syncGradeLabels(){objects.targets.setLabels?.(selectedUIId!=='screen');}
 syncGradeLabels();
@@ -379,7 +382,7 @@ const emptyEnvironment:GameEnvironment={
 const loadVenueModule=()=>import('../environments/registry');
 let venueModule:Awaited<ReturnType<typeof loadVenueModule>>|undefined;
 if(!cinematic)venueModule=await loadVenueModule();
-let environment=venueModule?.loadEnvironment(preferredEnvironment,{scene})??emptyEnvironment;
+let environment=venueModule?.loadEnvironment(preferredEnvironment,venueContext)??emptyEnvironment;
 function updateFlowDaylight(){scene.userData.flowDay=!lobbyBackdrop&&brightStage(environment.id,mood);}
 updateFlowDaylight();
 const background=$<HTMLSelectElement>('environment');
@@ -392,7 +395,7 @@ function installEnvironment(id:string){
   if(id===environment.id&&failedEnvironment!==environment)return;
   failedEnvironment=undefined;
   environment.dispose();
-  environment=venueModule!.loadEnvironment(id,{scene});
+  environment=venueModule!.loadEnvironment(id,venueContext);
   environment.setArt?.(art);
   watchEnvironment();updateFlowDaylight();
 }
@@ -1387,6 +1390,9 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
         const resources=await warmArena(signal,value=>progress('gpu',.88*value));
         const firstDraw=performance.now();
         await drawBehindFade(signal);check();
+        // The rehearsal updates only visual pools. Start with pristine LOD,
+        // rebound and particle histories, even after a retry with another chart.
+        if(!objects.blades)objects.targets.reset(loaded.notes.length);
         warmedArena=resources;
         timingSpan('song/arena-draw',firstDraw);
       }
@@ -1480,6 +1486,7 @@ async function begin(useVR:boolean){
     if(session&&useVR){
       const bind=performance.now();
       standingSamples.clear();liveEye=0;alignedEye=0;camera.position.set(0,0,0);camera.quaternion.identity();await renderer.xr.setSession(session);renderer.xr.setFoveation(1);
+      pacing.bind(session);
       session.addEventListener('selectstart',triggerAlignmentInput);
       session.addEventListener('select',triggerAlignmentInput);
       session.addEventListener('selectend',triggerAlignmentInput);
@@ -1567,7 +1574,22 @@ async function exit(){
 vr.addEventListener('click',()=>void begin(true));desktop.addEventListener('click',()=>void begin(false));
 $('recalibrate').addEventListener('click',()=>{recalibrate=true;status.textContent='다음 VR 시작에서 키와 리치를 다시 잽니다.';});
 $('exit').addEventListener('click',()=>{if(menu?.view==='select'||!menu||['exit','entering','opening','setup'].includes(flow.state))void exit();else showSelect();});
-renderer.xr.addEventListener('sessionend',()=>{resetReference?.removeEventListener('reset',handleReferenceReset);resetReference=null;session?.removeEventListener('visibilitychange',visibilityChanged);session?.removeEventListener('selectstart',triggerAlignmentInput);session?.removeEventListener('select',triggerAlignmentInput);session?.removeEventListener('selectend',triggerAlignmentInput);session=null;resetEntry();resize();});
+renderer.xr.addEventListener('sessionend',()=>{
+  resetReference?.removeEventListener('reset',handleReferenceReset);resetReference=null;
+  session?.removeEventListener('visibilitychange',visibilityChanged);
+  session?.removeEventListener('selectstart',triggerAlignmentInput);
+  session?.removeEventListener('select',triggerAlignmentInput);
+  session?.removeEventListener('selectend',triggerAlignmentInput);
+  session=null;pacing.end();resetEntry();resize();
+  if(params.get('xrperf')==='1'){
+    const container=document.querySelector('#landing .launch-actions');
+    if(container){
+      const report=container.querySelector('output.xr-report')??document.createElement('output');
+      report.className='xr-report';report.textContent=xrReport(pacing.snapshot());
+      report.toggleAttribute('hidden',!report.textContent);container.append(report);
+    }
+  }
+});
 type VibrationGamepad=Gamepad & {vibrationActuator?:{playEffect(type:string,options:{duration:number;strongMagnitude:number;weakMagnitude:number}):Promise<unknown>}};
 const menuHaptic={strength:0,duration:0};
 const hitHapticUntil=new Float64Array(2).fill(-1),hitHapticTimers=new Int32Array(2);
@@ -1739,6 +1761,7 @@ async function finish(){
 
 function isVisible(){return !document.hidden&&(!session||session.visibilityState==='visible');}
 function visibilityChanged(){
+  pacing.interrupt();
   const visible=isVisible();
   audio?.lobbyMusic.setVisible(visible);
   if(visible)return;
@@ -2229,6 +2252,15 @@ function drawBehindFade(signal:AbortSignal,lobby=false){
     }};
   });
 }
+/** Some XR runtimes don't link the instanced impact variants until their
+ * first real render. Populate both LODs and the impact batch for the hidden
+ * arena submission. No game events, audio, controller feedback or scoring. */
+function warmBoxingTargets(time:number){
+  const targets=objects.targets;
+  targets.put(0,practiceNote,-.23,1.35,-1.6,1,0,0,1,false,1,-.52);
+  targets.put(1,rightMenuNote,.24,1.37,-14,.4,0,0,1,false,1,-.52);
+  targets.hit(-.23,1.35,-1.6,0,0,-4.5,'L','PERFECT',time-.032);
+}
 function drawLobbyBehindFade(warmImpact=true){
   const time=now(),pitch=camera.rotation.x;
   if(!renderer.xr.isPresenting)camera.rotation.x=-.174;
@@ -2281,7 +2313,7 @@ function warmOtherModeStereo(){
     updateGloves();
   }
 }
-function arenaVariant(){return [art,housing,fx,coach,mood,profile.partnerEnabled&&partner.ready].join('/');}
+function arenaVariant(){return [art,housing,pacing.detail,coach,mood,profile.partnerEnabled&&partner.ready].join('/');}
 function needsArenaWarm(){
   return !ui||ui===failedUI||warmedArena?.world!==environment||warmedArena.skin!==objects||warmedArena.hud!==ui||warmedArena.variant!==arenaVariant();
 }
@@ -2322,7 +2354,7 @@ function prepareModes(){
       skin.setArt?.(art,profile.gloveShape);
       metrics.track(root,'objects');
       for(const hand of skin.gloves.roots)metrics.track(hand,'objects');
-      events.emit('fx',{value:fx});events.emit('hitImpact',{value:profile.hitImpact!});
+      events.emit('fx',{value:pacing.detail});events.emit('hitImpact',{value:profile.hitImpact!});
     }
     for(const skin of residentObjects.values()){
       yield* warmModeMeshes(renderer,scene,[...skin.lobbyMeshes,...skin.gloves.roots]);
@@ -2362,6 +2394,7 @@ function animate(ms:number){
   if(modeFrameWaiters.length)for(const ready of modeFrameWaiters.splice(0))ready();
   if(cinematic&&!flow.active){previousMs=0;lastFrame=0;return;}
   const cpuStart=performance.now(),measured=flow.state;
+  if(session)pacing.observe(ms,measured==='playing'&&renderer.xr.isPresenting&&isVisible());
   const stat=frameMetrics[measured]??={worstMs:0,visibleMs:0,blackMs:0,cpuMs:0,frames:0,extraDraws:0};
   if(previousMs&&isVisible()){
     const delta=ms-previousMs;
@@ -2514,8 +2547,12 @@ function animate(ms:number){
     else objects.targets.put(0,practiceNote,practiceOrb.x-originX,practiceOrb.y,practiceOrb.z-originZ,time-practiceAt,undefined,undefined,undefined,true);
   }
   drawMenuTargets(time);
-  const performing=flow.phase==='playing'||flow.phase==='countdown'||(pendingWarmDraw&&!pendingWarmDraw.lobby);
-  partner.update(profile.partnerEnabled&&performing?chart:undefined,engine?.eye??profileEye(),songTime,beat);
+  const hiddenArena=pendingWarmDraw&&!pendingWarmDraw.lobby&&!lobbyBackdrop&&flowStage.opacity>=.999;
+  if(hiddenArena&&!objects.blades)warmBoxingTargets(time);
+  const performing=flow.phase==='playing'||flow.phase==='countdown'||hiddenArena;
+  const views=renderer.xr.isPresenting?renderer.xr.getCamera().cameras:undefined;
+  partner.update(profile.partnerEnabled&&performing?chart:undefined,engine?.eye??profileEye(),songTime,beat,views);
+  ui?.setEyeViews?.(views);
   ui?.setPartnerVisible?.(partner.root.visible);
   if(flow.phase==='playing'&&engine&&chart){
     const previewTime=flightPreviewTime();

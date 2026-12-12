@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {eyeLimit} from '../render/stereoFraming';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {PartnerRig} from './rig';
 import {PartnerKit} from './kit';
@@ -8,8 +9,15 @@ import type {PlayChart} from '../game/types';
 const partnerPath='models/chatjip-chibi-vr.glb';
 
 const stageHeight=(eye:number)=>Math.max(.12,eye-1.075);
-export function placePartner(stage:T.Group,eye:number){
-  stage.position.set(1.76,stageHeight(eye),-2.46);
+/** Fit the jacket, hair and pedestal in the common field of view. Allow for
+ * the offset in an asymmetric XR frustum and a 76 mm IPD. The position never
+ * follows head pose: leaning and turning must preserve world-space parallax. */
+export function placePartner(stage:T.Group,eye:number,views?:readonly T.Camera[]){
+  const slope=Math.min(1,eyeLimit(views,1));
+  const clearance=.038+.41*Math.sqrt(1+slope*slope);
+  const distance=T.MathUtils.clamp((1.76+clearance)/slope,2.46,2.95);
+  const x=T.MathUtils.clamp(distance*slope-clearance,1.30,1.76);
+  stage.position.set(x,stageHeight(eye),-distance);
   stage.rotation.y=-1.22;
   stage.scale.setScalar(1.03);
 }
@@ -75,11 +83,11 @@ export class TrainingPartner {
     if(this.rig&&this.track?.chart!==chart)this.track=new PartnerTrack(chart);
   }
   stop(){this.root.visible=false;this.track=undefined;}
-  update(chart:PlayChart|undefined,eye:number,time:number,beat:number){
+  update(chart:PlayChart|undefined,eye:number,time:number,beat:number,views?:readonly T.Camera[]){
     if(!chart||!this.rig||!this.kit){this.root.visible=false;return;}
     this.bind(chart);
     const track=this.track!;
-    this.root.position.y=stageHeight(eye);
+    placePartner(this.root,eye,views);
     this.root.visible=true;
     track.sample(time,beat);
     this.rig.update(time,beat,track);

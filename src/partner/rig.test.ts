@@ -136,3 +136,42 @@ it('waves only during the countdown and recovers to guard before the opening not
   tr.sample(-.5,0);rig.update(-.5,0,tr);
   expect(tr.greeting).toBe(0);expect(rig.wrist(1).y).toBeLessThan(.46);
 });
+
+it('fits the full animated body in narrow and asymmetric XR views without following the head',async()=>{
+  const {scene,model,rig}=await fixture(),stage=new T.Group();
+  stage.add(scene);
+  const eyes=[-.038,.038].map(x=>{
+    const camera=new T.PerspectiveCamera(90,.8,.03,1000);
+    camera.position.set(x,1.63,0);camera.updateMatrixWorld();
+    return camera;
+  });
+  const tr=new PartnerTrack(song([
+    {k:'punch',t:2,b:4,hand:'L',row:'high',col:-1,dir:'F'},
+    {k:'slash',t:3,b:6,hand:'R',row:1,col:2,dir:'R'},
+    {k:'squat',t:4,b:8,len:.65},{k:'step',t:5,b:10,side:'R'},
+    {k:'weave',t:6,b:12,dir:'RL'},{k:'guard',t:7,b:14,interval:.21,count:3},
+  ]));
+  const p=new T.Vector3();
+  for(const offset of [0,-.06]){
+    eyes[0].projectionMatrix.elements[8]=offset;
+    eyes[1].projectionMatrix.elements[8]=-offset;
+    placePartner(stage,1.63,eyes);
+    const center=stage.position.clone();
+    let farEdge=0;
+    for(const time of [-1.5,0,2,3,3.08,4.23,5,6.1,7.2]){
+      tr.sample(time,0);rig.update(time,0,tr);stage.updateMatrixWorld(true);
+      for(const camera of eyes){
+        for(let i=0;i<model.geometry.attributes.position.count;i++){
+          model.getVertexPosition(i,p).applyMatrix4(model.matrixWorld).project(camera);
+          farEdge=Math.max(farEdge,Math.abs(p.x),Math.abs(p.y));
+        }
+      }
+    }
+    expect(farEdge).toBeLessThan(.975);
+    for(const camera of eyes){camera.rotateY(.35);camera.updateMatrixWorld();}
+    placePartner(stage,1.63,eyes);expect(stage.position.equals(center)).toBe(true);
+    for(const camera of eyes){camera.rotation.set(0,0,0);camera.updateMatrixWorld();}
+  }
+  placePartner(stage,1.63);
+  expect(stage.position.x).toBeCloseTo(1.76);expect(stage.position.z).toBeCloseTo(-2.46);
+});

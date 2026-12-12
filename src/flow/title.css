@@ -232,3 +232,13 @@
   #landing-status { margin-bottom: 6px; }
   #landing .title-footer .entry-modes button, #landing .title-footer #launch { min-height: 44px; padding-block: 6px; }
 }
+
+#landing .xr-report {
+  grid-column: 1 / -1;
+  max-width: 42rem;
+  color: #d2e6f0;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
