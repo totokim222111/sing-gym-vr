@@ -9,13 +9,14 @@ import {fixtureLight,lightStations} from '../kit/fixtureLight';
 import type {LightCard} from '../kit/fixtureLight';
 import type {EnvironmentContext,EnvironmentSettings} from '../types';
 import {billboards,signReflectionGLSL} from './billboards';
+import {canopy,canopyReflections} from './canopy';
 import type {Billboard} from './billboards';
 export const meta={id:'rooftop',title:'네온 옥상',description:'빗물 고인 옥상 너머로 푸른 간판과 야근 중인 사무실의 창빛이 겹치는 밤',thumb:'environments/rooftop/thumb.webp'};
 const direction=[-.54,.81,-.31] as const;
 const settings:EnvironmentSettings={lighting:{direction,key:'#b1c9df',sky:'#7f99b6',ground:'#394254',rim:'#d4b388',fog:'#26384c',deck:{material:'hull',pigment:'#2e3743',ring:'#788e9a'}},
   lights:{direction,ambient:'#8da7bd',tint:'#cad9dc'},fog:{color:'#26384c',near:32,far:140},exposure:.93,laneContrast:1,probe:'environments/rooftop/probe.png',floor:(x,z)=>Math.abs(x)<9&&z<13&&z>-56?-.17:undefined};
 function city(cards:LightCard[],signs:Billboard[]){
-  const a=new Architecture(),rng=seeded(424);
+  const a=new Architecture(true),rng=seeded(424);
   function sign(spec:Billboard){
     signs.push(spec);
     const {center:[x,y,z],halfWidth:w,halfHeight:h,side,emission:[r,g,b]}=spec;
@@ -262,6 +263,7 @@ export function createEnvironment(context:EnvironmentContext){
     {model:'vent',x:-7.46,z:-1.3,yaw:.30},{model:'vent',x:7.01,z:-12.8,yaw:1.4,scale:1.24},
     ...[-31,-7,-2.9].map((z,i)=>({model:'hvac',x:i%2?-7.12:6.76,z,yaw:.32+i*.68,scale:1-i*.085}))].map(p=>({...p,y:-.17,contact:[1.3,1.3]}));
   const cards:LightCard[]=[],signs:Billboard[]=[],buildings=city(cards,signs),neon=billboards(signs,settings);
+  const arches=canopy(settings,clock,cards);
   for(const p of places){
     const high=p.model==='beacon';
     for(const angle of [0,Math.PI/2])
@@ -269,7 +271,7 @@ export function createEnvironment(context:EnvironmentContext){
         across:[Math.cos(angle)*.30,0,Math.sin(angle)*.30],up:[0,high?.40:.30,0],
         color:high?[.90,.51,.20]:[.46,.62,.87],shape:2});
   }
-  const ground=pavement(settings,clock,17.85,69,-20,fadeGroundGLSL+signReflectionGLSL(signs.length)+`uniform sampler2D land; ${backgroundGLSL('rooftop/distance')}uniform vec2 lightsAt[${places.length}];
+  const ground=pavement(settings,clock,17.85,69,-20,fadeGroundGLSL+canopyReflections+signReflectionGLSL(signs.length)+`uniform sampler2D land; ${backgroundGLSL('rooftop/distance')}uniform vec2 lightsAt[${places.length}];
   vec3 surface(vec2 p){
     vec2 cell=p/vec2(1.65,2.7);cell.y+=.50*mod(floor(cell.x+.5),2.);
     vec2 j=joint(cell);float edge=max(stripe(j.x,.0045),stripe(j.y,.0035));float n=softNoise(p*1.15);
@@ -309,7 +311,8 @@ export function createEnvironment(context:EnvironmentContext){
       +spill+signReflection(vec3(p.x,-.17,p.y),r,puddle);
     float reflectedLight=dot(bounce,vec3(.2126,.7152,.0722));
     float film=.85+.15*softNoise(p*vec2(5.2,.35));
-    c+=vec3(.33,.82,1.56)*reflectedLight*film*1.23;
+    c+=mix(vec3(.33,.82,1.56)*reflectedLight,bounce,.30)*film*1.23;
+    c+=arcReflection(p,r,puddle,.26*micro+2.3*trough+.65*n-1.475)*film;
     c*=1.-max(edge*.38,expansion*.25);
     float drainSide=sign(p.x);
     vec2 drain=vec2(abs(p.x)-7.67,fract((p.y+drainSide*2.6)/7.6+.5)*7.6-3.8);
@@ -337,5 +340,5 @@ export function createEnvironment(context:EnvironmentContext){
       lit+=lookSky*(wetShine*.19+pow(1.-abs(dot(v,n)),4.)*.069);
     }
     gl_FragColor=vec4`);
-  return assemble(meta,context,settings,clock,[sky,ground,buildings,neon,fixtureLight(cards,settings,clock),weather(clock),props]);
+  return assemble(meta,context,settings,clock,[sky,ground,buildings,arches,neon,fixtureLight(cards,settings,clock),weather(clock),props]);
 }

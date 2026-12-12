@@ -3,6 +3,7 @@ import {Architecture} from '../kit/rooftop-architecture';
 import {distanceView,pavement,pavingGLSL} from '../kit/neogym-scenery';
 import type {EnvironmentContext,EnvironmentSettings} from '../types';
 import {gateLighting} from './gates';
+import {equipmentLighting,pendants} from './pendants';
 import {nightPalette} from '../../render/mood';
 export const meta={id:'neogym',title:'미래 체육관',description:'해안 도시의 낮빛이 높은 창을 지나 고무 레인 위로 길게 드는 훈련 홀',thumb:'environments/neogym/thumb.webp'};
 const direction=[-.91,.205,.26] as const, bay=6;
@@ -65,7 +66,7 @@ function cityView(){
 }
 
 function hall(){
-  const a=new Architecture();
+  const a=new Architecture(true);
   const wall=9.8;
   for(let i=0;i<11;i++){
     const z=13-i*bay;
@@ -97,7 +98,7 @@ function hall(){
     }
     a.panel(9.55,4.86,z,.24,1.77,4.83,'#253740',.06,8);
     a.panel(9.41,4.15,z,.045,.055,4.53,'#887055',.015,1);
-    a.panel(0,6.27,z,4.30,.14,5.43,'#414b53',.06,4);
+    a.panel(0,6.27,z,4.30,.14,5.43,'#414b53',.06,10);
     for(const x of [-1.86,1.86])a.panel(x,6.17,z,.082,.046,5.08,'#bcc4c6',.017,2);
     a.panel(-9.56,1.31,z,.18,.23,5.96,'#586872',.04,1);
     a.panel(8.6,3.04,z,2.5,.25,5.96,'#4b5861',.06);
@@ -203,7 +204,20 @@ function hall(){
       c+=pigment*vec3(.73,.54,.33)*bounce*(1.-.76*end);
     }
   }
-  if(kind>8.5){
+  // Frosted skylights, milled dividers and a soft reflection of the louvres.
+  if(kind>9.5){
+    vec2 panel=vec2(abs(vWorld.x),abs(mod(vWorld.z+2.,6.)-3.));
+    float glass=(1.-smoothstep(1.64,1.72,panel.x))*(1.-smoothstep(2.39,2.49,panel.y));
+    float mullion=stripe(panel.x,.035)+stripe(panel.y,.046);
+    float bar=abs(fract(panel.y*1.9+.5)-.5);
+    float louvre=1.-.14*(1.-smoothstep(.016,.089,bar))*(1.-smoothstep(.10,.46,fwidth(panel.y)));
+    float tint=.65+.31*softNoise(vWorld.xz*.57);
+    float edge=smoothstep(1.,1.74,panel.x);
+    vec3 pane=mix(vec3(.39,.78,.941),vec3(.029,.104,.154),landscapeAmount);
+    vec3 fill=pane*mix(tint,1.18,edge)*louvre;
+    fill*=1.-.76*smoothstep(12.,43.,-vWorld.z);
+    c=mix(c,fill,glass*(1.-clamp(mullion,0.,1.)));
+  }else if(kind>8.5){
     vec2 q=vec2(-vWorld.x-6.13,vWorld.y-2.54);
     vec2 a=q+vec2(.26,0.),b=q-vec2(.235,0.);
     float ring=stripe(length((a-vec2(-.08,.09))*vec2(1.,1.13))-.079,.015);
@@ -217,6 +231,14 @@ function hall(){
     second+=stripe(b.y-.007,.015)*(1.-smoothstep(.030,.052,abs(b.x+.007)));
     float label=clamp(ring+stem+lower+second,0.,1.);
     c=vec3(.025,.038,.052)+vec3(.54,.435,.26)*label*(landscapeAmount>.5?.75:1.);
+  }
+  if(kind>.5&&kind<1.5&&abs(vWorld.x)>7.52&&abs(vWorld.x)<7.95&&vWorld.y<3.15){
+    float zone=1.-smoothstep(1.78,1.82,vWorld.y);
+    float edge=abs(vWorld.y-1.55-abs(vWorld.x)*.14+1.08);
+    vec3 pad=mix(vec3(.028,.179,.204),vec3(.012,.047,.064),landscapeAmount);
+    float seam=1.-.37*stripe(joint(vec2(vWorld.y*4.)).x,.029);
+    c=mix(c,pad*seam*(.55+.55*abs(n.z)),zone*.84);
+    c+=vec3(.948,.429,.090)*stripe(edge,.055)*zone*(1.-.82*smoothstep(15.,47.,-vWorld.z));
   }`);
   hall.object.material.fragmentShader=windowProjection+hall.object.material.fragmentShader;
   hall.object.material.fragmentShader=hall.object.material.fragmentShader.replace('vec4(aerial(c),1.)',`
@@ -304,9 +326,22 @@ export function createEnvironment(context:EnvironmentContext){
       c=mix(c,vec3(.142,.158,.205),clamp(mark,0.,1.)*.54*(1.-laneDistance));
       c*=1.-.55*smoothstep(27.,66.,-p.y);
     }
+    // Continuous lane trim reads at oblique angles without strobing on a step.
+    float distanceFade=1.-smoothstep(10.,31.,abs(p.y));
+    float laneEdge=abs(x-2.53);
+    float insert=1.-smoothstep(.052,.052+max(.003,fwidth(x)),laneEdge);
+    float ticks=abs(mod(p.y+3.8,6.)-3.);
+    float gold=1.-smoothstep(.185,.235,ticks);
+    vec3 ink=mix(vec3(.018,.448,.506),vec3(.932,.413,.067),gold);
+    c+=distanceFade*ink*(insert*.78+.111*exp(-laneEdge*6.));
+    float lampZ=abs(mod(p.y+2.,6.)-3.);
+    vec2 cone=vec2((x-3.92)*.70,lampZ*.48);
+    float pool=exp(-dot(cone,cone))*(1.-.72*laneDistance);
+    c+=mix(vec3(.068,.041,.016),vec3(.084,.043,.011),landscapeAmount)*pool;
     return c;}`);
   floor.object.material.defines.AUTHORED_NIGHT=1;
   const pavementPart={...floor,mood(night:boolean){floor.object.material.uniforms.haze.value.set(night?nightHaze:settings.fog.color);}};
-  return assemble(meta,context,settings,clock,[cityView(),pavementPart,hall(),...gateLighting(gates,settings,clock),routeProps(meta.id,settings,places,19)],
+  const equipment=routeProps(meta.id,settings,places,19,undefined,{nightFinish:equipmentLighting,nightHaze});
+  return assemble(meta,context,settings,clock,[cityView(),pavementPart,hall(),pendants(settings,clock),...gateLighting(gates,settings,clock),equipment],
     {probe:'environments/neogym/probe-night.png',direction:[-.65,.55,.38]});
 }

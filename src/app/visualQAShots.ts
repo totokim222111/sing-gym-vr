@@ -64,6 +64,7 @@ const swordSettingsShots:Record<string,SettingPage>={'sword-settings':'sword','s
 const swordVenues:Record<string,string>={
   'sword-play-eclipse':'eclipse','sword-play-dark':'rooftop','sword-play-bright':'mirror','sword-play-new':'geode',
   'sword-play-coast':'coast','sword-play-coast-night':'coast',
+  'sword-play-neogym':'neogym','sword-play-neogym-night':'neogym',
   'sword-play-classic':'classic','sword-play-classic-night':'classic',
 };
 const swordTime=16;

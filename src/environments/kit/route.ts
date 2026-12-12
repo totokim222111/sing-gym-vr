@@ -38,7 +38,8 @@ export function surfaceAtlas(){
   const surface=imageAsset('environments/kit/surface-atlas.webp');surface.texture.colorSpace=T.NoColorSpace;
   return surface;
 }
-type RouteFinish = {metal:true;alloyShader?:string} | {canopy:ReturnType<typeof canopyLight>};
+type RouteFinish = {metal:true;alloyShader?:string} | {canopy:ReturnType<typeof canopyLight>}
+  | {nightFinish:string; nightHaze:string};
 export function routeProps(id:string,settings:EnvironmentSettings,places:Placement[],detailDistance=27,surface=surfaceAtlas(),style?:RouteFinish):EnvironmentPart{
   const object=new T.Group(),pose=new T.Object3D(),groups=new Map<string,Placement[]>();
   for(const p of places){
@@ -48,6 +49,7 @@ export function routeProps(id:string,settings:EnvironmentSettings,places:Placeme
   }
   const canopy=style&&'canopy' in style?style.canopy:undefined;
   const metal=style&&'metal' in style;
+  const night=style&&'nightFinish' in style?style:undefined;
   const alloy=style&&'metal' in style?(style.alloyShader??alloyGLSL):'';
   const mat=new T.ShaderMaterial({vertexColors:true,uniforms:{surfaceAtlas:{value:surface.texture},...lightingUniforms(settings.lighting),...fogUniforms(settings),...canopy?.uniforms},
     vertexShader:`${lookNormalGLSL}
@@ -68,7 +70,9 @@ export function routeProps(id:string,settings:EnvironmentSettings,places:Placeme
       vec3 lit=${metal?'alloyLight(pigment,normalDetail,v,rough)':`paintedLight(pigment,normalDetail,v,1.,(1.-rough)*.58)
         +lookSky*(1.-rough)*(.014+.075*pow(1.-max(0.,dot(n,v)),3.))`};
       ${canopy?'lit*=canopyLightAt(vWorld);':''}
+      ${night?`if(landscapeAmount>.5){${night.nightFinish}}`:''}
       gl_FragColor=vec4(aerial(mix(lit,base*1.25,response.y)),1.);${finish}}`});
+  if(night)mat.defines.AUTHORED_NIGHT=1;
   const batches=new Map<string,T.InstancedMesh>();
   for(const [name,items] of groups){
     const mesh=new T.InstancedMesh(new T.BufferGeometry(),mat,items.length);
@@ -94,5 +98,6 @@ export function routeProps(id:string,settings:EnvironmentSettings,places:Placeme
       for(const m of materials)m.dispose();
     }
   });
-  return {object,ready:Promise.all([surface.ready,canopy?.ready,ready]).then(()=>{})};
+  const mood=night?(dark:boolean)=>{mat.uniforms.haze.value.set(dark?night.nightHaze:settings.fog.color);}:undefined;
+  return {object,ready:Promise.all([surface.ready,canopy?.ready,ready]).then(()=>{}),mood};
 }

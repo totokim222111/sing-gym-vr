@@ -209,3 +209,11 @@ WebGL 셰이더 컴파일·링크 로그를 확인한다. Windows에서는 격�
 산정 호수와 노을 해안은 `kit/sailing.ts`의 선체와 돛 구조를 공유한다. 물에 비친 상은 배의 정점 버퍼를 함께 쓰며, 수면 아래에 뒤집은 돛과 한쪽 외판만 그린다. 양쪽 눈에서 카메라와 수면의 교점을 따로 계산한다. 두 수면의 깊이 기록을 켤 경우 반사도 함께 수정해야 한다.
 
 `node tools/gen/env/refresh-venue.mjs lake`와 `node tools/gen/env/refresh-venue.mjs coast`로 선택 화면과 낮밤 조명 프로브를 다시 만든다. `--preview`는 검토용 사진만 저장한다. 바뀐 선착장과 등대의 위치는 `play-lake`, `play-coast`, `play-coast-night`, `sword-play-lake`, `sword-play-coast`에서 확인할 수 있다.
+
+## 네온 옥상과 미래 체육관
+
+옥상의 아치 조명은 하중을 받는 기둥, 확산판, 금속 테두리를 한 메시로 그린다. 바닥은 양쪽 눈마다 빗물 반사 방향과 가장 가까운 기둥 열의 교점을 구한다. 체육관은 천창과 매달린 조명 아래에서 레인과 장비를 구별할 수 있게 했고, 야간에는 장비의 원래 거칠기에 맞춰 가장 가까운 조명의 빛을 더한다.
+
+`new Architecture(true)`는 플레이 영역에서 가장 가까운 모서리까지의 수평 거리를 기준으로 먼 건축물의 작은 모따기를 생략한다. 난간처럼 긴 부품은 한쪽 끝이라도 가까우면 원래 단면을 유지한다.
+
+`node tools/gen/env/refresh-venue.mjs rooftop`과 `node tools/gen/env/refresh-venue.mjs neogym`을 실행하면 선택 화면, 로비 원경, 조명 프로브를 갱신한다. 옥상은 밤으로 연출된 단일 시각만 쓴다. `node tools/visual-review.mjs --shots play-dark,play-neogym,play-neogym-night,sword-play-dark,sword-play-neogym,sword-budget-rooftop,sword-budget-neogym`으로 배경과 노트를 함께 확인한다.

@@ -15,7 +15,7 @@ const contour=[
 export function gateLighting(gates:number[],settings:EnvironmentSettings,clock:Motion){
   const positions:number[]=[],levels:number[]=[],coords:number[]=[],cards:LightCard[]=[];
   const corners=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]];
-  const coolWhite=[.43,.50,.57] as const;
+  const coolWhite=[.225,.72,.83] as const;
   for(const z of gates){
     const gain=1-.67*T.MathUtils.smoothstep(-z,17,49);
     for(let i=1;i<contour.length;i++){
@@ -57,7 +57,7 @@ export function gateLighting(gates:number[],settings:EnvironmentSettings,clock:M
         if(landscapeAmount>.5){
           float inner=1.-smoothstep(4.8,7.3,abs(vWorld.x));
           float fade=1.-.89*smoothstep(24.,42.,-vWorld.z);
-          light=vec3(.44,.36,.25)*frosted*gain*mix(.66,.42,inner)*fade;
+          light=vec3(.089,.67,.81)*frosted*gain*mix(.76,.41,inner)*fade;
         }
         gl_FragColor=vec4(aerial(light),1.);
         ${finish}

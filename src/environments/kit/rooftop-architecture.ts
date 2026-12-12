@@ -15,13 +15,10 @@ export class Architecture {
   private ab=new T.Vector3();
   private ac=new T.Vector3();
 
+  constructor(private readonly simplifyDistantTrim=false){}
+
   panel(x:number,y:number,z:number,w:number,h:number,d:number,paint:string,bevel=.035,finish=0){
     const a=w/2,b=h/2,c=d/2,r=Math.min(a*.45,b*.45,c*.45,bevel);
-    const ring=(v:number,dx:number,dz:number,k:number)=>[
-      [-dx+k,v,-dz],[dx-k,v,-dz],[dx,v,-dz+k],[dx,v,dz-k],
-      [dx-k,v,dz],[-dx+k,v,dz],[-dx,v,dz-k],[-dx,v,-dz+k]
-    ].map(([i,j,l])=>new T.Vector3(i+x,j+y,l+z));
-    const rings=[ring(-b,a-r,c-r,r*.35),ring(-b+r,a,c,r),ring(b-r,a,c,r),ring(b,a-r,c-r,r*.35)];
     this.color.set(paint);
     const triangle=(p:T.Vector3,q:T.Vector3,t:T.Vector3)=>{
       this.normal.crossVectors(this.ab.subVectors(q,p),this.ac.subVectors(t,p)).normalize();
@@ -30,6 +27,25 @@ export class Architecture {
         this.pigment.push(this.color.r,this.color.g,this.color.b);this.finishCode.push(finish);
       }
     };
+    // Measure to the nearest edge, not the centre of a 70 m handrail. Keep
+    // the lit bevel when the stage is close enough to see its specular roll.
+    const nearest=Math.hypot(Math.max(0,Math.abs(x)-a-1),Math.max(0,Math.abs(z)-c-1));
+    if(this.simplifyDistantTrim&&nearest>8&&r<.00148*nearest){
+      const end=(height:number)=>[[-a,-c],[a,-c],[a,c],[-a,c]].map(([u,v])=>new T.Vector3(x+u,height,z+v));
+      const lo=end(y-b),hi=end(y+b);
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4;
+        triangle(lo[i],hi[i],lo[j]);triangle(hi[i],hi[j],lo[j]);
+      }
+      triangle(lo[0],lo[1],lo[2]);triangle(lo[0],lo[2],lo[3]);
+      triangle(hi[0],hi[2],hi[1]);triangle(hi[0],hi[3],hi[2]);
+      return;
+    }
+    const ring=(v:number,dx:number,dz:number,k:number)=>[
+      [-dx+k,v,-dz],[dx-k,v,-dz],[dx,v,-dz+k],[dx,v,dz-k],
+      [dx-k,v,dz],[-dx+k,v,dz],[-dx,v,dz-k],[-dx,v,-dz+k]
+    ].map(([i,j,l])=>new T.Vector3(i+x,j+y,l+z));
+    const rings=[ring(-b,a-r,c-r,r*.35),ring(-b+r,a,c,r),ring(b-r,a,c,r),ring(b,a-r,c-r,r*.35)];
     for(let i=0;i<8;i++){
       const j=(i+1)%8;
       for(let k=0;k<3;k++){
