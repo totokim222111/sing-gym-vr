@@ -11,7 +11,7 @@ import { Board, SongRows, centerRect, drawPause, drawResult, drawSelect, drawSet
 import type { Area } from './boards';
 import { MenuCoach } from './coach';
 import { cycleChoice, drawLobbySongList, drawLobbySongs, lobbyBounds, lobbyHeight, lobbyWidth, makeLobbyListBoard, moodFixed, QuickChoices, type LobbyFocus } from './quickChoices';
-import { clampListScroll, clampLobbyScroll, ensureLobbyRowVisible, listScrollbar, listScrollFromThumb, lobbyContentHeight, lobbyListBounds, lobbyPageSize, lobbyScrollbarId, lobbySongList, lobbyStickDelta, stepOrder, type LibraryOrder, type LibraryView } from './lobbySongs';
+import { clampListScroll, clampLobbyScroll, ensureLobbyRowVisible, listScrollbar, listScrollFromThumb, lobbyContentHeight, lobbyListBounds, lobbyPageSize, lobbyScrollbarId, lobbySongList, lobbyStickDelta, stepOrder, workoutLibrary, type LibraryOrder, type LibraryView } from './lobbySongs';
 import { quickScrollbarId, type quickListLayout } from './quickList';
 import { createFavorites, type FavoritesStore } from '../songs/favorites';
 import type { LobbyChoiceKind } from '../flow/songConditions';
@@ -504,7 +504,7 @@ class VRMenu implements MenuController {
         await upload(this.awardBoard.surface.texture);signal.throwIfAborted();
       }
       const choice={songId:result.songId,difficulty:result.difficulty};
-      drawNext(this.center,this.host.recommend?.(choice),choice,this.host.songs);
+      this.paintNext(choice);
       await upload(this.center.surface.texture);
       const songPages=Math.min(2,Math.ceil(summary.results.length/summarySize));
       const awardPages=Math.min(2,Math.ceil(latestArtwork(summary.unlocked).length/awardsSize));
@@ -815,7 +815,7 @@ class VRMenu implements MenuController {
     }
     if ((!this.centerDirty && !this.leftDirty) || !force&&this.frame < this.nextPaint) return;
     switch (this.view) {
-      case 'choices':if(this.centerDirty)drawNext(this.center,this.host.recommend?.(this.selection),this.selection,this.host.songs);break;
+      case 'choices':if(this.centerDirty)this.paintNext(this.selection);break;
       case 'summary':{
         const w=this.host.workout!,s=this.summary!;
         if(this.centerDirty)drawSummary(this.sessionBoard,w.progress,s,this.page);
@@ -1168,6 +1168,13 @@ class VRMenu implements MenuController {
     this.leftDirty = true;
   }
 
+  private nextLibrary(choice:Selection){
+    return workoutLibrary(this.lobbySongs,this.host.songs,choice.songId);
+  }
+  private paintNext(choice:Selection){
+    const {songs,allowed,label}=this.nextLibrary(choice);
+    drawNext(this.center,this.host.recommend?.(choice,allowed),choice,songs,label);
+  }
   private nextSelection() {
     const index = this.songIndex();
     for (let offset = 1; offset < this.host.songs.length; offset++) {
@@ -1307,7 +1314,7 @@ class VRMenu implements MenuController {
       }
       case 'page':this.turnPage(Number(parameter));break;
       case 'random':{
-        const song=this.host.random?.(this.selection);if(song)this.emit('random',{...this.selection,songId:song.id});break;
+        const song=this.host.random?.(this.selection,this.nextLibrary(this.selection).allowed);if(song)this.emit('random',{...this.selection,songId:song.id});break;
       }
       case 'prompt':this.emit('prompt',parameter);break;
       case 'favorite':{
@@ -1338,7 +1345,7 @@ class VRMenu implements MenuController {
         const {visible}=this.lobbySongs;
         if(visible.length<2){this.requestPreview();break;}
         // 최근 곡을 피하는 host.random을 먼저 쓰고, 보이는 목록 밖이면 목록 안에서 고른다. 이 모드 채보가 없는 곡은 고르지 않는다.
-        const song=randomLobbySong(visible,this.selection.songId,this.host.random?.(this.selection)?.id);
+        const song=randomLobbySong(visible,this.selection.songId,this.host.random?.(this.selection,this.nextLibrary(this.selection).allowed)?.id);
         if(!song){this.requestPreview();break;}
         this.selection=this.preference.select(this.host.songs,song.id);
         this.profile={...this.host.profile(this.selection.difficulty)};
@@ -1402,7 +1409,7 @@ class VRMenu implements MenuController {
       }
       case 'nextDifficulty':{
         const difficulty=parameter as Difficulty;
-        if(this.view==='choices'&&difficulties.includes(difficulty)&&difficulty!==this.selection.difficulty&&this.host.songs.some(song=>song.charts[difficulty])){
+        if(this.view==='choices'&&difficulties.includes(difficulty)&&difficulty!==this.selection.difficulty&&this.nextLibrary(this.selection).songs.some(song=>song.charts[difficulty])){
           this.selection={...this.selection,difficulty};
           this.preference.preferred=difficulty;
           this.profile={...this.host.profile(difficulty)};
@@ -1469,8 +1476,9 @@ class VRMenu implements MenuController {
       case 'resume': this.emit('resume', undefined); break;
       case 'restart': this.emit('restart', undefined); break;
       case 'next': {
-        const suggestion=this.host.recommend?.(this.selection);
-        const selected = suggestion?{...this.selection,songId:suggestion.song.id}:this.nextSelection();
+        const {allowed}=this.nextLibrary(this.selection);
+        const suggestion=this.host.recommend?.(this.selection,allowed);
+        const selected = suggestion?{...this.selection,songId:suggestion.song.id}:allowed?undefined:this.nextSelection();
         if (selected) this.emit('next', selected);
         break;
       }

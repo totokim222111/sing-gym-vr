@@ -26,7 +26,7 @@ function pageButtons(b:Board,c:Ink,page:number,pages:number,y:number){
   text(c,(page+1)+' / '+pages,w-167,y+38,29,C.edge,'center');
   button(b,c,'page/1','›',{x:w-114,y,w:66,h:56},false,page+1<pages,34);
 }
-export function drawNext(b:Board,recommendation:Recommendation|undefined,choice:Selection,songs:readonly SongEntry[]){
+export function drawNext(b:Board,recommendation:Recommendation|undefined,choice:Selection,songs:readonly SongEntry[],listLabel=''){
   const current=songs.find(song=>song.id===choice.songId);
   const available=difficulties.map(level=>songs.some(song=>!!song.charts[level]));
   const retry=!!current?.charts[choice.difficulty];
@@ -48,7 +48,8 @@ export function drawNext(b:Board,recommendation:Recommendation|undefined,choice:
       controlCell(c,area,'primary');
       b.mark(replay?'retry':'next',area);
       const metadata=[pick.duration>0?durationText(pick.duration):'',pick.bpm>0?Math.round(pick.bpm)+' BPM':''].filter(Boolean);
-      write(c,recommendation&&!replay?recommendation.reason:'다시 하기',77,169,29,C.navy,'left',310,'',600);
+      const reason=recommendation&&!replay?recommendation.reason:'다시 하기';
+      write(c,listLabel?listLabel+' · '+reason:reason,77,169,29,C.navy,'left',319,'',600);
       write(c,metadata.join('  ·  '),715,169,29,C.navy,'right',307,'',600);
       write(c,ellipsis(c,pick.title,570,41,700),76,232,41,C.navy,'left',570,'',700);
       c.fillStyle=C.navy;c.beginPath();c.moveTo(681,209);c.lineTo(715,230);c.lineTo(681,251);c.fill();
@@ -66,7 +67,7 @@ export function drawNext(b:Board,recommendation:Recommendation|undefined,choice:
     });
     rule(c,48,408,702);
     button(b,c,'summary','이번 운동 정리',{x:195,y:432,w:408,h:75},false,true,33);
-  },JSON.stringify(['next',choice,available,retry,other,pick?.id,pick?.title,pick?.bpm,pick?.duration,recommendation?.reason]));
+  },JSON.stringify(['next',listLabel,choice,available,retry,other,pick?.id,pick?.title,pick?.bpm,pick?.duration,recommendation?.reason]));
 }
 export function drawSessionAwards(b:Board,p:Progress,s:SessionSummary,page:number){
   const distinct=latestArtwork(s.unlocked),pages=Math.ceil(distinct.length/awardsSize);

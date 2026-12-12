@@ -14,11 +14,13 @@ const stageHeight=(eye:number)=>Math.max(.12,eye-1.075);
  * follows head pose: leaning and turning must preserve world-space parallax. */
 export function placePartner(stage:T.Group,eye:number,views?:readonly T.Camera[]){
   const slope=Math.min(1,eyeLimit(views,1));
-  const clearance=.038+.41*Math.sqrt(1+slope*slope);
-  const distance=T.MathUtils.clamp((1.76+clearance)/slope,2.46,2.95);
-  const x=T.MathUtils.clamp(distance*slope-clearance,1.30,1.76);
+  // Both lanes face straight down the venue. With the short end of the
+  // stage nearest to the viewer, the body determines the right-hand extent.
+  const clearance=.038+.323*Math.sqrt(1+slope*slope);
+  const distance=T.MathUtils.clamp((1.45+clearance)/slope,1.95,2.70);
+  const x=T.MathUtils.clamp(distance*slope-clearance,1.12,1.45);
   stage.position.set(x,stageHeight(eye),-distance);
-  stage.rotation.y=-1.22;
+  stage.rotation.y=Math.PI;
   stage.scale.setScalar(1.03);
 }
 

@@ -69,6 +69,15 @@ export function stepOrder(order:LibraryOrder){
 
 export type LobbySongList = ReturnType<typeof lobbySongList>;
 
+/** Keep the list the player started from through the results and next song.
+ * A direct launch outside that list has no filter to carry over. */
+export function workoutLibrary(list:LobbySongList,all:readonly SongEntry[],current:string){
+  const label=list.imports?'외부 맵':list.only?'즐겨찾기':list.latest?'최근':'';
+  if(!label||!list.visible.some(({song})=>song.id===current))return {songs:all,label:'',allowed:undefined};
+  const songs=list.visible.map(row=>row.song);
+  return {songs,label,allowed:new Set(songs.map(song=>song.id))};
+}
+
 export const lobbyContentHeight = (count: number) => count * lobbyRowHeightFor(count);
 const maxScroll = (content: number, view: number) => Math.max(0, content - view);
 

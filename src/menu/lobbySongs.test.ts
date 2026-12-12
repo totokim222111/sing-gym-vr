@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   clampLobbyScroll, ensureLobbyRowVisible, lobbyContentHeight, lobbyListBounds, lobbyRowAt, lobbyRowHeightFor,
-  lobbyScrollbar, lobbyScrollFromThumb, lobbySongList, lobbyStickDelta, lobbyStickVelocity, sourceLabel, stepOrder,
+  lobbyScrollbar, lobbyScrollFromThumb, lobbySongList, lobbyStickDelta, lobbyStickVelocity, sourceLabel, stepOrder, workoutLibrary,
 } from './lobbySongs';
 import type { SongEntry } from './types';
 
@@ -26,6 +26,25 @@ it('keeps the original level names separate per mode in the imported view',()=>{
   const empty=lobbySongList([songs[0],{...map,charts:{}}],fav,{showImports:true});
   expect(empty.hasImports).toBe(false);
   expect(empty.visible).toHaveLength(2);
+});
+
+it('keeps imports, favorites and recent lists for subsequent songs but never restricts a direct launch',()=>{
+  const imported:SongEntry['imported']={kind:'osu',id:'',url:'',mapper:'A',levels:{sword:{},boxing:{}}};
+  const library=[songs[0],{...songs[1],imported},{...songs[2],imported},songs[3]];
+  const ids=new Set([songs[0].id,songs[1].id]);
+  const fav={ids,only:false};
+  const maps=lobbySongList(library,fav,{showImports:true});
+  expect(workoutLibrary(maps,library,songs[1].id)).toMatchObject({
+    label:'외부 맵',allowed:new Set([songs[1].id,songs[2].id]),songs:library.slice(1,3),
+  });
+  expect(workoutLibrary(maps,library,songs[0].id)).toEqual({songs:library,label:'',allowed:undefined});
+  const favorites=workoutLibrary(lobbySongList(library,{ids,only:true}),library,songs[1].id);
+  expect(favorites.allowed).toEqual(ids);
+  expect(favorites.label).toBe('즐겨찾기');
+  const recent=workoutLibrary(lobbySongList(library,fav,{recent:[songs[0].id],showRecent:true}),library,songs[0].id);
+  expect(recent.songs).toEqual([songs[0]]);
+  expect(recent.label).toBe('최근');
+  expect(workoutLibrary(lobbySongList(library,fav),library,songs[0].id).songs).toBe(library);
 });
 
 it('filters present favorites in library order with their global indices', () => {

@@ -30,6 +30,8 @@ const song=(notes:PlayNote[])=>({notes,format:2,duration:120,bpm:120,offset:0} a
 it('keeps miniatures in the right-side lane and brings them to their chart points on time',async()=>{
   const {rig}=await fixture(),stage=new T.Group(),kit=new PartnerKit(stage);
   placePartner(stage,1.59);stage.updateMatrixWorld(true);
+  const forward=new T.Vector3(0,0,1).transformDirection(stage.matrixWorld);
+  expect(forward.distanceTo(new T.Vector3(0,0,-1))).toBeLessThan(1e-7);
   const tokens=stage.getObjectByName('partner-notes') as T.InstancedMesh;
   const key=new T.Matrix4(),pos=new T.Vector3();
   for(const note of [
@@ -38,12 +40,18 @@ it('keeps miniatures in the right-side lane and brings them to their chart point
     {k:'slash',t:2,b:4,hand:'R',row:0,col:2,dir:'D'},
   ] as PlayNote[]){
     const tr=new PartnerTrack(song([note]));
+    let previous:T.Vector3|undefined;
     for(const t of [1.25,1.35,1.7,1.99,2,2.02]){
       tr.sample(t,0);rig.update(t,0,tr);kit.update(tr,rig,t);
       if(t>2){expect(tokens.count).toBe(0);continue;}
       expect(tokens.count).toBe(1);tokens.getMatrixAt(0,key);pos.setFromMatrixPosition(key);
       if(t===2)expect(pos.distanceTo(tr.cues[0].point.clone().add(new T.Vector3(0,rig.heightOffset,0)))).toBeLessThan(1e-6);
       pos.applyMatrix4(stage.matrixWorld);
+      if(previous){
+        expect(pos.x).toBeCloseTo(previous.x,6);
+        expect(pos.z).toBeGreaterThan(previous.z);
+      }
+      previous=pos.clone();
       for(const ipd of [-.035,.035]){
         const angle=T.MathUtils.radToDeg(Math.atan2(pos.x-ipd,-pos.z));
         expect(angle).toBeGreaterThan(21);expect(angle).toBeLessThan(40);
@@ -189,5 +197,5 @@ it('fits the full animated body in narrow and asymmetric XR views without follow
     for(const camera of eyes){camera.rotation.set(0,0,0);camera.updateMatrixWorld();}
   }
   placePartner(stage,1.63);
-  expect(stage.position.x).toBeCloseTo(1.76);expect(stage.position.z).toBeCloseTo(-2.46);
+  expect(stage.position.x).toBeCloseTo(1.45);expect(stage.position.z).toBeCloseTo(-1.95);
 });

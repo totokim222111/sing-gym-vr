@@ -18,6 +18,24 @@ it('prefers unplayed songs, then the oldest play across difficulties, then the c
   expect(recommendNext([a, c, b], progress, 'a', normal)).toEqual({ song: b, reason: '비슷한 빠르기' });
 });
 
+it('keeps recommendations and shuffle in the selected list across difficulty changes',()=>{
+  const progress=createProgress();
+  const hard=song('hard',121,['hard']);
+  const library=[a,b,c,d,hard];
+  const allowed=new Set([a.id,c.id,hard.id]);
+  const filter={...normal,allowed};
+  expect(recommendNext(library,progress,a,filter)?.song).toBe(c);
+  expect(randomNext(library,progress,a,{...filter,random:()=>0})).toBe(c);
+  const only=new Set([a.id,hard.id]);
+  const single={...normal,allowed:only};
+  expect(recommendNext(library,progress,a,single)?.song).toBe(a);
+  expect(randomNext(library,progress,a,single)).toBe(a);
+  expect(recommendNext(library,progress,a,{difficulty:'hard',allowed:only})?.song).toBe(hard);
+  expect(randomNext(library,progress,a,{difficulty:'hard',allowed:only})).toBe(hard);
+  expect(recommendNext(library,progress,a,{...normal,allowed:new Set()})).toBeUndefined();
+  expect(randomNext(library,progress,a,{...normal,allowed:new Set()})).toBeUndefined();
+});
+
 it('handles small, empty, and difficulty-filtered libraries', () => {
   const progress = createProgress();
   const easy = song('easy', 105, ['easy']);

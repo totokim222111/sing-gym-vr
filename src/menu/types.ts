@@ -112,8 +112,8 @@ export interface MenuHost {
   records?: RecordsStore;
   workout?:typeof import('../flow/workout').workout;
   unlocks?():readonly import('../progress').MilestoneStage[];
-  recommend?(s:Selection):import('../progress').Recommendation|undefined;
-  random?(s:Selection):{id:string}|undefined;
+  recommend?(s:Selection,allowed?:ReadonlySet<string>):import('../progress').Recommendation|undefined;
+  random?(s:Selection,allowed?:ReadonlySet<string>):{id:string}|undefined;
   songIndexURL?: string | URL;
   coachId?: string;
   cue?(situation:string):boolean;

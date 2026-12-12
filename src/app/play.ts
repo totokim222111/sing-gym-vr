@@ -1094,9 +1094,12 @@ function ensureMenu(){
         catch(error){if(!lobbySignal.aborted||signal.aborted)throw error;}
       },
       lobbySelection:(selected:Selection|undefined)=>{lobbySelected=selected;refreshPrefetch();},
-      unlocks:()=>recentUnlocks,recommend:(selected:Selection)=>{
-      return recommendNext(songs,workout.progress,selected.songId,selected);
-    },random:(selected:Selection)=>randomNext(songs,workout.progress,selected.songId,{...selected,favorites})}:{}),
+      unlocks:()=>recentUnlocks,
+      recommend:(selected:Selection,allowed?:ReadonlySet<string>)=>
+        recommendNext(songs,workout.progress,selected.songId,{...selected,allowed}),
+      random:(selected:Selection,allowed?:ReadonlySet<string>)=>
+        randomNext(songs,workout.progress,selected.songId,{...selected,favorites,allowed}),
+    }:{}),
     records:{...records,best:(id,difficulty)=>cinematic?workout.best(id,difficulty,profile.mode):records.best(id,difficulty,profile.mode),addRun:run=>(recordWorkout?records:trialRecords).addRun(run)},
   });
   menu=instance;metrics.track(menu.root,'menu');
@@ -2554,7 +2557,6 @@ function animate(ms:number){
   const views=renderer.xr.isPresenting?renderer.xr.getCamera().cameras:undefined;
   partner.update(profile.partnerEnabled&&performing?chart:undefined,engine?.eye??profileEye(),songTime,beat,views);
   ui?.setEyeViews?.(views);
-  ui?.setPartnerVisible?.(partner.root.visible);
   if(flow.phase==='playing'&&engine&&chart){
     const previewTime=flightPreviewTime();
     for(let i=engine.first;i<chart.notes.length;i++){

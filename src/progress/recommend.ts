@@ -3,17 +3,20 @@ import { presentFavorites, type FavoritesState } from '../songs/favorites';
 import type { Progress } from './progress';
 
 export type LastSong = string | Pick<SongEntry, 'id' | 'bpm'> | null | undefined;
-export interface NextSongOptions { difficulty: Difficulty }
+export interface NextSongOptions { difficulty: Difficulty; allowed?: ReadonlySet<string> }
+function playableSongs(library:readonly SongEntry[],{difficulty,allowed}:NextSongOptions) {
+  return library.filter(song => (!allowed || allowed.has(song.id)) && song.difficulties.includes(difficulty));
+}
 export type RecommendationReason = '처음 하는 곡' | '오랜만인 곡' | '비슷한 빠르기';
 export interface Recommendation { song: SongEntry; reason: RecommendationReason }
 
 const lastId = (last: LastSong) => typeof last === 'string' ? last : last?.id;
 
 export function recommendNext(
-  library: readonly SongEntry[], progress: Progress, last: LastSong, { difficulty }: NextSongOptions,
+  library: readonly SongEntry[], progress: Progress, last: LastSong, options: NextSongOptions,
 ): Recommendation | undefined {
   const id = lastId(last);
-  const playable = library.filter(song => song.difficulties.includes(difficulty));
+  const playable = playableSongs(library,options);
   const alternatives = playable.filter(song => song.id !== id);
   const candidates = alternatives.length ? alternatives : playable;
   const bpm = (typeof last === 'object' && last ? last.bpm : library.find(song => song.id === id)?.bpm) ?? NaN;
@@ -39,9 +42,10 @@ export function recommendNext(
 
 export function randomNext(
   library: readonly SongEntry[], progress: Progress, last: LastSong,
-  { difficulty, favorites, random = Math.random }: NextSongOptions & { favorites?: FavoritesState; random?: () => number },
+  options: NextSongOptions & { favorites?: FavoritesState; random?: () => number },
 ): SongEntry | undefined {
-  const playable = library.filter(song => song.difficulties.includes(difficulty));
+  const { favorites, random = Math.random } = options;
+  const playable = playableSongs(library,options);
   const preferred = favorites?.only ? presentFavorites(playable, favorites.ids) : [];
   const candidates = preferred.length >= 2 ? preferred : playable;
   const id = lastId(last);

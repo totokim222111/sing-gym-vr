@@ -82,6 +82,12 @@ describe('post-workout panels',()=>{
     drawNext(board,undefined,choice,[song]);
     checkControls(areas);
     expect(areas.map(a=>a.id)).toEqual(['retry','toSelect','summary']);
+    drawNext(board,undefined,choice,[song],'즐겨찾기');
+    expect(labels).toContain('즐겨찾기 · 다시 하기');
+    expect(keys.at(-1)).not.toEqual(keys.at(-2));
+    drawNext(board,recommend,choice,[song,other],'외부 맵');
+    expect(labels).toContain('외부 맵 · 처음 하는 곡');
+    expect(areas.map(a=>a.id)).not.toContain('nextDifficulty/normal');
     drawNext(board,undefined,choice,[]);
     expect(areas.map(a=>a.id)).toEqual(['toSelect','summary']);
   });
