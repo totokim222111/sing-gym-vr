@@ -45,6 +45,7 @@ export class ScreenUI implements GameUI {
   private menuResult=false;
   private phaseAt=-100;private panelAt=-100;private comboGlassAt=-100;
   private judgementAt=-100;private judgement:HitEvent['grade']='PERFECT';
+  private badCut?:HitEvent['badCut'];private missedAt=-100;
   private fx:FxLevel;private phase:GamePhase='select';private eye:number;private time=0;private energy=0;private combo=0;private breakCombo=0;private multiplier=1;private progress=0;private nextProgress=0;
   private score=new RollingNumber(7);private powerNumber=new RollingNumber(3);private resultNumber=new RollingNumber(7);
   private calories=new RollingNumber(6,1);
@@ -65,15 +66,15 @@ export class ScreenUI implements GameUI {
     if(this.loaded&&this.speech)this.layoutSpeech();
   }
   constructor({root,events,fx,eye,mode,coach=currentCoach(),legacyCoachArt=true}:UiContext){
-    this.sword=mode==='sword';
+    this.sword=mode==='sword';this.swingMeter=this.sword;
     this.coach=coach;this.portrait=new Portrait(coach);this.atlas=new ScreenAtlas(legacyCoachArt);
     this.actor=new RigAnimator(coachProfile(coach));this.reactions=new RigReactions(this.actor);
     this.root=root;root.name='ui-screen';this.fx=fx;this.eye=eye;this.batch=new QuadBatch(root,this.atlas,this.uniforms);this.particles=new ScreenParticles(root);root.add(this.portrait.mesh);
     this.score.reset();this.powerNumber.reset();this.resultNumber.reset();this.calories.reset();this.place();
     this.off.push(
-      events.on('reset',()=>this.reset()),events.on('state',s=>this.state(s)),events.on('hit',h=>this.hit(h)),events.on('swingScore',h=>this.hit(h)),
+      events.on('reset',v=>{this.reset();this.swingMeter=this.sword&&v.cutJudge!=='fitness';}),events.on('state',s=>this.state(s)),events.on('hit',h=>this.hit(h)),events.on('swingScore',h=>this.hit(h)),
       events.on('fx',v=>{this.fx=v.value;}),events.on('layout',v=>{this.eye=v.eye;this.place();}),
-      events.on('mode',v=>{this.sword=v.value==='sword';this.place();}),
+      events.on('mode',v=>{this.sword=v.value==='sword';this.swingMeter=this.sword;this.place();}),
       events.on('phase',v=>{if(this.phase!==v.value)this.phaseAt=v.time;this.phase=v.value;if(v.value!=='results')this.result=undefined;else if(!this.result)this.reactions.play('finish',v.time);if(v.value==='playing'||v.value==='countdown')this.panelVisible=false;}),
       events.on('panel',v=>{if(v.visible&&(!this.panelVisible||this.phaseAt>this.panelAt))this.panelAt=this.time;this.panelText=v.text;this.panelVisible=v.visible;}),
       events.on('bodyWarning',w=>this.reactions.warning(w)),
@@ -107,7 +108,9 @@ export class ScreenUI implements GameUI {
     const power=boardPose(right,d,powerLayout.x+.41,this.rightLimit);
     Object.assign(this.left,frame(score.x,this.eye+(this.sword?swordBoardHeight.left:scoreColumn.eyeOffset),score.z,score.yaw));
     Object.assign(this.right,frame(power.x,this.eye+(this.sword?swordBoardHeight.right:boxingPowerHeight),power.z,power.yaw));
-    Object.assign(this.middle,frame(0,this.eye+.1,-4.2));Object.assign(this.ribbon,frame(0,this.eye+2.05,-6));
+    Object.assign(this.middle,frame(0,this.eye+.1,-4.2));
+    // Keep combo milestones above the projected grade at either viewing distance.
+    Object.assign(this.ribbon,frame(0,this.eye+(this.sword?2.90:1.79),-6));
     this.left.radius=10;this.right.radius=10;this.middle.radius=12;this.ribbon.radius=12;
   }
   showVoice(caption:VoiceCaption,time:number){
@@ -138,10 +141,17 @@ export class ScreenUI implements GameUI {
   }
   private hit(h:HitEvent){
     if(h.pendingSwing){this.hitAt=h.time;return;}
-    this.reactions.hit(h);this.hitAt=h.time;this.judgementAt=h.time;this.judgement=h.grade;if(h.grade==='MISS'){this.failureAt=h.time;return;}
+    this.reactions.hit(h);this.hitAt=h.time;
+    // A second hand or a delayed follow-through can settle in the same frame.
+    // Keep a missed cut readable, without delaying the next score or its effects.
+    this.judgementAt=h.time;this.judgement=h.grade;
+    if(h.grade==='MISS'){
+      this.badCut=h.badCut;this.missedAt=this.failureAt=h.time;this.popupAt=-100;
+      return;
+    }
     const hand=(h.noteKind==='punch'||h.noteKind==='slash')?(h.hand==='L'?0:1):2,tint=hand===0?C.mint:hand===1?C.coral:C.yellow,n=h.grade==='PERFECT'?6:h.grade==='GREAT'?5:3;
     this.flights.launch(h.score,h.points,h.x,h.y,h.z,hand,n,h.time);
-    this.popupAt=h.time;this.popupPoints=h.cutPoints??h.points;this.popupInk=gradeInk[h.grade];
+    this.popupAt=h.time;this.popupPoints=h.cutPoints??Math.round(h.points);this.popupInk=gradeInk[h.grade];
     if(this.fx!=='low'){
       const x=scoreColumn.x,y=.25,z=.05,co=Math.cos(this.left.ry),si=Math.sin(this.left.ry);
       const tx=this.left.x+x*co+z*si,ty=this.left.y+y,tz=this.left.z-x*si+z*co;
@@ -176,10 +186,9 @@ export class ScreenUI implements GameUI {
   private reset(){
     this.spoken=undefined;this.speech='';this.speechLines=[];
     this.reactions.reset();this.expression='deadpan';this.flights.reset();this.particles.reset();this.score.reset();this.powerNumber.reset();this.resultNumber.reset();this.calories.reset();this.clock.reset();this.remaining=-1;
-    this.swingMeter=false;
     this.combo=this.energy=this.power=this.speed=this.progress=this.nextProgress=0;this.multiplier=1;this.result=undefined;
     this.hitAt=this.scoreAt=this.comboAt=this.breakAt=this.energyAt=this.maxAt=this.bubbleAt=this.bannerAt=this.countAt=this.resultAt=this.failureAt=this.popupAt=-100;
-    this.judgementAt=this.comboGlassAt=-100;
+    this.judgementAt=this.missedAt=this.comboGlassAt=-100;this.badCut=undefined;
     this.left.scale=this.right.scale=1;
   }
   private quad(f:Frame,x:number,y:number,z:number,w:number,h:number,key='white',tint:string=C.cream,kind=0,birth=-100,a=0,b=0,alpha=1,rotation=0){this.batch.quad(f,x,y,z,w,h,this.atlas.get(key),tint,key.includes('/')?13:kind,birth,a,b,alpha,rotation);}
@@ -249,8 +258,8 @@ export class ScreenUI implements GameUI {
     if(this.fx!=='low'&&energyAge>=0&&energyAge<.45)for(let i=0;i<5;i++){const a=i*TAU/5,r=.23+energyAge*.2;this.quad(f,badgeX+Math.cos(a)*r,badgeY+Math.sin(a)*r,.05,.07,.07,'white',tone,11,-100,0,0,1-energyAge/.45,a);}
     const pa=time-this.popupAt;
     if(pa>=0&&pa<.65){
-      const reveal=openAt(pa),visibility=reveal*Math.min(1,(.65-pa)/.20);
-      const y=(clock?1.0:.88)+pa*.32;
+      const reveal=openAt(pa),visibility=Math.min(1,(.65-pa)/.20);
+      const y=(clock?1.05:.88)+pa*.22;
       this.text(f,`+${this.popupPoints}`,.05,y,.28*glassScale(reveal),this.popupInk,.84,.03,0,-100,false,false,visibility,0,true);
     }
     const {lobby,distance}=coachCallLayout,call=this.callFrame;
@@ -385,21 +394,27 @@ export class ScreenUI implements GameUI {
     this.text(f,this.swingMeter?'CUT':'POWER',x,.77,.155,C.cream,.51);
     this.roll(f,this.powerNumber,x,.54,.235,.43,C.cream,false,rollSeconds);
     this.quad(f,x,.016,.004,.40,.64,'white',color,5);
-    if(this.speed>0)this.text(f,this.swingMeter?'/115':`${Math.round(powerMultiplier(power)*100)}%`,x,-.42,boostHeight,color,.50);
+    if(this.speed>0||this.swingMeter)this.text(f,this.swingMeter?'/115':`${Math.round(powerMultiplier(power)*100)}%`,x,-.42,boostHeight,color,.50);
     this.text(f,this.speed.toFixed(1),x,-.63,.20,C.cream,.53);
     this.text(f,'m/s',x,-.818,speedUnitHeight,C.lavender,.55);
     const ma=time-this.maxAt;
     if(ma>=0&&ma<.62){
-      const opening=openAt(ma),visibility=opening*Math.min(1,(.62-ma)/.16);
+      const opening=openAt(ma),visibility=Math.min(1,(.62-ma)/.16);
       this.text(f,'MAX',x,1.17,.19*glassScale(opening),C.gold,.52,.03,0,-100,false,false,visibility,0,true);
     }
   }
   private centerScreen(time:number){
     const f=this.middle,ba=time-this.bannerAt;
     if(this.phase!=='results'&&ba>=0&&ba<1.18){
-      const enter=Math.min(1,ba/.18),exit=Math.max(0,(ba-.9)/.28);this.ribbon.x=-6*Math.pow(1-enter,3)+6*exit*exit;
-      this.ribbon.open=openAt(ba);this.panel(this.ribbon,0,0,3.25,.53,glassOpacity.large);this.text(this.ribbon,this.banner,0,0,.39,C.yellow,2.8,.01,-.018);
-      if(this.fx!=='low')for(let i=0;i<3;i++)this.quad(this.ribbon,-1.85-i*.18,.14-i*.13,0,.36,.035,'white',i%2?C.mint:C.yellow,0,-100,0,0,.85,-.18);
+      const exit=Math.max(0,(ba-.90)/.28);
+      this.ribbon.scale=1+.045*Math.sin(Math.min(1,ba/.27)*Math.PI);
+      this.ribbon.open=openAt(ba)*(1-exit*exit);
+      const width=Math.min(3.25,Math.max(1.47,this.textWidth(this.banner,.39)+.46));
+      this.panel(this.ribbon,0,0,width,.53,glassOpacity.large);
+      this.text(this.ribbon,this.banner,0,0,.39,C.yellow,width-.32,.01);
+      if(this.fx!=='low')for(const side of [-1,1]){
+        this.quad(this.ribbon,side*(width*.5+.17),0,0,.21,.032,'white',C.yellow);
+      }
     }
     const age=time-this.countAt;
     if(age>=0&&age<.75&&(this.phase==='countdown'||this.phase==='playing')){
@@ -420,12 +435,16 @@ export class ScreenUI implements GameUI {
     }
   }
   private judgementScreen(time:number){
-    const age=time-this.judgementAt;
+    const protectMiss=time>=this.missedAt&&time-this.missedAt<.18;
+    const grade=protectMiss?'MISS':this.judgement;
+    const age=time-(protectMiss?this.missedAt:this.judgementAt);
     if(this.phase!=='playing'||age<0||age>=.62)return;
     const f=this.middle,y=(this.sword?1.34:.54)+age*.055,visible=Math.min(1,(.62-age)/.16);
-    f.open=openAt(age);
-    this.text(f,this.judgement,0,y,.35,gradeInk[this.judgement],1.72,.03,0,-100,false,false,visible,0,true);
-    f.open=1;
+    // Show the result on the first frame even during bursts above 10 notes/s.
+    // Restarting the 150 ms board fade at every hit made dense runs flicker.
+    const label=grade!=='MISS'?grade:this.badCut==='hand'?'색 불일치':this.badCut==='direction'?'방향 불일치':'MISS';
+    const size=.35+.016*Math.max(0,1-age/.115);
+    this.text(f,label,0,y,size,gradeInk[grade],1.72,.03,0,-100,false,false,visible,0,true);
   }
   private resultsScreen(time:number){
     if(!this.result||this.menuResult){

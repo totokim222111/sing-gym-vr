@@ -30,8 +30,8 @@ function simulate(options:Arc={}) {
   const x=Math.cos(direction),y=Math.sin(direction);
   const pivot=new Vector3(e.x(0)-offset*y,e.y(0)+offset*x,-.24);
   const events:string[]=[];
-  let impact=0,scoreAt=0,immediate=-1;
-  e.events.on('hit',h=>{events.push(h.grade==='MISS'?'miss':'contact');impact=h.time;immediate=e.stats.combo;});
+  let impact=0,scoreAt=0,immediate=-1,badCut:string|undefined;
+  e.events.on('hit',h=>{badCut=h.badCut;events.push(h.grade==='MISS'?'miss':'contact');impact=h.time;immediate=e.stats.combo;});
   e.events.on('deflect',()=>events.push('bad'));
   e.events.on('swingScore',h=>{events.push('score');scoreAt=h.time;expect(h.cutPoints).toBe(h.points);});
   for(let i=-Math.ceil(.45*hz);i<=Math.ceil(.42*hz);i++){
@@ -49,7 +49,7 @@ function simulate(options:Arc={}) {
   }
   const result=e.result(9);
   expect(e.result(9).score).toBe(result.score);
-  return {e,result,events,impact,scoreAt,immediate};
+  return {e,result,events,impact,scoreAt,immediate,badCut};
 }
 
 describe('스윙 판정과 점수',()=>{
@@ -114,14 +114,15 @@ describe('스윙 판정과 점수',()=>{
     for(const deviation of [-60.1,60.1,180]){
       const bad=simulate({deviation});
       expect(bad.events).toEqual(['miss','bad']);
+      expect(bad.badCut).toBe('direction');
       expect(bad.e.states[0]).toBe(2);
       expect(bad.result.counts.MISS).toBe(1);
       expect(bad.result.score).toBe(0);
       expect(simulate({deviation,note:{...note,dir:'any'}}).result.score).toBe(115);
     }
-    expect(simulate({hand:'R'}).events).toEqual(['miss','bad']);
+    expect(simulate({hand:'R'})).toMatchObject({events:['miss','bad'],badCut:'hand'});
     const r=engine().radiusAt(0);
-    expect(simulate({offset:r+.03,hand:'R'}).events).toEqual(['miss']);
+    expect(simulate({offset:r+.03,hand:'R'})).toMatchObject({events:['miss'],badCut:undefined});
     expect(simulate({offset:r+.03}).events).toEqual(['contact','score']);
   });
   it('does not convert a poke, stale peak, slow drift or tracking jump into a cut',()=>{

@@ -278,7 +278,7 @@ function selectUI(id:string){
   if(ui&&next===selectedUIId&&failedUI!==ui)return;
   failedUI=undefined;ui?.dispose();ui=undefined;selectedUIId=next;ensureHUD();syncGradeLabels();
   uiSelect.value=selectedUIId;saveProfile();
-  if(engine){events.emit('reset',{count:engine.states.length});engine.hud();}
+  if(engine){events.emit('reset',{count:engine.states.length,cutJudge:profile.cutJudge});engine.hud();}
   refreshPanel();
 }
 function selectObjects(id:string){
@@ -1384,7 +1384,7 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
         timingSpan('song/fade',fade);
         await prepareHud();
       }
-      events.emit('reset',{count:loaded.notes.length});panel('',false);
+      events.emit('reset',{count:loaded.notes.length,cutJudge:profile.cutJudge});panel('',false);
       objects.stage.update(0,0);
       if(needsWarm){
         const resources=await warmArena(signal,value=>progress('gpu',.88*value));
@@ -2658,7 +2658,7 @@ if(visualQA)void import('./visualQAShots').then(({installVisualQAShots})=>{
       installEnvironment(id);updateFlowDaylight();await environment.ready;environment.update(0,0,camera);},
     grips,controllers,glovePoseChanged,applyHousing,
     model(loaded,active){chart=loaded;engine=active;selection={songId:loaded.songId,difficulty:loaded.difficulty.id};
-      events.emit('reset',{count:loaded.notes.length});place();},
+      events.emit('reset',{count:loaded.notes.length,cutJudge:profile.cutJudge});place();},
     count(at,unit){countdownAt=at;countSteps=4;countUnit=unit;lastCount=-1;setPhase('countdown');},
     paused(){pausedFrom='playing';ensureMenu().showPause();anchorMenu=true;setPhase('paused');},
     unlocks(value){recentUnlocks=value;},

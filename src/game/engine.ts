@@ -162,7 +162,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     this.runLead=readFlightLead(this.profile.flightLead);
     const layout=prepareLayout(this.chart,this.profile,this.eye);
     this.punchPoints=layout.points;this.runSpeed=layout.speed;this.layoutDepth=layout.depth;this.bodyReferences.clear();
-    this.states.fill(0);this.contacts.fill(0);this.guardStep.fill(0);this.warned.fill(0);this.failed.fill(0);this.stats=new RunStats();this.calories.reset();this.first=this.deflects=this.consecutiveMiss=this.consecutivePerfect=0;this.time=this.bodyTime=-5;this.previousPose=createBodyPose();this.previousPose.hy=this.eye;this.events.emit('reset',{count:this.states.length});this.hud();}
+    this.states.fill(0);this.contacts.fill(0);this.guardStep.fill(0);this.warned.fill(0);this.failed.fill(0);this.stats=new RunStats();this.calories.reset();this.first=this.deflects=this.consecutiveMiss=this.consecutivePerfect=0;this.time=this.bodyTime=-5;this.previousPose=createBodyPose();this.previousPose.hy=this.eye;this.events.emit('reset',{count:this.states.length,cutJudge:this.profile.cutJudge});this.hud();}
   beginMotionCalories(duration:number){this.motionCalories=new MotionEnergy(duration,this.profile.weight,this.eye);}
   result(duration:number){this.finishSwings();return this.stats.result(this.chart,this.profile,duration,this.motionCalories);}
   swing(time:number,speed:number){const i=this.stats.swing(time,speed);if(i>=0&&!this.motionCalories?.measured)this.calories.add(time,1,this.stats.swingSpeeds[i]);return i;}
@@ -508,6 +508,9 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     if(punch)s.punchPower(power);
     const points=rating?0:score*(punch?powerMultiplier(power):1)*multiplier(s.combo);
     s.score+=points;const h=this.hitValue;h.index=i;h.noteKind=n.k;h.x=isHandNote(n)?this.x(i):0;h.y=isHandNote(n)?this.y(i):this.bodyEyeAt(i)-.35;h.z=isHandNote(n)?(atBeat?this.beatAt(i):contactZ):-.7;h.vx=vx;h.vy=vy;h.vz=vz;h.hand=hand??(isHandNote(n)?n.hand:'L');h.grade=g;h.points=points;h.score=s.score;h.speed=punch||n.k==='slash'&&miss&&hand?peakSpeed:0;h.power=power/100;h.streak=this.consecutivePerfect;h.time=now;
+    // Timed-out notes have no contacting hand. Clear the field on every hit
+    // because listeners receive a reused payload and a later settled cut.
+    h.badCut=n.k==='slash'&&miss&&hand?(hand===n.hand?'direction':'hand'):undefined;
     h.pendingSwing=!!rating;
     if(cut||h.cut)h.cut=cut;
     if(rating){

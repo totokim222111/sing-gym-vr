@@ -80,6 +80,50 @@ it('counts the song time left down as M:SS above the score, hidden for legacy st
   events.emit('state',{...state,remaining:605});expect(ui.diagnostics().clock).toBe('10:05');
   events.emit('reset',{count:10});expect(ui.diagnostics().clock).toBeUndefined();
 });
+it.each(['boxing','sword'] as const)('separates combo and grade in both eyes from the first rendered %s hit',mode=>{
+  events.emit('mode',{value:mode});
+  events.emit('phase',{value:'playing',time:0});
+  events.emit('energy',{level:1,previous:0,time:1});
+  for(let i=0;i<17;i++){
+    const t=1+i/15;
+    events.emit('hit',{...hit(234382.5,t),points:172.5});
+    ui.update(t,0);
+    const g=ui.batch.geometry,pos=g.getAttribute('position'),ink=g.getAttribute('ink'),data=g.getAttribute('data');
+    let gradeTop=-Infinity,bannerBottom=Infinity;
+    for(let j=0;j<ui.batch.count*4;j++){
+      if(Math.abs(pos.getX(j))>1.8)continue;
+      const depth=-pos.getZ(j);
+      if(depth>4&&depth<4.5&&data.getX(j)===18){
+        expect(ink.getW(j)).toBeCloseTo(1);
+        gradeTop=Math.max(gradeTop,(pos.getY(j)-1.6)/depth);
+      }
+      if(depth>5.75&&depth<6.1&&data.getX(j)===1)bannerBottom=Math.min(bannerBottom,(pos.getY(j)-1.6)/depth);
+    }
+    expect(Number.isFinite(gradeTop)&&Number.isFinite(bannerBottom)).toBe(true);
+    expect(bannerBottom-gradeTop).toBeGreaterThan(.025);
+  }
+  expect(ui.displayedScore).toBe(234382.5);
+});
+it('keeps a cut error visible through simultaneous hits, then shows the next grade',()=>{
+  const draw=vi.spyOn(ui as unknown as {text(f:unknown,label:string,...args:unknown[]):void},'text');
+  const visible=(time:number)=>{draw.mockClear();ui.update(time,0);return draw.mock.calls.map(([,label])=>label);};
+  events.emit('mode',{value:'sword'});
+  events.emit('phase',{value:'playing',time:0});
+  events.emit('reset',{count:10,cutJudge:'fitness'});
+  expect(visible(.50)).toContain('POWER');
+  events.emit('reset',{count:10,cutJudge:'swing'});
+  expect(visible(.55)).toEqual(expect.arrayContaining(['CUT','/115']));
+  for(const [badCut,text,t] of [['hand','색 불일치',1],['direction','방향 불일치',2],[undefined,'MISS',3]] as const){
+    events.emit('hit',{...hit(0,t),noteKind:'slash',grade:'MISS',points:0,badCut});
+    events.emit('swingScore',{...hit(115,t),noteKind:'slash',points:172.5,cutPoints:115});
+    expect(visible(t+.01)).toContain(text);
+    expect(visible(t+.20)).toContain('PERFECT');
+    expect(visible(t+.23)).toContain('+115');
+    expect(visible(t+.71)).not.toContain('PERFECT');
+  }
+  events.emit('hit',{...hit(1000,4),points:172.5});
+  expect(visible(4.05)).toContain('+173');
+});
 it('warns once for a missing glyph and substitutes the question mark',()=>{
   const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
   try{
