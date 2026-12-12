@@ -110,6 +110,7 @@ export class PartnerKit {
   private readonly groups;
   private readonly pose=new T.Object3D();
   private readonly delta=new T.Vector3();
+  private readonly side=new T.Vector3();
   private readonly color=new T.Color();
   constructor(stage:T.Group){
     const deck=new T.Mesh(podium(),this.instanceMaterial);deck.name='partner-podium';stage.add(deck);
@@ -145,6 +146,29 @@ export class PartnerKit {
       this.delta.sub(pose.position).normalize();
       pose.quaternion.setFromUnitVectors(yAxis,this.delta);pose.scale.setScalar(1);
       this.add(this.blades,color);
+    }
+  }
+  private streak(track:PartnerTrack,rig:PartnerRig,s:1|-1){
+    const arm=s===1?track.left:track.right;
+    if(!arm.trail)return;
+    const {pose,delta,side}=this;
+    const start=arm.trailStart;
+    delta.subVectors(rig.wrist(s),start);
+    delta.y-=rig.heightOffset;delta.x-=.067*track.shift;
+    const length=delta.length();
+    if(length<.034)return;
+    delta.multiplyScalar(1/length);
+    side.set(0,delta.z,-delta.y);
+    if(side.lengthSq()<.12)side.set(delta.z,0,-delta.x);
+    side.normalize();
+    const f=arm.trail*ease((length-.034)/.07);
+    const color=this.color.copy(s===1?mint:coral).lerp(white,.36);
+    pose.quaternion.setFromUnitVectors(yAxis,delta);
+    for(let sign=-1;sign<=1;sign+=2){
+      pose.position.copy(rig.wrist(s)).addScaledVector(delta,-length*.56).addScaledVector(side,sign*.041);
+      pose.position.z+=.034;
+      pose.scale.set(.008*f,length*(sign===1?.53:.38)*f,.008*f);
+      this.add(this.bits,color);
     }
   }
   private cue(c:Cue,time:number,rig:PartnerRig){
@@ -195,6 +219,7 @@ export class PartnerKit {
     const sword=track.chart.mode==='sword';
     this.hand(track,rig,1,sword);this.hand(track,rig,-1,sword);
     for(let i=track.first;i<track.end;i++)this.cue(track.cues[i],time,rig);
+    if(!sword){this.streak(track,rig,1);this.streak(track,rig,-1);}
     for(const g of this.groups){
       g.visible=g.count>0;
       if(g.visible){g.instanceMatrix.needsUpdate=true;g.instanceColor!.needsUpdate=true;}

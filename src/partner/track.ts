@@ -72,6 +72,9 @@ export class ArmMotion {
   readonly tip=new Vector3();
   readonly hits:Strike[]=[];
   readonly drive=new PunchDrive();
+  readonly trailStart=new Vector3();
+  private readonly earlier=new PunchDrive();
+  trail=0;
   force=0;
   private readonly glove=new Vector3();
   private readonly edge=new Vector3();
@@ -105,7 +108,7 @@ export class ArmMotion {
   sample(t:number,guard:number,breath:number,boxing:boolean){
     const keys=this.hits,i=lowerBound(keys,t),last=keys[i-1],next=keys[i];
     const gap=last&&next?Math.max(EPS,next.t-last.t):Infinity;
-    this.force=0;this.drive.reset();
+    this.force=this.trail=0;this.drive.reset();
     this.guard.set(this.sign*(.144-.065*guard),.427+.081*guard+breath,.076+.056*guard);
     // The nearer lightstick rests across the little stage, clear of the face.
     if(this.sign>0)this.restTip.set(.31,.365+breath,.35);
@@ -118,8 +121,17 @@ export class ArmMotion {
       if(strike||(!last||last.punch)&&(!next||next.punch)){
         this.wrist.set(this.sign*(.134-.055*guard),.471+.04*guard+breath,.052+.01*this.sign+.064*guard);
         if(strike){
-          this.drive.apply(this.wrist,strike,t-strike.t,this.sign);
+          const dt=t-strike.t;
+          this.trailStart.copy(this.wrist);
+          this.drive.apply(this.wrist,strike,dt,this.sign);
           this.force=this.drive.reach;
+          // Resample the approach, not the previous rendered frame. This
+          // stays the same after a seek and at different display rates.
+          if(this.force>.04&&dt<.044){
+            this.earlier.reset();
+            this.earlier.apply(this.trailStart,strike,dt-Math.min(.058,strike.punch!.before*.47),this.sign);
+            this.trail=ease((this.force-.04)/.68)*ease((.044-dt)/.04);
+          }
         }
         return;
       }

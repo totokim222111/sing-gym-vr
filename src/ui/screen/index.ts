@@ -60,7 +60,7 @@ export class ScreenUI implements GameUI {
   private sword=false;
   constructor({root,events,fx,eye,mode,coach=currentCoach(),legacyCoachArt=true}:UiContext){
     this.sword=mode==='sword';this.swingMeter=this.sword;
-    this.coach=coach;this.portrait=new Portrait(coach);this.atlas=new ScreenAtlas(legacyCoachArt);
+    this.coach=coach;this.portrait=new Portrait(coach,'compact');this.atlas=new ScreenAtlas(legacyCoachArt);
     this.actor=new RigAnimator(coachProfile(coach));this.reactions=new RigReactions(this.actor);
     this.root=root;root.name='ui-screen';this.fx=fx;this.eye=eye;this.batch=new QuadBatch(root,this.atlas,this.uniforms);this.particles=new ScreenParticles(root);root.add(this.portrait.mesh);
     this.score.reset();this.powerNumber.reset();this.resultNumber.reset();this.calories.reset();this.place();
@@ -82,7 +82,7 @@ export class ScreenUI implements GameUI {
   }
   setCoach(id:RigCoachId){
     if(this.coach===id)return;
-    this.coach=id;this.portrait.dispose();this.portrait=new Portrait(id);this.root.add(this.portrait.mesh);
+    this.coach=id;this.portrait.dispose();this.portrait=new Portrait(id,'compact');this.root.add(this.portrait.mesh);
     this.actor=new RigAnimator(coachProfile(id));this.reactions=new RigReactions(this.actor);
     return this.portrait.ready;
   }

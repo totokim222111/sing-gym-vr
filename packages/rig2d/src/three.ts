@@ -4,7 +4,9 @@ import { kinds, posedArm, type RigDefinition as Manifest } from './format';
 import { eyeFrame, mouthFrame } from './pose';
 import type { Pose } from './pose';
 
-function geometry(def: Manifest) {
+/** Small on-screen portraits can use a coarser depth grid. Keep feature
+ * animation, UVs, the original layer order and the outermost samples intact. */
+export function portraitGeometry(def: Manifest, detail: 'full' | 'compact' = 'full') {
   const position: number[] = [],
     uv: number[] = [],
     tile: number[] = [],
@@ -15,17 +17,19 @@ function geometry(def: Manifest) {
   for (const layer of def.layers) {
     const [x, y, w, h] = layer.rect,
       [tx, ty, tw, th] = layer.tile,
-      [cols, rows] = layer.grid;
+      [sourceCols, sourceRows] = layer.grid;
+    const stride = detail === 'compact' && !['eyeL', 'eyeR', 'brows', 'mouth', 'spark'].includes(layer.name) ? 2 : 1;
+    const cols = Math.ceil(sourceCols / stride), rows = Math.ceil(sourceRows / stride);
     const first = position.length / 3,
       kind = kinds.indexOf(layer.name);
     for (let j = 0; j <= rows; j++)
       for (let i = 0; i <= cols; i++) {
-        const u = i / cols,
-          v = j / rows;
+        const ix = Math.min(sourceCols, i * stride), iy = Math.min(sourceRows, j * stride);
+        const u = ix / sourceCols, v = iy / sourceRows;
         position.push((x + w * u - width / 2) / height, 0.5 - (y + h * v) / height, 0);
         uv.push(u, v);
         tile.push((tx + 0.5) / aw, (ty + 0.5) / ah, (tw - 1) / aw, (th - 1) / ah);
-        part.push(kind, layer.depth[j * (cols + 1) + i] / 255, layer.stride / aw, layer.frames - 1);
+        part.push(kind, layer.depth[iy * (sourceCols + 1) + ix] / 255, layer.stride / aw, layer.frames - 1);
         if (i < cols && j < rows) {
           const a = first + j * (cols + 1) + i,
             b = a + cols + 1;
@@ -222,7 +226,7 @@ async function loadRig(url: string) {
   tex.colorSpace = T.SRGBColorSpace;
   tex.name = 'rig2d:atlas';
   try {
-    return { geometry: geometry(def), texture: tex, def };
+    return { geometry: portraitGeometry(def), compact: undefined as T.BufferGeometry | undefined, texture: tex, def };
   } catch (error) {
     tex.dispose();
     throw error;
@@ -249,6 +253,7 @@ function acquireRig(url: string) {
       void lease.asset.then(
         (r) => {
           r.geometry.dispose();
+          r.compact?.dispose();
           r.texture.dispose();
         },
         () => {},
@@ -267,7 +272,7 @@ export class Portrait {
   private disposed = false;
   private lease;
   private mouthFrames = 0;
-  constructor(url: string | URL) {
+  constructor(url: string | URL, detail: 'full' | 'compact' = 'full') {
     this.lease = acquireRig(new URL(url, document.baseURI).href);
     const vec = () => ({ value: new T.Vector4() });
     this.uniforms = {
@@ -303,16 +308,18 @@ export class Portrait {
     this.mesh.renderOrder = 1;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
-    this.ready = this.load().catch((error) => {
+    this.ready = this.load(detail).catch((error) => {
       this.error = error;
       this.status = 'fallback';
     });
   }
-  private async load() {
+  private async load(detail: 'full' | 'compact') {
     const asset = await this.lease.asset;
     if (this.disposed) return;
     this.mesh.geometry.dispose();
-    this.mesh.geometry = asset.geometry;
+    this.mesh.geometry = detail === 'compact'
+      ? (asset.compact ??= portraitGeometry(asset.def, detail))
+      : asset.geometry;
     this.definition = asset.def;
     this.uniforms.art.value = asset.texture;
     this.uniforms.continuous.value = Number(!!asset.def.continuous);

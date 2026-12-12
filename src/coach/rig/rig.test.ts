@@ -10,9 +10,36 @@ import { keys, parameters, neutralPose } from './pose';
 import { cueMotion, RigReactions } from './reactions';
 
 import { posedArm, validateDefinition } from '@rig2d/core';
+import { portraitGeometry } from '@rig2d/three';
 import { coachNames, coachProfile, selectedCoach } from './selection';
 import type { RigCoachId } from './selection';
 const coaches = Object.keys(coachNames) as RigCoachId[];
+it.each(coaches)('%s preserves the atlas samples and all facial keys in the compact HUD', id=>{
+  const url=new URL(`../../../public/assets/coach/${id}/rig/rig.json`,import.meta.url);
+  const def:unknown=JSON.parse(readFileSync(url,'utf8'));
+  validateDefinition(def);
+  const full=portraitGeometry(def),compact=portraitGeometry(def,'compact');
+  const tuple=(g:typeof full,i:number)=>['position','uv','tile','part'].map(name=>{
+    const a=g.attributes[name];return Array.from(a.array.slice(i*a.itemSize,(i+1)*a.itemSize)).join('/');
+  }).join(' ');
+  const vertices=new Set(Array.from({length:full.attributes.position.count},(_,i)=>tuple(full,i)));
+  const display=new Set(Array.from({length:compact.attributes.position.count},(_,i)=>tuple(compact,i)));
+  for(const v of display)expect(vertices.has(v)).toBe(true);
+  let base=0;
+  for(const layer of def.layers){
+    const [x,y]=layer.grid;
+    const count=(x+1)*(y+1);
+    const corners=[0,x,y*(x+1),count-1];
+    const indices=['eyeL','eyeR','brows','mouth'].includes(layer.name)
+      ?Array.from({length:count},(_,i)=>i):corners;
+    for(const i of indices)expect(display.has(tuple(full,base+i))).toBe(true);
+    base+=count;
+  }
+  expect(compact.index!.count).toBeLessThan(full.index!.count*.55);
+  expect(compact.index!.count/3).toBeLessThan(1800);
+  expect(Math.max(...compact.index!.array)).toBeLessThan(compact.attributes.position.count);
+  compact.dispose();full.dispose();
+});
 it.each(coaches)('%s packs the approved artwork and complete depth lattices into one atlas', async (id) => {
   const built = new URL(`../../../public/assets/coach/${id}/rig/`, import.meta.url);
   const source = new URL(`../../../art/coach-rig/approved/${id}/`, import.meta.url);

@@ -78,6 +78,39 @@ it('hits every key on a fast roll independently of sampling interval, misses and
     }
   }
 });
+it('retimes the chamber, extension and return per arm without retaining old strokes',()=>{
+  const keys=[punch(1),punch(2),punch(2.162),punch(2.324),punch(4)];
+  const tr=new PartnerTrack(chart(keys));
+  const [isolated,,roll]=tr.right.hits;
+  expect(roll.punch!.before).toBeLessThan(isolated.punch!.before*.4);
+  expect(roll.punch!.after).toBeLessThan(isolated.punch!.after*.4);
+  tr.sample(2.162,0);
+  const arm=tr.right,a=arm.trailStart.clone(),b=arm.wrist.clone();
+  expect(arm.trail).toBe(1);
+  expect(a.z).toBeLessThan(b.z-.04);
+  tr.sample(7,0);expect(arm.trail).toBe(0);
+  tr.sample(1,0);tr.sample(2.162,0);
+  expect(arm.trailStart).toEqual(a);expect(arm.wrist).toEqual(b);
+  expect(tr.left.trail).toBe(0);
+});
+
+it('separates hooks, uppercuts and descending strikes at the same height',()=>{
+  for(const dir of ['L','U','D'] as const){
+    const tr=new PartnerTrack(chart([{k:'punch',dir,hand:'R',row:'mid',col:1,t:2,b:4}]));
+    tr.sample(2,0);
+    const m=tr.right.drive;
+    if(dir==='L'){
+      expect(m.elbow).toBeGreaterThan(.75);expect(m.yaw).toBeGreaterThan(.70);
+    }else{
+      expect(m.pitch*(dir==='U'?-1:1)).toBeGreaterThan(.7);
+    }
+    const early=tr.right.hits[0].punch!.before*.61;
+    tr.sample(2-early,0);
+    if(dir==='U')expect(m.dip).toBeGreaterThan(.028);
+    if(dir==='D')expect(m.dip).toBeLessThan(0);
+  }
+});
+
 it('reacts to each guard beat and holds body cues for the authored time',()=>{
   const tr=new PartnerTrack(chart([
     {t:1,b:2,k:'guard',interval:.18,count:4},

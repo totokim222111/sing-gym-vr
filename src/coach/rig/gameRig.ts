@@ -38,8 +38,8 @@ export class RigAnimator extends Animator {
 export class Portrait extends ThreePortrait {
   private callHalfWidth = 0;
   private handReveal = 0;
-  constructor(coach: RigCoachId = selectedCoach()) {
-    super(new URL(`assets/coach/${coach}/rig/rig.json`, document.baseURI));
+  constructor(coach: RigCoachId = selectedCoach(), detail: 'full' | 'compact' = 'full') {
+    super(new URL(`assets/coach/${coach}/rig/rig.json`, document.baseURI), detail);
     this.mesh.name = 'coach:portrait';
   }
   frameCall(width: number, height: number) {
