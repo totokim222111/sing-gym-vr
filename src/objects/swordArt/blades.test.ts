@@ -42,6 +42,16 @@ describe('blade styles',()=>{
     expect(bladeShape.rootRadius).toBeLessThan(.0215);
     expect(bladeProfile('beam').find(([,y])=>y===bladeShape.bodyStart)![0]).toBeCloseTo(BLADE_RADIUS,9);
   });
+  it('lets notes remain visible through both styles without a depth mask or extra draw',()=>{
+    const finish=artFinish(),sabers=new SwordSabers(finish);
+    for(const mesh of meshes(sabers).slice(0,4)){
+      expect(mesh.material.transparent).toBe(true);
+      expect(mesh.material.depthWrite).toBe(false);
+      expect(mesh.material.depthTest).toBe(true);
+      expect(mesh.count).toBe(2);
+    }
+    sabers.dispose();finish.material.dispose();
+  });
   it('builds both styles at construction, each part its own program, and switches without building anything',()=>{
     const finish=artFinish(),sabers=new SwordSabers(finish),strokes=new SwordStrokes(64);
     const all=meshes(sabers),list=all.slice(0,4);

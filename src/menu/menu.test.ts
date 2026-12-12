@@ -5,6 +5,35 @@ import { speechLines } from './speech';
 import { defaultSettings, readSettingsVolumes, resetBladeSettings, settingPages, settingRows, settingRowsPage, stepSetting } from './settings';
 import {bladeChoices,bladeLabels} from '../objects/swords/blades';
 
+it('keeps axis groups and the active hand together in both settings panels',()=>{
+  for(const paused of [true,false]){
+    for(const hand of [0,1]){
+      const rows=settingRows('hands',{...defaultSettings,separateHands:true},paused,!paused,hand);
+      const first=settingRowsPage(rows,0),second=settingRowsPage(rows,1);
+      expect(first.other).toBe('위치와 각도');
+      expect(second.rows.map(r=>r.key)).toEqual(['editGloveHand',...(hand?
+        ['rightGlovePositionX','rightGlovePositionY','rightGlovePositionZ','rightGloveX','rightGloveY','rightGloveZ']:
+        ['glovePositionX','glovePositionY','glovePositionZ','gloveX','gloveY','gloveZ']),'resetGlove']);
+      expect([...first.rows,...second.rows]).toEqual(rows);
+    }
+    const sword=settingRows('hands',{...defaultSettings,mode:'sword'},paused,!paused);
+    const first=settingRowsPage(sword,0),second=settingRowsPage(sword,1);
+    expect(first.rows.slice(-3).map(r=>r.key)).toEqual(['bladeAngleX','bladeAngleY','bladeAngleZ']);
+    expect(second.rows.slice(0,3).map(r=>r.key)).toEqual(['bladeOffsetX','bladeOffsetY','bladeOffsetZ']);
+    expect([...first.rows,...second.rows]).toEqual(sword);
+  }
+});
+
+it('avoids isolating weight on a page when manual speed is enabled',()=>{
+  for(const mode of ['boxing','sword'] as const){
+    const rows=settingRows('play',{...defaultSettings,mode,orbSpeedMode:'manual'});
+    const first=settingRowsPage(rows,-1),second=settingRowsPage(rows,7);
+    expect(first.other).toBe('판정과 싱크');
+    expect(second.rows.length).toBeGreaterThanOrEqual(4);
+    expect([...first.rows,...second.rows]).toEqual(rows);
+  }
+});
+
 it('cycles the two sword blade labels immediately before the bead row',()=>{
   const sword={...defaultSettings,mode:'sword' as const};
   const rows=settingRows('other',sword);

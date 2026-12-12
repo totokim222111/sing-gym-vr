@@ -327,8 +327,8 @@ export function drawSelect(board: Board, song: SongEntry | undefined, selection:
 }
 
 function settingTabs(board:Board,c:Ink,page:SettingsTab,x:number,y:number,w:number,paused=false,sword=false){
-  const gap=5,tab=(w-gap*(settingPages.length-1))/settingPages.length;
-  const size=paused?21:25,h=paused?37:44;
+  const gap=paused?5:10,tab=(w-gap*(settingPages.length-1))/settingPages.length;
+  const size=paused?21:28,h=paused?37:55;
   settingPages.forEach((item,i)=>{
     const r={x:x+i*(tab+gap),y,w:tab,h};
     controlCell(c,r,item===page?'selected':'secondary');
@@ -340,18 +340,25 @@ function settingTabs(board:Board,c:Ink,page:SettingsTab,x:number,y:number,w:numb
 
 export function drawSettings(board:Board,profile:MenuSettings,page:SettingsTab,environmentTitle:string,lobby=false,hand=0,rowPage=0){
   board.paint(c=>{
-    write(c,'설정',48,64,49,C.cream,'left',undefined,C.dark,700);
-    settingTabs(board,c,page,48,101,702,false,profile.mode==='sword');
+    write(c,'설정',48,55,43,C.cream,'left',undefined,'',750);
+    modeIcon(c,profile.mode,profile.mode==='sword'?583:640,55,33,C.mint);
+    write(c,profile.mode==='sword'?'듀얼 소드':'복싱',750,55,29,C.lavender,'right',undefined,'',650);
+    settingTabs(board,c,page,48,93,702,false,profile.mode==='sword');
     const rows=settingRowsPage(settingRows(page,profile,false,lobby,hand),rowPage);
     settingsGrid(board,c,profile,rows.rows,false,environmentTitle);
     settingsPager(board,c,rows,48,653,false);
-    button(board,c,'practice','연습',{x:437,y:653,w:147,h:52},false,true,32);
-    button(board,c,'back','곡 선택',{x:596,y:653,w:154,h:52},false,true,32);
+    button(board,c,'practice','연습',{x:400,y:647,w:154,h:58},false,true,30);
+    button(board,c,'back','곡 선택',{x:568,y:647,w:182,h:58},false,true,30,true);
   },JSON.stringify(['settings',page,profile,environmentTitle,lobby,hand,rowPage]));
 }
 
-function settingsPager(board:Board,c:Ink,{count,index}:ReturnType<typeof settingRowsPage>,x:number,y:number,paused:boolean){
+function settingsPager(board:Board,c:Ink,{count,index,other}:ReturnType<typeof settingRowsPage>,x:number,y:number,paused:boolean){
   if(count<=1)return;
+  if(other){
+    const r={x,y:paused?y:y-6,w:paused?158:298,h:paused?35:58};
+    button(board,c,'settingsRows/'+(index?-1:1),index?'‹  '+other:other+'  ›',r,false,true,paused?20:30);
+    return;
+  }
   const h=paused?35:52,w=paused?48:58,gap=paused?57:74,size=paused?22:32;
   button(board,c,'settingsRows/-1','‹',{x,y,w,h},false,index>0,size);
   write(c,`${index+1} / ${count}`,x+w+gap/2,y+h/2,size,C.cream,'center');
@@ -359,41 +366,45 @@ function settingsPager(board:Board,c:Ink,{count,index}:ReturnType<typeof setting
 }
 
 function settingsGrid(board:Board,c:Ink,profile:MenuSettings,rows:ReturnType<typeof settingRows>,paused:boolean,environmentTitle?:string){
-  const x=paused?31:48,w=paused?351:702,top=paused?154:153,step=paused?29:54;
-  const controlHeight=paused?step-5:48;
+  const x=paused?31:48,w=paused?351:702,top=paused?151:161;
+  const step=Math.min(paused?52:94,Math.floor((paused?270:472)/Math.max(1,rows.length)));
+  const controlHeight=Math.min(paused?40:64,step-(paused?6:10));
   rows.forEach((row,i)=>{
     const y=top+i*step,mid=y+step/2,controlY=mid-controlHeight/2;
-    rule(c,x,y+step-1,w);
+    if('step' in row&&i+1<rows.length&&'step' in rows[i+1])rule(c,x,y+step,Math.floor(w*.71));
     if(row.key==='environments'&&environmentTitle!==undefined){
-      write(c,row.label,x+4,mid,44,C.cream);
-      button(board,c,row.key,environmentTitle+'  ›',{x:x+280,y:controlY,w:w-280,h:controlHeight},false,true,38);
+      write(c,row.label,x+4,mid,34,C.cream);
+      button(board,c,row.key,environmentTitle+'  ›',{x:x+248,y:controlY,w:w-248,h:controlHeight},false,true,32);
       return;
     }
     if(!('step' in row)){
-      button(board,c,row.key,row.label,{x,y:controlY,w,h:controlHeight},false,true,paused?20:36);
+      button(board,c,row.key,row.label,{x,y:controlY,w,h:controlHeight},false,true,paused?19:31);
       return;
     }
-    const size=paused?18:48;
-    const slot=paused?38:66,buttons=x+w-2*slot-6;
-    const labelX=x+4,valueX=buttons-12,labelWidth=textWidth(c,row.label,size);
+    const size=paused?18:step>=70?36:33;
+    const pair=row.choices?.length===2&&!row.toggle?row.choices:undefined;
+    const slot=pair?(paused?83:158):(paused?41:82),gap=paused?6:12,buttons=x+w-2*slot-gap;
+    const labelX=x+4,valueX=buttons-(paused?10:22),labelWidth=textWidth(c,row.label,size);
     const room=valueX-labelX;
-    const maxLabel=row.toggle?buttons-labelX-10:Math.min(w*.53,room*.7);
-    write(c,row.label,labelX,mid,size,C.cream,'left',maxLabel);
-    if(row.toggle){
-      const on=Boolean(profile[row.key]);
-      for(const [value,label,i] of [[false,'끔',0],[true,'켬',1]] as const){
-        const r={x:buttons+i*(slot+6),y:controlY,w:slot,h:controlHeight};
-        controlCell(c,r,value===on?'selected':'secondary');
-        write(c,label,r.x+r.w/2,mid,paused?size:38,value===on?C.navy:C.cream,'center',undefined,'',700);
-        if(value!==on)board.mark('setting/'+row.key+'/1',r);
+    const maxLabel=row.toggle||pair?buttons-labelX-10:Math.min(w*.53,room*.7);
+    write(c,row.label,labelX,mid,size,C.cream,'left',maxLabel,'',600);
+    if(row.toggle||pair){
+      const selected=row.toggle?Number(Boolean(profile[row.key])):pair!.indexOf(row.format(profile));
+      for(const [i,label] of (pair??['끔','켬']).entries()){
+        const r={x:buttons+i*(slot+gap),y:controlY,w:slot,h:controlHeight};
+        controlCell(c,r,selected===i?'selected':'secondary');
+        write(c,label,r.x+r.w/2,mid,paused?size:30,selected===i?C.navy:C.cream,'center',r.w-10,'',700);
+        if(selected!==i)board.mark('setting/'+row.key+'/'+(pair&&i===0?-1:1),r);
       }
       return;
     }
     const maxValue=room-Math.min(labelWidth,maxLabel)-12;
-    write(c,row.format(profile),valueX,mid,paused?size:41,C.mint,'right',maxValue);
+    write(c,row.format(profile),valueX,mid,size,C.mint,'right',maxValue,'',700);
     for(const d of [-1,1]){
-      const r={x:buttons+(d>0?slot+6:0),y:controlY,w:slot,h:controlHeight};
-      button(board,c,'setting/'+row.key+'/'+d,d<0?'−':'+',r,false,Object.keys(row.step(profile,d)).length>0,paused?22:42);
+      const r={x:buttons+(d>0?slot+gap:0),y:controlY,w:slot,h:controlHeight};
+      const arrow=row.choices||row.key==='cutSfx';
+      const glyph=arrow?(d<0?'‹':'›'):(d<0?'−':'+');
+      button(board,c,'setting/'+row.key+'/'+d,glyph,r,false,Object.keys(row.step(profile,d)).length>0,paused?22:36);
     }
   });
 }

@@ -22,7 +22,7 @@ declare module './types' {
   interface MenuSettings { powerSpeed:number }
 }
 
-type Setting = { key: keyof MenuSettings; label: string; toggle?: boolean; format(settings: MenuSettings): string; step(settings: MenuSettings, dir: number): Partial<MenuSettings> };
+type Setting = { key: keyof MenuSettings; label: string; toggle?: boolean; choices?:readonly string[]; format(settings: MenuSettings): string; step(settings: MenuSettings, dir: number): Partial<MenuSettings> };
 type Action = {key:'triggerAlign'|'recalibrate'|'resetGlove'|'editGloveHand'|'resetBlade'|'environments';label:string};
 type Row=(Setting|Action)&{
   mode?:GameMode;
@@ -58,7 +58,7 @@ export const defaultSettings: MenuSettings = {
 function cycle<K extends keyof MenuSettings>(key: K, label: string, values: readonly MenuSettings[K][], labels: readonly string[]): Setting {
   const at = (p: MenuSettings) => Math.max(0, values.indexOf(p[key]));
   return {
-    key, label, toggle: typeof values[0] === 'boolean', format: p => labels[at(p)],
+    key, label, choices:labels, toggle: typeof values[0] === 'boolean', format: p => labels[at(p)],
     step: (p, d) => ({ [key]: values[(at(p) + d + values.length) % values.length] }),
   };
 }
@@ -188,6 +188,22 @@ export function settingRows(page:SettingsTab,profile:MenuSettings,paused=false,l
 
 const settingsRowsPerPage=9;
 export function settingRowsPage(rows:readonly Row[],page:number){
+  // The second page should be useful on its own, with all three axes together.
+  // Keep the hand selector beside the offsets it affects when hands are unlinked.
+  if(rows.length>settingsRowsPerPage){
+    for(const [key,first,second] of [
+      ['editGloveHand','주먹 기본','위치와 각도'],
+      ['glovePositionX','주먹 기본','위치와 각도'],
+      ['bladeOffsetX','길이와 각도','위치 조정'],
+      ['powerSpeed','속도와 크기','판정과 싱크'],
+      ['cutJudge','속도와 크기','판정과 싱크'],
+    ] as const){
+      const split=rows.findIndex(row=>row.key===key);
+      if(split<=0||Math.max(split,rows.length-split)>settingsRowsPerPage)continue;
+      const index=page>0?1:0;
+      return {count:2,index,rows:index?rows.slice(split):rows.slice(0,split),other:index?first:second};
+    }
+  }
   const count=Math.max(1,Math.ceil(rows.length/settingsRowsPerPage));
   const index=Math.max(0,Math.min(count-1,page));
   return {count,index,rows:rows.slice(index*settingsRowsPerPage,(index+1)*settingsRowsPerPage)};

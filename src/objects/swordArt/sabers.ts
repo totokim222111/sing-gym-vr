@@ -56,9 +56,14 @@ function bladeUniforms(){
 }
 type BladeUniforms=ReturnType<typeof bladeUniforms>;
 
-// The vertex shader keeps the root bloom and the rounded tip in metres (bladeShape) and passes the blade frame.
+// Keep the emitter, axis and tip at the measured pose. A fixed 8.25 cm tube only
+// 35 cm away would cover 13 degrees. Fit the light to about 2.3 degrees instead.
+// Scale by the centreline depth (shared by both eyes for parallel views), never
+// by a rim vertex or one eye's horizontal distance to the controller.
+const focusVarying='varying vec4 focus;';
 const vertexShader=`attribute float handIndex;
 varying vec3 W,A,X;varying float L,h;
+${focusVarying}
 #ifdef FLAME
 uniform vec4 flow[2];uniform vec3 swing[2];varying vec4 F;varying vec3 V;
 #endif
@@ -66,6 +71,9 @@ void main(){
   mat4 m=modelMatrix*instanceMatrix;
   L=max(1e-4,length(m[1].xyz));X=m[1].xyz/L;A=m[3].xyz;h=handIndex;
   vec3 p=position;p.y=(p.y<.5?p.y:L-1.+p.y)/L;
+  vec3 centre=(viewMatrix*vec4(A+X*(p.y*L),1.)).xyz;
+  focus=vec4(centre.xy,-centre.z,clamp(-centre.z*.49,.115,1.));
+  p.xz*=focus.w;
   vec4 w=m*vec4(p,1.);W=w.xyz;
   #ifdef FLAME
   F=handIndex<.5?flow[0]:flow[1];V=mat3(modelMatrix)*(handIndex<.5?swing[0]:swing[1]);
@@ -76,13 +84,22 @@ void main(){
 // to the side (signed). Radii are then exact for any view, so edges, glow and flame need no fine mesh.
 const frameGLSL=`uniform vec3 mint,coral;uniform float seconds;
 varying vec3 W,A,X;varying float L,h;
+${focusVarying}
+// Broad, continuous falloff near the line of sight. Read the incoming note
+// through both beams when the hands cross. No extra mask, texture or draw.
+float visibility(){
+  float z=max(.04,focus.z);
+  float eccentricity=dot(focus.xy,focus.xy)/(z*z);
+  float centre=1.-smoothstep(.032,.28,eccentricity);
+  return smoothstep(.065,.29,z)*(1.-.71*centre*(1.-smoothstep(.54,1.42,z)));
+}
 vec3 side;
 void frame(out float u,out float s){
   vec3 v=normalize(W-cameraPosition),w0=cameraPosition-A;
   float b=dot(v,X),d=dot(v,w0),e=dot(X,w0),k=1./max(1e-4,1.-b*b);
   u=(e-b*d)*k;
   side=cross(X,v);side*=inversesqrt(max(1e-8,dot(side,side)));
-  s=dot(w0+v*((b*e-d)*k),side);
+  s=dot(w0+v*((b*e-d)*k),side)/focus.w;
 }
 // Beam core radius: the bloom from the emitter, then a slight taper to the rounded tip.
 float coreRadius(float u){
@@ -104,7 +121,7 @@ void main(){
   vec3 dye=mix(mint,coral,h),hot=mix(vec3(1.,1.,.97),dye,.08);
   vec3 c=mix(hot,min(dye*1.06+.03,1.),smoothstep(.30,.84,a));
   c=mix(c,hot,(1.-smoothstep(.012,.075,u))*(1.-a*a)*.85);
-  gl_FragColor=vec4(c*${flickerGLSL},1.);
+  gl_FragColor=vec4(c*${flickerGLSL},visibility());
 }`,
   // Coloured light around the core, premultiplied: dense enough to tint a bright sky, falling off smoothly, and
   // gone before the shell's polygon edge, its narrow start at the emitter and the dome past the tip.
@@ -117,14 +134,14 @@ void main(){
   float glow=exp(-2.5*max(0.,dist-edge)/${f(R)})*smoothstep(.55,1.,dist/edge)
     *(1.-smoothstep(.66,.88,dist/shell))*smoothstep(-.006,.004,u);
   vec3 dye=mix(mint,coral,h);
-  gl_FragColor=vec4(dye*(.82*glow)*${flickerGLSL},.74*glow);
+  gl_FragColor=vec4(dye*(.82*glow)*${flickerGLSL},.74*glow)*visibility();
 }`,
   // The white-hot rod inside the flame; the plasma shell covers its edge.
   flameCore:`${frameGLSL}
 void main(){
   float u,s;frame(u,s);
   vec3 dye=mix(mint,coral,h);
-  gl_FragColor=vec4(mix(vec3(1.,1.,.97),dye,.14),1.);
+  gl_FragColor=vec4(mix(vec3(1.,1.,.97),dye,.14),visibility());
 }`,
   // Plasma: tongues scroll from the hilt to the tip and lick past the outline, dark gaps open and close in the
   // outer layer, the white core ripples. The swing shifts the flame toward the trailing side and speeds the flow.
@@ -172,7 +189,7 @@ void main(){
   float plume=L-${f(S.plumeBase)};
   float shell=length(vec2(s/(u>plume?${f(S.flameRadius)}:shellRadius(u,${f(S.flameRadius)})),max(0.,u-plume)/${f(S.plumeLength)}));
   float fade=(1.-smoothstep(.68,.86,shell))*smoothstep(-.006,.006,u);
-  gl_FragColor=vec4((c*alpha+dye*(glow+.18*body*(1.-alpha)))*fade,alpha*fade);
+  gl_FragColor=vec4((c*alpha+dye*(glow+.18*body*(1.-alpha)))*fade,alpha*fade)*visibility();
 }`,
 };
 
@@ -181,7 +198,7 @@ function bladeBatch(part:BladePart,uniforms:BladeUniforms,matrices:T.InstancedBu
   const g=bladeGeometry(part),solid=part==='beam'||part==='flameCore';
   const m=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:fragment[part],
     defines:part==='flame'||part==='flameCore'?{FLAME:''}:{},
-    transparent:!solid,depthWrite:solid,
+    transparent:true,depthWrite:false,
     // Glow and plasma are premultiplied display colours: they can tint a bright sky and add light at once.
     blending:solid?T.NormalBlending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
     blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor});
@@ -189,7 +206,7 @@ function bladeBatch(part:BladePart,uniforms:BladeUniforms,matrices:T.InstancedBu
   m.customProgramCacheKey=()=>'sword-blade-'+part;
   g.setAttribute('handIndex',new T.InstancedBufferAttribute(new Float32Array([0,1]),1));
   const mesh=new T.InstancedMesh(g,m,2);mesh.instanceMatrix=matrices;mesh.frustumCulled=false;mesh.name='blade-'+part;
-  if(!solid)mesh.renderOrder=3;return mesh;
+  mesh.renderOrder=solid?2:3;return mesh;
 }
 
 /** Seconds of path the swing ribbon keeps behind the blade. */
@@ -208,8 +225,7 @@ const ribbonVertex=`attribute vec4 ribbon;attribute float ribbonPath;
 varying vec4 Rb;varying float Pth;varying vec3 Wl;
 void main(){Rb=ribbon;Pth=ribbonPath;Wl=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 // Light left along the swing, premultiplied display colours like the blades. Brightness at a point of the path
-// depends only on its age (and the swing speed when the blade passed), so it only ever fades. It starts at the
-// blade's axis: the beam's opaque core hides it there, beside the blade it is the light leaving the blade.
+// depends only on its age and on the swing speed when the blade passed. It starts at the blade axis.
 const ribbonFragment=`uniform vec3 mint,coral;uniform sampler2D noise;uniform float flame;
 varying vec4 Rb;varying float Pth;varying vec3 Wl;
 void main(){
