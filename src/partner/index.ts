@@ -50,6 +50,8 @@ function jacket(texture:T.Texture){
 export class TrainingPartner {
   readonly root=new T.Group();
   private loading?:Promise<void>;
+  private transfer?:Promise<void>;
+  private bytes?:ArrayBuffer;
   private rig?:PartnerRig;
   private kit?:PartnerKit;
   private track?:PartnerTrack;
@@ -58,19 +60,43 @@ export class TrainingPartner {
     placePartner(this.root,1.6);
   }
   get ready(){return !!this.rig;}
+  // Start the transfer once the lobby is interactive. Only decode on a loading
+  // screen or in pause, never on a live stroke when a slow response arrives.
+  prefetch(){
+    if(this.rig||this.bytes||this.transfer)return;
+    this.transfer=this.download().catch(error=>{
+      console.warn('치비 모델을 내려받지 못했습니다.',error);
+    }).finally(()=>{this.transfer=undefined;});
+  }
+  private async download(){
+    const url=new URL(partnerPath,document.baseURI);
+    const response=await fetch(url,{signal:AbortSignal.timeout(60_000)});
+    if(!response.ok)throw Error('Partner HTTP '+response.status);
+    this.bytes=await response.arrayBuffer();
+  }
   load(){
-    if(!this.loading)this.loading=this.prepare().catch(error=>{
-      // A missing optional model should not prevent a workout. Retry next song.
-      this.loading=undefined;
+    if(this.rig)return Promise.resolve();
+    return this.loading??=this.prepare().catch(error=>{
       console.warn('치비 파트너를 불러오지 못했습니다.',error);
-    });
-    return this.loading;
+    }).finally(()=>{this.loading=undefined;});
+  }
+  // The song's audio or venue may take longer than our optional wait. Reuse
+  // any completed download before GPU warm-up without adding a second wait.
+  loadBuffered(){
+    if(this.bytes)return this.load();
   }
   private async prepare(){
+    this.prefetch();
+    if(this.transfer){
+      let timer:ReturnType<typeof setTimeout>|undefined;
+      const limit=new Promise<void>(resolve=>{timer=setTimeout(resolve,8500);});
+      try{await Promise.race([this.transfer,limit]);}
+      finally{clearTimeout(timer);}
+    }
+    if(!this.bytes)return;
     const url=new URL(partnerPath,document.baseURI);
-    const response=await fetch(url,{signal:AbortSignal.timeout(8500)});
-    if(!response.ok)throw Error('Partner HTTP '+response.status);
-    const gltf=await new GLTFLoader().parseAsync(await response.arrayBuffer(),new URL('.',url).href);
+    const gltf=await new GLTFLoader().parseAsync(this.bytes,new URL('.',url).href)
+      .finally(()=>{this.bytes=undefined;});
     const model=gltf.scene.getObjectByName('Chatjip');
     if(!(model instanceof T.SkinnedMesh)||Array.isArray(model.material)||!model.material.map)throw Error('Invalid partner mesh');
     const old=model.material;

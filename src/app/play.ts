@@ -983,6 +983,7 @@ function menuSettings(patch:Partial<MenuSettings>){
     warmedArena=undefined;
     if(!profile.partnerEnabled)partner.stop();
     else if(flow.phase==='paused')void loadPartner();
+    else partner.prefetch();
   }
   if(patch.voiceEnabled!==undefined||patch.voiceLanguage!==undefined||patch.voiceVolume!==undefined||patch.voiceDuck!==undefined){
     voiceSettings=readVoiceSettings({...voiceSettings,...patch});
@@ -1366,6 +1367,7 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
       audio!.prepareCutSamples(),
     ]);
     check();
+    if(profile.partnerEnabled&&!partner.ready){await partner.loadBuffered();check();}
     chart=loaded;engine=new GameEngine(loaded,profile,events,layout);
     if(profile.partnerEnabled)partner.bind(loaded);
     if(hitDebug)engine.trace=hitDebug.trace;
@@ -2583,6 +2585,7 @@ function animate(ms:number){
   }
   if(cinematic&&measured==='lobby'&&!lobbyReady&&menu?.punchTargets().length&&menu.isUnfolded){
     lobbyReady=true;timingMark('entry/interactive');flowStage.showLobby(choices.venue);
+    if(profile.partnerEnabled)partner.prefetch();
     const signal=flow.signal;
     window.setTimeout(()=>{if(!signal.aborted)refreshLobbyCoach();},180);
   }

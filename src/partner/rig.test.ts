@@ -1,10 +1,10 @@
 import {readFileSync} from 'node:fs';
-import {expect,it} from 'vitest';
+import {describe,expect,it,vi,afterEach} from 'vitest';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {PartnerRig} from './rig';
 import {PartnerKit} from './kit';
-import {placePartner} from './index';
+import {placePartner,TrainingPartner} from './index';
 import {PartnerTrack} from './track';
 import type {CutDirection,Hand,PlayChart,PlayNote} from '../game/types';
 
@@ -20,12 +20,64 @@ async function fixture(){
   delete json.images;delete json.textures;delete json.extensionsUsed;delete json.extensionsRequired;
   const str=Buffer.from(JSON.stringify(json));
   data.fill(32,20,20+len);str.copy(data,20);
-  const {scene,animations}=await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer,'');
+  const gltf=await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer,'');
+  const {scene,animations}=gltf;
   const model=scene.getObjectByName('Chatjip') as T.SkinnedMesh;
   expect(model.geometry.index!.count/3).toBeLessThan(12_500);
   expect(model.skeleton.bones).toHaveLength(65);
-  return {scene,model,rig:new PartnerRig(model,animations[0])};
+  return {scene,model,rig:new PartnerRig(model,animations[0]),gltf};
 }
+describe('partner model transfer',()=>{
+  afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();vi.restoreAllMocks();});
+  async function setup(){
+    const {model,gltf}=await fixture();
+    (model.material as T.MeshStandardMaterial).map=new T.Texture();
+    const parse=vi.spyOn(GLTFLoader.prototype,'parseAsync').mockResolvedValue(gltf);
+    vi.stubGlobal('document',{baseURI:'https://example.org/game/'});
+    const fetch=vi.fn<typeof globalThis.fetch>();
+    vi.stubGlobal('fetch',fetch);
+    vi.useFakeTimers();
+    return {fetch,parse,partner:new TrainingPartner()};
+  }
+  it('prefetches once in the lobby, decoding only when the song asks for it',async()=>{
+    const {fetch,parse,partner}=await setup();
+    fetch.mockResolvedValue(new Response('model'));
+    partner.prefetch();partner.prefetch();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(parse).not.toHaveBeenCalled();
+    await Promise.all([partner.load(),partner.load()]);
+    expect(partner.ready).toBe(true);
+    partner.stop();partner.prefetch();await partner.load();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(parse).toHaveBeenCalledTimes(1);
+  });
+  it('keeps a late download without decoding mid-song or extending the optional wait',async()=>{
+    const {fetch,parse,partner}=await setup();
+    fetch.mockImplementation(()=>new Promise(resolve=>setTimeout(()=>resolve(new Response('late')),13_000)));
+    partner.prefetch();
+    const start=partner.load();
+    await vi.advanceTimersByTimeAsync(8500);
+    await start;
+    expect(partner.ready).toBe(false);
+    expect(partner.loadBuffered()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(parse).not.toHaveBeenCalled();
+    await partner.loadBuffered();
+    expect(partner.ready).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('leaves the workout available on failure and retries at the next load',async()=>{
+    const {fetch,partner}=await setup();
+    vi.spyOn(console,'warn').mockImplementation(()=>{});
+    fetch.mockResolvedValueOnce(new Response(null,{status:503})).mockResolvedValueOnce(new Response('ok'));
+    await partner.load();
+    expect(partner.ready).toBe(false);
+    expect(partner.loadBuffered()).toBeUndefined();
+    await partner.load();
+    expect(partner.ready).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});
 const song=(notes:PlayNote[])=>({notes,format:2,duration:120,bpm:120,offset:0} as PlayChart);
 it('keeps miniatures in the right-side lane and brings them to their chart points on time',async()=>{
   const {rig}=await fixture(),stage=new T.Group(),kit=new PartnerKit(stage);
