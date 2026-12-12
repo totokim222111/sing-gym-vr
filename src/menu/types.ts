@@ -104,6 +104,7 @@ export interface MenuHost {
   favorites?: FavoritesStore;
   lobbySelection?(selection: Selection | undefined): void;
   warmCoach?(root:Object3D,signal:AbortSignal):Promise<void>;
+  warmMenuTexture?(texture:import('three').Texture):void;
   changeLobbyChoice?(kind: import('../flow/songConditions').LobbyChoiceKind, id: string): void;
   inputs(): readonly MenuInput[];
   haptic(hand: MenuHand, intensity: number, ms: number): void;
@@ -156,7 +157,7 @@ export interface PunchTarget {
 }
 
 export interface MenuController {
-  /** Returns true only when a visible lobby action consumed this key. */
+  /** Returns true only when a visible lobby or post-workout action consumed this key. */
   lobbyKey(code:string,repeat?:boolean):boolean;
   prepareModeVeil():import('three').Mesh;
   setModeChanging(changing:boolean):void;

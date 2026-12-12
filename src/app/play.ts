@@ -1086,6 +1086,7 @@ function ensureMenu(){
     ...(cinematic?{workout,favorites,lobbyChoices,changeLobbyChoice,
       modeSongs:(mode:GameMode)=>prepareSongList(mode).menuSongs,
       modeCaptions:(language:MenuSettings['voiceLanguage'])=>voice?.modeCaptions(language)??[],
+      warmMenuTexture:uploadModePanel,
       warmCoach: async(root:T.Object3D,signal:AbortSignal)=>{
         if(flow.state!=='lobby')return;
         const lobbySignal=flow.signal;

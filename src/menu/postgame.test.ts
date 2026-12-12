@@ -1,9 +1,9 @@
 import { describe,expect,it,vi } from 'vitest';
 import { scoreText } from '../records/scoreText';
 import type { LastResult } from '../game/results';
-import type { Recommendation } from '../progress';
+import { createProgress,milestones,type Recommendation } from '../progress';
 import { centerRect,drawResult,type Board,type Area } from './boards';
-import { drawNext } from './progressBoards';
+import { drawAward,drawNext } from './progressBoards';
 import type { Ink } from './graphics';
 import type { SongEntry } from './types';
 
@@ -14,6 +14,7 @@ function panel(){
     measureText:(text:string)=>({width:[...text].length*17}),
   },{get:(o,k)=>Reflect.get(o,k)??vi.fn()}) as unknown as Ink;
   const board={
+    surface:{w:1200,h:816},
     paint(draw:(c:Ink)=>void,key:string){keys.push(key);areas.length=labels.length=0;draw(ink);},
     mark(id:string,area:Area){areas.push({...area,id});},
   } as unknown as Board;
@@ -30,6 +31,20 @@ function checkControls(areas:Area[]){
 }
 
 describe('post-workout panels',()=>{
+  it('allows a direct path past multiple unlocks and keeps the gallery separate',()=>{
+    const {board,labels,areas}=panel(),p=createProgress();
+    drawAward(board,p,milestones[0],0,15,true,true);
+    expect(areas.map(a=>a.id)).toEqual(['awardNext','awardSkip']);
+    expect(areas[0].x+areas[0].w).toBeLessThan(areas[1].x);
+    expect(areas.every(a=>a.h>=70&&a.y+a.h<=806)).toBe(true);
+    expect(labels).toEqual(expect.arrayContaining(['다음 운동','다음 보상']));
+    drawAward(board,p,milestones[14],14,15,true,true);
+    expect(areas.map(a=>a.id)).toEqual(['awardNext']);
+    expect(labels).toContain('다음 운동');
+    drawAward(board,p,milestones[0],0,1,false,true);
+    expect(areas.map(a=>a.id)).toEqual(['gallery']);
+  });
+
   it('shows accuracy alongside hit rate and keeps mode visible for long titles',()=>{
     const {board,labels,areas}=panel();
     drawResult(board,{

@@ -61,7 +61,11 @@ export class AwardArt {
 
   texture(stage:MilestoneStage){
     let map=this.maps.get(stage.imagePath);
-    if(map)return map;
+    if(map){
+      this.maps.delete(stage.imagePath);
+      this.maps.set(stage.imagePath,map);
+      return map;
+    }
     const image=artImage(stage);
     if(!image)return;
     map=new T.Texture(image);
@@ -70,6 +74,13 @@ export class AwardArt {
     map.minFilter=T.LinearFilter;
     map.needsUpdate=true;
     this.maps.set(stage.imagePath,map);
+    // The gallery keeps the decoded art. Only the current and adjacent large
+    // illustrations need a GPU texture during a run of unlocks.
+    if(this.maps.size>2){
+      const oldest=this.maps.keys().next().value!;
+      this.maps.get(oldest)!.dispose();
+      this.maps.delete(oldest);
+    }
     return map;
   }
 

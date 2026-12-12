@@ -69,9 +69,10 @@ class VRMenu implements MenuController {
   private categories = new Board(620,657,'archive-side',{x:10,y:10,w:600,h:637});
   private sessionBoard = new Board(960,775,'session-panel',{x:12,y:10,w:936,h:755});
   private sessionAwards = new Board(464,454,'session-awards',{x:9,y:10,w:446,h:434});
-  private awardBoard = new Board(1200,816,'award-panel',awardBounds,10,.85,false);
+  private awardBoard = new Board(1200,816,'award-panel',awardBounds,2,.85,false);
   private awardPlate = new Surface(1200,816,'award-glass',10,.50,0);
   private awardArt = new AwardArt();
+  private awardPanels = new LobbyPanelPreparation();
   private shade = new T.Mesh(new T.PlaneGeometry(26,18),new T.MeshBasicMaterial({
     color:'#020712',transparent:true,depthTest:false,depthWrite:false,toneMapped:false,opacity:.84,
   }));
@@ -192,6 +193,7 @@ class VRMenu implements MenuController {
     this.awardIndex=0;this.awardStarted=0;
     this.award=this.pendingAwards[0];
     this.overview('unlock');
+    this.prepareNextAward();
     this.emit('awardShown',this.award);
     this.coach.celebrate();
     this.emit('reward',undefined);
@@ -205,8 +207,21 @@ class VRMenu implements MenuController {
     this.awardStarted=this.age;this.centerDirty=true;
     this.awardBoard.surface.mesh.visible=false;
     this.paint(true);
+    this.prepareNextAward();
     this.coach.celebrate();
     this.emit('reward',undefined);
+  }
+  private prepareNextAward(){
+    const index=this.awardIndex+1,stage=this.pendingAwards[index];
+    const upload=this.host.warmMenuTexture;
+    if(!stage||!upload){this.awardPanels.reset();return;}
+    this.awardPanels.plan([this.pendingAwards,index],()=>this.nextAwardSteps(stage,index,upload));
+  }
+  private *nextAwardSteps(stage:MilestoneStage,index:number,upload:(texture:T.Texture)=>void){
+    const art=this.awardArt.texture(stage);
+    yield* this.awardPanels.upload(art,upload);
+    const page=drawAward(this.awardBoard,this.host.workout!.progress,stage,index,this.pendingAwards.length,true,!!art,true)!;
+    yield* this.awardPanels.upload(yield* page,upload);
   }
   private turnPage(by:number){
     const w=this.host.workout;if(!w)return;
@@ -479,19 +494,20 @@ class VRMenu implements MenuController {
       const w=this.host.workout,summary=w.summary();
       this.pendingAwards=[...(this.host.unlocks?.()??[])];
       await prepareArtwork([...this.pendingAwards,...summary.unlocked]);signal.throwIfAborted();
-      this.awardBoard.reservePages(Math.max(3,this.pendingAwards.length));
-      const uploaded=new Set<T.Texture>();
-      for(const [i,stage] of this.pendingAwards.entries()){
+      // Avoid holding the screen black for every unlock. The next award is
+      // prepared over several frames while the current illustration is visible.
+      const stage=this.pendingAwards[0];
+      if(stage){
         const art=this.awardArt.texture(stage);
-        if(art&&!uploaded.has(art)){await upload(art);uploaded.add(art);}
-        drawAward(this.awardBoard,w.progress,stage,i,this.pendingAwards.length,true,!!art);
+        if(art)await upload(art);
+        drawAward(this.awardBoard,w.progress,stage,0,this.pendingAwards.length,true,!!art);
         await upload(this.awardBoard.surface.texture);signal.throwIfAborted();
       }
       const choice={songId:result.songId,difficulty:result.difficulty};
       drawNext(this.center,this.host.recommend?.(choice),choice,this.host.songs);
       await upload(this.center.surface.texture);
-      const songPages=Math.ceil(summary.results.length/summarySize);
-      const awardPages=Math.ceil(latestArtwork(summary.unlocked).length/awardsSize);
+      const songPages=Math.min(2,Math.ceil(summary.results.length/summarySize));
+      const awardPages=Math.min(2,Math.ceil(latestArtwork(summary.unlocked).length/awardsSize));
       this.sessionBoard.reservePages(songPages);
       this.sessionAwards.reservePages(awardPages);
       for(let page=0;page<songPages;page++){
@@ -542,6 +558,7 @@ class VRMenu implements MenuController {
   }
 
   hide() {
+    this.awardPanels.reset();
     this.host.lobbySelection?.(undefined);
     this.switching=undefined;this.activeView = null;
     this.root.visible = false;
@@ -644,6 +661,7 @@ class VRMenu implements MenuController {
       const elapsed=this.age-this.awardStarted;
       this.awardArt.reveal(elapsed);
       this.awardBoard.surface.mesh.visible=elapsed>=timing.unfold;
+      if(elapsed>=.035)this.awardPanels.tick();
     }
     this.paint();
     this.layout();
@@ -710,6 +728,7 @@ class VRMenu implements MenuController {
   }
 
   private enter(view: MenuView) {
+    this.awardPanels.reset();
     if(view==='unlock'&&!this.awardPlateReady){
       this.awardPlate.paint(c=>outline(c,awardBounds));this.awardPlateReady=true;
     }
@@ -1091,7 +1110,8 @@ class VRMenu implements MenuController {
       }
       return;
     }
-    if(back&&this.view==='medal'){this.activate('gallery');}
+    if(back&&this.view==='unlock'){this.activate('awardSkip');}
+    else if(back&&this.view==='medal'){this.activate('gallery');}
     else if(back&&(this.view==='milestones'||this.view==='records')){this.activate('back');}
     else if(back&&this.quickList){this.activate('quickBack');}
     else if(back&&this.environmentPage!==null){this.activate('environmentBack');}
@@ -1188,7 +1208,36 @@ class VRMenu implements MenuController {
   }
 
   lobbyKey(code:string,repeat=false){
-    if(!this.quickLobby||this.quickList||this.modeChanging||this.switching||this.pressed||!this.isUnfolded)return false;
+    if(this.quickList||this.modeChanging||this.switching||this.pressed||!this.isUnfolded)return false;
+    if(!this.quickLobby){
+      if(!this.host.workout||repeat)return false;
+      const click=(board:Board,id:string)=>{
+        if(!board.root.visible||!board.surface.mesh.visible||!board.areas.some(area=>area.id===id))return false;
+        this.unlockAudio();this.activate(id);return true;
+      };
+      if(this.view==='results'&&code==='Enter')return click(this.center,'afterResult');
+      if(this.view==='unlock'){
+        if(code==='Enter')return click(this.awardBoard,'awardSkip')||click(this.awardBoard,'awardNext');
+        if(code==='ArrowRight')return click(this.awardBoard,'awardNext');
+      }
+      if(this.view==='choices'&&!this.centerDirty){
+        if(code==='Enter'){
+          const primary=this.center.areas.find(a=>!a.id.startsWith('nextDifficulty/'));
+          return !!primary&&click(this.center,primary.id);
+        }
+        if(code==='KeyR')return click(this.center,'random');
+        if(code==='ArrowLeft'||code==='ArrowRight'){
+          const step=code==='ArrowRight'?1:-1;
+          for(let i=difficulties.indexOf(this.selection.difficulty)+step;i>=0&&i<difficulties.length;i+=step)
+            if(click(this.center,'nextDifficulty/'+difficulties[i]))return true;
+        }
+      }
+      if(this.view==='summary'){
+        if(code==='Enter')return click(this.sessionBoard,'toSelect');
+        if(code==='PageUp'||code==='PageDown')return click(this.sessionBoard,'page/'+(code==='PageUp'?-1:1));
+      }
+      return false;
+    }
     const rows=this.lobbySongs.visible;
     const at=rows.findIndex(({song})=>song.id===this.selection.songId);
     const next=(id:string)=>{this.unlockAudio();this.activate(id);return true;};
@@ -1241,7 +1290,10 @@ class VRMenu implements MenuController {
           else this.afterResult();
         }
         break;
-      case 'awardNext':this.advanceAward();break;
+      case 'awardNext':if(this.view==='unlock')this.advanceAward();break;
+      case 'awardSkip':
+        if(this.view==='unlock'&&this.awardBoard.surface.mesh.visible)this.overview('choices');
+        break;
       case 'category':
         this.category=Number(parameter);this.centerDirty=this.leftDirty=true;this.prepareGallery();break;
       case 'gallery':this.overview('milestones',this.view!=='medal');break;

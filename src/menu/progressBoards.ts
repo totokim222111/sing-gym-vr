@@ -212,13 +212,18 @@ export function drawMilestones(b:Board,p:Progress,selected:number){
     text(c,row.level?'달성한 그림을 선택해 자세히 보기':'첫 단계를 달성하면 그림이 열려요',49,579,28,C.edge);
   },JSON.stringify(['milestones',p.updatedAt,selected,row.tiles.map(stage=>!!artImage(stage))]));
 }
-export function drawAward(b:Board,p:Progress,s:MilestoneStage,step:number,count:number,unlock:boolean,hasArt:boolean){
-  b.paint(c=>{
+export function drawAward(b:Board,p:Progress,s:MilestoneStage,step:number,count:number,unlock:boolean,hasArt:boolean,prepare=false){
+  return b.paint(c=>{
     const width=b.surface.w, mid=width/2;
     heading(c,unlock?'마일스톤 해금':'마일스톤',width,unlock?step+1+' / '+count:earnedOn(p,s));
     if(!hasArt)drawMedal(c,s,p.unlocked[s.id]??s.level,mid-220,139,440,440,true);
     text(c,s.title,mid,651,52,metals[s.grade-1],'center',width-140);
     text(c,s.description,mid,698,36,C.cream,'center');
-    button(b,c,unlock?'awardNext':'gallery',unlock?'다음으로':'돌아가기',{x:mid-144,y:727,w:288,h:62},true,true,36,true);
-  },JSON.stringify(['award',p.updatedAt,s.id,s.level,step,count,unlock,hasArt]));
+    if(unlock&&step+1<count){
+      button(b,c,'awardNext','다음 보상',{x:mid-366,y:720,w:344,h:74},false,true,36);
+      button(b,c,'awardSkip','다음 운동',{x:mid-6,y:720,w:372,h:74},true,true,37,true);
+    }else{
+      button(b,c,unlock?'awardNext':'gallery',unlock?'다음 운동':'돌아가기',{x:mid-206,y:720,w:412,h:74},true,true,37,true);
+    }
+  },JSON.stringify(['award',p.updatedAt,s.id,s.level,step,count,unlock,hasArt]),undefined,prepare);
 }
