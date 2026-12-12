@@ -32,6 +32,13 @@ export interface RigDefinition {
   atlas: string;
   layers: Layer[];
   continuous?: boolean;
+  /** Portrait sheets with the brow, lid and glasses registered to each eye.
+   * Pivot in canvas pixels, iris radii in tile UV and baseline in radians. */
+  faceRig?: {
+    pivot: number[];
+    iris: number[];
+    hair: number[];
+  };
   animation?: AnimationProfile;
   handRect?: number[];
   /** Canvas-space crop and elbow pivot for each registered arm cel. */

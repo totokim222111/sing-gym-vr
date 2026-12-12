@@ -1,0 +1,17 @@
+VR GYM · 2D 트레이너
+
+원화는 totokim222111/ai-character-sheets의 만화풍 v2 표정 시트입니다.
+https://github.com/totokim222111/ai-character-sheets/tree/1cab528b6fa691193c012e02d3ef183ba5ecc52d/characters
+
+지피짱     chatjip/game/gpi-moods.webp
+젬짱       gemhwang/game/gem-moods.webp
+클로드짱   claude/game/claude-moods.webp
+그록짱     grok/game/grok-moods.webp
+딥시크짱   deepseek/game/deepseek-moods.webp
+
+VR GYM에서 각 캐릭터의 눈과 입을 동작별로 분리하고 운동용 장갑과 손짓을 연결했습니다.
+이 캐릭터들은 비공식 팬 창작물입니다. 서비스 이름과 상표의 권리는 각 소유자에게 있습니다.
+해당 업체와의 제휴나 후원을 의미하지 않습니다.
+
+원본의 이용 조건
+https://github.com/totokim222111/ai-character-sheets/blob/1cab528b6fa691193c012e02d3ef183ba5ecc52d/LICENSE

@@ -43,6 +43,23 @@
     "continuous": {
       "type": "boolean"
     },
+    "faceRig": {
+      "type": "object",
+      "required": ["pivot", "iris", "hair"],
+      "properties": {
+        "pivot": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0 } },
+        "iris": {
+          "type": "array", "minItems": 3, "maxItems": 3,
+          "prefixItems": [
+            { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 0.5 },
+            { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 0.5 },
+            { "type": "number", "minimum": -3.141592653589793, "maximum": 3.141592653589793 }
+          ]
+        },
+        "hair": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "minimum": 0, "maximum": 2 } }
+      },
+      "additionalProperties": false
+    },
     "handRect": {
       "$ref": "#/$defs/rect"
     },

@@ -15,6 +15,7 @@
     "songs:beatsaver": "tsx tools/songs/beatsaver.ts",
     "songs:osu": "tsx tools/songs/osu.ts",
     "coach:rig": "python art/coach-rig/build.py",
+    "coach:rig:v2": "node art/coach-rig/v2/build.mjs",
     "voice:check": "node tools/voice/check.mjs",
     "dev": "vite --host --port 5237 --strictPort",
     "dev:https": "vite --host --port 5237 --strictPort --mode https",

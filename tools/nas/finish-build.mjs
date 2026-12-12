@@ -28,7 +28,8 @@ for (const file of await readdir(coachRoot, { recursive: true, withFileTypes: tr
   if (!file.isFile()) continue;
   const path = join(file.parentPath, file.name);
   const relative = path.slice(coachRoot.length + 1).replaceAll('\\', '/');
-  if (/^[^/]+\/(chibi|illustration)\//.test(relative) && !hudTile.test(relative)) await rm(path);
+  // The previous rig is a build input for the gloves. Ship only the active atlas.
+  if (/^[^/]+\/(chibi|illustration|rig)\//.test(relative) && !hudTile.test(relative)) await rm(path);
 }
 if (nas) {
   await mkdir(join(root, 'note'), { recursive: true });

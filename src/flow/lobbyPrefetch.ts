@@ -2,7 +2,7 @@ import type { LobbyChoices } from './songConditions';
 import type { SongEntry, Difficulty } from '../songs/library';
 import { sceneryAssets } from '../environments/prefetchAssets';
 
-const rigFiles=Object.keys(import.meta.glob('/public/assets/coach/*/rig/*',{query:'?url'}));
+const rigFiles=Object.keys(import.meta.glob('/public/assets/coach/*/rig-v2/*',{query:'?url'}));
 
 /** Quiet traffic uses the HTTP cache. No decoded media, Three.js objects or GPU uploads. */
 export class LobbyPrefetch {
@@ -27,7 +27,7 @@ export class LobbyPrefetch {
     const chart=path?new URL(path,document.baseURI).href:undefined;
     const files=[chart,song.audioUrl,
       ...(choices.venue==='random'?[]:sceneryAssets[choices.venue]??[]),
-      ...(choices.coach==='random'?[]:rigFiles.filter(path=>path.startsWith('/public/assets/coach/'+choices.coach+'/rig/'))
+      ...(choices.coach==='random'?[]:rigFiles.filter(path=>path.startsWith('/public/assets/coach/'+choices.coach+'/rig-v2/'))
         .map(path=>path.slice('/public/'.length))),
     ].flatMap(path=>{
       if(!path)return [];

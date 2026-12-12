@@ -35,6 +35,7 @@ export class RigAnimator {
 
   reset() {
     Object.assign(this.pose, this.rest);
+    this.pose.speechLevel=0;
     for (const k of keys) this.velocity[k] = 0;
     this.motion = null;
     this.priority = 0;
@@ -164,6 +165,11 @@ export class RigAnimator {
       p.specialLip = 0;
       p.mouth = this.audio < 0.1 ? 0 : this.audio < 0.42 ? 1 : this.audio < 0.75 ? 2 : 3;
     }
+    // Keep the precise speech cels. Let the softer jaw follow the continuous
+    // level, with a slightly slower release than attack and no lag on seek.
+    const from=this.pose.speechLevel??0;
+    const follow=jump?1:1-Math.exp(-dt*(this.level>from?38:21));
+    this.pose.speechLevel=from+(this.level-from)*follow;
     // Different spring rates at the three roots give a delayed secondary swing.
     const inertia = jump ? 0 : (p.roll - this.pose.roll) * 0.095 + (p.yaw - this.pose.yaw) * 0.035;
     p.fringe += inertia * 0.55;

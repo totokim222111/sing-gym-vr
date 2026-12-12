@@ -202,6 +202,7 @@ sing-gym-vr 개발 서버를 켜고 BeatSaver 맵 1a0b6을 개인 플레이용�
 
 ## 라이선스
 
+- [트레이너 다섯 명의 2D 리그](art/coach-rig/v2/README.md)는 [공개 캐릭터 시트 v2](https://github.com/totokim222111/ai-character-sheets/tree/1cab528b6fa691193c012e02d3ef183ba5ecc52d/characters)의 표정과 VR GYM의 운동용 손동작을 함께 사용합니다.
 - [지피짱 치비 모델과 기본 동작](public/licenses/Chatjip-Chibi.txt)은 재킷 착용 모델(Unlicense)과 Quaternius의 대기 동작(CC0)을 사용했습니다. 비공식 팬 캐릭터이며 로고와 상표의 권리는 각 소유자에게 있습니다.
 
 - **프로젝트가 만든 모든 것**: [The Unlicense](LICENSE). 코드, 코치 캐릭터 그림과 음성, 배경, 모델, 문서를 출처 표시 없이 어떤 목적으로든 쓸 수 있습니다.

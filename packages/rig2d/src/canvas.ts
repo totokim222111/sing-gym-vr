@@ -1,6 +1,6 @@
 import { loadRig } from './loader';
 import { posedArm, type Layer, type RigDefinition } from './format';
-import { eyeFrame, mouthFrame, type Pose } from './pose';
+import { eyeFrame, registeredEyeFrame, mouthFrame, type Pose } from './pose';
 
 type Artwork = { definition: RigDefinition; atlas: CanvasImageSource };
 const radians = Math.PI / 180;
@@ -38,8 +38,14 @@ export class CanvasPortrait {
     switch (layer.name) {
       case 'eyeL':
       case 'eyeR':
-        frame = layer.name === 'eyeL' && p.wink > 0.5 ? 0 : eyeFrame(p);
-        if ([1, 2, 4, 5].includes(frame)) {
+        frame = layer.name === 'eyeL' && p.wink > 0.5 ? 0 :
+          def.faceRig ? registeredEyeFrame(p) : eyeFrame(p);
+        if (def.faceRig && frame!==0 && frame!==3) {
+          const [rx,ry,angle]=def.faceRig.iris;
+          const sx=p.gazeX*w*rx*.12, sy=-p.gazeY*h*ry*.075;
+          x+=sx*Math.cos(angle)-sy*Math.sin(angle);
+          y+=sx*Math.sin(angle)+sy*Math.cos(angle);
+        } else if ([1, 2, 4, 5].includes(frame)) {
           x += p.gazeX * w * 0.024;
           y -= p.gazeY * h * 0.022;
         }
@@ -160,7 +166,8 @@ export class CanvasPortrait {
     const zoom = 0.96 * (1 + 0.14 * p.forward);
     ctx.scale(zoom, zoom);
     ctx.translate(-w / 2, -h * 0.98 - h * (p.breath * 0.009 + p.bounce * 0.044 - p.forward * 0.026));
-    const hinge = h * 0.619,
+    const reg = this.art.definition.faceRig;
+    const hinge = h * (reg ? reg.pivot[1]/ch : .619),
       roll = p.roll * radians;
     // Warp onto an integer scanline grid first. Rotating individual translucent
     // strips would leave antialiased seams across opaque artwork.
@@ -169,14 +176,15 @@ export class CanvasPortrait {
     for (let row = 0; row < h; row += 3) {
       const count = Math.min(3, h - row),
         end = row + count;
-      const weight = Math.min(1, Math.max(0, (0.78 - end / h) / 0.23));
+      const weight = Math.min(1, Math.max(0, reg ? (hinge/h+.09-end/h)/.15 : (0.78 - end / h) / 0.23));
       const ease = weight * weight * (3 - 2 * weight);
       const yaw = p.yaw * radians * ease,
         pitch = p.pitch * radians * ease;
       const width = w * Math.cos(yaw);
       const x = (w - width) / 2 + Math.sin(yaw) * w * 0.12 + (row - hinge) * Math.sin(roll) * (ease - 0.55);
       const bottom = Math.round(
-        hinge + (end - hinge) * Math.cos(pitch) - Math.sin(pitch) * h * 0.08 - h * 0.018 * p.shrug * (1 - ease),
+        hinge + (end - hinge) * Math.cos(pitch) - Math.sin(pitch) * h * 0.08 - h * 0.018 * p.shrug * (1 - ease)
+          + (reg ? h*.013*(p.speechLevel??0)*Math.exp(-104*((end-hinge)/h)**2) : 0),
       );
       if (bottom > previous)
         this.warp.drawImage(plate, 0, row, w, count, x, previous, width, bottom - previous);

@@ -22,7 +22,7 @@ const source = `
     try {
       await portrait.ready;
       if (portrait.status !== 'ready') throw portrait.error;
-      portrait.setFraming(1.42, -.21, .5);
+      portrait.setFraming(1.24, -.125, .5);
       portrait.apply({ ...neutralPose(), ...coachProfile(id).parameters });
       scene.add(portrait.mesh);
       renderer.render(scene, camera);
@@ -38,13 +38,14 @@ const harness = {
   load(id) { if (id === '\0virtual:coach-thumbnails') return source; },
 };
 const server = await createServer({
+  cacheDir: '.local/vite-coach-thumbs',
   plugins: [harness],
   optimizeDeps: { noDiscovery: true, include: [] },
   server: { host: '127.0.0.1', port: 5231, strictPort: true, watch: null },
 });
 try {
   await server.listen();
-  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu'] });
   try {
     const page = await browser.newPage();
     await page.route(origin+'/__coach-thumbnails', route => route.fulfill({

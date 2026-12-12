@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { loadDefinition } from './loader';
 import { kinds, posedArm, type RigDefinition as Manifest } from './format';
-import { eyeFrame, mouthFrame } from './pose';
+import { eyeFrame, registeredEyeFrame, mouthFrame } from './pose';
 import type { Pose } from './pose';
 
 /** Small on-screen portraits can use a coarser depth grid. Keep feature
@@ -56,6 +56,7 @@ uniform vec4 head,body,eyes,features,hair,hand,framing;
 uniform float eyeTile,continuous;
 uniform bool bustFramed;
 uniform vec4 extra,handRect,armCrop,armJoint;
+uniform vec3 jaw;
 varying vec2 patchUV,windowPos;
 varying vec4 region;
 varying float kind,alpha;
@@ -65,6 +66,27 @@ void main(){
   vec2 q=position.xy;
   float x=q.x, y=q.y, turn=head.x/15.;
   float yaw=radians(head.x), pitch=radians(head.y);
+  if(head.w>.5){
+    // All patches and the underlying face move on the same curved surface.
+    // Fall off at the collar. The shoulders only inherit translation and lean.
+    vec2 d=q-jaw.xy;
+    // A wider bend at the tied ends prevents a fold where the rotating
+    // silhouette rejoins a stationary shoulder during a full 15° tilt.
+    float outer=smoothstep(.158,.34,abs(d.x));
+    float neck=smoothstep(-.11-.23*outer,.061+.135*outer,d.y);
+    float relief=part.y-.24;
+    float farRim=smoothstep(.085,.25,abs(d.x))*max(0.,turn*sign(d.x));
+    vec2 bent=vec2(d.x*(cos(yaw)-.055*farRim)+sin(yaw)*relief*.385,
+      d.y*cos(pitch)+sin(pitch)*relief*.28);
+    bent.x+=sign(d.x)*features.w*.014*smoothstep(.06,.162,abs(d.x))*exp(-110.*(d.y-.104)*(d.y-.104));
+    bent.y-=.016*jaw.z*exp(-41.*d.x*d.x-104.*d.y*d.y);
+    q=mix(q,jaw.xy+rotate2(radians(head.z))*bent,neck);
+    // The fringe, longer locks and tied hair have different inertia.
+    float tip=1.-smoothstep(-.28,.27,y);
+    float swing=hair.x*.007*smoothstep(.08,.32,y)+outer*tip*(hair.y*.022+hair.z*.018);
+    q.x+=swing;
+    q.y+=abs(swing)*.24+extra.y*.042*smoothstep(.083,.247,abs(x))*(1.-neck);
+  }else{
   vec2 hinge=vec2(0.,-.119), face=q-hinge;
   float relief=part.y-.24;
   float side=smoothstep(.065,.23,abs(x));
@@ -118,6 +140,7 @@ void main(){
     q.x+=sideWeight*tips*(hair.y*.014+hair.z*.011)+hair.x*.003*smoothstep(.10,.33,y);
     q.x+=sign(x)*features.w*.018*exp(-pow((y-.043)/.056,2.))*smoothstep(.06,.16,abs(x));
     q.y+=extra.y*.044*sideWeight*exp(-pow((y+.23)/.13,2.));
+  }
   }
   if(kind==10. && armCrop.z>0.){
     q=armCrop.xy+vec2(uv.x,-uv.y)*armCrop.zw;
@@ -180,6 +203,7 @@ uniform vec4 eyes,framing;
 uniform vec2 bustRange;
 uniform bool bustFramed;
 uniform float eyeTile,continuous;
+uniform vec4 iris;
 varying vec2 patchUV,windowPos;
 varying vec4 region;
 varying float kind,alpha;
@@ -187,7 +211,19 @@ void main(){
   vec2 edge=abs(windowPos)-vec2(framing.z-.027,.50-.027);
   if(length(max(edge,vec2(0.)))+min(max(edge.x,edge.y),0.)>.027 || alpha<.006)discard;
   vec2 p=patchUV;
-  if(kind>4.5 && kind<6.5 && (eyeTile==1. || eyeTile==2. || eyeTile==4. || eyeTile==5.)){
+  if(iris.x>0.){
+    if(kind>4.5 && kind<6.5 && eyeTile!=0. && eyeTile!=3. && !(kind<5.5 && eyes.y>.5)){
+      // Local horizontal follows the authored eyelid, not the screen.
+      vec2 d=p-vec2(.5,106./176.);
+      vec2 tangent=iris.zw,normal=vec2(-tangent.y,tangent.x);
+      vec2 z=vec2(dot(d,tangent),dot(d,normal))/iris.xy;
+      float lid=(1.-smoothstep(.28,.91,eyes.x))*(1.-smoothstep(1.3,2.72,abs(z.x)));
+      if(eyeTile==1. || eyeTile==7.)lid*=.20;
+      float follow=1.-smoothstep(.58,1.56,length(z*vec2(.80,1.23)));
+      p+=normal*iris.y*lid*clamp(z.y+.26,-.78,.98)*(1.-smoothstep(1.,2.7,abs(z.y)));
+      p-=follow*(tangent*eyes.z*iris.x*.32-normal*eyes.w*iris.y*.22);
+    }
+  }else if(kind>4.5 && kind<6.5 && (eyeTile==1. || eyeTile==2. || eyeTile==4. || eyeTile==5.)){
     // Warp within the sclera. Both lash corners and the upper lid remain anchored.
     float cx=kind<5.5?.64:.35;
     float cy=eyeTile==1.?.73:eyeTile==4.?.55:.62;
@@ -198,6 +234,7 @@ void main(){
   vec2 inset=continuous>.5?min(vec2(.24),fwidth(p)*1.35):vec2(0.);
   vec2 coords=region.xy+clamp(p,inset,1.-inset)*region.zw;
   vec4 c=texture2D(art,coords);
+  if(iris.x>0. && kind==2.)c.a*=smoothstep(0.,.032,framing.z-abs(windowPos.x));
   if(kind==1. || kind==3. || kind==4.)c.a=smoothstep(.36,.63,c.a);
   if(kind==0. && framing.w<.5){
     c.a*=smoothstep(0.,.040,min(p.x,1.-p.x))*smoothstep(0.,.042,framing.z-abs(windowPos.x));
@@ -280,6 +317,8 @@ export class Portrait {
       artGain: { value: 1 },
       eyeTile: { value: 2 },
       continuous: { value: 0 },
+      jaw: { value: new T.Vector3() },
+      iris: vec(),
       extra: vec(),
       handRect: vec(),
       armCrop: vec(),
@@ -323,6 +362,13 @@ export class Portrait {
     this.definition = asset.def;
     this.uniforms.art.value = asset.texture;
     this.uniforms.continuous.value = Number(!!asset.def.continuous);
+    const f=asset.def.faceRig;
+    if(f){
+      const [cw,ch]=asset.def.canvas;
+      this.uniforms.jaw.value.set((f.pivot[0]-cw/2)/ch,.5-f.pivot[1]/ch,0);
+      const [rx,ry,angle]=f.iris;
+      this.uniforms.iris.value.set(rx,ry,Math.cos(angle),Math.sin(angle));
+    }
     this.uniforms.bustFramed.value = !!asset.def.bustFade;
     this.mouthFrames = asset.def.layers.find((l) => l.name === 'mouth')?.frames ?? 0;
     this.updateBustRange();
@@ -357,10 +403,12 @@ export class Portrait {
   }
   apply(p: Pose) {
     const u = this.uniforms;
-    u.head.value.set(p.yaw, p.pitch, p.roll, 0);
+    const reg=this.definition?.faceRig;
+    u.jaw.value.z=p.speechLevel??0;
+    u.head.value.set(p.yaw, p.pitch, p.roll, reg?1:0);
     u.body.value.set(p.lean, p.breath, p.bounce, p.forward);
-    u.eyes.value.set(p.eye, p.happy, p.gazeX, p.gazeY);
-    u.eyeTile.value = eyeFrame(p);
+    u.eyes.value.set(p.eye, p.wink, p.gazeX, p.gazeY);
+    u.eyeTile.value = reg?registeredEyeFrame(p):eyeFrame(p);
     u.extra.value.set(p.wink, p.shrug, p.specialLip, p.specialHand);
     u.features.value.set(
       Math.round(p.brow),
@@ -368,7 +416,8 @@ export class Portrait {
       p.blush,
       p.cheek,
     );
-    u.hair.value.set(p.fringe, p.locks, p.rear, 0);
+    if(reg)u.hair.value.set(p.fringe*reg.hair[0],p.locks*reg.hair[1],p.rear*reg.hair[2],0);
+    else u.hair.value.set(p.fringe, p.locks, p.rear, 0);
     u.hand.value.set(p.wave, p.wrist, p.sparkle, Math.round(p.gesture));
     const def = this.definition;
     const arm = def && posedArm(def, p);

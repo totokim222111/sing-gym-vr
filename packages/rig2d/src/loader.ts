@@ -100,6 +100,15 @@ export function validateDefinition(input: unknown): asserts input is RigDefiniti
       'tile bounds',
     );
   }
+  if (input.faceRig !== undefined) {
+    const f = input.faceRig;
+    check(object(f) && numbers(f.pivot, 2) && f.pivot.every((v,i)=>v>=0 && v<=(input.canvas as number[])[i]), 'faceRig.pivot');
+    check(numbers(f.iris, 3) && f.iris[0]>0 && f.iris[1]>0 && Math.max(f.iris[0],f.iris[1])<.5 && Math.abs(f.iris[2])<=Math.PI, 'faceRig.iris');
+    check(numbers(f.hair, 3) && f.hair.every(v=>v>=0 && v<=2), 'faceRig.hair');
+    for (const [name, frames] of [['face',1],['eyeL',10],['eyeR',10],['mouth',8]] as const) {
+      check(input.layers.some(l=>l.name===name && l.frames>=frames), 'faceRig.'+name);
+    }
+  }
   if (input.handRect !== undefined)
     check(numbers(input.handRect, 4) && input.handRect[2] > 0 && input.handRect[3] > 0, 'handRect');
   if (input.bustFade !== undefined) {

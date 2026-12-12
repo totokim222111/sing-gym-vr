@@ -39,7 +39,7 @@ export class Portrait extends ThreePortrait {
   private callHalfWidth = 0;
   private handReveal = 0;
   constructor(coach: RigCoachId = selectedCoach(), detail: 'full' | 'compact' = 'full') {
-    super(new URL(`assets/coach/${coach}/rig/rig.json`, document.baseURI), detail);
+    super(new URL(`assets/coach/${coach}/rig-v2/rig.json`, document.baseURI), detail);
     this.mesh.name = 'coach:portrait';
   }
   frameCall(width: number, height: number) {
@@ -56,6 +56,7 @@ export class Portrait extends ThreePortrait {
     super.apply(pose);
   }
   private updateCallFraming() {
-    this.setFraming(1.42 - .42 * this.handReveal, -.21 + .20 * this.handReveal, this.callHalfWidth, true);
+    // Leave the neckline visible below the chin, then widen for the glove.
+    this.setFraming(1.18 - .18 * this.handReveal, -.07 + .06 * this.handReveal, this.callHalfWidth, true);
   }
 }

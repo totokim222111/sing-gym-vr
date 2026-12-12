@@ -27,7 +27,7 @@ export const parameters = {
   sparkle: ['반짝임', 0, 1, 0],
 } as const;
 export type Param = keyof typeof parameters;
-export type Pose = Record<Param, number>;
+export type Pose = Record<Param, number> & { speechLevel?: number };
 export const keys = Object.keys(parameters) as Param[];
 export const neutralPose = () => Object.fromEntries(keys.map((k) => [k, parameters[k][3]])) as Pose;
 export const limit = (k: Param, value: number) => Math.min(parameters[k][2], Math.max(parameters[k][1], value));
@@ -45,6 +45,19 @@ export const expressions = {
 } satisfies Record<string, Partial<Pose>>;
 export function eyeFrame(p: Pose) {
   return p.happy > 0.5 ? 3 : p.eye < 0.19 ? 0 : p.eye < 0.72 ? 1 : p.eye > 1.23 ? 4 : p.eye > 1.06 ? 5 : 2;
+}
+/** Combined eyelids + brows, in atlas order shared by both renderers.
+ * Keep warning and signature expressions independent of audio mouth frames. */
+export function registeredEyeFrame(p: Pose) {
+  if (p.happy > .5) return 3;
+  if (p.eye < .28) return 0;
+  if (p.eye > 1.23) return 4;
+  if (p.wink > .5 || p.specialLip > .5 || (p.specialHand > .5 && p.brow > .5 && p.brow < 1.5)) return 8;
+  if (p.brow >= 1.5 && p.brow < 2.5) return p.cheek > .36 || p.eye < .65 ? 7 : 6;
+  if (p.blush > .72 && p.brow >= 2.5) return 9;
+  if (p.brow >= 2.5) return 1;
+  if (p.eye > 1.06 || p.blush > .18) return 5;
+  return 2;
 }
 export function mouthFrame(p: Pose, frames: number) {
   if (frames >= 7 && p.specialLip > 0.5) return 6;
