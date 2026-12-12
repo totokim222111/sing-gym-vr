@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {planPunches,PunchDrive,type PunchTiming} from './boxing';
 import type {BodyNote,Hand,HandNote,PlayChart,PlayNote} from '../game/types';
 import {isHandNote} from '../game/types';
 import {bodyEnd,guardBeatTime} from '../game/bodyJudge';
@@ -13,7 +14,7 @@ const flurry=.072;
 export const LEAD=.76;
 export const BURST=.19;
 export type Cue={t:number;note:PlayNote;index:number;point:Vector3;axis:Vector3};
-export type Strike=Cue & {note:HandNote;stack?:boolean};
+export type Strike=Cue & {note:HandNote;stack?:boolean;punch?:PunchTiming};
 export type BodyCue=Cue & {note:BodyNote};
 
 /** An imported map can put two to four targets on a single sweep. The hand
@@ -70,6 +71,7 @@ export class ArmMotion {
   readonly wrist=new Vector3();
   readonly tip=new Vector3();
   readonly hits:Strike[]=[];
+  readonly drive=new PunchDrive();
   force=0;
   private readonly glove=new Vector3();
   private readonly edge=new Vector3();
@@ -100,44 +102,49 @@ export class ArmMotion {
       if(axis.lengthSq()>EPS)keys[i]={...c,axis:axis.normalize()};
     }
   }
-  sample(t:number,guard:number,breath:number,duck:number){
+  sample(t:number,guard:number,breath:number,boxing:boolean){
     const keys=this.hits,i=lowerBound(keys,t),last=keys[i-1],next=keys[i];
     const gap=last&&next?Math.max(EPS,next.t-last.t):Infinity;
-    this.force=0;
+    this.force=0;this.drive.reset();
     this.guard.set(this.sign*(.144-.065*guard),.427+.081*guard+breath,.076+.056*guard);
     // The nearer lightstick rests across the little stage, clear of the face.
     if(this.sign>0)this.restTip.set(.31,.365+breath,.35);
     else this.restTip.set(-.245,.658+breath,.324);
     this.wrist.copy(this.guard);this.tip.copy(this.restTip);
+    if(next?.punch||last?.punch||boxing&&!keys.length){
+      const a=last?.punch&&t-last.t<last.punch.after?last:undefined;
+      const b=next?.punch&&(next.t-t<next.punch.before||next.t===t)?next:undefined;
+      const strike=b??a;
+      if(strike||(!last||last.punch)&&(!next||next.punch)){
+        this.wrist.set(this.sign*(.134-.055*guard),.471+.04*guard+breath,.052+.01*this.sign+.064*guard);
+        if(strike){
+          this.drive.apply(this.wrist,strike,t-strike.t,this.sign);
+          this.force=this.drive.reach;
+        }
+        return;
+      }
+    }
     if(gap<flurry&&last.note.k==='slash'&&next.note.k==='slash'){
       const phase=limit((t-last.t)/gap);
       this.tip.lerpVectors(last.point,next.point,phase);
       this.wrist.set(.075*this.sign+this.tip.x*.29,.421+(this.tip.y-.462)*.35,.138);
       this.force=1;
     }else{
-      if(last)this.blend(last,t-last.t,Math.min(gap,.27),duck);
-      if(next)this.blend(next,t-next.t,Math.min(gap,.245),duck);
+      if(last)this.blend(last,t-last.t,Math.min(gap,.27));
+      if(next)this.blend(next,t-next.t,Math.min(gap,.245));
     }
     this.force=Math.min(1,this.force);
   }
-  private blend(c:Strike,dt:number,span:number,duck:number){
-    if(Math.abs(dt)>=span)return;
+  private blend(c:Strike,dt:number,span:number){
+    if(c.punch||Math.abs(dt)>=span)return;
     const s=this.sign,w=ease(1-Math.abs(dt)/span);
     // The tangent is still non-zero at the centre of the stroke. Scale the arc
     // on fast rolls so a wrist never teleports to the next target.
     const travel=Math.sin(Math.PI*dt/span)*Math.min(1,span/.16);
-    if(c.note.k==='slash'){
-      this.glove.set(.075*s+c.point.x*.29,.421+(c.point.y-.462)*.35,.138);
-      this.glove.addScaledVector(c.axis,travel*.082);
-      this.edge.copy(c.point).addScaledVector(c.axis,travel*.41);
-      this.edge.sub(this.restTip);this.tip.addScaledVector(this.edge,w);
-    }else{
-      this.glove.copy(c.point);
-      this.glove.z-=.060;
-      this.glove.addScaledVector(c.axis,travel*.092);
-      this.glove.x+=s*.058*Math.max(0,-travel);
-      this.glove.y+=.018*duck;
-    }
+    this.glove.set(.075*s+c.point.x*.29,.421+(c.point.y-.462)*.35,.138);
+    this.glove.addScaledVector(c.axis,travel*.082);
+    this.edge.copy(c.point).addScaledVector(c.axis,travel*.41);
+    this.edge.sub(this.restTip);this.tip.addScaledVector(this.edge,w);
     this.glove.sub(this.guard);this.wrist.addScaledVector(this.glove,w);
     this.force+=w;
   }
@@ -152,11 +159,12 @@ export class PartnerTrack {
   duck=0;shift=0;guard=0;step=0;impact=0;happy=0;greeting=0;first=0;end=0;
   private readonly wave=new Vector3();
   constructor(readonly chart:PlayChart){
+    const punches:Strike[]=[];
     for(let index=0;index<chart.notes.length;index++){
       const note=chart.notes[index];
       if(isHandNote(note)){
         const c=strike(note,index);
-        this.cues.push(c);
+        this.cues.push(c);if(note.k==='punch')punches.push(c);
         (note.hand==='L'?this.left:this.right).hits.push(c);
       }else{
         const point=new Vector3(0,note.k==='step'?.48:note.k==='guard'?.53:note.k==='weave'?.944:.906,note.k==='guard'?.207:.07);
@@ -168,12 +176,22 @@ export class PartnerTrack {
         if(note.k==='guard')for(let i=1;i<note.count;i++)this.cues.push({...key,t:guardBeatTime(note,i)});
       }
     }
+    planPunches(punches,chart.bpm);
+    // Anchor the pocket over the anticipated stance, just once per cue.
+    // Weaving during the approach must never drag a star after the glove.
+    if(this.body.length){
+      for(const c of punches){
+        this.sampleBody(c.t);
+        c.point.x+=.078*this.shift;
+      }
+      this.guard=this.duck=this.shift=this.step=0;
+    }
     this.left.compile();this.right.compile();
     // Interleaved guard beats are the only additional events. The chart arrays are read-only.
     this.cues.sort((a,b)=>a.t-b.t);
   }
-  sample(time:number,beat:number){
-    this.guard=this.duck=this.shift=this.step=this.impact=this.happy=0;
+  private sampleBody(time:number){
+    this.guard=this.duck=this.shift=this.step=0;
     const start=lowerBound(this.body,time-this.longest-.45);
     for(let i=start;i<this.body.length;i++){
       const n=this.body[i].note;
@@ -188,6 +206,10 @@ export class PartnerTrack {
         this.duck=Math.max(this.duck,weight*.82);
       }
     }
+  }
+  sample(time:number,beat:number){
+    this.impact=this.happy=0;
+    this.sampleBody(time);
     const next=lowerBound(this.cues,time+EPS);
     this.first=lowerBound(this.cues,time-BURST);
     this.end=lowerBound(this.cues,time+LEAD);
@@ -200,8 +222,9 @@ export class PartnerTrack {
       }
     }
     const breath=Math.sin(beat*2*Math.PI)*.009;
-    this.left.sample(time,this.guard,breath,this.duck);
-    this.right.sample(time,this.guard,-breath,this.duck);
+    const boxing=this.chart.mode!=='sword';
+    this.left.sample(time,this.guard,breath,boxing);
+    this.right.sample(time,this.guard,-breath,boxing);
     this.greeting=ease((time+3.3)/.47)*ease((-.53-time)/.46);
     if(this.greeting){
       const sway=Math.sin((time+2.63)*10.4);

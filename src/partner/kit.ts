@@ -134,7 +134,9 @@ export class PartnerKit {
     const arm=s===1?track.left:track.right,pose=this.pose;
     const color=this.color.copy(s===1?mint:coral).lerp(white,track.impact*arm.force*.37);
     pose.position.copy(rig.wrist(s));
-    pose.rotation.set(0,s*.14,s<0?Math.PI:0);
+    const p=arm.drive;
+    if(sword)pose.rotation.set(0,s*.14,s<0?Math.PI:0,'XYZ');
+    else pose.rotation.set(p.pitch,p.yaw-.20*s*(1-p.reach),p.roll+(s<0?Math.PI:0),'YXZ');
     pose.scale.setScalar(sword?.84:1);
     this.add(this.gloves,color);
     if(sword){

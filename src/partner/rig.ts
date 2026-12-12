@@ -134,15 +134,37 @@ export class PartnerRig {
   private poseSide(side:typeof this.left,arm:ArmMotion,track:PartnerTrack,lower:number){
     const s=arm.sign,step=track.step,advance=Math.max(0,step*s),lift=4*advance*(1-advance);
     const foot=this.goal.set(s*(.082+.070*advance),.044+.036*lift,s*.039-.016);
-    side.leg.solve(foot,s*.46,0,1);
-    side.leg.extremity.setAbsolute(-.09*lift,s*.17,0);
-    side.shoulder.follow(.04*arm.force,-s*.19*arm.force,0,.12);
+    const boxing=track.chart.mode!=='sword',p=arm.drive;
+    const pivot=boxing?p.heel*(1-step*step)*(1-track.duck):0;
+    const heel=.249*pivot,toeYaw=s*(.17-.39*pivot);
+    // Rotate about the ball of the foot. The ankle follows a short arc while
+    // the toes remain on the platform, unless the chart asks for a side step.
+    if(pivot){
+      const reach=.076*Math.cos(heel)-.034*Math.sin(heel);
+      foot.x+=.076*Math.sin(s*.17)-reach*Math.sin(toeYaw);
+      foot.y+=.034*(Math.cos(heel)-1)+.076*Math.sin(heel);
+      foot.z+=.076*Math.cos(s*.17)-reach*Math.cos(toeYaw);
+    }
+    side.leg.solve(foot,s*(.46-.34*pivot),0,1);
+    side.leg.extremity.setAbsolute(heel-.09*lift,toeYaw,0);
+    if(boxing)side.shoulder.follow(.06*p.shoulder,-s*.40*p.shoulder,s*.13*p.shoulder,.09);
+    else side.shoulder.follow(.04*arm.force,-s*.19*arm.force,0,.12);
     const hand=this.goal.copy(arm.wrist);
-    hand.x+=.067*track.shift;
+    // During a weave the hips travel sideways. The target stays in its own lane.
+    const free=boxing?1-arm.force:1;
+    hand.x+=.067*track.shift*free;
     hand.y+=lower;
-    hand.z+=.012*track.duck;
-    side.arm.solve(hand,s*.60,-1,-.36);
-    side.arm.extremity.setAbsolute(.10,-s*1.43,-s*.07);
+    hand.z+=.012*track.duck*free;
+    if(boxing){
+      const other=s>0?track.right.drive:track.left.drive;
+      const cover=other.guard*(1-arm.force)*(1-track.greeting);
+      hand.x-=s*.024*cover;hand.y+=.046*cover;hand.z+=.015*cover;
+      side.arm.solve(hand,s*(.30+1.06*p.elbow),-1+.91*p.elbow,-.41);
+      side.arm.extremity.setAbsolute(p.pitch,p.yaw-s*1.48,p.roll-s*.07);
+    }else{
+      side.arm.solve(hand,s*.60,-1,-.36);
+      side.arm.extremity.setAbsolute(.10,-s*1.43,-s*.07);
+    }
   }
   wrist(sign:number){return (sign>0?this.left:this.right).arm.extremity.p;}
   update(time:number,beat:number,track:PartnerTrack){
@@ -151,20 +173,41 @@ export class PartnerRig {
     const stride=Math.sin(beat*2*Math.PI);
     const spring=.5-.5*Math.cos(beat*2*Math.PI);
     const turn=track.right.force-track.left.force;
-    const lower=-.029-.010*spring-.092*duck+.003*impact;
-    this.heightOffset=lower;
     const pelvis=this.hips.bone.position;
     pelvis.copy(this.hips.idle.position).lerp(this.hips.bindPosition,.89);
-    pelvis.x+=.062*shift+.006*stride;
-    pelvis.y+=lower;pelvis.z-=.044*duck;
-    this.hips.follow(0,turn*.12,-shift*.034,.17);
-    this.spine.follow(.09+.23*duck,turn*.10,-.084*shift,.36);
-    this.chest.follow(.045+.095*duck,turn*.14+greeting*.24,.045*turn,.45);
-    this.upper.follow(0,turn*.084,.012*stride,.42);
-    this.neck.follow(-.05-.13*duck,-turn*.26,shift*.05,.45);
-    // Keep the gaze on the moving targets, with a glance towards the player on a phrase ending.
-    this.head.follow(-.020+.036*stride+.065*impact-.10*duck-.14*happy-.12*greeting,.12+.36*happy-.12*turn,.035*stride-.10*happy,.56);
-    for(let i=0;i<this.hair.length;i++)this.hair[i].follow(.047*Math.sin(6*time+i*.38)-.074*impact,0,-.051*turn);
+    if(track.chart.mode==='sword'){
+      this.heightOffset=-.029-.010*spring-.092*duck+.003*impact;
+      pelvis.x+=.062*shift+.006*stride;
+      pelvis.y+=this.heightOffset;pelvis.z-=.044*duck;
+      this.hips.follow(0,turn*.12,-shift*.034,.17);
+      this.spine.follow(.09+.23*duck,turn*.10,-.084*shift,.36);
+      this.chest.follow(.045+.095*duck,turn*.14+greeting*.24,.045*turn,.45);
+      this.upper.follow(0,turn*.084,.012*stride,.42);
+      this.neck.follow(-.05-.13*duck,-turn*.26,shift*.05,.45);
+      this.head.follow(-.020+.036*stride+.065*impact-.10*duck-.14*happy-.12*greeting,.12+.36*happy-.12*turn,.035*stride-.10*happy,.56);
+      for(let i=0;i<this.hair.length;i++)this.hair[i].follow(.047*Math.sin(6*time+i*.38)-.074*impact,0,-.051*turn);
+    }else{
+      const l=track.left.drive,r=track.right.drive;
+      const hips=r.hips-l.hips,waist=r.waist-l.waist,chest=r.chest-l.chest;
+      const weight=r.shift-l.shift,lean=r.lean-l.lean,lag=r.lag-l.lag;
+      const bend=Math.max(-.018,Math.min(.050,r.dip+l.dip));
+      // Separate body compression from the height of the incoming markers.
+      // A spring at the knees and a leading shift drive the subsequent turn.
+      this.heightOffset=-.034-.090*duck;
+      pelvis.x+=.062*shift+.005*stride+.021*weight;
+      pelvis.y+=-.044-.009*spring-.087*duck-bend+.002*impact;
+      pelvis.z+=-.017-.044*duck+.019*(r.forward+l.forward);
+      this.hips.follow(.02,-.048+.314*hips,-.039*shift+.04*weight,.13);
+      this.spine.follow(.070+.215*duck+.038*(r.forward+l.forward),.151*waist,-.084*shift+.097*lean,.24);
+      this.chest.follow(.041+.079*duck,.209*chest+.29*greeting,.031*lean,.27);
+      this.upper.follow(0,.113*chest,.013*stride,.29);
+      const rotation=.314*hips+.151*waist+.322*chest;
+      this.neck.follow(-.043-.112*duck,-.51*rotation,.045*shift-.078*lean,.35);
+      this.head.follow(-.011+.025*stride+.058*impact-.10*duck-.075*happy-.095*greeting,
+        .041+.17*happy+.21*greeting-.36*rotation-.062*lag,.028*stride-.078*lean-.060*happy,.36);
+      for(let i=0;i<this.hair.length;i++)this.hair[i].follow(.044*Math.sin(6*time+i*.38)-.062*impact,.071*lag,-.039*lean+.077*lag);
+    }
+    const lower=this.heightOffset;
     this.poseSide(this.left,track.left,track,lower);
     this.poseSide(this.right,track.right,track,lower);
     const blink=Math.abs((time+1.72)%3.81-1.77);

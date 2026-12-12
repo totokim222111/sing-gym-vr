@@ -16,8 +16,9 @@ export function placePartner(stage:T.Group,eye:number,views?:readonly T.Camera[]
   const slope=Math.min(1,eyeLimit(views,1));
   // Both lanes face straight down the venue. With the short end of the
   // stage nearest to the viewer, the body determines the right-hand extent.
-  const clearance=.038+.323*Math.sqrt(1+slope*slope);
-  const distance=T.MathUtils.clamp((1.45+clearance)/slope,1.95,2.70);
+  const radius=.323+.087*T.MathUtils.clamp((.97-slope)/.20,0,1);
+  const clearance=.038+radius*Math.sqrt(1+slope*slope);
+  const distance=T.MathUtils.clamp((1.45+clearance)/slope,1.95,2.83);
   const x=T.MathUtils.clamp(distance*slope-clearance,1.12,1.45);
   stage.position.set(x,stageHeight(eye),-distance);
   stage.rotation.y=Math.PI;

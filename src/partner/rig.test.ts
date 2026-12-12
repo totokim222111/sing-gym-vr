@@ -199,3 +199,73 @@ it('fits the full animated body in narrow and asymmetric XR views without follow
   placePartner(stage,1.63);
   expect(stage.position.x).toBeCloseTo(1.45);expect(stage.position.z).toBeCloseTo(-1.95);
 });
+
+it('drives a cross from the hips through the chest to the shoulder and pivots over planted toes',async()=>{
+  const {scene,rig}=await fixture();
+  const tr=new PartnerTrack(song([{k:'punch',t:2,b:4,dir:'F',row:'mid',hand:'R',col:1}]));
+  const joint=(name:string)=>scene.getObjectByName('J_Bip_'+name)!;
+  const pos=(name:string)=>joint(name).getWorldPosition(new T.Vector3());
+  const yaw=(name:string)=>new T.Euler().setFromQuaternion(joint(name).getWorldQuaternion(new T.Quaternion()),'YXZ').y;
+  const peaks=[-Infinity,-Infinity,-Infinity,-Infinity],when=[0,0,0,0];
+  let heel=0,toeSlip=0,rest:T.Vector3|undefined;
+  for(let tick=-84;tick<=84;tick++){
+    const t=2+tick/240;
+    tr.sample(t,2*t);rig.update(t,2*t,tr);scene.updateMatrixWorld(true);
+    const toe=pos('R_ToeBase');
+    rest??=toe;toeSlip=Math.max(toeSlip,toe.distanceTo(rest));
+    heel=Math.max(heel,pos('R_Foot').y);
+    const values=[yaw('C_Hips'),yaw('C_Spine'),yaw('C_UpperChest'),pos('R_UpperArm').z];
+    values.forEach((v,i)=>{if(v>peaks[i]){peaks[i]=v;when[i]=tick;}});
+    if(tick===0){
+      expect(Math.abs(yaw('C_Head'))).toBeLessThan(.30);
+      expect(rig.wrist(-1).z).toBeGreaterThan(.19);
+      expect(rig.wrist(1).y).toBeGreaterThan(.445);
+    }
+  }
+  expect(peaks[0]).toBeGreaterThan(.20);
+  expect(peaks[2]).toBeGreaterThan(.54);
+  expect(peaks[3]).toBeGreaterThan(.055);
+  expect(when[0]).toBeLessThan(when[1]);
+  expect(when[1]).toBeLessThan(when[2]);
+  expect(when[2]).toBeLessThanOrEqual(when[3]);
+  expect(when[3]).toBeLessThan(0);
+  expect(heel).toBeGreaterThan(.055);
+  expect(toeSlip).toBeLessThan(.004);
+  expect(rig.wrist(-1).z).toBeLessThan(.070);
+});
+
+it('keeps the real glove at each strike through slips, low hooks and rapid alternating notes',async()=>{
+  const {rig}=await fixture(),root=new T.Group(),kit=new PartnerKit(root);
+  const notes:PlayNote[]=[
+    {k:'weave',t:1,b:2,dir:'LR'},
+    {k:'punch',t:1.258621,b:2.5,hand:'L',dir:'R',row:'low',col:-1},
+    {k:'punch',t:1.517242,b:3,hand:'R',dir:'F',row:'high',col:1},
+    {k:'step',t:2,b:4,side:'R'},
+    {k:'punch',t:2.20,b:4.4,hand:'L',dir:'U',row:'high',col:-1},
+    {k:'punch',t:3,b:6,hand:'R',dir:'D',row:'low',col:1},
+  ];
+  for(let i=0;i<60;i++)notes.push({k:'punch',t:4+i*.081,b:8+i/4,hand:i%2?'L':'R',
+    dir:i%9<2?'U':i%11<2?i%2?'R':'L':'F',row:'mid',col:i%2?-1:1});
+  const tr=new PartnerTrack({...song(notes),bpm:185});
+  const gloves=root.getObjectByName('partner-gloves') as T.InstancedMesh;
+  const matrix=new T.Matrix4(),glove=new T.Vector3(),target=new T.Vector3();
+  const sample=(t:number)=>{
+    tr.sample(t,t*185/60);rig.update(t,t*185/60,tr);kit.update(tr,rig,t);
+  };
+  for(const c of tr.cues){
+    const n=c.note;if(n.k!=='punch')continue;
+    sample(c.t);gloves.getMatrixAt(n.hand==='L'?0:1,matrix);
+    glove.set(0,.003,.050).applyMatrix4(matrix);
+    target.copy(c.point);target.y+=rig.heightOffset;
+    expect(glove.distanceTo(target)).toBeLessThan(.025);
+  }
+  const prev=[new T.Vector3(),new T.Vector3()];
+  for(let i=0;i<390;i++){
+    sample(3.7+i/72);
+    for(const side of [1,-1]){
+      const p=rig.wrist(side),last=prev[side===1?0:1];
+      if(i)expect(p.distanceTo(last)).toBeLessThan(.095);
+      last.copy(p);
+    }
+  }
+});
