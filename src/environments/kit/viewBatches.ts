@@ -43,7 +43,7 @@ function prepare(mesh:T.InstancedMesh,margin:number){
       box.getCenter(viewPoint);
       const slack=.22+.085*viewPoint.distanceTo(eye);
       padded.copy(box).expandByScalar(slack);
-      let visible=false;
+      let visible=eyeCount===0;
       for(let j=0;j<eyeCount;j++)if(frusta[j].intersectsBox(padded)){visible=true;break;}
       if(!visible)continue;
       if(moving||active[n]!==i){
@@ -74,7 +74,9 @@ export function viewBatches(meshes:ReadonlySet<T.InstancedMesh>){
   return (camera:T.Camera)=>{
     const stereo=(camera as T.ArrayCamera).isArrayCamera?(camera as T.ArrayCamera).cameras:undefined;
     if(!stereo)camera.updateWorldMatrix(true,false);
-    const count=stereo?.length===2?2:1;
+    // Offline cube capture covers the whole sphere in one update. Restore all
+    // instances instead of trying to cull against a nonexistent projection.
+    const count=!camera.projectionMatrix?0:stereo?.length===2?2:1;
     for(let i=0;i<count;i++){
       const view=count===2?stereo![i]:camera;
       projection.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse);

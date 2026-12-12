@@ -53,3 +53,12 @@ it('leaves non-participants and batches with custom instanced attributes untouch
   m.geometry.setAttribute('wind',new T.InstancedBufferAttribute(new Float32Array(3),1));
   viewBatch(m);expect(viewBatches(new Set([m]))).toBeUndefined();expect(m.count).toBe(3);
 });
+it('restores all six directions together for an offline cube capture',()=>{
+  const {m,update,xyz}=batch();
+  update(camera());expect(m.count).toBe(1);
+  const cube=new T.CubeCamera(.03,700,new T.WebGLCubeRenderTarget(8));
+  update(cube as unknown as T.Camera);
+  expect(m.count).toBe(3);expect(xyz(0)).toEqual([0,0,6]);expect(xyz(1)).toEqual([0,0,-7]);
+  update(camera());expect(m.count).toBe(1);expect(xyz()).toEqual([0,0,-7]);
+  cube.renderTarget.dispose();
+});

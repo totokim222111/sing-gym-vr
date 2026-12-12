@@ -10,7 +10,7 @@
 
 </div>
 
-> **VR GYM** is a WebXR fitness rhythm game for Meta Quest, built with three.js, Vite and TypeScript, with two modes: **boxing** (punch orbs that arrive on the beat, squat through tunnels, weave under blades, step aside and guard) and **dual sword** (cut cone-shielded orbs from their open side with two energy blades). Five voiced coaches and 19 venues. Drop in your own music and a rule-based chart generator (optionally helped by Demucs stem separation) builds easy, normal and hard charts for both modes; the static build then deploys to your own Cloudflare Pages. When you run it yourself, the chart studio can also import BeatSaver maps and osu! beatmaps for private play ([guide](docs/맵-가져오기.md)). The repository ships **no songs**: add only tracks you have the rights to use. Released under [the Unlicense](LICENSE); third-party material keeps its own licence ([list](LICENSE-ASSETS.md)). The docs are in Korean, and AI coding agents can follow [AGENTS.md](AGENTS.md) end to end. Try the [live demo](https://sing-gym-vr.pages.dev) in the Quest browser or on a desktop.
+> **VR GYM** is a WebXR fitness rhythm game for Meta Quest, built with three.js, Vite and TypeScript, with two modes: **boxing** (punch orbs that arrive on the beat, squat through tunnels, weave under blades, step aside and guard) and **dual sword** (cut cone-shielded orbs from their open side with two energy blades). Five voiced coaches and 20 venues. Drop in your own music and a rule-based chart generator (optionally helped by Demucs stem separation) builds easy, normal and hard charts for both modes; the static build then deploys to your own Cloudflare Pages. When you run it yourself, the chart studio can also import BeatSaver maps and osu! beatmaps for private play ([guide](docs/맵-가져오기.md)). The repository ships **no songs**: add only tracks you have the rights to use. Released under [the Unlicense](LICENSE); third-party material keeps its own licence ([list](LICENSE-ASSETS.md)). The docs are in Korean, and AI coding agents can follow [AGENTS.md](AGENTS.md) end to end. Try the [live demo](https://sing-gym-vr.pages.dev) in the Quest browser or on a desktop.
 
 ## 특징
 
@@ -21,7 +21,7 @@
 - **듀얼 소드**: 양손에 빛의 검을 들고, 단단한 원뿔에 싸인 구슬을 드러난 쪽에서 표시된 방향으로 벱니다. 기본 스윙 판정은 진입 70점, 중심 15점, 마무리 30점을 합쳐 115점까지 줍니다. 반대 손이나 잘못된 방향으로 중심을 치면 콤보가 끊깁니다. 설정의 플레이 탭에서 이전 피트니스 판정도 고를 수 있습니다. 검 종류(빛줄기·불꽃 플라스마), 구슬 3종과 원뿔 3종, 검 길이와 각도를 고릅니다.
 - **치비 파트너**는 오른쪽 앞 무대에서 같은 곡의 노트를 함께 칩니다. 카운트다운 때 손을 흔들고, 복싱·듀얼 소드와 몸동작을 곡에 맞춰 따라갑니다. **설정 → 코치 → 치비 파트너**에서 끌 수 있습니다.
 - **코치**: 다섯 명이 통화 창에서 상황에 맞춰 말합니다. 한국어 음성 705줄이 들어 있고, 음성이 없는 대사는 자막으로 나옵니다.
-- **배경 19곳**과 낮·밤, **타깃 모양 8종**, 주먹 모양(기계팔 기본, 스포츠 장갑)을 고르거나 무작위로 정합니다.
+- **배경 20곳**과 낮·밤, **타깃 모양 8종**, 주먹 모양(기계팔 기본, 스포츠 장갑)을 고르거나 무작위로 정합니다.
 - **로비**: 모드별 최근 곡, 즐겨찾기, 길이·BPM 정렬과 24초 미리듣기를 이용하세요. 하단에서 장소·시간대·코치·타깃을 선택합니다. [로비 조작과 단축키](src/menu/README.md)
 - **기록**: 곡 결과와 마일스톤(10종 × 20단계), 칼로리 추정(몸무게를 비워 두면 65 kg 기준)을 남깁니다.
 - **내 곡이 바로 게임이 됩니다**: 음원을 넣으면 두 모드의 쉬움·보통·어려움 채보가 자동으로 만들어집니다.
@@ -29,7 +29,7 @@
 
 | 산정 호수 | 고리 행성의 아침 | 멈춘 시간의 정원 | 하늘 거울 |
 |---|---|---|---|
-| ![산정 호수](public/environments/lake/thumb.webp) | ![고리 행성의 아침](public/environments/ringworld/thumb.webp) | ![멈춘 시간의 정원](public/environments/clockwork/thumb.webp) | ![하늘 거울](public/environments/mirror/thumb.webp) |
+| ![산정 호수](public/environments/lake/thumb.webp) | ![고리 행성의 아침](public/environments/ringworld/thumb.webp) | ![멈춘 시간의 정원](public/environments/clockwork/thumb.webp) | ![일식 수상 무대](public/environments/eclipse/thumb.webp) |
 
 ## 세 가지 시스템
 

@@ -1,3 +1,4 @@
+import {eclipseFiles} from './eclipseAssets';
 import {backgroundPath} from './kit/background';
 import {useZenithCap,skyProbe,capFiles} from './zenithAssets';
 
@@ -91,6 +92,11 @@ const paths:Record<string,string[]> = {
     'environments/dreamwood/surface.webp',
     'environments/dreamwood/thumb.webp',
     'models/env/dreamwood/scenery.glb',
+  ],
+  eclipse:[
+    'environments/eclipse/ambient.webp',
+    'environments/eclipse/thumb.webp',
+    eclipseFiles.sky,eclipseFiles.city,eclipseFiles.probe,
   ],
   geode:[
     ...capFiles('geode',false),

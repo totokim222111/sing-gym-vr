@@ -191,3 +191,9 @@ WebGL 셰이더 컴파일·링크 로그를 확인한다. Windows에서는 격�
 마노 단면 사이로 난 채광구에서 오른쪽 수면에 햇빛이 닿는다. 돌길 양옆의 자수정·연수정·황수정은 각 면의 굴절 방향으로 먼 암벽을 읽고, 천천히 회전하는 결정은 검은 호수에도 비친다. 빛줄기 속 먼지는 박자에 맞춰 미세하게 밝아진다. 낮 고정이며 `python tools/gen/env/geode/prepare.py`로 공동 파노라마를 굽는다.
 
 두 곳의 GLB는 `node art/env/<id>/build.mjs`로 만든다. 5321번에서 `node tools/gen/env/ringworld/capture.mjs --full-song`, `node tools/env-review-sheets.mjs --ids ringworld,geode --out .local/review/env-new`, `node tools/gen/env/ringworld/check-xr.mjs`를 차례로 실행하면 프로브·로비 사진·플레이 사진·6시점 시트를 갱신하고 곡 완주, 자원 회수, XR 장소 선택을 확인한다.
+
+### 일식 수상 무대 (`eclipse`)
+
+은빛 아치 너머에 일식이 떠 있는 수상 공연장이다. 수면은 하늘과 도시의 방향을 다시 계산해 반사하고, 박자에 맞춰 양쪽 조명이 차례로 켜진다. 일식의 밝은 테두리는 노트가 다가오는 구역을 벗어나게 잡았다. 원래 모습으로 고정이다.
+
+`node tools/gen/env/eclipse/sky.mjs`로 하늘과 항구의 원경을 생성하고 `node tools/gen/env/eclipse/capture.mjs`로 6방향 반사 프로브와 로비 사진을 굽는다. 고해상도 리소스는 폭 2048px를 넘는 데스크톱에 한해 사용한다. 헤드셋은 4096px 원경을 사용한다. `node tools/visual-review.mjs --shots play-eclipse,sword-play-eclipse,sword-budget-eclipse`로 두 모드와 밀집 구간을 확인한다.

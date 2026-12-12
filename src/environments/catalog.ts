@@ -9,6 +9,7 @@ export const environments: readonly EnvironmentMeta[] = [
   {id:'clockwork',title:'멈춘 시간의 정원',description:'허공에 걸린 황동 톱니와 바늘 없는 시계 아래로 회양목 정원이 펼쳐집니다.',thumb:'environments/clockwork/thumb.webp'},
   {id:'coast',thumb:'environments/coast/thumb.webp',title:'노을 해안',description:'석재 방파제와 황동 가로등을 따라 등대로 이어지는 늦은 오후의 바다'},
   {id:'dreamwood',fixedMood:'day',title:'몽환의 숲',description:'푸른 달빛 아래, 버섯 갓이 오래된 이끼 돌길을 밝힙니다.',thumb:'environments/dreamwood/thumb.webp'},
+  {id:'eclipse',fixedMood:'day',title:'일식 수상 무대',description:'수평선 너머로 빛 고리가 떠오르고 물가의 은빛 아치에 박자가 흐릅니다.',thumb:'environments/eclipse/thumb.webp'},
   {id:'geode',fixedMood:'day',title:'수정 대공동',description:'검은 지하 호수를 가로지르는 돌길에서 천장 틈의 햇살과 공중에 뜬 수정을 만납니다.',thumb:'environments/geode/thumb.webp'},
   {id:'horizon',fixedMood:'day',title:'사건의 지평선',description:'강착 원반을 향해 뻗은 탐사선의 등쪽 갑판',thumb:'environments/horizon/thumb.webp'},
   {id:'inverted',title:'거꾸로 선 도시',description:'구름 바다 위의 현수교에서 거꾸로 매달린 도심과 하늘로 흐르는 폭포를 올려다봅니다.',thumb:'environments/inverted/thumb.webp'},

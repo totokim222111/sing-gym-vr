@@ -17,11 +17,11 @@ const sheets={
   lobby:['entry','lobby-wide','lobby-coach','lobby-board','lobby-strip','list-venue','list-housing'],
   settings:['settings-play','settings-fist','settings-sound','settings-coach','settings-other'],
   flow:['loading','countdown','pause','result','next','summary','award','records','milestones'],
-  play:['play-lake','play-hit','play-squat','play-weave','play-step','play-guard','play-dark','play-bright','play-new','play-deflect','play-forge','play-optic','play-turbine'],
+  play:['play-lake','play-eclipse','play-hit','play-squat','play-weave','play-step','play-guard','play-dark','play-bright','play-new','play-deflect','play-forge','play-optic','play-turbine'],
   fists:['fists','fists-night'],
-  'sword-play':['sword-play-lake','sword-play-dark','sword-play-bright','sword-play-new','sword-cut','sword-cut-late','sword-double','sword-clang','sword-arc','sword-squat','sword-weave','sword-step','sword-far'],
+  'sword-play':['sword-play-lake','sword-play-eclipse','sword-play-dark','sword-play-bright','sword-play-new','sword-cut','sword-cut-late','sword-double','sword-clang','sword-arc','sword-squat','sword-weave','sword-step','sword-far'],
   'sword-ui':['sword-lobby','sword-list-shell','sword-settings','sword-settings-sound','sword-loading','sword-pause','sword-result','sword-summary'],
-  'sword-budget':['sword-budget-lake','sword-budget-autumn','sword-budget-dreamwood','sword-budget-clockwork','sword-budget-threemoons'],
+  'sword-budget':['sword-budget-lake','sword-budget-autumn','sword-budget-dreamwood','sword-budget-clockwork','sword-budget-threemoons','sword-budget-eclipse'],
 };
 const all=Object.values(sheets).flat();
 const mobileEntry='entry-mobile';
