@@ -1,3 +1,4 @@
+import {viewBatch} from '../kit/viewBatches';
 import * as T from 'three';
 import {canopyGLSL,finish,seeded} from '../kit';
 import {woodlandMoonGLSL} from './moon';
@@ -35,11 +36,20 @@ export function understory(ground:(x:number,z:number)=>number,light:ReturnType<t
         }
         gl_FragColor=vec4(c,1.);${finish}}`});
   const count=78,mesh=new T.InstancedMesh(geo,material,count),pose=new T.Object3D();
+  const distant=new T.BufferGeometry();
+  const corners=Array.from({length:positions.length/18},(_,i)=>[i*6,i*6+1,i*6+3]).flat();
+  for(const [key,values] of [['position',positions],['color',colors]] as const)
+    distant.setAttribute(key,new T.Float32BufferAttribute(corners.flatMap(k=>values.slice(k*3,k*3+3)),3));
+  distant.computeVertexNormals();
+  const far=new T.InstancedMesh(distant,material,count);
+  mesh.count=far.count=0;
   for(let i=0;i<count;i++){
     const z=8-random()*85,side=i%2?1:-1;
     const x=side*(3.95+random()*10);pose.position.set(x,ground(x,z),z);
     pose.rotation.y=random()*Math.PI*2;pose.scale.setScalar(.67+random()*.84);
-    pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);
+    const group=x*x+z*z>15*15?far:mesh;
+    pose.updateMatrix();group.setMatrixAt(group.count++,pose.matrix);
   }
-  mesh.name='trail-side-ferns';return {object:mesh};
+  mesh.name='trail-side-ferns';far.name=mesh.name+'-far';viewBatch(mesh);viewBatch(far);
+  const object=new T.Group();object.add(mesh,far);return {object};
 }

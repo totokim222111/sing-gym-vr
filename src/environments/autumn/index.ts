@@ -1,3 +1,4 @@
+import {viewBatch} from '../kit/viewBatches';
 import * as T from 'three';
 import type {EnvironmentContext,EnvironmentSettings} from '../types';
 import {assemble,birds,canopyGLSL,canopyLight,contactShadows,finish,fogGLSL,fogUniforms,imageAsset,motion,pairedRow,panorama,ridge,routeProps,seeded,skyDome,surfaceAtlas,vertexWorld} from '../kit';
@@ -45,7 +46,7 @@ function lanternLight(places:Placement[]){
 function ground(clock:Motion,light:ReturnType<typeof canopyLight>,lanterns:ReturnType<typeof lanternLight>){
   const {texture,ready}=imageAsset('environments/autumn/soil-tile.webp');
   texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.anisotropy=4;
-  const geo=new T.PlaneGeometry(208,160,28,128).rotateX(-Math.PI/2).translate(0,0,-41);
+  const geo=new T.PlaneGeometry(208,160,28,96).rotateX(-Math.PI/2).translate(0,0,-41);
   const p=geo.attributes.position;
   for(let i=0;i<p.count;i++)p.setY(i,terrain(p.getX(i),p.getZ(i)));
   geo.computeVertexNormals();
@@ -113,17 +114,21 @@ function stones(atlas:T.Texture,light:ReturnType<typeof canopyLight>,lanterns:Re
       }
       gl_FragColor=vec4(mix(c,haze,air),1.);${finish}}`});
   const count=134,mesh=new T.InstancedMesh(geo,material,count),pose=new T.Object3D(),color=new T.Color(),footprints=[];
+  const far=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),material,count);
+  mesh.count=far.count=0;
   for(let i=0;i<count;i++){
     const side=i%2?1:-1,shore=i>=106;
     const x=side*(shore?2.95+random()*14:3.08+.32*random()),
       z=shore?creek(x)+(i%4<2?-1:1)*(2.5+random()*.9):9-Math.floor(i/2)*1.17+random()*.69;
     pose.position.set(x,terrain(x,z),z);
     pose.rotation.set(random()*.35,random()*6,random()*.27);pose.scale.set(.14+random()*(shore?.55:.24),.09+random()*(shore?.41:.16),.23+random()*.30);
-    pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);
-    mesh.setColorAt(i,color.set('#948570').multiplyScalar(.80+random()*.42));
+    const group=x*x+z*z>16*16?far:mesh;
+    pose.updateMatrix();group.setMatrixAt(group.count,pose.matrix);
+    group.setColorAt(group.count++,color.set('#948570').multiplyScalar(.80+random()*.42));
     if(!shore)footprints.push({x,y:pose.position.y,z,yaw:pose.rotation.y,contact:[pose.scale.x*1.48,pose.scale.z*1.43] as const});
   }
-  const object=new T.Group();mesh.name='weathered-trail-stones';object.add(mesh,contactShadows(footprints));return {object};
+  const object=new T.Group();mesh.name='weathered-trail-stones';far.name=mesh.name+'-far';
+  viewBatch(mesh);viewBatch(far);object.add(mesh,far,contactShadows(footprints));return {object};
 }
 function shafts(){
   const object=new T.Group(),material=new T.ShaderMaterial({defines:{AUTHORED_NIGHT:1},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,forceSinglePass:true,
@@ -180,6 +185,16 @@ function litter(light:ReturnType<typeof canopyLight>,lanterns:ReturnType<typeof 
       pose.rotation.set((random()-.5)*.58,random()*6.28,(random()-.5)*.58);
       pose.scale.setScalar(scale);pose.updateMatrix();
       const tint=palette[Math.floor(random()*palette.length)],leaf=templates[i%3];
+      if(Math.abs(z)>14){
+        // A coloured folded diamond still shows the patch at sub-leaf distances.
+        const outline=[[-.74,0],[0,-.93],[.72,0],[-.74,0],[.72,0],[0,1]];
+        for(let j=0;j<6;j++){
+          const [u,w]=outline[j];v.set(u,j%3===1?.06:0,w).applyMatrix4(pose.matrix);
+          positions.push(v.x,v.y,v.z);const shade=j%3===0?.6:j%3===1?1:.8;
+          colors.push(tint.r*shade,tint.g*shade,tint.b*shade);
+        }
+        continue;
+      }
       for(let j=0;j<leaf.count;j++){
         v.fromBufferAttribute(leaf,j).applyMatrix4(pose.matrix);positions.push(v.x,v.y,v.z);
         const shade=j%3===0?.58:j%3===1?1:.82;colors.push(tint.r*shade,tint.g*shade,tint.b*shade);

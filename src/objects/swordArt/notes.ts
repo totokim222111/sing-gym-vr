@@ -41,6 +41,9 @@ const kinds:NoteKind[]=['directional','any'];
 const axesZ=new T.Vector3(0,0,1);
 const identity=new T.Quaternion();
 const white=new T.Color(1,1,1);
+const distantRadius=1/Math.tan(1.3*Math.PI/180);
+const horizonRadius=1/Math.tan(.64*Math.PI/180);
+const details=['near','far','horizon'] as const;
 
 export class SwordNotes {
   readonly root=new T.Group();
@@ -54,10 +57,11 @@ export class SwordNotes {
   private readonly halo=new T.Vector3();
   private readonly toEye=new T.Vector3();
   private readonly glowTint=new T.Color();
-  constructor(readonly finish:ArtFinish,readonly capacity=96){
-    this.batches=kinds.map(kind=>{
-      const b=artBatch(noteGeometry(kind),finish,capacity);
-      b.mesh.name=kind;this.root.add(b.mesh);return b;
+  constructor(readonly finish:ArtFinish,readonly capacity=96,private readonly distantNotes=false){
+    this.batches=Array.from({length:kinds.length*(distantNotes?details.length:1)},(_,index)=>{
+      const kind=kinds[index%kinds.length],level=details[Math.floor(index/kinds.length)];
+      const b=artBatch(noteGeometry(kind,level),finish,capacity);
+      b.mesh.name=kind+(level==='near'?'':'-'+level);this.root.add(b.mesh);return b;
     });
   }
   /** Starts a frame. With the eye, each bead's halo sits just behind it, so only its rim of light shows. */
@@ -66,12 +70,20 @@ export class SwordNotes {
     this.hasEye=!!eye;if(eye)this.eye.copy(eye);
     for(const batch of this.batches)batch.mesh.count=0;
   }
-  /** The studio preview can still pass its former distance argument. The instance uses only the note kind. */
+  /** Choose once per frame from the centre eye, so both eyes always see the same mesh.
+   * A split or flash is always submitted with all its interior surfaces. */
   add(note:SwordNote,_distance?:number,split=0,flash=0,rotation=identity){
-    const b=this.batches[kinds.indexOf(note.kind)],i=b.mesh.count;
+    const scale=(note.scale??NOTE_SCALE)*NOTE_GROWTH;
+    let detail=0;
+    if(this.distantNotes&&this.hasEye&&!split&&!flash){
+      const distanceSq=this.eye.distanceToSquared(note.position),r=CORE_RADIUS*scale;
+      if(distanceSq>r*r*distantRadius*distantRadius)
+        detail=distanceSq>r*r*horizonRadius*horizonRadius?2:1;
+    }
+    const b=this.batches[kinds.indexOf(note.kind)+detail*kinds.length],i=b.mesh.count;
     if(i>=this.capacity)return false;
     const o=this.transform;o.position.copy(note.position);o.quaternion.setFromAxisAngle(axesZ,note.angle);
-    o.scale.setScalar((note.scale??NOTE_SCALE)*NOTE_GROWTH);o.updateMatrix();
+    o.scale.setScalar(scale);o.updateMatrix();
     const seed=noteSeed(note);
     b.mesh.setMatrixAt(i,o.matrix);b.state.setXYZW(i,Number(note.hand==='R'),seed,split,flash);
     b.rotation.setXYZW(i,rotation.x,rotation.y,rotation.z,rotation.w);b.mesh.count++;

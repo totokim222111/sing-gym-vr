@@ -75,8 +75,8 @@ export function finishedWalkway(id:string,settings:EnvironmentSettings,kind:'oak
   const deck=walkway(id,settings,kind);
   const spans:number[]=[];
   function slab(...args:Parameters<typeof deck.slab>){
-    deck.slab(...args);
-    for(let i=0;i<24;i++)spans.push(args[2],args[3]);
+    const count=deck.slab(...args);
+    for(let i=0;i<count;i++)spans.push(args[2],args[3]);
   }
   function block(...args:Parameters<typeof deck.block>){
     deck.block(...args);

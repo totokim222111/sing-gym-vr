@@ -39,6 +39,41 @@ describe('sword target styles',()=>{
 });
 
 describe('dual-sword art contracts',()=>{
+  it('retains the opening, alternate materials and the same apex across gameplay detail levels',()=>{
+    for(const kind of kinds){
+      const near=noteGeometry(kind);
+      for(const detail of ['far','horizon'] as const){
+        const g=noteGeometry(kind,detail);
+        expect(new Set(g.attributes.partSide.array)).toEqual(new Set([-1,1]));
+        expect(g.attributes.position.count/3).toBeLessThanOrEqual(detail==='far'?400:190);
+        for(const name of ['position','posB','posC'] as const){
+          const bounds=(geometry:T.BufferGeometry)=>new T.Box3().setFromBufferAttribute(geometry.getAttribute(name) as T.BufferAttribute);
+          const full=bounds(near),reduced=bounds(g);
+          // A bare, faceted crystal has no apex. Its upper facet moves by less
+          // than half a pixel at this LOD on the 900 px, 72 degree review camera.
+          if(kind==='any'&&name==='posC'){
+            const radiusPx=Math.tan(1.3*Math.PI/180)*450/Math.tan(Math.PI/5);
+            expect(Math.abs(reduced.max.y-full.max.y)*radiusPx/CORE_RADIUS).toBeLessThan(.5);
+          }else expect(reduced.max.y).toBeCloseTo(full.max.y,5);
+          expect(reduced.min.y).toBeCloseTo(full.min.y,5);
+        }
+        g.dispose();
+      }
+      near.dispose();
+    }
+  });
+  it('selects stereo detail from the apparent size, always showing the full flash or split',()=>{
+    const f=artFinish(),notes=new SwordNotes(f,12,true);
+    const batch=(name:string)=>(notes.root.getObjectByName(name) as T.InstancedMesh).count;
+    const note=(z:number,scale=1):SwordNote=>({position:new T.Vector3(0,1,z),scale,hand:'R',kind:'directional',angle:.4});
+    notes.begin(1,{x:0,y:1,z:0});
+    notes.add(note(-2));notes.add(note(-9));notes.add(note(-20));
+    notes.add(note(-9,1.7));notes.add(note(-20),20,.02);notes.add(note(-20),20,0,.2);notes.end();
+    expect([batch('directional'),batch('directional-far'),batch('directional-horizon')]).toEqual([4,1,1]);
+    notes.begin(1.1);notes.add(note(-20));notes.end();
+    expect([batch('directional'),batch('directional-far'),batch('directional-horizon')]).toEqual([1,0,0]);
+    notes.dispose();f.material.dispose();
+  });
   it('keeps split surfaces, the alternate shapes and the per-target triangle budget',()=>{
     expect(NEAR_DIRECTIONAL_LIMIT).toBe(1456);
     for(const kind of kinds){

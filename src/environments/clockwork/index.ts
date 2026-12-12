@@ -199,7 +199,8 @@ export function createEnvironment(context:EnvironmentContext){
       vec3 axisN=normalize(n+curved*radial+ribSlope*crossArm);
       vec3 r=reflect(-v,axisN);
       float tip=1.-smoothstep(.19,.30,rough);
-      vec3 env=brassRadiance(r,rough);
+      float distant=smoothstep(8.,27.,length(cameraPosition-vWorld));
+      vec3 env=brassRadiance(r,rough,distant);
       float recess=exp(-abs(radius-.177)*60.)+exp(-abs(radius-.776)*80.);
       float lower=smoothstep(.0,.72,-local.y);
       float oxide=clamp(recess*(.25+.56*lower)*(.69+.31*sin(radius*73.+local.x*9.)),0.,1.);
@@ -210,7 +211,7 @@ export function createEnvironment(context:EnvironmentContext){
       float sun=pow(max(0.,dot(reflect(-lookKeyDirection,axisN),v)),mix(42.,112.,tip));
       // The polished bevels reflect the sky above, the terrace below and the solar disc.
       float luma=dot(env,vec3(.213,.715,.072));
-      float contrast=mix(.39,1.62,smoothstep(.065,.39,luma));
+      float contrast=mix(mix(.39,1.62,smoothstep(.065,.39,luma)),1.,distant);
       vec3 etched=metal*(.015+.044*light+env*contrast*(1.23+.62*tip))*(1.-oily);
       etched+=vec3(.102,.072,.047)*pow(1.-abs(dot(v,axisN)),3.);
       etched+=vec3(1.,.83,.49)*sun*1.8;
@@ -230,7 +231,7 @@ export function createEnvironment(context:EnvironmentContext){
     if(rough<.36){
       vec3 r=reflect(-v,n);
       float moonCatch=pow(max(0.,dot(n,normalize(v+moon))),31.);
-      c+=brassRadiance(r,rough)*vec3(.85,.79,.62)+vec3(.50,.62,.79)*moonCatch;
+      c+=brassRadiance(r,rough,smoothstep(8.,27.,length(cameraPosition-vWorld)))*vec3(.85,.79,.62)+vec3(.50,.62,.79)*moonCatch;
     }
     c+=vec3(.16,.24,.34)*(1.-rough)*pow(1.-max(0.,dot(n,v)),2.4);
     c*=1.-.82*response.y*smoothstep(38.,57.,length(vWorld.xz-cameraPosition.xz));`);
@@ -242,14 +243,17 @@ export function createEnvironment(context:EnvironmentContext){
     varying vec3 wheelX,wheelY;
     uniform sampler2D gardenProbe;
     uniform float hasGardenProbe;
-    vec3 brassRadiance(vec3 r,float rough){
+    vec3 brassRadiance(vec3 r,float rough,float distant){
       vec2 uv=vec2(.5+atan(r.x,-r.z)*.15915494,.5+asin(clamp(r.y,-1.,1.))*.31830989);
       if(hasGardenProbe<.5)return mix(vec3(.06,.10,.10),vec3(.56,.47,.31),smoothstep(-.16,.38,r.y));
-      float level=smoothstep(.15,.34,rough);
+      // Distant bevels span less than one pixel. Integrate the reflected sky over
+      // their footprint using two adjacent prefiltered bands, even as a gear turns.
+      float level=max(smoothstep(.15,.34,rough),1.50*distant);
+      float band=floor(level);
       float y=clamp(uv.y,.004,.996);
-      vec4 sharp=texture2D(gardenProbe,vec2(uv.x,(3.+y)*.25));
-      vec4 soft=texture2D(gardenProbe,vec2(uv.x,(2.+y)*.25));
-      vec3 radiance=mix(sharp.rgb*sharp.a,soft.rgb*soft.a,level)*8.;
+      vec4 sharp=texture2D(gardenProbe,vec2(uv.x,(3.-band+y)*.25));
+      vec4 soft=texture2D(gardenProbe,vec2(uv.x,(2.-band+y)*.25));
+      vec3 radiance=mix(sharp.rgb*sharp.a,soft.rgb*soft.a,fract(level))*8.;
       return min(radiance,vec3(1.15));
     }`+brass.fragmentShader;
   escapement(props);

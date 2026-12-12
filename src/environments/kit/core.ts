@@ -1,3 +1,4 @@
+import {viewBatches} from './viewBatches';
 import {gradeScenery,nightPalette} from '../../render/mood';
 import {reflectionAtlas} from './assets';
 import {loadReflection} from '../../render/pbr';
@@ -105,8 +106,10 @@ export function assemble(meta:EnvironmentMeta,context:EnvironmentContext,setting
     for(const part of parts){part.quality?.(quality);part.mood?.(night);}
     if(night)for(const object of sunlight)object.visible=false;
   };
+  let cull:ReturnType<typeof viewBatches>;
   const ready=Promise.all([...parts.map(p=>p.ready),probe?.ready]).then(()=>{
     if(disposed){for(const texture of textures)texture.dispose();return;}
+    cull=viewBatches(instances);
     if(nightLook?.probe)active.look.lighting.authoredNightProbe.value=Number(atlas?.setNight(previousMood==='night')??false);
     active.look.lighting.useProbe.value=probe&&active.look.quality!=='low'?1:0;
     for(const texture of textures){
@@ -130,6 +133,7 @@ export function assemble(meta:EnvironmentMeta,context:EnvironmentContext,setting
       if(quality!==active.look.quality){active.look.quality=quality;active.look.lighting.useProbe.value=probe&&quality!=='low'?1:0;}
       syncAppearance(quality);
       for(const part of parts)if(part.object.visible)part.update?.(time,beat,camera);
+      cull?.(camera);
     },
     dispose(){if(disposed)return;disposed=true;probe?.cancel();active.release();root.removeFromParent();if(context.scene.fog===fog)context.scene.fog=null;release();},
   };

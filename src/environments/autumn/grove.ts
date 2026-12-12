@@ -7,7 +7,7 @@ import {woodlandMoonGLSL} from './moon';
 function treeSpecies(species:'maple'|'ginkgo',clock:Motion,light:ReturnType<typeof canopyLight>,ground:(x:number,z:number)=>number){
   const random=seeded(species==='maple'?715:4731);
   const {texture,ready}=coverageAsset('environments/autumn/'+species+'-coverage.webp',1024,1024);
-  const geo=new T.PlaneGeometry(1,1,7,8).translate(0,.5,0),count=56;
+  const geo=new T.PlaneGeometry(1,1,5,6).translate(0,.5,0),count=56;
   const shape=new Float32Array(count*4),mirror=new Float32Array(count);
   const mat=new T.ShaderMaterial({defines:{AUTHORED_NIGHT:1},side:T.DoubleSide,alphaToCoverage:true,uniforms:{map:{value:texture},time:clock.time,...light.uniforms},
     vertexShader:`attribute vec4 crown;attribute float flip;varying vec2 tex;varying vec3 world,faceNormal;
@@ -25,8 +25,10 @@ function treeSpecies(species:'maple'|'ginkgo',clock:Motion,light:ReturnType<type
         gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader:`${canopyGLSL}${woodlandMoonGLSL}
       varying vec2 tex;varying vec3 world,faceNormal;varying float strain;uniform sampler2D map;
-      void main(){vec4 leaf=texture2D(map,tex);
-      float aa=clamp(fwidth(leaf.a)*.60,.011,.15);
+      // Use the coverage-preserving mip for a pixel footprint with a little head motion.
+      // The fine gaps between leaves would otherwise alternate between sky and bark.
+      void main(){vec4 leaf=texture2D(map,tex,1.10);
+      float aa=clamp(fwidth(leaf.a)*.84,.08,.33);
       if(leaf.a<.325-aa||(abs(world.x)<2.5&&world.y<3.55))discard;
       float foliage=smoothstep(.29,.60,tex.y)*smoothstep(.006,.035,leaf.r-leaf.b);
       vec3 sunDir=normalize(vec3(-.54,.29,-.82));

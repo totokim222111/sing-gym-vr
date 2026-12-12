@@ -36,7 +36,7 @@ export function* buildObjects(context:SkinContext):Generator<void,GameObjects> {
   const {stage,scene,events,renderer}=context,objects=yield* buildOrbs(context);
   const active=context.active??(()=>true);
   const finish=artFinish({multisampled:renderer.getContext().getContextAttributes()?.antialias??true});
-  const notes=new SwordNotes(finish,160);yield;
+  const notes=new SwordNotes(finish,160,true);yield;
   const sabers=new SwordSabers(finish);yield;
   const effects=new SwordEffects(finish);yield;
   const strokes=new SwordStrokes();

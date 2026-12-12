@@ -1,3 +1,4 @@
+import {viewBatch} from './viewBatches';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {imageAsset} from './assets';
@@ -75,6 +76,7 @@ export function routeProps(id:string,settings:EnvironmentSettings,places:Placeme
       pose.position.set(p.x,p.y,p.z);pose.rotation.y=p.yaw??0;pose.scale.setScalar(p.scale??1);
       pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);
     });
+    viewBatch(mesh);
     mesh.name=name;mesh.visible=false;batches.set(name,mesh);object.add(mesh);
   }
   const footprints=places.filter(p=>p.contact);if(footprints.length)object.add(contactShadows(footprints));

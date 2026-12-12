@@ -1,3 +1,4 @@
+import {viewBatch} from '../kit/viewBatches';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {contactShadows,finish,fogGLSL,fogUniforms,imageAsset,seeded} from '../kit';
@@ -40,7 +41,7 @@ function batch(name:string,g:T.BufferGeometry,items:Specimen[],material:T.Shader
     pose.rotation.set(s.tilt*.38,s.yaw,s.tilt,'YXZ');pose.updateMatrix();
     object.setMatrixAt(i,pose.matrix);
   });
-  object.name=name;return {object};
+  viewBatch(object,.32);object.name=name;return {object};
 }
 const vertex=`varying vec3 vWorld,vNormal;varying vec2 q;varying float variation;
   void main(){
@@ -150,7 +151,7 @@ export function underlights(trees:Placement[],settings:EnvironmentSettings){
       return batch(name+(far?'-far':''),shell(rings,far?farSides:nearSides,bell),visible,material);
     });
   }
-  const capsBatches=gradedBatches('translucent-gilled-caps',[[.09,-.06],[.58,-.12],[.95,-.19],[1.,.035],[.86,.51],[.46,.90],[.012,1.0]],22,12,caps,capsMat);
+  const capsBatches=gradedBatches('translucent-gilled-caps',[[.09,-.06],[.58,-.12],[.95,-.19],[1.,.035],[.86,.51],[.46,.90],[.012,1.0]],17,8,caps,capsMat);
   for(const part of capsBatches)part.object.renderOrder=2;
   capsMat.side=T.FrontSide;
   const stalkMat=skin(`float fibre=.5+.5*cos(11.*a+1.8*sin(u*5.+variation));
@@ -172,7 +173,7 @@ export function underlights(trees:Placement[],settings:EnvironmentSettings){
     c=mix(c,vec3(.66,.34,.088)*(.73+.27*pleat),throat);
     c=mix(c,vec3(.72,.54,.25),smoothstep(.85,.97,u));`,false,'uniform sampler2D skinMap;');
   bellMat.uniforms.skinMap={value:tissue.texture};
-  const flowers=gradedBatches('hanging-gold-corollas',[[.07,0],[.24,-.12],[.56,-.34],[.73,-.63],[1.,-.89],[.94,-.91],[.57,-.65],[.086,-.49],[.068,-1.19],[.003,-1.22]],25,11,bells,bellMat,true);
+  const flowers=gradedBatches('hanging-gold-corollas',[[.07,0],[.24,-.12],[.56,-.34],[.73,-.63],[1.,-.89],[.94,-.91],[.57,-.65],[.086,-.49],[.068,-1.19],[.003,-1.22]],18,8,bells,bellMat,true);
   const joined=mergeGeometries(vines);for(const g of vines)g.dispose();
   const twigs=new T.Mesh(joined,new T.ShaderMaterial({uniforms:fogUniforms(settings),
     vertexShader:`varying vec3 vWorld,vNormal;void main(){vWorld=position;vNormal=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
