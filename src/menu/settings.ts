@@ -17,17 +17,19 @@ import {BLADE_ANGLE_LIMIT,BLADE_OFFSET_LIMIT,CUT_SPEED_DEFAULT,CUT_SPEED_MIN,CUT
 import {beadChoices,beadLabels,DEFAULT_BEAD,shellChoices,shellLabels} from '../objects/swords/shells';
 import {bladeChoices,bladeLabels,DEFAULT_BLADE_STYLE} from '../objects/swords/blades';
 import type {GameMode,Profile} from '../game/types';
+import {partnerDefaults} from '../partner/settings';
 
 declare module './types' {
   interface MenuSettings { powerSpeed:number }
 }
 
 type Setting = { key: keyof MenuSettings; label: string; toggle?: boolean; choices?:readonly string[]; format(settings: MenuSettings): string; step(settings: MenuSettings, dir: number): Partial<MenuSettings> };
-type Action = {key:'triggerAlign'|'recalibrate'|'resetGlove'|'editGloveHand'|'resetBlade'|'environments';label:string};
+type Action = {key:'triggerAlign'|'recalibrate'|'resetGlove'|'editGloveHand'|'resetBlade'|'environments'|'partnerPresets';label:string};
 type Row=(Setting|Action)&{
   mode?:GameMode;
   hide?:'paused'|'lobby'|'pausedOrLobby';
   manualOnly?:boolean;
+  partnerOnly?:boolean;
   nextSong?:boolean;
 };
 export const settingPages=['play','hands','voice','coach','other'] as const;
@@ -46,7 +48,7 @@ const rightDefaultPosition=mirrorGlovePosition(defaultPosition);
 export const defaultSettings: MenuSettings = {
   mode:'boxing',bladeLength:1,cutSpeed:CUT_SPEED_DEFAULT,cutJudge:'swing',swordSpread:100,swordShell:'steel',swordBlade:DEFAULT_BLADE_STYLE,swordBead:DEFAULT_BEAD,cutSfx:DEFAULT_CUT_SFX,missCueEnabled:true,lobbyMusicEnabled:true,
   bladeAngleX:0,bladeAngleY:0,bladeAngleZ:0,bladeOffsetX:0,bladeOffsetY:0,bladeOffsetZ:0,
-  partnerEnabled:true,coach:currentCoach(),flightLead:FLIGHT_LEAD,mood:'day', housing:'core', contactMargin:DEFAULT_CONTACT_MARGIN, environment: 'lake', fx: 'high', art:'new', gloveShape:'mechanical', hitSound: 'A', hitImpact: 'normal', objectScale: DEFAULT_ORB_SCALE, orbHeightCm:0, duckDepth:'normal',
+  ...partnerDefaults,coach:currentCoach(),flightLead:FLIGHT_LEAD,mood:'day', housing:'core', contactMargin:DEFAULT_CONTACT_MARGIN, environment: 'lake', fx: 'high', art:'new', gloveShape:'mechanical', hitSound: 'A', hitImpact: 'normal', objectScale: DEFAULT_ORB_SCALE, orbHeightCm:0, duckDepth:'normal',
   gloveX:defaultAngles[0],gloveY:defaultAngles[1],gloveZ:defaultAngles[2],
   rightGloveX:defaultAngles[0],rightGloveY:defaultAngles[1],rightGloveZ:defaultAngles[2],
   glovePositionX:defaultPosition[0],glovePositionY:defaultPosition[1],glovePositionZ:defaultPosition[2],
@@ -158,6 +160,10 @@ const voice:readonly Row[]=[
 const coach:readonly Row[]=[
   ...(rigs.length?[{...cycle('coach','코치',rigs,rigs.map(id=>coachNames[id])),hide:'pausedOrLobby' as const}]:[]),
   cycle('partnerEnabled','치비 파트너',[true,false],['켬','끔']),
+  {key:'partnerPresets',label:'방향 선택',partnerOnly:true},
+  {...range('partnerAngle','치비 각도',0,140,5,n=>n+'°'),partnerOnly:true},
+  {...cycle('partnerSide','치비 위치',['left','right'],['왼쪽','오른쪽']),partnerOnly:true},
+  {...range('partnerSize','치비 크기',80,130,5,n=>n+'%'),partnerOnly:true},
   cycle('voiceEnabled','음성',[true,false],['켬','끔']),
   range('voiceVolume','코치 음량',0,100,10,n=>n+'%'),
   cycle('voiceDuck','말할 때 음악',['light','normal','deep'],['조금 줄임','보통','많이 줄임']),
@@ -181,6 +187,7 @@ export function settingRows(page:SettingsTab,profile:MenuSettings,paused=false,l
   return rows.filter(row=>
     (!row.mode||row.mode===profile.mode)&&
     (!row.manualOnly||profile.orbSpeedMode==='manual')&&
+    (!row.partnerOnly||profile.partnerEnabled)&&
     (!paused||row.hide!=='paused'&&row.hide!=='pausedOrLobby')&&
     (!lobby||row.hide!=='lobby'&&row.hide!=='pausedOrLobby')
   ).map(row=>paused&&row.nextSong?{...row,label:row.label+' (다음 곡)'}:row);
@@ -197,6 +204,7 @@ export function settingRowsPage(rows:readonly Row[],page:number){
       ['bladeOffsetX','길이와 각도','위치 조정'],
       ['powerSpeed','속도와 크기','판정과 싱크'],
       ['cutJudge','속도와 크기','판정과 싱크'],
+      ['voiceEnabled','치비 파트너','코치 음성'],
     ] as const){
       const split=rows.findIndex(row=>row.key===key);
       if(split<=0||Math.max(split,rows.length-split)>settingsRowsPerPage)continue;

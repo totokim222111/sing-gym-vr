@@ -11,6 +11,7 @@ import type { BodyKind } from '../game/types';
 import { C, Surface, controlCell, arrow, box, ellipsis, flame, outline, rule, textWidth, wrap, write } from './graphics';
 import type { Ink, Rect } from './graphics';
 import { settingRows,settingRowsPage,settingPages,settingPageLabels,type SettingsTab } from './settings';
+import {partnerPresets} from '../partner/settings';
 import { SpriteAtlas, Sprites } from './sprites';
 import type { MenuSettings, Selection, SongEntry } from './types';
 import {modeIcon} from './modeIcon';
@@ -375,6 +376,17 @@ function settingsGrid(board:Board,c:Ink,profile:MenuSettings,rows:ReturnType<typ
   rows.forEach((row,i)=>{
     const y=top+i*step,mid=y+step/2,controlY=mid-controlHeight/2;
     if('step' in row&&i+1<rows.length&&'step' in rows[i+1])rule(c,x,y+step,Math.floor(w*.71));
+    if(row.key==='partnerPresets'){
+      const gap=paused?5:10,slot=(w-3*gap)/4;
+      partnerPresets.forEach(({angle,label},index)=>{
+        const r={x:x+index*(slot+gap),y:controlY,w:slot,h:controlHeight};
+        const active=profile.partnerAngle===angle;
+        controlCell(c,r,active?'selected':'secondary');
+        write(c,label,r.x+slot/2,mid,paused?17:29,active?C.navy:C.cream,'center',slot-8,'',700);
+        if(!active)board.mark('partnerAngle/'+angle,r);
+      });
+      return;
+    }
     if(row.key==='environments'&&environmentTitle!==undefined){
       write(c,row.label,x+4,mid,34,C.cream);
       button(board,c,row.key,environmentTitle+'  ›',{x:x+248,y:controlY,w:w-248,h:controlHeight},false,true,32);

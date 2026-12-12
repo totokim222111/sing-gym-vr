@@ -6,6 +6,7 @@ import {PartnerRig} from './rig';
 import {PartnerKit} from './kit';
 import {placePartner,TrainingPartner} from './index';
 import {PartnerTrack} from './track';
+import {partnerDefaults} from './settings';
 import type {CutDirection,Hand,PlayChart,PlayNote} from '../game/types';
 
 // Load the released binary in Node, omitting image decode only. Retain the real
@@ -51,6 +52,23 @@ describe('partner model transfer',()=>{
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(parse).toHaveBeenCalledTimes(1);
   });
+  it('resumes the exact song pose after the silent preview using the same model',async()=>{
+    const {fetch,parse,partner}=await setup();
+    fetch.mockResolvedValue(new Response('model'));
+    await partner.load();
+    const chart=song([{k:'punch',t:2,b:4,hand:'R',row:'mid',col:1,dir:'F'}]);
+    const pose=()=>{
+      partner.update(chart,1.59,2,4);
+      partner.root.updateMatrixWorld(true);
+      const model=partner.root.getObjectByName('Chatjip') as T.SkinnedMesh;
+      return model.skeleton.bones.flatMap(b=>b.matrixWorld.elements);
+    };
+    const first=pose();
+    partner.preview('sword',1.59,1.8,{...partnerDefaults,partnerAngle:140,partnerSide:'left'});
+    expect(partner.root.position.x).toBeLessThan(0);
+    expect(pose()).toEqual(first);
+    expect(parse).toHaveBeenCalledTimes(1);
+  });
   it('keeps a late download without decoding mid-song or extending the optional wait',async()=>{
     const {fetch,parse,partner}=await setup();
     fetch.mockImplementation(()=>new Promise(resolve=>setTimeout(()=>resolve(new Response('late')),13_000)));
@@ -79,9 +97,44 @@ describe('partner model transfer',()=>{
   });
 });
 const song=(notes:PlayNote[])=>({notes,format:2,duration:120,bpm:120,offset:0} as PlayChart);
-it('keeps miniatures in the right-side lane and brings them to their chart points on time',async()=>{
+it('turns the stage inward on either side without reflecting chart hands or following the headset',()=>{
+  const stage=new T.Group();
+  for(const side of [-1,1])for(const angle of [0,75,105,140])for(const size of [80,100,130]){
+    const look=placePartner(stage,1.59,undefined,{...partnerDefaults,partnerSide:side>0?'right':'left',partnerSize:size,partnerAngle:angle});
+    stage.updateMatrixWorld(true);
+    const f=new T.Vector3(0,0,1).transformDirection(stage.matrixWorld);
+    expect(Math.sign(stage.position.x)).toBe(side);
+    expect(stage.matrixWorld.determinant()).toBeGreaterThan(0);
+    expect(f.x).toBeCloseTo(-side*Math.sin(T.MathUtils.degToRad(angle)));
+    expect(f.z).toBeCloseTo(-Math.cos(T.MathUtils.degToRad(angle)));
+    const player=stage.position.clone().negate().setY(0).normalize();
+    expect(f.applyAxisAngle(new T.Vector3(0,1,0),look).dot(player)).toBeCloseTo(1);
+    for(const x of [-.15,.15]){
+      const lip=stage.localToWorld(new T.Vector3(x,-.06,.76));
+      expect((1.59-lip.y)/-lip.z).toBeLessThan(.727);
+    }
+  }
+});
+it('celebrates without interrupting rapid punches, held notes or the next cue',()=>{
+  const hit=(t:number):PlayNote=>({k:'punch',t,b:2*t,hand:'R',row:'mid',col:1,dir:'F'});
+  const chart=song([hit(1),hit(1.16),hit(4)]);
+  const active=new PartnerTrack(chart),control=new PartnerTrack(chart);
+  active.celebrate(1);
+  active.sample(1.16,2.32);control.sample(1.16,2.32);
+  expect(active.happy).toBeGreaterThan(.7);
+  expect(active.right.wrist).toEqual(control.right.wrist);
+  expect(active.left.wrist).toEqual(control.left.wrist);
+  active.sample(2,4);
+  expect(active.glance).toBe(1);
+  expect(active.left.wrist.y).toBeGreaterThan(.59);
+  expect(active.right.wrist.y).toBeGreaterThan(.59);
+  active.sample(3.45,6.9);expect(active.glance).toBe(0);
+  const held=new PartnerTrack(song([{k:'squat',t:1,b:2,len:2},hit(4)]));
+  held.sample(2,4);expect(held.duck).toBe(1);expect(held.glance).toBe(0);
+});
+it('keeps miniatures in the parallel right-side lane and brings them to their chart points on time',async()=>{
   const {rig}=await fixture(),stage=new T.Group(),kit=new PartnerKit(stage);
-  placePartner(stage,1.59);stage.updateMatrixWorld(true);
+  placePartner(stage,1.59,undefined,{...partnerDefaults,partnerAngle:0});stage.updateMatrixWorld(true);
   const forward=new T.Vector3(0,0,1).transformDirection(stage.matrixWorld);
   expect(forward.distanceTo(new T.Vector3(0,0,-1))).toBeLessThan(1e-7);
   const tokens=stage.getObjectByName('partner-notes') as T.InstancedMesh;

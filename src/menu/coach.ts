@@ -119,7 +119,7 @@ export class MenuCoach{
     if(this.rig)this.placePortrait(this.rig);
   }
   layout(x:number,z:number,scale:number){
-    this.root.rotation.y=this.inLobby?-.32:-.60;
+    this.root.rotation.y=this.inLobby?-.32:x<0?.60:-.60;
     this.root.position.x=x;
     this.root.position.z=z;
     this.root.scale.setScalar(scale);

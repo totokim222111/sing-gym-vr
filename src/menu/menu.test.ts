@@ -4,6 +4,29 @@ import { previewStart } from './preview';
 import { speechLines } from './speech';
 import { defaultSettings, readSettingsVolumes, resetBladeSettings, settingPages, settingRows, settingRowsPage, stepSetting } from './settings';
 import {bladeChoices,bladeLabels} from '../objects/swords/blades';
+import {partnerDefaults,partnerPresets,readPartnerSettings} from '../partner/settings';
+
+it('restores old partner profiles, including a disabled or parallel companion',()=>{
+  expect(readPartnerSettings({})).toEqual(partnerDefaults);
+  expect(readPartnerSettings({partnerSide:'left',partnerEnabled:false,partnerAngle:0,partnerSize:127}))
+    .toEqual({partnerSide:'left',partnerEnabled:false,partnerAngle:0,partnerSize:125});
+  expect(readPartnerSettings({partnerSize:NaN,partnerAngle:Infinity})).toEqual(partnerDefaults);
+  expect(readPartnerSettings({partnerSize:14,partnerAngle:200})).toMatchObject({partnerSize:80,partnerAngle:140});
+});
+it('supports both presets and bounded fine adjustment on either coach panel',()=>{
+  expect(partnerPresets.map(p=>p.angle)).toEqual([0,75,105,140]);
+  expect(defaultSettings).toMatchObject({partnerSide:'right',partnerAngle:105,partnerSize:100});
+  for(const paused of [false,true]){
+    const off=settingRows('coach',{...defaultSettings,partnerEnabled:false},paused,!paused);
+    expect(off.filter(r=>r.partnerOnly)).toHaveLength(0);
+    expect(off.some(r=>r.key==='voiceEnabled')).toBe(true);
+  }
+  expect(stepSetting(defaultSettings,'partnerAngle',-1)).toEqual({partnerAngle:100});
+  expect(stepSetting(defaultSettings,'partnerSize',1)).toEqual({partnerSize:105});
+  expect(stepSetting(defaultSettings,'partnerSide',-1)).toEqual({partnerSide:'left'});
+  expect(stepSetting({...defaultSettings,partnerSize:130},'partnerSize',1)).toEqual({});
+  expect(stepSetting({...defaultSettings,partnerAngle:0},'partnerAngle',-1)).toEqual({});
+});
 
 it('keeps axis groups and the active hand together in both settings panels',()=>{
   for(const paused of [true,false]){
@@ -180,7 +203,7 @@ const boxingAxes=[
 const swordAxes=[
   'bladeLength','bladeAngleX','bladeAngleY','bladeAngleZ','bladeOffsetX','bladeOffsetY','bladeOffsetZ',
 ];
-const coachControls=['partnerEnabled','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage'];
+const coachControls=['partnerEnabled','partnerPresets','partnerAngle','partnerSide','partnerSize','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage'];
 const boxingSound=['musicVolume','lobbyMusicEnabled','hitVolume','hitSound','missCueEnabled'];
 const swordSound=['musicVolume','lobbyMusicEnabled','swordHitVolume','cutSfx','missCueEnabled'];
 const boxingHands=['triggerAlign','recalibrate','gloveShape','gloveSize','separateHands','editGloveHand',...boxingAxes,'resetGlove'];
@@ -239,7 +262,7 @@ it.each([
 it('retains the prior setting keys once, including the separately adjustable right hand',()=>{
   const shared=[
     'triggerAlign','orbSpeedMode','orbSpeed','flightLead','duckDepth','objectScale','musicVolume','lobbyMusicEnabled','missCueEnabled',
-    'coach','partnerEnabled','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage','environments','mood','fx','art','offsetMs','weight',
+    'coach','partnerEnabled','partnerPresets','partnerAngle','partnerSide','partnerSize','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage','environments','mood','fx','art','offsetMs','weight',
   ];
   // The old hands page exposed these keys in both modes. They tune the boxing glove and remain
   // available in sword's calibration guide wherever they affect the blade pose.

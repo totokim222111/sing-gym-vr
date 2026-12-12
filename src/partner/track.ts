@@ -59,7 +59,7 @@ function strike(note:HandNote,index:number):Strike {
   }
   return {t:note.t,index,note,point,axis};
 }
-function lowerBound(keys:readonly Cue[],time:number){
+function lowerBound(keys:readonly {t:number}[],time:number){
   let l=0,r=keys.length;
   while(l<r){const m=(l+r)>>>1;if(keys[m].t<time)l=m+1;else r=m;}
   return l;
@@ -168,12 +168,19 @@ export class PartnerTrack {
   readonly cues:Cue[]=[];
   private readonly body:BodyCue[]=[];
   private longest=0;
+  private readonly rests:{t:number;until:number;spontaneous:boolean}[]=[];
+  private lastCheer=-Infinity;
+  private comboAt=-Infinity;
+  glance=0;cheer=0;
   duck=0;shift=0;guard=0;step=0;impact=0;happy=0;greeting=0;first=0;end=0;
   private readonly wave=new Vector3();
-  constructor(readonly chart:PlayChart){
+  constructor(readonly chart:Pick<PlayChart,'mode'|'notes'|'bpm'|'duration'>){
     const punches:Strike[]=[];
+    let busyUntil=-Infinity;
     for(let index=0;index<chart.notes.length;index++){
       const note=chart.notes[index];
+      if(index&&note.t-busyUntil>=1.85)this.rest(busyUntil,note.t);
+      busyUntil=Math.max(busyUntil,isHandNote(note)?note.t:bodyEnd(note));
       if(isHandNote(note)){
         const c=strike(note,index);
         this.cues.push(c);if(note.k==='punch')punches.push(c);
@@ -188,6 +195,7 @@ export class PartnerTrack {
         if(note.k==='guard')for(let i=1;i<note.count;i++)this.cues.push({...key,t:guardBeatTime(note,i)});
       }
     }
+    if(chart.notes.length&&chart.duration-busyUntil>=1.85)this.rest(busyUntil,chart.duration);
     planPunches(punches,chart.bpm);
     // Anchor the pocket over the anticipated stance, just once per cue.
     // Weaving during the approach must never drag a star after the glove.
@@ -201,6 +209,37 @@ export class PartnerTrack {
     this.left.compile();this.right.compile();
     // Interleaved guard beats are the only additional events. The chart arrays are read-only.
     this.cues.sort((a,b)=>a.t-b.t);
+  }
+  private rest(end:number,next:number){
+    // Wait for the last recoil. Return to guard before the next marker arrives.
+    const t=end+.40;
+    const spontaneous=t-this.lastCheer>=9;
+    if(spontaneous)this.lastCheer=t;
+    this.rests.push({t,until:Math.min(t+1.28,next-.55),spontaneous});
+  }
+  celebrate(at:number){this.comboAt=at;}
+  private react(time:number,boxing:boolean){
+    const elapsed=time-this.comboAt;
+    const smile=ease(elapsed/.11)*ease((.53-elapsed)/.21);
+    this.happy=Math.max(this.happy,.83*smile);
+    // A quick nod is enough during a run. Never release the guard to celebrate
+    // a combo unless the chart has a real break, including held body notes.
+    this.glance=.19*smile;
+    this.cheer=0;
+    const key=lowerBound(this.rests,time+EPS)-1;
+    const rest=this.rests[key];
+    if(!rest||time>=rest.until)return;
+    const recentCombo=rest.t-this.comboAt;
+    if(!rest.spontaneous&&(recentCombo<0||recentCombo>=3.5))return;
+    const up=ease((time-rest.t)/.32)*ease((rest.until-time)/.39);
+    this.glance=Math.max(this.glance,up);
+    this.happy=Math.max(this.happy,up*.93);
+    if(!boxing)return;
+    this.cheer=up;
+    for(let s=-1;s<=1;s+=2){
+      const arm=s>0?this.left:this.right;
+      arm.wrist.lerp(this.wave.set(s*.247,.61+.01*Math.sin((time-rest.t)*10+s),.048),up);
+    }
   }
   private sampleBody(time:number){
     this.guard=this.duck=this.shift=this.step=0;
@@ -240,6 +279,7 @@ export class PartnerTrack {
     const boxing=this.chart.mode!=='sword';
     this.left.sample(time,this.guard,breath,boxing);
     this.right.sample(time,this.guard,-breath,boxing);
+    this.react(time,boxing);
     this.greeting=ease((time+3.3)/.47)*ease((-.53-time)/.46);
     if(this.greeting){
       const sway=Math.sin((time+2.63)*10.4);

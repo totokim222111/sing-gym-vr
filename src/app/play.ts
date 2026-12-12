@@ -63,6 +63,7 @@ import { createFavorites } from '../songs/favorites';
 import { FlowMachine,type FlowState } from '../flow/machine';
 import { FlightLoader } from '../flow/flightLoader';
 import { TrainingPartner } from '../partner';
+import {partnerDefaults,readPartnerSettings,type PartnerSettings} from '../partner/settings';
 import { warmScene } from '../flow/warm';
 import { preparationFrame,prepareInFrames } from '../flow/modePreparation';
 import { warmModeMeshes } from '../render/modeWarm';
@@ -136,7 +137,7 @@ const testDuration=import.meta.env.DEV?Math.max(0,Math.min(131,Number(params.get
 const legacyDirect=import.meta.env.DEV&&params.get('direct')==='1';
 const queryAutoplay=(!cinematic||import.meta.env.DEV)&&params.has('autoplay')&&params.get('autoplay')!=='0';
 auto.checked=queryAutoplay;
-const profile:Profile & AudioVolumes & Pick<MenuSettings,'missCueEnabled'|'swordHitVolume'|'lobbyMusicEnabled'|'partnerEnabled'>={partnerEnabled:true,profileVersion:ORB_PROFILE_VERSION,orbHeightCm:0,duckDepth:'normal',height:0,weight:0,offsetMs:0,maxSpeed:4.5,reach:0,orbSpeedMode:'auto',orbSpeed:defaultSettings.orbSpeed,powerSpeed:defaultSettings.powerSpeed,orbScale:DEFAULT_ORB_SCALE,hitSfx:'A',hitImpact:'normal',contactMargin:defaultSettings.contactMargin,...migrateGloveCalibration({}),gloveSize:100,gloveShape:'mechanical',missCueEnabled:defaultSettings.missCueEnabled,lobbyMusicEnabled:defaultSettings.lobbyMusicEnabled,...defaultAudioVolumes,swordHitVolume:defaultSwordHitVolume};
+const profile:Profile & AudioVolumes & PartnerSettings & Pick<MenuSettings,'missCueEnabled'|'swordHitVolume'|'lobbyMusicEnabled'>={...partnerDefaults,profileVersion:ORB_PROFILE_VERSION,orbHeightCm:0,duckDepth:'normal',height:0,weight:0,offsetMs:0,maxSpeed:4.5,reach:0,orbSpeedMode:'auto',orbSpeed:defaultSettings.orbSpeed,powerSpeed:defaultSettings.powerSpeed,orbScale:DEFAULT_ORB_SCALE,hitSfx:'A',hitImpact:'normal',contactMargin:defaultSettings.contactMargin,...migrateGloveCalibration({}),gloveSize:100,gloveShape:'mechanical',missCueEnabled:defaultSettings.missCueEnabled,lobbyMusicEnabled:defaultSettings.lobbyMusicEnabled,...defaultAudioVolumes,swordHitVolume:defaultSwordHitVolume};
 let coach=defaultSettings.coach, voiceSettings={...voiceDefaults};
 const hitSounds=['A','B','C'] as const;
 const gloveKeys=['gloveLeft','gloveRight'] as const;
@@ -148,7 +149,7 @@ try{const stored=localStorage.getItem('vrgym.profile'),p=JSON.parse(stored||'{}'
   const obsoleteSettings='jump' in p;
   Object.assign(profile,migrateGloveCalibration(p));
   Object.assign(profile,readSettingsVolumes(p));
-  profile.partnerEnabled=p.partnerEnabled!==false;
+  Object.assign(profile,readPartnerSettings(p));
   profile.missCueEnabled=p.missCueEnabled!==false;
   profile.lobbyMusicEnabled=p.lobbyMusicEnabled!==false;
   profile.swordShell=readShellChoice(p.swordShell);profile.swordBead=readBeadStyle(p.swordBead);profile.cutSfx=readCutSfx(p.cutSfx);
@@ -941,7 +942,7 @@ function menuProfile():MenuSettings{
   const left=handTuning(0),right=handTuning(1);
   const [gloveX,gloveY,gloveZ]=left.angles,[rightGloveX,rightGloveY,rightGloveZ]=right.angles;
   const [glovePositionX,glovePositionY,glovePositionZ]=left.position,[rightGlovePositionX,rightGlovePositionY,rightGlovePositionZ]=right.position;
-  return {partnerEnabled:profile.partnerEnabled,mode:profile.mode!,...swordSettings(profile),swordShell:profile.swordShell!,swordBead:profile.swordBead!,cutSfx:profile.cutSfx!,coach,...voiceSettings,musicVolume:profile.musicVolume,lobbyMusicEnabled:profile.lobbyMusicEnabled,hitVolume:profile.hitVolume,swordHitVolume:profile.swordHitVolume,flightLead:readFlightLead(profile.flightLead),mood,housing:choices.housing,contactMargin:profile.contactMargin!,environment:choices.venue,fx,art,gloveShape:profile.gloveShape!,hitSound:profile.hitSfx!,hitImpact:profile.hitImpact!,duckDepth:profile.duckDepth!,objectScale:profile.orbScale!,orbHeightCm:profile.orbHeightCm!,
+  return {...readPartnerSettings(profile),mode:profile.mode!,...swordSettings(profile),swordShell:profile.swordShell!,swordBead:profile.swordBead!,cutSfx:profile.cutSfx!,coach,...voiceSettings,musicVolume:profile.musicVolume,lobbyMusicEnabled:profile.lobbyMusicEnabled,hitVolume:profile.hitVolume,swordHitVolume:profile.swordHitVolume,flightLead:readFlightLead(profile.flightLead),mood,housing:choices.housing,contactMargin:profile.contactMargin!,environment:choices.venue,fx,art,gloveShape:profile.gloveShape!,hitSound:profile.hitSfx!,hitImpact:profile.hitImpact!,duckDepth:profile.duckDepth!,objectScale:profile.orbScale!,orbHeightCm:profile.orbHeightCm!,
     gloveX,gloveY,gloveZ,rightGloveX,rightGloveY,rightGloveZ,glovePositionX,glovePositionY,glovePositionZ,rightGlovePositionX,rightGlovePositionY,rightGlovePositionZ,
     separateHands:!!profile.separateHands,gloveSize:profile.gloveSize!,missCueEnabled:profile.missCueEnabled,
     offsetMs:profile.offsetMs,orbSpeed:profile.orbSpeed!,orbSpeedMode:profile.orbSpeedMode!,powerSpeed:readPowerSpeed(profile.powerSpeed),weight:profile.weight};
@@ -978,8 +979,10 @@ function resetGlove(){
   glovePoseChanged();saveProfile();
 }
 function menuSettings(patch:Partial<MenuSettings>){
+  if(patch.partnerAngle!==undefined||patch.partnerSize!==undefined||patch.partnerSide!==undefined||patch.partnerEnabled!==undefined){
+    Object.assign(profile,readPartnerSettings({...profile,...patch}));
+  }
   if(patch.partnerEnabled!==undefined){
-    profile.partnerEnabled=patch.partnerEnabled;
     warmedArena=undefined;
     if(!profile.partnerEnabled)partner.stop();
     else if(flow.phase==='paused')void loadPartner();
@@ -2217,6 +2220,9 @@ events.on('hit',hit=>{
   if(flow.phase!=='playing'||!engine)return;
   workoutCues?.hit(hit);
   const combo=engine.stats.combo;
+  if(profile.partnerEnabled&&hit.grade!=='MISS'&&(combo===10||combo===25||combo===50||combo>0&&combo%100===0)){
+    partner.celebrate(songTime);
+  }
   if(combo===10||combo===25||combo===50||combo===100){
     const chain=comboChain,cueId=++comboCue,at=voice?.time??0,situation='combo_'+combo;
     const cue={show:showHudVoice,priority:'combo' as const,expires:at+2.2,
@@ -2557,7 +2563,18 @@ function animate(ms:number){
   if(hiddenArena&&!objects.blades)warmBoxingTargets(time);
   const performing=flow.phase==='playing'||flow.phase==='countdown'||hiddenArena;
   const views=renderer.xr.isPresenting?renderer.xr.getCamera().cameras:undefined;
-  partner.update(profile.partnerEnabled&&performing?chart:undefined,engine?.eye??profileEye(),songTime,beat,views);
+  if(!performing&&profile.partnerEnabled&&menu?.partnerPreview){
+    // The menu and stage have separate recenter origins. Reuse one rig in
+    // either space, leaving the real track and song clock untouched on pause.
+    if(partner.root.parent!==menuAnchor){
+      menuAnchor.add(partner.root);
+      void loadPartner();
+    }
+    partner.preview(profile.mode!,currentEye(),ms*.001,profile);
+  }else{
+    if(partner.root.parent!==world)world.add(partner.root);
+    partner.update(profile.partnerEnabled&&performing?chart:undefined,engine?.eye??profileEye(),songTime,beat,views,profile);
+  }
   ui?.setEyeViews?.(views);
   if(flow.phase==='playing'&&engine&&chart){
     const previewTime=flightPreviewTime();

@@ -9,6 +9,7 @@ import type { Difficulty, MenuChart, RecordsStore } from '../records';
 import type { VoiceCaption, VoiceSettings } from '../coach/voice/director';
 import type { FavoritesStore } from '../songs/favorites';
 import type { AudioVolumes } from '../game/audioVolume';
+import type { PartnerSettings } from '../partner/settings';
 
 export type MenuHand = 'left' | 'right';
 export type MenuView = 'select' | 'settings' | 'results' | 'pause' | 'prompt' | 'unlock' | 'choices' | 'summary' | 'records' | 'milestones' | 'medal';
@@ -29,8 +30,7 @@ export interface SongEntry {
   stats?: import('../songs/library').SongEntry['stats'];
 }
 
-export interface MenuSettings extends VoiceSettings, AudioVolumes {
-  partnerEnabled:boolean;
+export interface MenuSettings extends VoiceSettings, AudioVolumes, PartnerSettings {
   mode:import('../game/types').GameMode;
   bladeLength:number;cutSpeed:number;cutJudge:import('../game/swingJudge').CutJudge;swordSpread:number;
   bladeAngleX:number;bladeAngleY:number;bladeAngleZ:number;bladeOffsetX:number;bladeOffsetY:number;bladeOffsetZ:number;
@@ -174,6 +174,7 @@ export interface MenuController {
   showSettings(page?:import('./settings').SettingPage): void;
   showVoice(caption?:VoiceCaption):void;
   readonly isUnfolded:boolean;
+  readonly partnerPreview:boolean;
   setCoach(id?: import('../coach/rig/selection').RigCoachId, random?: boolean, warm?:boolean): Promise<void>;
   showPrompt(prompt:import('../flow/prompt').FlowPrompt):void;
   fold(value:number):void;

@@ -23,6 +23,7 @@ import { showStartOrb } from '../objects/orbs/startOrb';
 import { PunchLabels, startLabel } from './punchLabels';
 import { ResultMotion } from './resultMotion';
 import { resetBladeSettings,settingPages,settingRows,settingRowsPage,settingsTab,stepSetting,type SettingPage,type SettingsTab } from './settings';
+import {partnerPresets} from '../partner/settings';
 import { MenuTap } from './sound';
 import type { MenuController, MenuEvents, MenuHand, MenuHost, MenuInput, MenuView, PunchTarget, Selection, SongEntry } from './types';
 import { canStart, hasLevels, LevelPreference, randomLobbySong, resolveSelection } from './levelChoice';
@@ -385,6 +386,10 @@ class VRMenu implements MenuController {
   get selected() { return { ...this.selection }; }
   backToSongs(){if(!this.quickList)return false;this.activate('quickBack');return true;}
   get isUnfolded(){return this.age>=timing.unfold+timing.stagger&&this.foldValue===1;}
+  get partnerPreview(){
+    return this.settingsOpen&&this.settingPage==='coach'&&this.profile.partnerEnabled&&
+      (this.view==='pause'||!!this.host.lobbyChoices);
+  }
   setCoach(id?:RigCoachId,random=false,warm=true){return this.coach.setCoach(id,random,warm);}
   private get quickLobby(){return !!this.host.lobbyChoices&&this.view==='select';}
   private setLobbyOffset(offset:number){
@@ -789,7 +794,8 @@ class VRMenu implements MenuController {
     this.categories.root.position.set(records?1.04:-2.46*Math.sin(.69),y,records?-2.4:-2.46*Math.cos(.69));
     this.categories.root.rotation.y=records?-.24:LEFT_ANGLE;
     const settings=this.view==='settings';
-    this.coach.layout(summary?1.76:settings?1.36:this.quickLobby?1.635:1.54,summary?-2.78:settings?-2.47:this.quickLobby?-2.22:-2.15,summary?.74:settings?.92:this.quickLobby?.85:1);
+    const coachX=this.partnerPreview&&this.profile.partnerSide==='right'?-1.36:1.36;
+    this.coach.layout(summary?1.76:settings?coachX:this.quickLobby?1.635:1.54,summary?-2.78:settings?-2.47:this.quickLobby?-2.22:-2.15,summary?.74:settings?.92:this.quickLobby?.85:1);
     for(const board of [...this.fullBoards,this.pause]){
       const delayed=board===this.left||board===this.quick.strip||board===this.sessionAwards||board===this.categories&&!records;
       const reveal=glassReveal(this.age-(delayed?timing.stagger:0))*this.foldValue;
@@ -1453,6 +1459,12 @@ class VRMenu implements MenuController {
         this.emit('resetGlove',undefined);
         this.profile={...this.host.profile(this.selected.difficulty)};
         this.settingHand=0;this.centerDirty=true;break;
+      case 'partnerAngle': {
+        const preset=partnerPresets.find(p=>String(p.angle)===parameter);
+        if(preset&&this.settingsOpen&&this.settingPage==='coach'&&this.profile.partnerEnabled)
+          this.changeSettings({partnerAngle:preset.angle});
+        break;
+      }
       case 'setting': {
         const patch = stepSetting(this.profile, parameter, Number(step));
         if (Object.keys(patch).length) this.changeSettings(patch);

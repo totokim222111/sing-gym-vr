@@ -147,7 +147,7 @@ export class PartnerRig {
     }
     side.leg.solve(foot,s*(.46-.34*pivot),0,1);
     side.leg.extremity.setAbsolute(heel-.09*lift,toeYaw,0);
-    if(boxing)side.shoulder.follow(.06*p.shoulder,-s*.40*p.shoulder,s*.13*p.shoulder,.09);
+    if(boxing)side.shoulder.follow(.06*p.shoulder,-s*.40*p.shoulder,s*(.13*p.shoulder+.28*track.cheer),.09);
     else side.shoulder.follow(.04*arm.force,-s*.19*arm.force,0,.12);
     const hand=this.goal.copy(arm.wrist);
     // During a weave the hips travel sideways. The target stays in its own lane.
@@ -167,9 +167,12 @@ export class PartnerRig {
     }
   }
   wrist(sign:number){return (sign>0?this.left:this.right).arm.extremity.p;}
-  update(time:number,beat:number,track:PartnerTrack){
+  update(time:number,beat:number,track:PartnerTrack,toPlayer=0){
     this.mixer.setTime((time%this.loop+this.loop)%this.loop);
     const {shift,duck,impact,happy,greeting}=track;
+    const glance=track.glance;
+    // Split the look between the neck and head. Never turn with head tracking.
+    const look=T.MathUtils.clamp(toPlayer,-.91,.91)*glance;
     const stride=Math.sin(beat*2*Math.PI);
     const spring=.5-.5*Math.cos(beat*2*Math.PI);
     const turn=track.right.force-track.left.force;
@@ -183,8 +186,9 @@ export class PartnerRig {
       this.spine.follow(.09+.23*duck,turn*.10,-.084*shift,.36);
       this.chest.follow(.045+.095*duck,turn*.14+greeting*.24,.045*turn,.45);
       this.upper.follow(0,turn*.084,.012*stride,.42);
-      this.neck.follow(-.05-.13*duck,-turn*.26,shift*.05,.45);
-      this.head.follow(-.020+.036*stride+.065*impact-.10*duck-.14*happy-.12*greeting,.12+.36*happy-.12*turn,.035*stride-.10*happy,.56);
+      this.neck.follow(-.05-.13*duck-.06*glance,-turn*.26+.40*look,shift*.05,.45);
+      this.head.follow(-.020+.036*stride+.065*impact-.10*duck-.14*happy-.12*greeting,
+        (.12+.36*happy)*(1-glance)-.12*turn+.60*look,.035*stride-.10*happy,.56);
       for(let i=0;i<this.hair.length;i++)this.hair[i].follow(.047*Math.sin(6*time+i*.38)-.074*impact,0,-.051*turn);
     }else{
       const l=track.left.drive,r=track.right.drive;
@@ -202,9 +206,9 @@ export class PartnerRig {
       this.chest.follow(.041+.079*duck,.209*chest+.29*greeting,.031*lean,.27);
       this.upper.follow(0,.113*chest,.013*stride,.29);
       const rotation=.314*hips+.151*waist+.322*chest;
-      this.neck.follow(-.043-.112*duck,-.51*rotation,.045*shift-.078*lean,.35);
+      this.neck.follow(-.043-.112*duck-.066*glance,-.51*rotation+.40*look,.045*shift-.078*lean,.35);
       this.head.follow(-.011+.025*stride+.058*impact-.10*duck-.075*happy-.095*greeting,
-        .041+.17*happy+.21*greeting-.36*rotation-.062*lag,.028*stride-.078*lean-.060*happy,.36);
+        (.041+.17*happy)*(1-glance)+.21*greeting-.36*rotation-.062*lag+.60*look,.028*stride-.078*lean-.060*happy,.36);
       for(let i=0;i<this.hair.length;i++)this.hair[i].follow(.044*Math.sin(6*time+i*.38)-.062*impact,.071*lag,-.039*lean+.077*lag);
     }
     const lower=this.heightOffset;

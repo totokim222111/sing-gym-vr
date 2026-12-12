@@ -4,25 +4,50 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {PartnerRig} from './rig';
 import {PartnerKit} from './kit';
 import {PartnerTrack} from './track';
-import type {PlayChart} from '../game/types';
+import type {GameMode,PlayChart} from '../game/types';
+import {partnerDefaults,type PartnerSettings} from './settings';
 
 const partnerPath='models/chatjip-chibi-vr.glb';
 
-const stageHeight=(eye:number)=>Math.max(.12,eye-1.075);
 /** Fit the jacket, hair and pedestal in the common field of view. Allow for
  * the offset in an asymmetric XR frustum and a 76 mm IPD. The position never
- * follows head pose: leaning and turning must preserve world-space parallax. */
-export function placePartner(stage:T.Group,eye:number,views?:readonly T.Camera[]){
-  const slope=Math.min(1,eyeLimit(views,1));
-  // Both lanes face straight down the venue. With the short end of the
-  // stage nearest to the viewer, the body determines the right-hand extent.
-  const radius=.323+.087*T.MathUtils.clamp((.97-slope)/.20,0,1);
+ * follows head pose. Return the signed angle to the standing player for a glance. */
+export function placePartner(stage:T.Group,eye:number,views?:readonly T.Camera[],
+  settings:Readonly<PartnerSettings>=partnerDefaults,preview=false){
+  const side=settings.partnerSide==='left'?-1:1;
+  const size=settings.partnerSize/100;
+  const growth=Math.max(0,size-1);
+  const yaw=T.MathUtils.degToRad(settings.partnerAngle);
+  // Rotate the complete stage, including the lane, targets and hit effects.
+  // Never mirror the skeleton or swap chart hands when changing sides.
+  stage.rotation.y=Math.PI+side*yaw;
+  if(preview){
+    const px=1.49+.50*growth,pz=2.22;
+    stage.position.set(side*px,Math.max(.1,eye-.37-.43*size),-pz);
+    stage.scale.setScalar(.8*size);
+    return side*(Math.PI-Math.atan2(px,pz)-yaw);
+  }
+  const slope=Math.min(1,eyeLimit(views,side));
+  const radius=(.323+.087*T.MathUtils.clamp((.97-slope)/.20,0,1))*size;
   const clearance=.038+radius*Math.sqrt(1+slope*slope);
-  const distance=T.MathUtils.clamp((1.45+clearance)/slope,1.95,2.83);
-  const x=T.MathUtils.clamp(distance*slope-clearance,1.12,1.45);
-  stage.position.set(x,stageHeight(eye),-distance);
-  stage.rotation.y=Math.PI;
-  stage.scale.setScalar(1.03);
+  const lateral=1.45+.65*growth;
+  const baseDepth=T.MathUtils.clamp((lateral+clearance)/slope,1.95,2.83+growth);
+  // Keep the hair below the HUD and the near lip of the rotated runway in
+  // the lower field of view. Only projection limits affect the placement.
+  const drop=1.075+.71*(size-1)+(side<0?.075:0);
+  let bottom=Infinity;
+  if(views)for(const view of views){
+    const m=view.projectionMatrix.elements;
+    const limit=(.98-m[9])/m[5];
+    if(Number.isFinite(limit)&&limit>.3)bottom=Math.min(bottom,limit);
+  }
+  const near=Math.max(.33,-.76*Math.cos(yaw)+.15*Math.sin(yaw));
+  const lowerSlope=Number.isFinite(bottom)?Math.max(.72,bottom):.72;
+  const depth=Math.max(baseDepth,(drop+.06*size)/lowerSlope+near*1.03*size);
+  const x=T.MathUtils.clamp(depth*slope-clearance,1.12+growth,lateral+.60*(depth-baseDepth));
+  stage.position.set(side*x,Math.max(.10,eye-drop),-depth);
+  stage.scale.setScalar(1.03*size);
+  return side*(Math.PI-Math.atan2(x,depth)-yaw);
 }
 
 // A soft studio key and cool rim keep the face legible in night and day venues.
@@ -55,6 +80,7 @@ export class TrainingPartner {
   private rig?:PartnerRig;
   private kit?:PartnerKit;
   private track?:PartnerTrack;
+  private showcase?:PartnerTrack;
   constructor(){
     this.root.name='training-partner';this.root.visible=false;
     placePartner(this.root,1.6);
@@ -111,15 +137,39 @@ export class TrainingPartner {
   bind(chart:PlayChart){
     if(this.rig&&this.track?.chart!==chart)this.track=new PartnerTrack(chart);
   }
+  celebrate(at:number){this.track?.celebrate(at);}
+  preview(mode:GameMode,eye:number,time:number,settings:PartnerSettings){
+    if(!this.rig||!this.kit){this.root.visible=false;return;}
+    // A short, silent loop independent of the song clock and the scoring engine.
+    const sword=mode==='sword';
+    if(!this.showcase||(this.showcase.chart.mode==='sword')!==sword){
+      this.showcase=new PartnerTrack({mode:sword?'sword':undefined,bpm:100,duration:4.8,
+        notes:sword?[
+          {k:'slash',t:1.2,b:2,hand:'L',col:-1,row:1,dir:'DR'},
+          {k:'slash',t:1.8,b:3,hand:'R',col:1,row:1,dir:'DL'},
+          {k:'slash',t:3,b:5,hand:'L',col:-1,row:2,dir:'U'},
+        ]:[
+          {k:'punch',t:1.2,b:2,hand:'L',col:-1,row:'mid',dir:'F'},
+          {k:'punch',t:1.8,b:3,hand:'R',col:1,row:'mid',dir:'F'},
+          {k:'punch',t:3,b:5,hand:'L',col:-1,row:'high',dir:'R'},
+        ]});
+    }
+    const t=time%4.8,beat=t/.6,track=this.showcase;
+    placePartner(this.root,eye,undefined,settings,true);
+    this.root.visible=true;
+    track.sample(t,beat);
+    this.rig.update(time,beat,track);
+    this.kit.update(track,this.rig,t);
+  }
   stop(){this.root.visible=false;this.track=undefined;}
-  update(chart:PlayChart|undefined,eye:number,time:number,beat:number,views?:readonly T.Camera[]){
+  update(chart:PlayChart|undefined,eye:number,time:number,beat:number,views?:readonly T.Camera[],settings:PartnerSettings=partnerDefaults){
     if(!chart||!this.rig||!this.kit){this.root.visible=false;return;}
     this.bind(chart);
     const track=this.track!;
-    placePartner(this.root,eye,views);
+    const toPlayer=placePartner(this.root,eye,views,settings);
     this.root.visible=true;
     track.sample(time,beat);
-    this.rig.update(time,beat,track);
+    this.rig.update(time,beat,track,toPlayer);
     this.kit.update(track,this.rig,time);
   }
 }
