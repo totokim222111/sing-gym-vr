@@ -40,6 +40,22 @@ it('handles energy, combo, MAX, failure, countdown, layout and coach without reu
   events.emit('comboBreak',{combo:100,time:2});events.emit('miss',{index:1,noteKind:'step',time:2});ui.update(2.2,.1);expect(ui.uniforms.uFailure.value).toBe(2);
   events.emit('phase',{value:'countdown',time:3});events.emit('countdown',{value:3,time:3});events.emit('panel',{text:'트리거로 시작',visible:true});ui.update(3.1,.2);expect(ui.atlas.texture.version).toBe(version);
 });
+it('shows the whole call when the partner is missing and subtitles only while they speak',()=>{
+  const overlay=root.getObjectByName('screen:call-caption')!;
+  const portrait=vi.spyOn(ui as unknown as {callPortrait():void},'callPortrait');
+  ui.setCoach('chatjip');
+  events.emit('phase',{value:'playing',time:0});ui.update(.8,0);
+  expect(overlay.visible).toBe(true);expect(portrait).toHaveBeenCalledTimes(1);
+  ui.setPartnerVisible(true);ui.update(.9,0);
+  expect(overlay.visible).toBe(false);
+  const line=voiceScripts.chatjip.lines.find(line=>line.situation==='combo_50')!;
+  let speaking=true;
+  ui.showVoice({line,text:line.ko,duration:1.8,mouth:()=>null,playing:()=>speaking},1);
+  ui.update(1.2,.4);expect(overlay.visible).toBe(true);expect(portrait).toHaveBeenCalledTimes(1);
+  speaking=false;ui.update(1.3,.6);expect(overlay.visible).toBe(false);
+  ui.setPartnerVisible(false);ui.update(1.4,.8);
+  expect(overlay.visible).toBe(true);expect(portrait).toHaveBeenCalledTimes(2);
+});
 it('rolls live calories at one decimal, starts at zero for legacy states and resets with the run',()=>{
   const state={score:0,combo:0,multiplier:1,progress:0,nextMultiplier:0,energy:0};
   events.emit('phase',{value:'playing',time:0});events.emit('state',state);ui.update(1,0);

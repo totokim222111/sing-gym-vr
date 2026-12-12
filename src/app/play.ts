@@ -2516,6 +2516,7 @@ function animate(ms:number){
   drawMenuTargets(time);
   const performing=flow.phase==='playing'||flow.phase==='countdown'||(pendingWarmDraw&&!pendingWarmDraw.lobby);
   partner.update(profile.partnerEnabled&&performing?chart:undefined,engine?.eye??profileEye(),songTime,beat);
+  ui?.setPartnerVisible?.(partner.root.visible);
   if(flow.phase==='playing'&&engine&&chart){
     const previewTime=flightPreviewTime();
     for(let i=engine.first;i<chart.notes.length;i++){

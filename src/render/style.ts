@@ -1,12 +1,7 @@
 import * as T from 'three';
-export const PALETTE={navy:'#2b2f4a',mint:'#3fd6b0',coral:'#ff7a59',yellow:'#ffd66b',cream:'#fff7e8',horizon:'#dff3ff'};
-export const HAND_COLORS=[PALETTE.mint,PALETTE.coral];
+export {HAND_COLORS,PALETTE,instances} from './instances';
 export const FONTS={number:'Fredoka',korean:'Jua'};
 export const temp=new T.Object3D();
-export function instances(geometry:T.BufferGeometry,material:T.Material,capacity:number,parent:T.Object3D) {
-  const mesh=new T.InstancedMesh(geometry,material,capacity);mesh.count=0;mesh.frustumCulled=false;
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);parent.add(mesh);return mesh;
-}
 let glow:T.CanvasTexture|undefined;
 export function glowTexture() {
   if(glow)return glow;

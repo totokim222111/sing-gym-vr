@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {HAND_COLORS,instances} from '../render/style';
+import {HAND_COLORS,instances} from '../render/instances';
 import {BURST,LEAD,ease,type Cue,type PartnerTrack} from './track';
 import type {PartnerRig} from './rig';
 
@@ -28,11 +28,33 @@ function disc(radius:number,height:number,y:number,tint:T.Color){
 function ring(inner:number,outer:number,y:number,color:T.Color,start=0,arc=TAU){
   return lit(new T.RingGeometry(inner,outer,Math.max(4,Math.ceil(40*arc/TAU)),1,start,arc).rotateX(-Math.PI/2).translate(0,y,0),color,0);
 }
+// Each miniature travels in +Z from the rounded lip of the same little stage.
+// The motion stays in its own lane, clear of the player's approach.
+const stageEnd=.716;
+function lane(){
+  const shape=new T.Shape();
+  shape.moveTo(-.205,-.18);
+  shape.lineTo(-.174,-.656);shape.quadraticCurveTo(-.169,-.747,-.078,-.752);
+  shape.lineTo(.078,-.752);shape.quadraticCurveTo(.169,-.747,.174,-.656);
+  shape.lineTo(.205,-.18);shape.closePath();
+  const platform=new T.ExtrudeGeometry(shape,{depth:.033,bevelThickness:.008,bevelSize:.008,bevelSegments:1,curveSegments:4});
+  const parts=[lit(platform.rotateX(-Math.PI/2).translate(0,-.052,0),new T.Color('#303654'))];
+  const gilt=new T.Color('#fedc99');
+  for(const s of [1,-1]){
+    const strip=(x:number,z:number,w:number,h:number,angle:number,tint:T.Color)=>
+      lit(new T.PlaneGeometry(w,h).rotateX(-Math.PI/2).rotateY(s*angle).translate(x*s,-.010,z),tint,0);
+    parts.push(strip(.169,.469,.010,.398,-.061,gilt),strip(.142,.48,.005,.323,-.061,trim));
+    for(let i=0;i<3;i++)parts.push(strip(.033,.412+i*.084,.077,.013,-.45,trim));
+  }
+  parts.push(lit(new T.CircleGeometry(.032,10).rotateX(-Math.PI/2).translate(0,-.010,.67),gilt,0));
+  return parts;
+}
 function podium(){
   return mergeGeometries([
+    ...lane(),
     disc(.325,.056,-.034,ink),disc(.314,.008,-.004,new T.Color('#34435e')),
     lit(new T.CylinderGeometry(.323,.323,.009,32,1,true).translate(0,-.023,0),trim,.16),
-    ring(.285,.304,.0006,mint,.035,Math.PI-.07),ring(.285,.304,.0006,coral,Math.PI+.035,Math.PI-.07),
+    ring(.285,.304,.0006,new T.Color('#c6aaff'),.035,Math.PI-.07),ring(.285,.304,.0006,gold,Math.PI+.035,Math.PI-.07),
     ring(.235,.238,.0007,trim),ring(.305,.31,.0007,white),
     lit(new T.CircleGeometry(.159,18).rotateX(-Math.PI/2).scale(1,1,.77).translate(0,.001,-.026),ink,.1),
   ]);
@@ -54,12 +76,19 @@ function baton(){
   ]);
 }
 function pad(){
+  // Match hand and timing, but give the partner collectibles a distinct
+  // silhouette at small angular sizes so they can't be read as player targets.
+  const star=new T.Shape();
+  for(let i=0;i<10;i++){
+    const angle=Math.PI/2+Math.PI*i/5,r=i%2?.56:1.08;
+    const x=r*Math.cos(angle),y=r*Math.sin(angle);
+    if(!i)star.moveTo(x,y);else star.lineTo(x,y);
+  }
+  star.closePath();
+  const gem=new T.ExtrudeGeometry(star,{depth:.34,bevelSize:.065,bevelThickness:.15,bevelSegments:1});
   return mergeGeometries([
-    lit(new T.OctahedronGeometry(1,1).scale(1,1,.77),white,.64),
-    lit(new T.CylinderGeometry(.96,.95,.45,10,1,true).rotateX(Math.PI/2).translate(0,0,-.045),ink),
-    lit(new T.RingGeometry(.61,.96,12).translate(0,0,.48),ink,0),
-    lit(new T.RingGeometry(.72,.93,12).translate(0,0,.49),new T.Color(2.4,2.4,2.4),0),
-    lit(new T.CircleGeometry(.43,10).translate(0,0,.78),new T.Color(2.6,2.6,2.6),0),
+    lit(gem.translate(0,0,-.17),white,.89),
+    lit(new T.OctahedronGeometry(.37).scale(.76,1,.61).translate(0,0,.332),new T.Color(1.84,1.84,1.84),.2),
   ]);
 }
 function tip(){
@@ -123,7 +152,7 @@ export class PartnerKit {
     const hand=n.k==='punch'||n.k==='slash';
     if(hand)pose.position.y+=rig.heightOffset;
     const color=hand?n.hand==='L'?mint:coral:gold;
-    pose.position.z+=Math.max(0,progress)*(n.k==='slash'?.54:.63);
+    pose.position.z+=Math.max(0,progress)*(stageEnd-c.point.z);
     pose.quaternion.identity();
     if(until>=0){
       const show=ease((1-progress)/.20);

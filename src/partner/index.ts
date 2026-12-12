@@ -7,6 +7,13 @@ import type {PlayChart} from '../game/types';
 
 const partnerPath='models/chatjip-chibi-vr.glb';
 
+const stageHeight=(eye:number)=>Math.max(.12,eye-1.075);
+export function placePartner(stage:T.Group,eye:number){
+  stage.position.set(1.76,stageHeight(eye),-2.46);
+  stage.rotation.y=-1.22;
+  stage.scale.setScalar(1.03);
+}
+
 // A soft studio key and cool rim keep the face legible in night and day venues.
 // Use the skinned normals after the morph and skinning chunks, once per vertex.
 function jacket(texture:T.Texture){
@@ -37,8 +44,7 @@ export class TrainingPartner {
   private track?:PartnerTrack;
   constructor(){
     this.root.name='training-partner';this.root.visible=false;
-    this.root.rotation.y=-1.22;
-    this.root.scale.setScalar(1.03);
+    placePartner(this.root,1.6);
   }
   get ready(){return !!this.rig;}
   load(){
@@ -73,7 +79,7 @@ export class TrainingPartner {
     if(!chart||!this.rig||!this.kit){this.root.visible=false;return;}
     this.bind(chart);
     const track=this.track!;
-    this.root.position.set(1.63,Math.max(.12,eye-1.075),-2.46);
+    this.root.position.y=stageHeight(eye);
     this.root.visible=true;
     track.sample(time,beat);
     this.rig.update(time,beat,track);

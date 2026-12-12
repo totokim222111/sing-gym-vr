@@ -56,6 +56,13 @@ export class ScreenUI implements GameUI {
   private result?:LastResult;private unlock=()=>this.audio.unlock();
   private speechLines:SpeechLine[]=[];private resultLeft:string[][]=[];private resultRight:string[][]=[];
   private sword=false;
+  private partner=false;
+  private get compactVoice(){return this.partner&&this.coach==='chatjip';}
+  setPartnerVisible(visible:boolean){
+    if(this.partner===visible)return;
+    this.partner=visible;
+    if(this.loaded&&this.speech)this.layoutSpeech();
+  }
   constructor({root,events,fx,eye,mode,coach=currentCoach(),legacyCoachArt=true}:UiContext){
     this.sword=mode==='sword';
     this.coach=coach;this.portrait=new Portrait(coach);this.atlas=new ScreenAtlas(legacyCoachArt);
@@ -101,7 +108,7 @@ export class ScreenUI implements GameUI {
   private layoutSpeech(){
     const style=this.phase==='results'?resultBubbleText:coachBubbleText;
     const playing=this.phase==='playing'||this.phase==='countdown';
-    const width=playing?playCall.captionWidth:style.width;
+    const width=playing?(this.compactVoice?scoreColumn.width-.16:playCall.captionWidth):style.width;
     const height=playing?playCall.textHeight:style.height;
     this.speechLines=wrapSpeech(this.speech,width,line=>this.textWidth(line,height));
   }
@@ -270,6 +277,18 @@ export class ScreenUI implements GameUI {
     const height=playCallHeight(lines.length),width=scoreColumn.width;
     const video=playCall.video;
     const opacity=Math.max(0,Math.min(1,(duration-age)/.14));
+    if(this.partner){
+      if(!lines.length)return;
+      // The actor is already visible beside the lane. Keep their actual lines,
+      // and only show a portrait for a different coach while they are speaking.
+      if(this.compactVoice){
+        const gap=.235,boxHeight=gap*lines.length+.128;
+        this.panel(f,x,top-boxHeight/2,width,boxHeight,.81*opacity,0);
+        lines.forEach((line,i)=>this.text(f,line.text,x,top-.064-gap*(i+.5),
+          playCall.textHeight,C.cream,width-.16,.027,0,this.bubbleAt,true,false,opacity,line.offset));
+        return;
+      }
+    }
     const textX=x+playCall.captionX;
     const headerY=lines.length?top-.14:top-height/2;
     this.panel(f,x,top-height/2,width,height,.83,0);
@@ -431,7 +450,9 @@ export class ScreenUI implements GameUI {
       this.spoken=undefined;this.speech='';this.speechLines=[];this.actor.speak('',time);
     }
     this.actor.setMouthOpen(this.spoken?.mouth()??null);
-    this.portrait.apply(this.actor.update(time));
+    const pose=this.actor.update(time);
+    const playing=this.phase==='playing'||this.phase==='countdown';
+    if(!playing||!this.partner||(!this.compactVoice&&this.spoken))this.portrait.apply(pose);
     this.showCaption=false;this.portrait.mesh.visible=false;
     if(this.flights.update(time)){this.scoreAt=this.flights.arrivalAt;this.score.set(this.displayedScore,this.scoreAt);this.uniforms.uHand.value.set(this.flights.arrivalHand===0?C.mint:this.flights.arrivalHand===1?C.coral:C.yellow);}
     const u=this.uniforms;u.uTime.value=time;u.uEnergy.value=this.energy;u.uProgress.value=this.progress;u.uNext.value=this.nextProgress;u.uFailure.value=this.failureAt;u.uScoreAt.value=this.scoreAt;u.uFx.value=this.fx==='low'?0:1;

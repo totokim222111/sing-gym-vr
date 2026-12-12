@@ -3,6 +3,8 @@ import {expect,it} from 'vitest';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {PartnerRig} from './rig';
+import {PartnerKit} from './kit';
+import {placePartner} from './index';
 import {PartnerTrack} from './track';
 import type {CutDirection,Hand,PlayChart,PlayNote} from '../game/types';
 
@@ -25,6 +27,30 @@ async function fixture(){
   return {scene,model,rig:new PartnerRig(model,animations[0])};
 }
 const song=(notes:PlayNote[])=>({notes,format:2,duration:120,bpm:120,offset:0} as PlayChart);
+it('keeps miniatures in the right-side lane and brings them to their chart points on time',async()=>{
+  const {rig}=await fixture(),stage=new T.Group(),kit=new PartnerKit(stage);
+  placePartner(stage,1.59);stage.updateMatrixWorld(true);
+  const tokens=stage.getObjectByName('partner-notes') as T.InstancedMesh;
+  const key=new T.Matrix4(),pos=new T.Vector3();
+  for(const note of [
+    {k:'punch',t:2,b:4,hand:'R',row:'mid',col:1,dir:'F'},
+    {k:'slash',t:2,b:4,hand:'L',row:2,col:-2,dir:'UR'},
+    {k:'slash',t:2,b:4,hand:'R',row:0,col:2,dir:'D'},
+  ] as PlayNote[]){
+    const tr=new PartnerTrack(song([note]));
+    for(const t of [1.25,1.35,1.7,1.99,2,2.02]){
+      tr.sample(t,0);rig.update(t,0,tr);kit.update(tr,rig,t);
+      if(t>2){expect(tokens.count).toBe(0);continue;}
+      expect(tokens.count).toBe(1);tokens.getMatrixAt(0,key);pos.setFromMatrixPosition(key);
+      if(t===2)expect(pos.distanceTo(tr.cues[0].point.clone().add(new T.Vector3(0,rig.heightOffset,0)))).toBeLessThan(1e-6);
+      pos.applyMatrix4(stage.matrixWorld);
+      for(const ipd of [-.035,.035]){
+        const angle=T.MathUtils.radToDeg(Math.atan2(pos.x-ipd,-pos.z));
+        expect(angle).toBeGreaterThan(21);expect(angle).toBeLessThan(40);
+      }
+    }
+  }
+});
 it('keeps the authored skeleton at the exact same pose on replay and at rest after a seek',async()=>{
   const {scene,model,rig}=await fixture();
   const tr=new PartnerTrack(song([
