@@ -176,6 +176,7 @@ describe('dual-sword art contracts',()=>{
       expect(frame(1.1).count).toBe(1);expect(strokes.mesh.visible).toBe(true);
       // Every bead throws its own pieces: droplets, sparks or shards.
       expect((fx.root.children[0] as T.InstancedMesh).count,bead).toBeGreaterThan(0);
+      expect(frame(1+life*.8).count,bead).toBe(0);
       expect(frame(1+life+.001).count).toBe(0);
       notes.dispose();fx.dispose();strokes.dispose();f.material.dispose();
     }

@@ -7,6 +7,8 @@ import {useZenithCap,skyProbe,capFiles} from './zenithAssets';
 const legacyIslesCopy=(name:string)=>'environments/isles/'+name+(useZenithCap()?'':'-quest')+'.webp';
 const paths:Record<string,string[]> = {
   classic:[
+    'environments/classic/clouds.webp',
+    'environments/classic/lower.webp',
     'environments/classic/ambient.webp',
     skyProbe('classic',true),
     'environments/classic/probe.png',

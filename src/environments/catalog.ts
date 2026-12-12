@@ -1,7 +1,7 @@
 import type { EnvironmentMeta } from './types';
 
 export const environments: readonly EnvironmentMeta[] = [
-  {id:'classic',thumb:'environments/classic/thumb.webp',title:'클래식 하늘',description:'맑은 파랑 하늘과 느긋하게 흐르는 툰 구름'},
+  {id:'classic',thumb:'environments/classic/thumb.webp',title:'클래식 하늘',description:'물결치는 구름바다 위로 열기구들이 떠오릅니다.'},
   {id:'abyss',fixedMood:'day',title:'심해 관측 돔',description:'물결 빛이 스치는 유리 터널 위로 고래가 헤엄칩니다.',thumb:'environments/abyss/thumb.webp'},
   {id:'aurora',fixedMood:'day',title:'오로라 빙원',description:'관측 기지 앞 얼어붙은 강에 오로라의 푸른 주름이 비칩니다.',thumb:'environments/aurora/thumb.webp'},
   {id:'autumn',title:'가을 숲',description:'은행잎과 단풍잎 사이로 늦은 햇살이 비치는 산책길',thumb:'environments/autumn/thumb.webp'},

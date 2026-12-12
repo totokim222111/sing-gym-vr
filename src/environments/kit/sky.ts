@@ -4,7 +4,7 @@ import * as T from 'three';
 import { color, finish, vertexWorld } from './core';
 import type { EnvironmentPart, Motion } from './core';
 
-export interface SkyOptions { top:string; horizon:string; bottom?:string; sunDirection:readonly [number,number,number]; sunColor?:string; sunRadius?:number; raySize?:number; rayStrength?:number; lateAfternoon?:boolean; laneHorizon?:string }
+export interface SkyOptions { top:string; horizon:string; bottom?:string; sunDirection:readonly [number,number,number]; sunColor?:string; sunRadius?:number; raySize?:number; rayStrength?:number; lateAfternoon?:boolean; gradientHeight?:number; laneHorizon?:string }
 export function skyDome(o:SkyOptions,clock:Motion):EnvironmentPart {
   const object=new T.Group(),sun=new T.Vector3(...o.sunDirection).normalize();
   const tint=color(o.sunColor??'#ffe7a0');
@@ -25,7 +25,7 @@ export function skyDome(o:SkyOptions,clock:Motion):EnvironmentPart {
       void main(){
         vec3 ray=normalize(vWorld-cameraPosition);
         float h=ray.y;
-        vec3 c=mix(horizon,top,smoothstep(0.,${o.lateAfternoon?'.85':'.39'},h));
+        vec3 c=mix(horizon,top,smoothstep(0.,${o.gradientHeight?.toFixed(3)??(o.lateAfternoon?'.85':'.39')},h));
         c=mix(c,bottom,smoothstep(0.,.5,-h));
         float surround=smoothstep(.64,.999,dot(ray,sun))*(1.-smoothstep(.17,.40,h));
         float skyline=1.-smoothstep(0.,.21,abs(h));

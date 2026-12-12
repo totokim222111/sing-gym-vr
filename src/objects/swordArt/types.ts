@@ -33,6 +33,9 @@ export const NOTE_GROWTH = SPHERE_RADIUS / CORE_RADIUS;
 export const CONE_PROTRUSION = .45;
 export const NOTE_SCALE = 1.25;
 export const CUT_SECONDS = .32;
+// Fraction of the burst occupied by the two large fragments. Only fine sparks
+// linger through the last beat subdivision of a fast sequence.
+export const SPLIT_END = .78;
 export const CLANG_SECONDS = .19;
 export const DEFAULT_BLADE = 1;
 export const bladeLength = (m:number) => T.MathUtils.clamp(m,.8,1.2);

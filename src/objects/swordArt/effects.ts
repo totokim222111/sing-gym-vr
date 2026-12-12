@@ -3,7 +3,7 @@ import {artBatch,noteSeed,SwordNotes} from './notes';
 import type {ArtFinish} from './finish';
 import {SwordStrokes} from './strokes';
 import {withAlternates} from './geometry';
-import {CLANG_SECONDS,CUT_SECONDS,NOTE_SCALE,handTint,type SwordNote,type XYZ} from './types';
+import {CLANG_SECONDS,CUT_SECONDS,NOTE_SCALE,SPLIT_END,handTint,type SwordNote,type XYZ} from './types';
 
 const xAxis=new T.Vector3(1,0,0),yAxis=new T.Vector3(0,1,0),zAxis=new T.Vector3(0,0,1);
 const amber=new T.Color('#ffbb67'),hot=new T.Color('#fff0d4'),white=new T.Color('#f4fffb');
@@ -64,7 +64,9 @@ export class SwordEffects {
       const strength=.48+.52*e.strength,scale=e.note.scale??NOTE_SCALE;
       e.note.position.copy(e.follow??e.origin);
       if(!e.cut)e.note.position.addScaledVector(e.normal,-.048*scale*strength*Math.sin(progress*Math.PI*2)*Math.exp(-3*progress));
-      notes.add(e.note,undefined,e.cut?progress:0,e.cut?0:Math.exp(-progress*8)*strength,e.cut?e.rotation:undefined);
+      if(!e.cut||progress<SPLIT_END){
+        notes.add(e.note,undefined,e.cut?progress:0,e.cut?0:Math.exp(-progress*8)*strength,e.cut?e.rotation:undefined);
+      }
       if(!e.level)continue;
       if(e.cut && progress<.58){
         const travel=(.13+.31*progress)*scale*strength;

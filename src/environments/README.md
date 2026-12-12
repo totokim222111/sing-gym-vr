@@ -192,6 +192,12 @@ WebGL 셰이더 컴파일·링크 로그를 확인한다. Windows에서는 격�
 
 두 곳의 GLB는 `node art/env/<id>/build.mjs`로 만든다. 5321번에서 `node tools/gen/env/ringworld/capture.mjs --full-song`, `node tools/env-review-sheets.mjs --ids ringworld,geode --out .local/review/env-new`, `node tools/gen/env/ringworld/check-xr.mjs`를 차례로 실행하면 프로브·로비 사진·플레이 사진·6시점 시트를 갱신하고 곡 완주, 자원 회수, XR 장소 선택을 확인한다.
 
+### 클래식 하늘 (`classic`)
+
+일사량과 달빛, 구름의 불투명도를 미리 계산해 한 장에 저장한다. 지평선은 경도 방향으로, 발아래는 극점이 없는 평면에 투영해 낮과 밤에 같은 텍스처 두 장을 공유한다. 시야에 보이는 열기구만 한 번에 그린다. 이음매와 바구니, 불꽃은 입체 모형이다.
+
+재생성에는 Python의 numpy와 numba, 프로젝트의 sharp가 필요하다. `node tools/gen/env/classic/sky.mjs`로 두 조명 텍스처를 만든 후 `node tools/gen/env/classic/capture.mjs`로 로비용 사진과 낮밤 반사 프로브를 굽는다. `--preview`를 붙이면 렌더링만 확인한다. `node tools/visual-review.mjs --shots play-classic,play-classic-night,sword-play-classic,sword-play-classic-night,sword-budget-classic`으로 두 모드의 시야와 고밀도 구간을 확인한다.
+
 ### 일식 수상 무대 (`eclipse`)
 
 은빛 아치 너머에 일식이 떠 있는 수상 공연장이다. 수면은 하늘과 도시의 방향을 다시 계산해 반사하고, 박자에 맞춰 양쪽 조명이 차례로 켜진다. 일식의 밝은 테두리는 노트가 다가오는 구역을 벗어나게 잡았다. 원래 모습으로 고정이다.

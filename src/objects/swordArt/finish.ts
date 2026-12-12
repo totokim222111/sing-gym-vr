@@ -2,7 +2,7 @@ import * as T from 'three';
 import {pbrGLSL} from '../../render/pbr';
 import {lightingUniforms,lookFinish,lookNormalGLSL} from '../../render/sceneLook';
 import {gemFacets} from './geometry';
-import {beadStyles,CORE_RADIUS,handTint,shellStyles,type BeadStyle,type ShellStyle} from './types';
+import {beadStyles,CORE_RADIUS,handTint,shellStyles,SPLIT_END,type BeadStyle,type ShellStyle} from './types';
 
 const vec=(v:readonly number[])=>`vec3(${v.map(x=>x.toFixed(5)).join(',')})`;
 /** A studio card: its direction and the two axes of its plane, as GLSL constants. */
@@ -105,6 +105,10 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
       if(part>1.5&&part<4.5)p+=chipOffset(p)*vec3(.0042,.0030,.0042);
       #endif
       if(partSide!=0.){
+        // Let the cut read at full scale for the first 40 ms, then thin the
+        // halves about their own centres before translating them apart.
+        float size=1.-.89*smoothstep(.125,${SPLIT_END},split);
+        p*=size;
         if(part<1.5){
           #if BEAD==0
             // Jelly: a slow squash along a drifting axis, volume kept, then the soft peel when cut.
@@ -116,7 +120,7 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
             float a=-partSide*split*(2.-split)*1.21;
             mat2 peel=mat2(cos(a),sin(a),-sin(a),cos(a));
             p.xz=peel*p.xz;n.xz=peel*n.xz;ax.xz=peel*ax.xz;ay.xz=peel*ay.xz;
-            p.x+=partSide*.19*split;p.y-=split*.035;
+            p.x+=partSide*.235*split;p.y-=split*.035;
           #elif BEAD==1
             // Plasma: the glass halves part fast and collapse while the core flashes out.
             float a=-partSide*split*1.35;
@@ -129,7 +133,7 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
             float a=-partSide*split*.95;
             mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
             p.xy=turn*p.xy;n.xy=turn*n.xy;ax.xy=turn*ax.xy;ay.xy=turn*ay.xy;
-            p.x+=partSide*.22*split;p.y-=split*split*.09;
+            p.x+=partSide*.245*split;p.y-=split*split*.09;
           #endif
           p=rotateQ(p,cutRotation);n=rotateQ(n,cutRotation);ax=rotateQ(ax,cutRotation);ay=rotateQ(ay,cutRotation);
         }else{
@@ -139,7 +143,7 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
           p.x+=partSide*.095*smoothstep(.22,.82,split);
           p.y+=split*.14-split*split*.065;
         }
-        fade=1.-smoothstep(.58,1.,split);
+        fade=1.-smoothstep(.21,${SPLIT_END},split);
       }
       mat4 m=modelMatrix*instanceMatrix;vec4 w=m*vec4(p,1.);
       P=w.xyz;N=lookNormal(mat3(m),n);gl_Position=projectionMatrix*viewMatrix*w;
