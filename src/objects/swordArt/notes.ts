@@ -41,9 +41,10 @@ const kinds:NoteKind[]=['directional','any'];
 const axesZ=new T.Vector3(0,0,1);
 const identity=new T.Quaternion();
 const white=new T.Color(1,1,1);
-const distantRadius=1/Math.tan(1.3*Math.PI/180);
-const horizonRadius=1/Math.tan(.64*Math.PI/180);
-const details=['near','far','horizon'] as const;
+const approachRadius=1/Math.tan(3.9*Math.PI/180);
+const distantRadius=1/Math.tan(1.55*Math.PI/180);
+const horizonRadius=1/Math.tan(.80*Math.PI/180);
+const details=['near','approach','far','horizon'] as const;
 
 export class SwordNotes {
   readonly root=new T.Group();
@@ -76,9 +77,16 @@ export class SwordNotes {
     const scale=(note.scale??NOTE_SCALE)*NOTE_GROWTH;
     let detail=0;
     if(this.distantNotes&&this.hasEye&&!split&&!flash){
-      const distanceSq=this.eye.distanceToSquared(note.position),r=CORE_RADIUS*scale;
-      if(distanceSq>r*r*distantRadius*distantRadius)
-        detail=distanceSq>r*r*horizonRadius*horizonRadius?2:1;
+      // Larger accessibility targets must still reach the lower detail tiers in a
+      // dense five-second stream. The physical size and hit radius never change.
+      const distanceSq=this.eye.distanceToSquared(note.position),r=Math.min(.2,CORE_RADIUS*scale);
+      if(distanceSq>r*r*approachRadius*approachRadius){
+        detail=distanceSq>r*r*horizonRadius*horizonRadius?3:distanceSq>r*r*distantRadius*distantRadius?2:1;
+      }
+    }else if(this.distantNotes&&this.hasEye&&split>.32&&!flash){
+      // The initial cut is full resolution. Keep both sliced faces while the
+      // fragments rotate and shrink, reusing the next batch after 102 ms.
+      detail=1;
     }
     const b=this.batches[kinds.indexOf(note.kind)+detail*kinds.length],i=b.mesh.count;
     if(i>=this.capacity)return false;

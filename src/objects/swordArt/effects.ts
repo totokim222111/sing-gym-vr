@@ -12,10 +12,10 @@ const noise=(n:number)=>{const f=Math.sin(n*78.13+1.28)*4375.8;return f-Math.flo
 const eventSlot=()=>({
   note:{position:new T.Vector3(),angle:0,hand:'L',kind:'directional',scale:NOTE_SCALE} as SwordNote & {position:T.Vector3},
   origin:new T.Vector3(),contact:new T.Vector3(),path:new T.Vector3(),normal:new T.Vector3(),rotation:new T.Quaternion(),
-  follow:undefined as XYZ|undefined,key:-1,start:-Infinity,cut:true,strength:1,level:1,seed:0
+  follow:undefined as XYZ|undefined,key:-1,start:-Infinity,cut:true,strength:1,level:1,seed:0,ordinal:0
 });
 export class SwordEffects {
-  private slots;private cursor=0;
+  private slots;private cursor=0;private cutCount=0;
   private t=new T.Vector3();private end=new T.Vector3();private vel=new T.Vector3();private obj=new T.Object3D();
   private towardEye=new T.Vector3();private spin=new T.Quaternion();private axis=new T.Vector3();private glow=new T.Color();
   private from=new T.Vector3();
@@ -25,7 +25,7 @@ export class SwordEffects {
     this.slots=Array.from({length:capacity},eventSlot);
     const g=withAlternates(new T.SphereGeometry(1,7,4)),n=g.attributes.position.count;
     for(const attr of ['role','partSide'])g.setAttribute(attr,new T.Float32BufferAttribute(new Float32Array(n),1));
-    this.drops=artBatch(g,finish,capacity*6);this.root.add(this.drops.mesh);
+    this.drops=artBatch(g,finish,capacity*7);this.root.add(this.drops.mesh);
   }
   private take(note:SwordNote,start:number,strength:number,level:number){
     const e=this.slots[this.cursor++%this.slots.length];
@@ -35,7 +35,7 @@ export class SwordEffects {
     e.follow=undefined;e.key=-1;e.seed=this.cursor*13;e.path.set(-Math.sin(note.angle),Math.cos(note.angle),0);return e;
   }
   cut(note:SwordNote,planeNormal:XYZ,bladePath:XYZ,time:number,strength=1,level=1,contact:XYZ=note.position){
-    const e=this.take(note,time,strength,level);e.cut=true;e.contact.copy(contact);
+    const e=this.take(note,time,strength,level);e.cut=true;e.ordinal=++this.cutCount;e.contact.copy(contact);
     e.normal.copy(planeNormal).normalize();if(e.normal.lengthSq()<.5)e.normal.set(1,0,0);
     this.t.copy(e.normal).applyAxisAngle(zAxis,-note.angle);e.rotation.setFromUnitVectors(xAxis,this.t);
     if(this.t.copy(bladePath).lengthSq()>1e-8)e.path.copy(this.t).normalize();
@@ -68,11 +68,15 @@ export class SwordEffects {
         notes.add(e.note,undefined,e.cut?progress:0,e.cut?0:Math.exp(-progress*8)*strength,e.cut?e.rotation:undefined);
       }
       if(!e.level)continue;
+      // Keep the latest four hits at full detail. The number of later cuts
+      // only grows, so the fading sparks never reappear in a dense burst.
+      const newer=e.cut?this.cutCount-e.ordinal:0;
+      const level=Math.min(e.level,newer>=8?.22:newer>=4?.48:1);
       if(e.cut && progress<.58){
         const travel=(.13+.31*progress)*scale*strength;
         this.t.copy(e.contact).addScaledVector(e.path,-travel);
         this.end.copy(e.contact).addScaledVector(e.path,travel*1.46);
-        strokes.line(this.t,this.end,.011*scale*(1-progress),handTint[e.note.hand],(1-progress/.58)*e.level);
+        strokes.line(this.t,this.end,.011*scale*(1-progress),handTint[e.note.hand],(1-progress/.58)*level);
       }
       if(!e.cut)this.towardEye.subVectors(eye,e.contact).normalize();
       const bead=this.finish.style.bead,tint=handTint[e.note.hand];
@@ -90,12 +94,12 @@ export class SwordEffects {
           for(let k=1;k<=3;k++){
             const f=k/3,jag=k<3?(noise(seed+20+k*3+crackle)-.5)*reach*.30:0;
             this.end.copy(e.origin).addScaledVector(this.vel,reach*(.12+.88*f)).addScaledVector(this.axis,jag);
-            strokes.line(this.from,this.end,scale*.016*life*(1.3-.6*f),this.glow,Math.min(1,1.25*life)*e.level*(1-.2*f),.6);
+            strokes.line(this.from,this.end,scale*.016*life*(1.3-.6*f),this.glow,Math.min(1,1.25*life)*level*(1-.2*f),.6);
             this.from.copy(this.end);
           }
         }
       }
-      const particles=Math.ceil((e.cut?bead==='plasma'?7:bead==='crystal'?5:6:12)*e.level*strength);
+      const particles=Math.ceil((e.cut?bead==='plasma'?7:bead==='crystal'?5:6:12)*level*strength);
       for(let j=0;j<particles;j++){
         const seed=e.seed+j*11,a=noise(seed)*Math.PI*2;
         this.vel.set(Math.cos(a),Math.sin(a),noise(seed+1)*.9-.2);

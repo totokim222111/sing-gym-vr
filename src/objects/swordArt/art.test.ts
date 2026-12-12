@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import * as T from 'three';
-import {coneProfiles,crystalPoint,gemFacets,hiltGeometry,nearestFacet,noteGeometry,shortenCone} from './geometry';
+import {coneProfiles,crystalPoint,gemFacets,hiltGeometry,nearestFacet,noteGeometry,packRole,shortenCone,surface} from './geometry';
 import {beadHalo,noteSeed,sparkleAt,type GlowSink} from './notes';
 import {artFinish,SwordEffects,SwordNotes,SwordSabers,SwordStrokes} from './index';
 import {beadStyles,CONE_PROTRUSION,CORE_RADIUS,NOTE_GROWTH,NOTE_SCALE,shellStyles,SPHERE_RADIUS,type NoteKind,type SwordNote} from './types';
@@ -42,17 +42,17 @@ describe('dual-sword art contracts',()=>{
   it('retains the opening, alternate materials and the same apex across gameplay detail levels',()=>{
     for(const kind of kinds){
       const near=noteGeometry(kind);
-      for(const detail of ['far','horizon'] as const){
+      for(const detail of ['approach','far','horizon'] as const){
         const g=noteGeometry(kind,detail);
         expect(new Set(g.attributes.partSide.array)).toEqual(new Set([-1,1]));
-        expect(g.attributes.position.count/3).toBeLessThanOrEqual(detail==='far'?400:190);
+        expect(g.attributes.position.count/3).toBeLessThanOrEqual(detail==='approach'?570:detail==='far'?400:190);
         for(const name of ['position','posB','posC'] as const){
           const bounds=(geometry:T.BufferGeometry)=>new T.Box3().setFromBufferAttribute(geometry.getAttribute(name) as T.BufferAttribute);
           const full=bounds(near),reduced=bounds(g);
           // A bare, faceted crystal has no apex. Its upper facet moves by less
           // than half a pixel at this LOD on the 900 px, 72 degree review camera.
           if(kind==='any'&&name==='posC'){
-            const radiusPx=Math.tan(1.3*Math.PI/180)*450/Math.tan(Math.PI/5);
+            const radiusPx=Math.tan((detail==='approach'?3.9:detail==='far'?1.55:.80)*Math.PI/180)*450/Math.tan(Math.PI/5);
             expect(Math.abs(reduced.max.y-full.max.y)*radiusPx/CORE_RADIUS).toBeLessThan(.5);
           }else expect(reduced.max.y).toBeCloseTo(full.max.y,5);
           expect(reduced.min.y).toBeCloseTo(full.min.y,5);
@@ -68,11 +68,35 @@ describe('dual-sword art contracts',()=>{
     const note=(z:number,scale=1):SwordNote=>({position:new T.Vector3(0,1,z),scale,hand:'R',kind:'directional',angle:.4});
     notes.begin(1,{x:0,y:1,z:0});
     notes.add(note(-2));notes.add(note(-9));notes.add(note(-20));
-    notes.add(note(-9,1.7));notes.add(note(-20),20,.02);notes.add(note(-20),20,0,.2);notes.end();
-    expect([batch('directional'),batch('directional-far'),batch('directional-horizon')]).toEqual([4,1,1]);
+    notes.add(note(-6,1.7));notes.add(note(-20),20,.02);notes.add(note(-20),20,0,.2);notes.end();
+    expect([batch('directional'),batch('directional-approach'),batch('directional-far'),batch('directional-horizon')]).toEqual([3,1,1,1]);
     notes.begin(1.1);notes.add(note(-20));notes.end();
-    expect([batch('directional'),batch('directional-far'),batch('directional-horizon')]).toEqual([1,0,0]);
+    expect([batch('directional'),batch('directional-approach'),batch('directional-far'),batch('directional-horizon')]).toEqual([1,0,0,0]);
     notes.dispose();f.material.dispose();
+  });
+  it('keeps cut faces for retiring pieces, with room for every new plasma hit in a full burst',()=>{
+    for(const capacity of [2,12]){
+      const f=artFinish({bead:'plasma',shell:'steel'}),notes=new SwordNotes(f,32,true);
+      const fx=new SwordEffects(f,capacity),strokes=new SwordStrokes(4096);
+      const eye=new T.Vector3(),normal=new T.Vector3(1,0,0),path=new T.Vector3(0,-1,0);
+      const n:SwordNote={position:new T.Vector3(0,1,-.9),hand:'L',kind:'directional',angle:0};
+      for(let i=0;i<capacity;i++)fx.cut(n,normal,path,1,1,1);
+      const draw=(t:number)=>{
+        notes.begin(t,eye);strokes.begin(eye);fx.update(t,eye,notes,strokes);notes.end();strokes.end();
+      };
+      draw(1.025);
+      const batch=(name:string)=>notes.root.getObjectByName(name) as T.InstancedMesh;
+      const drops=fx.root.children[0] as T.InstancedMesh;
+      expect(batch('directional').count).toBe(capacity);
+      expect(drops.count).toBe(capacity===2?14:4*(7+4+2));
+      expect(drops.count).toBeLessThanOrEqual(drops.instanceMatrix.count);
+      draw(1.13);
+      const tail=batch('directional-approach');
+      expect(tail.count).toBe(capacity);
+      expect(batch('directional').count).toBe(0);
+      expect(Array.from(tail.geometry.attributes.role.array)).toContain(packRole(surface.cut));
+      notes.dispose();fx.dispose();strokes.dispose();f.material.dispose();
+    }
   });
   it('keeps split surfaces, the alternate shapes and the per-target triangle budget',()=>{
     expect(NEAR_DIRECTIONAL_LIMIT).toBe(1456);

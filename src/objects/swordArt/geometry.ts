@@ -193,26 +193,30 @@ function crystalShape(g:T.BufferGeometry,r:number,hooded:boolean){
   return c;
 }
 
-// At a bead radius below 1.3 degrees the trim and fasteners are subpixel.
+// Preserve the outer trim through the approach, then reduce the number of sectors.
 // Keep the shoulder, slit, tip, finish roles and the real (non-billboard) sphere.
-// A distant intact bead never needs either interior cut face.
+// A distant intact bead never needs either interior cut face. The approach mesh
+// doubles as the retiring fragments, so it retains the solid cross-section.
 function distantProfile(t:Turning,kind:NoteKind,horizon:boolean):Turning{
   const keep=kind==='any'?(horizon?[0,2,5,7,9]:[0,2,4,5,7,9]):
     horizon?[0,2,6,12,18,19,20,21]:[0,2,5,6,8,12,16,18,19,20,21];
   return {rows:keep.map(i=>t.rows[i]),groups:keep.map(i=>t.groups[i])};
 }
 
-export type NoteDetail='near'|'far'|'horizon';
+export type NoteDetail='near'|'approach'|'far'|'horizon';
 export function noteGeometry(kind:NoteKind,detail:NoteDetail='near'){
-  const distant=detail!=='near',horizon=detail==='horizon';
+  const distant=detail!=='near',approach=detail==='approach',horizon=detail==='horizon';
   const b=new Parts(),r=CORE_RADIUS;
-  const radial=horizon?4:distant?6:12,latitude=horizon?4:distant?6:10;
+  // The bare crystal needs the upper latitudes and the same facet-meridian
+  // samples as the near mesh. A hooded sphere has a solid cone above the slit.
+  const radial=horizon?4:approach?(kind==='any'?6:8):distant?6:12;
+  const latitude=horizon?4:approach?(kind==='any'?10:8):distant?6:10;
   for(const side of [-1,1]){
     const sphere=new T.SphereGeometry(r,radial,latitude,side>0?Math.PI/2:-Math.PI/2,Math.PI);
     // Under a cone the bead's covered half is marked (HOODED) so the shader shades the slit's view of it dark.
     const skin=new Float32Array(sphere.index?sphere.index.count:sphere.getAttribute('position').count).fill(packRole(surface.gel)+(kind==='directional'?HOODED:0));
     b.add(sphere,skin,side,[sphere.clone(),crystalShape(sphere,r,kind==='directional')]);
-    if(distant)continue;
+    if(distant&&!approach)continue;
     const cap:T.Vector3[]=[];
     for(let j=0;j<2*latitude;j++){
       const a=j*Math.PI/latitude,b2=(j+1)*Math.PI/latitude;
@@ -238,7 +242,7 @@ export function noteGeometry(kind:NoteKind,detail:NoteDetail='near'){
     const t={rows,groups:rows.map((_,j)=>j)};turns=[t,t,t];
   }
   if(distant)turns=[distantProfile(turns[0],kind,horizon),distantProfile(turns[1],kind,horizon),distantProfile(turns[2],kind,horizon)];
-  const sectors=horizon?4:distant?6:kind==='directional'?9:7;
+  const sectors=horizon?4:approach?7:distant?6:kind==='directional'?9:7;
   for(const side of [-1,1])jacket(b,turns,sectors,side,kind==='directional'?.0065:.0012,kind==='directional'?-.12:-.42);
   if(kind==='directional'&&!distant){
     // Four captive fasteners on the steel shoulder, both sides of the slit; the other cones fold them away.
