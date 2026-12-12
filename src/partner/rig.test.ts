@@ -22,7 +22,7 @@ async function fixture(){
   data.fill(32,20,20+len);str.copy(data,20);
   const {scene,animations}=await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer,'');
   const model=scene.getObjectByName('Chatjip') as T.SkinnedMesh;
-  expect(model.geometry.index!.count/3).toBeLessThan(14_000);
+  expect(model.geometry.index!.count/3).toBeLessThan(12_500);
   expect(model.skeleton.bones).toHaveLength(65);
   return {scene,model,rig:new PartnerRig(model,animations[0])};
 }
@@ -159,6 +159,27 @@ it('waves only during the countdown and recovers to guard before the opening not
   expect(tr.greeting).toBe(1);expect(rig.wrist(1).y).toBeGreaterThan(.49);
   tr.sample(-.5,0);rig.update(-.5,0,tr);
   expect(tr.greeting).toBe(0);expect(rig.wrist(1).y).toBeLessThan(.46);
+});
+
+it('finishes a smile sooner in a flurry and stays inside the expression range on impact',async()=>{
+  const {rig,model}=await fixture();
+  const run=(gap:number)=>new PartnerTrack(song(Array.from({length:18},(_,i)=>({
+    k:'punch',t:3.86+(i-7)*gap,b:i,hand:i%2?'L':'R',row:'mid',col:0,dir:'F',
+  }))));
+  const fast=run(.085),slow=run(.43);
+  for(const tr of [fast,slow]){
+    for(let i=-40;i<=75;i++){
+      const t=3.86+i/120;
+      tr.sample(t,t*2);rig.update(t,t*2,tr);
+      const face=model.morphTargetInfluences!;
+      expect(face.every(n=>Number.isFinite(n)&&n>=0)).toBe(true);
+      expect(face.reduce((a,b)=>a+b,0)).toBeLessThanOrEqual(1+1e-8);
+      if(i===0)expect(face[model.morphTargetDictionary!.blink]).toBeCloseTo(1,6);
+    }
+  }
+  fast.sample(4.20,8.4);slow.sample(4.20,8.4);
+  expect(fast.happy).toBe(0);
+  expect(slow.happy).toBeGreaterThan(.90);
 });
 
 it('fits the full animated body in narrow and asymmetric XR views without following the head',async()=>{

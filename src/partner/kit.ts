@@ -60,11 +60,22 @@ function podium(){
   ]);
 }
 function mitt(){
+  // Round the knuckles while keeping a broader, flatter striking face.
+  // The cuff extends over the sleeve through the wrist's full rotation.
+  const pad=new T.SphereGeometry(1,12,8);
+  const p=pad.attributes.position;
+  const soften=(n:number)=>Math.sign(n)*Math.pow(Math.abs(n),.79);
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const width=1+.09*z;
+    p.setXYZ(i,.051*width*soften(x),.003+.049*width*soften(y),.050+.057*soften(z));
+  }
   return mergeGeometries([
-    lit(new T.SphereGeometry(1,11,7).scale(.051,.049,.057).translate(0,.003,.050)),
-    lit(new T.SphereGeometry(.022,7,4).scale(.86,1,1.4).translate(-.037,-.019,.044)),
-    lit(new T.CylinderGeometry(.044,.04,.036,9).rotateX(Math.PI/2).translate(0,0,.011),new T.Color('#455978')),
-    lit(new T.CylinderGeometry(.0445,.0445,.008,9,1,true).rotateX(Math.PI/2).translate(0,0,.018),white,0),
+    lit(pad),
+    lit(new T.SphereGeometry(.021,8,5).scale(.88,1,1.48).rotateY(-.29).translate(-.043,-.011,.046),white,.79),
+    lit(new T.CylinderGeometry(.046,.039,.046,10).rotateX(Math.PI/2).translate(0,0,.004),trim),
+    lit(new T.CylinderGeometry(.0455,.042,.023,10,1,true).rotateX(Math.PI/2).translate(0,0,.0005),ink),
+    lit(new T.CylinderGeometry(.046,.045,.005,10,1,true).rotateX(Math.PI/2).translate(0,0,.016),white,0),
   ]);
 }
 function baton(){

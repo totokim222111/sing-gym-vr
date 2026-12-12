@@ -229,8 +229,11 @@ export class PartnerTrack {
     if(next){
       const k=next===this.cues.length?next:next-next%8;
       if(k>0){
-        const d=time-this.cues[k-1].t;
-        this.happy=ease(d/.085)*ease((.51-d)/.24);
+        const at=this.cues[k-1].t,d=time-at;
+        // A quick smile between flurries. Keep the eyes open for the next
+        // run of notes, even when a double is counted on the same beat.
+        const span=k<8||k===this.cues.length ? .51 : Math.min(.51,.22+.13*(at-this.cues[k-8].t));
+        this.happy=ease(d/(span*.19))*ease((span-d)/(span*.34));
       }
     }
     const breath=Math.sin(beat*2*Math.PI)*.009;
@@ -242,7 +245,7 @@ export class PartnerTrack {
       const sway=Math.sin((time+2.63)*10.4);
       this.left.wrist.lerp(this.wave.set(.215+.034*sway,.578-.028*sway,.057),this.greeting);
       this.left.tip.lerp(this.wave.set(.35+.14*sway,.843,.217),this.greeting);
-      this.happy=.86*this.greeting;
+      this.happy=this.greeting;
     }
   }
 }

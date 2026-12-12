@@ -196,6 +196,9 @@ export class Backdrop {
     this.particles.material.uniforms.time.value=performance.now()*.001;
     this.mesh.visible=end>first;
     if(this.mesh.visible){
+      // The progress ring is on the floor. Respect nearer notes, hands and
+      // the partner, while full-screen transitions still cover the world.
+      this.mesh.material.depthTest=first===2&&!showLobby;
       this.mesh.geometry.setDrawRange(this.starts[first],this.starts[end]-this.starts[first]);
       u.head.value.copy(head);
     }

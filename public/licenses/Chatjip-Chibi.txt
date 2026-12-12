@@ -14,5 +14,6 @@ https://quaternius.com/
 https://creativecommons.org/publicdomain/zero/1.0/
 
 For this game, the dressed mesh was simplified and packed into one textured,
-skinned draw. Blink, joy and fun expressions, the original skeleton and the
-idle loop were retained. Exercise movements are driven by the song chart.
+skinned draw. The eyelids and smile were refitted for intermediate expressions.
+The original fingers and half-gloves under the sports mitts were removed.
+The skeleton and idle loop were retained. Exercise movements follow the chart.

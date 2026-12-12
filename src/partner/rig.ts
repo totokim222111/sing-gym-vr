@@ -210,9 +210,11 @@ export class PartnerRig {
     const lower=this.heightOffset;
     this.poseSide(this.left,track.left,track,lower);
     this.poseSide(this.right,track.right,track,lower);
-    const blink=Math.abs((time+1.72)%3.81-1.77);
-    this.face[this.blink]=ease(1-blink/.092)*(1-happy);
-    this.face[this.joy]=happy*.95;
-    this.face[this.fun]=(.10+.29*impact)*(1-happy);
+    const blink=ease(1-Math.abs((time+1.72)%3.81-1.77)/.092);
+    // All three shapes share the eyelids and lip. Their total weight must
+    // stay within the authored range, even on a blink exactly at contact.
+    this.face[this.blink]=blink*(1-happy);
+    this.face[this.joy]=happy;
+    this.face[this.fun]=(.10+.29*impact)*(1-happy)*(1-blink);
   }
 }
