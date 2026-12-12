@@ -78,8 +78,8 @@ class Arena implements GameUI {
     this.ready=Promise.all([fontsReady,...['deadpan','smug','delight','shock','apology'].map(name=>this.loadImage(name)),...['cheer','praise','finish'].map(name=>new Promise<void>((resolve,reject)=>{const texture=new T.TextureLoader().load(new URL(`assets/coach/chatjip/chibi/pose/${name}.png`,document.baseURI).href,()=>resolve(),undefined,reject);texture.colorSpace=T.SRGBColorSpace;this.poseImages.set(name,texture);}))]).then(()=>{this.drawPortrait();this.name.refresh();this.info.refresh();this.resultBoard.instructions.refresh();});
   }
   get displayedScore(){return this.flights.displayed;}
-  private get leftHeight(){return this.eye+(this.sword?1.83:.25);}
-  private get rightHeight(){return this.eye+(this.sword?.51:.25);}
+  private get leftHeight(){return this.eye+(this.sword?1.83:1.05);}
+  private get rightHeight(){return this.eye+(this.sword?1.65:1.12);}
   private placeSides(){
     const left=this.sword?4.72:2.7,right=this.sword?3.52:2.7,depth=this.sword?5.9:5.5;
     this.left.position.set(-left,this.leftHeight,-depth);this.left.rotation.y=Math.atan2(left,depth);

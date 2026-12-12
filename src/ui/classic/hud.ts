@@ -40,7 +40,7 @@ export class Hud implements SkinHud {
   }
   place(eye:number,sword=false){
     const x=sword?1.61:.95,d=sword?2.06:1.55;
-    this.left.position.set(-x,eye+(sword?.48:-.15),-d);this.right.position.set(x,eye+(sword?.20:-.15),-d);
+    this.left.position.set(-x,eye+(sword?.48:.36),-d);this.right.position.set(x,eye+(sword?.58:.52),-d);
     this.left.rotation.y=Math.atan2(x,d);this.right.rotation.y=-Math.atan2(x,d);this.info.mesh.position.set(0,eye-.12,-2.2);
   }
   playing(value:boolean){this.left.visible=value;this.right.visible=value;this.info.mesh.visible=!value;}

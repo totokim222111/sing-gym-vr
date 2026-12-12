@@ -1,0 +1,172 @@
+import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {HAND_COLORS,instances} from '../render/style';
+import {BURST,LEAD,ease,type Cue,type PartnerTrack} from './track';
+import type {PartnerRig} from './rig';
+
+const ink=new T.Color('#192940'),trim=new T.Color('#82a8c1'),white=new T.Color('#f2fcff');
+const mint=new T.Color(HAND_COLORS[0]),coral=new T.Color(HAND_COLORS[1]),gold=new T.Color('#ffcf68');
+const yAxis=new T.Vector3(0,1,0);
+const TAU=2*Math.PI;
+
+// Bake the small props' key light and edge colours into vertex colours. All copies
+// of the two hands, blades, targets and tinier fragments share one shader variant.
+function lit(g:T.BufferGeometry,color:T.Color=white,strength=.62){
+  const a=g.attributes.normal,c=new Float32Array(a.count*3);
+  for(let i=0;i<a.count;i++){
+    const key=.24*a.getX(i)+.69*a.getY(i)+.48*a.getZ(i);
+    const value=Math.max(.22,1+strength*(key-.42));
+    c[i*3]=color.r*value;c[i*3+1]=color.g*value;c[i*3+2]=color.b*value;
+  }
+  g.setAttribute('color',new T.BufferAttribute(c,3));
+  g.deleteAttribute('uv');g.deleteAttribute('normal');
+  return g.index?g.toNonIndexed():g;
+}
+function disc(radius:number,height:number,y:number,tint:T.Color){
+  return lit(new T.CylinderGeometry(radius,radius*.95,height,32).translate(0,y,0),tint);
+}
+function ring(inner:number,outer:number,y:number,color:T.Color,start=0,arc=TAU){
+  return lit(new T.RingGeometry(inner,outer,Math.max(4,Math.ceil(40*arc/TAU)),1,start,arc).rotateX(-Math.PI/2).translate(0,y,0),color,0);
+}
+function podium(){
+  return mergeGeometries([
+    disc(.325,.056,-.034,ink),disc(.314,.008,-.004,new T.Color('#34435e')),
+    lit(new T.CylinderGeometry(.323,.323,.009,32,1,true).translate(0,-.023,0),trim,.16),
+    ring(.285,.304,.0006,mint,.035,Math.PI-.07),ring(.285,.304,.0006,coral,Math.PI+.035,Math.PI-.07),
+    ring(.235,.238,.0007,trim),ring(.305,.31,.0007,white),
+    lit(new T.CircleGeometry(.159,18).rotateX(-Math.PI/2).scale(1,1,.77).translate(0,.001,-.026),ink,.1),
+  ]);
+}
+function mitt(){
+  return mergeGeometries([
+    lit(new T.SphereGeometry(1,11,7).scale(.051,.049,.057).translate(0,.003,.050)),
+    lit(new T.SphereGeometry(.022,7,4).scale(.86,1,1.4).translate(-.037,-.019,.044)),
+    lit(new T.CylinderGeometry(.044,.04,.036,9).rotateX(Math.PI/2).translate(0,0,.011),new T.Color('#455978')),
+    lit(new T.CylinderGeometry(.0445,.0445,.008,9,1,true).rotateX(Math.PI/2).translate(0,0,.018),white,0),
+  ]);
+}
+function baton(){
+  return mergeGeometries([
+    lit(new T.CylinderGeometry(.021,.019,.11,7).translate(0,-.008,0),ink),
+    lit(new T.CylinderGeometry(.039,.033,.022,8).translate(0,.048,0),trim),
+    lit(new T.CylinderGeometry(.015,.018,.303,7).translate(0,.207,0),new T.Color(1.28,1.28,1.28),0),
+    lit(new T.ConeGeometry(.015,.023,7).translate(0,.369,0),white,0),
+  ]);
+}
+function pad(){
+  return mergeGeometries([
+    lit(new T.OctahedronGeometry(1,1).scale(1,1,.77),white,.64),
+    lit(new T.CylinderGeometry(.96,.95,.45,10,1,true).rotateX(Math.PI/2).translate(0,0,-.045),ink),
+    lit(new T.RingGeometry(.61,.96,12).translate(0,0,.48),ink,0),
+    lit(new T.RingGeometry(.72,.93,12).translate(0,0,.49),new T.Color(2.4,2.4,2.4),0),
+    lit(new T.CircleGeometry(.43,10).translate(0,0,.78),new T.Color(2.6,2.6,2.6),0),
+  ]);
+}
+function tip(){
+  return lit(new T.ConeGeometry(.95,.98,8).translate(0,1.03,0),new T.Color('#cbdeec'));
+}
+function sparkle(){
+  const quad=new T.OctahedronGeometry(1,0);
+  return lit(quad,white,.19);
+}
+
+export class PartnerKit {
+  private readonly instanceMaterial=new T.MeshBasicMaterial({vertexColors:true});
+  private readonly gloves;
+  private readonly blades;
+  private readonly beads;
+  private readonly tips;
+  private readonly bits;
+  private readonly bars;
+  private readonly groups;
+  private readonly pose=new T.Object3D();
+  private readonly delta=new T.Vector3();
+  private readonly color=new T.Color();
+  constructor(stage:T.Group){
+    const deck=new T.Mesh(podium(),this.instanceMaterial);deck.name='partner-podium';stage.add(deck);
+    const batch=(name:string,g:T.BufferGeometry,n:number)=>{
+      const b=instances(g,this.instanceMaterial,n,stage);b.name='partner-'+name;
+      b.setColorAt(0,white);b.instanceColor!.setUsage(T.DynamicDrawUsage);return b;
+    };
+    this.gloves=batch('gloves',mitt(),2);
+    this.blades=batch('lightsticks',baton(),2);
+    this.beads=batch('notes',pad(),32);
+    this.tips=batch('directions',tip(),32);
+    this.bits=batch('sparks',sparkle(),56);
+    this.bars=batch('movement',lit(new T.BoxGeometry()),8);
+    this.groups=[this.gloves,this.blades,this.beads,this.tips,this.bits,this.bars];
+  }
+  private add(mesh:T.InstancedMesh,color:T.Color){
+    const i=mesh.count;
+    if(i>=mesh.instanceMatrix.count)return;
+    this.pose.updateMatrix();mesh.setMatrixAt(i,this.pose.matrix);mesh.setColorAt(i,color);mesh.count++;
+  }
+  private hand(track:PartnerTrack,rig:PartnerRig,s:1|-1,sword:boolean){
+    const arm=s===1?track.left:track.right,pose=this.pose;
+    const color=this.color.copy(s===1?mint:coral).lerp(white,track.impact*arm.force*.37);
+    pose.position.copy(rig.wrist(s));
+    pose.rotation.set(0,s*.14,s<0?Math.PI:0);
+    pose.scale.setScalar(sword?.84:1);
+    this.add(this.gloves,color);
+    if(sword){
+      pose.position.z+=.045;pose.position.x+=s*.007;
+      this.delta.copy(arm.tip);this.delta.y+=rig.heightOffset;
+      this.delta.sub(pose.position).normalize();
+      pose.quaternion.setFromUnitVectors(yAxis,this.delta);pose.scale.setScalar(1);
+      this.add(this.blades,color);
+    }
+  }
+  private cue(c:Cue,time:number,rig:PartnerRig){
+    const n=c.note,until=c.t-time,progress=until/LEAD;
+    const {pose}=this;
+    pose.position.copy(c.point);
+    const hand=n.k==='punch'||n.k==='slash';
+    if(hand)pose.position.y+=rig.heightOffset;
+    const color=hand?n.hand==='L'?mint:coral:gold;
+    pose.position.z+=Math.max(0,progress)*(n.k==='slash'?.54:.63);
+    pose.quaternion.identity();
+    if(until>=0){
+      const show=ease((1-progress)/.20);
+      const scale=show*(1-.34*progress);
+      if(hand||n.k==='guard'){
+        pose.scale.setScalar((n.k==='guard'?.066:.054)*scale);
+        this.add(this.beads,color);
+        if(hand&&n.dir!=='any'&&n.dir!=='F'){
+          pose.rotation.z=Math.atan2(-c.axis.x,c.axis.y);
+          this.add(this.tips,color);
+        }
+      }else{
+        const wall=n.k==='step';
+        if(wall)pose.position.x=n.side==='L'?-.238:.238;
+        pose.scale.set(wall?.04:.57,wall?.68:.03,.026).multiplyScalar(show);
+        pose.rotation.z=n.k==='weave'?(n.dir==='LR'?-.30:.30):0;
+        this.add(this.bars,gold);
+      }
+      return;
+    }
+    // No score, physics, audio or haptic events. The song clock also drives the burst.
+    const t=Math.min(1,-until/BURST),reach=.044+.10*(1-(1-t)**3);
+    const w=this.color.copy(color).lerp(white,.88-.53*t);
+    for(let i=0;i<6;i++){
+      const a=TAU*i/6+c.index*1.81,dist=reach*(i%2?.90:1.12);
+      pose.position.copy(c.point);
+      if(hand)pose.position.y+=rig.heightOffset;
+      pose.position.x+=dist*Math.sin(a);
+      pose.position.y+=dist*Math.cos(a)-.04*t*t;
+      pose.position.z+=dist*.43*Math.cos(3*a);
+      pose.rotation.set(0,0,-a);
+      pose.scale.set(.016,.039,.016).multiplyScalar(1-t);
+      this.add(this.bits,w);
+    }
+  }
+  update(track:PartnerTrack,rig:PartnerRig,time:number){
+    for(const g of this.groups)g.count=0;
+    const sword=track.chart.mode==='sword';
+    this.hand(track,rig,1,sword);this.hand(track,rig,-1,sword);
+    for(let i=track.first;i<track.end;i++)this.cue(track.cues[i],time,rig);
+    for(const g of this.groups){
+      g.visible=g.count>0;
+      if(g.visible){g.instanceMatrix.needsUpdate=true;g.instanceColor!.needsUpdate=true;}
+    }
+  }
+}

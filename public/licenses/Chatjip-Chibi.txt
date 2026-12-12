@@ -1,0 +1,18 @@
+Chatjip Chibi — VR workout partner
+
+Original model and retargeted idle clip
+https://github.com/totokim222111/ai-character-sheets/tree/1cab528b6fa691193c012e02d3ef183ba5ecc52d/3d-models/chatjip-chibi
+Source files include original/chatjip-chibi-jacket.glb and original/chatjip-chibi-motions.glb.
+
+The model is released under the Unlicense (https://unlicense.org/).
+The original character author is unknown. This is an unofficial fan character.
+No association or endorsement by any company is implied. Logos and trademarks
+remain the property of their respective owners.
+
+Idle motion from the Quaternius Universal Animation Library (CC0)
+https://quaternius.com/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+For this game, the dressed mesh was simplified and packed into one textured,
+skinned draw. Blink, joy and fun expressions, the original skeleton and the
+idle loop were retained. Exercise movements are driven by the song chart.

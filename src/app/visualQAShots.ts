@@ -57,7 +57,7 @@ interface Host {
 }
 
 const eye=1.59, songId='bittersweet-echoes', playTime=46.08, clockStart=100;
-const settings:Record<string,SettingPage>={'settings-play':'play','settings-fist':'hands','settings-sound':'voice','settings-other':'other'};
+const settings:Record<string,SettingPage>={'settings-play':'play','settings-fist':'hands','settings-sound':'voice','settings-coach':'coach','settings-other':'other'};
 const bodyShots:Record<string,string>={'play-squat':'squat','play-weave':'weave','play-step':'step','play-guard':'guard'};
 const housings:Record<string,string>={'play-forge':'forge','play-optic':'optic','play-turbine':'turbine'};
 const swordSettingsShots:Record<string,SettingPage>={'sword-settings':'sword','sword-settings-sound':'voice'};

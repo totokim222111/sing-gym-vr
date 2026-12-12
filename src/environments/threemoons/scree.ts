@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {viewBatch} from '../kit/viewBatches';
 import {contactShadows,finish,fogGLSL,fogUniforms,seeded} from '../kit';
 import type {EnvironmentSettings} from '../types';
 
@@ -46,6 +47,7 @@ export function scree(settings:EnvironmentSettings){
       if(size>.065)contacts.push({x,y:-.22,z,yaw:pose.rotation.y,contact:[pose.scale.x*1.25,size*1.10]});
     }
     mesh.name='wind-scattered-basalt-'+form;group.add(mesh);
+    viewBatch(mesh);
   }
   group.add(contactShadows(contacts));return {object:group};
 }

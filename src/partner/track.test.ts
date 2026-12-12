@@ -1,0 +1,51 @@
+import {expect,it} from 'vitest';
+import {PartnerTrack} from './track';
+import type {PlayChart,PlayNote} from '../game/types';
+
+const chart=(notes:PlayNote[])=>({format:2,bpm:125,duration:100,offset:0,notes} as PlayChart);
+const punch=(t:number):PlayNote=>({t,b:2*t,k:'punch',dir:'F',hand:'R',row:'mid',col:1});
+
+it('preserves time, hand, lane and direction, with no writes to the player chart',()=>{
+  const pair:PlayNote[]=[{t:1,b:2,k:'slash',dir:'UR',hand:'L',row:2,col:-1},
+    {t:1,b:2,k:'slash',dir:'DL',hand:'R',row:0,col:2},
+    {t:1.125,b:2.25,k:'slash',dir:'any',hand:'L',row:1,col:0}];
+  const input=chart(pair),saved=JSON.stringify(input),tr=new PartnerTrack(input);
+  tr.sample(1,.25);
+  expect(tr.left.force).toBe(1);expect(tr.right.force).toBe(1);
+  expect(tr.left.tip.distanceTo(tr.cues[0].point)).toBeLessThan(1e-8);
+  expect(tr.right.tip.distanceTo(tr.cues[1].point)).toBeLessThan(1e-8);
+  expect(tr.cues[0].axis.x).toBeLessThan(0);expect(tr.cues[0].axis.y).toBeGreaterThan(0);
+  expect(tr.left.tip.x).toBeGreaterThan(0);expect(tr.right.tip.y).toBeLessThan(tr.left.tip.y);
+  tr.sample(1.125,0);expect(tr.left.tip.distanceTo(tr.cues[2].point)).toBeLessThan(1e-8);
+  expect(JSON.stringify(input)).toBe(saved);
+});
+it('hits every key on a fast roll independently of sampling interval, misses and seeks',()=>{
+  const notes=Array.from({length:92},(_,i)=>punch(.24+i*.126));
+  const tr=new PartnerTrack(chart(notes));
+  for(const hz of [36,72,90,120]){
+    const seen=new Set<number>();
+    for(let t=0;t<12;t+=1/hz){
+      tr.sample(t,0);
+      for(let i=tr.first;i<tr.end;i++)if(tr.cues[i].t<=t)seen.add(i);
+    }
+    expect(seen.size).toBe(notes.length);
+    for(const n of [...notes].reverse()){
+      tr.sample(n.t,0);
+      expect(tr.right.wrist.z).toBeCloseTo(.163,6);
+      expect(tr.impact).toBe(1);
+    }
+  }
+});
+it('reacts to each guard beat and holds body cues for the authored time',()=>{
+  const tr=new PartnerTrack(chart([
+    {t:1,b:2,k:'guard',interval:.18,count:4},
+    {t:2.5,b:5,k:'squat',len:1.2},punch(3),
+    {t:4.3,b:8.6,k:'weave',dir:'LR'},{t:5.5,b:11,k:'step',side:'L'},
+  ]));
+  expect(tr.cues).toHaveLength(8);
+  for(const t of [1,1.18,1.36,1.54]){tr.sample(t,0);expect(tr.guard).toBe(1);expect(tr.impact).toBe(1);}
+  tr.sample(3.65,0);expect(tr.duck).toBe(1);
+  tr.sample(4.47,0);expect(tr.shift).toBeLessThan(0);
+  tr.sample(5.5,0);expect(tr.step).toBe(1);
+  tr.sample(0,0);expect(tr.duck+tr.shift+tr.guard+tr.impact).toBe(0);
+});

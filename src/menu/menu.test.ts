@@ -151,7 +151,7 @@ const boxingAxes=[
 const swordAxes=[
   'bladeLength','bladeAngleX','bladeAngleY','bladeAngleZ','bladeOffsetX','bladeOffsetY','bladeOffsetZ',
 ];
-const coachControls=['voiceEnabled','voiceVolume','voiceDuck','voiceLanguage'];
+const coachControls=['partnerEnabled','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage'];
 const boxingSound=['musicVolume','lobbyMusicEnabled','hitVolume','hitSound','missCueEnabled'];
 const swordSound=['musicVolume','lobbyMusicEnabled','swordHitVolume','cutSfx','missCueEnabled'];
 const boxingHands=['triggerAlign','recalibrate','gloveShape','gloveSize','separateHands','editGloveHand',...boxingAxes,'resetGlove'];
@@ -210,7 +210,7 @@ it.each([
 it('retains the prior setting keys once, including the separately adjustable right hand',()=>{
   const shared=[
     'triggerAlign','orbSpeedMode','orbSpeed','flightLead','duckDepth','objectScale','musicVolume','lobbyMusicEnabled','missCueEnabled',
-    'coach','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage','environments','mood','fx','art','offsetMs','weight',
+    'coach','partnerEnabled','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage','environments','mood','fx','art','offsetMs','weight',
   ];
   // The old hands page exposed these keys in both modes. They tune the boxing glove and remain
   // available in sword's calibration guide wherever they affect the blade pose.

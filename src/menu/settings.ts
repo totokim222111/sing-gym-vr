@@ -46,7 +46,7 @@ const rightDefaultPosition=mirrorGlovePosition(defaultPosition);
 export const defaultSettings: MenuSettings = {
   mode:'boxing',bladeLength:1,cutSpeed:CUT_SPEED_DEFAULT,cutJudge:'swing',swordSpread:100,swordShell:'steel',swordBlade:DEFAULT_BLADE_STYLE,swordBead:DEFAULT_BEAD,cutSfx:DEFAULT_CUT_SFX,missCueEnabled:true,lobbyMusicEnabled:true,
   bladeAngleX:0,bladeAngleY:0,bladeAngleZ:0,bladeOffsetX:0,bladeOffsetY:0,bladeOffsetZ:0,
-  coach:currentCoach(),flightLead:FLIGHT_LEAD,mood:'day', housing:'core', contactMargin:DEFAULT_CONTACT_MARGIN, environment: 'lake', fx: 'high', art:'new', gloveShape:'mechanical', hitSound: 'A', hitImpact: 'normal', objectScale: DEFAULT_ORB_SCALE, orbHeightCm:0, duckDepth:'normal',
+  partnerEnabled:true,coach:currentCoach(),flightLead:FLIGHT_LEAD,mood:'day', housing:'core', contactMargin:DEFAULT_CONTACT_MARGIN, environment: 'lake', fx: 'high', art:'new', gloveShape:'mechanical', hitSound: 'A', hitImpact: 'normal', objectScale: DEFAULT_ORB_SCALE, orbHeightCm:0, duckDepth:'normal',
   gloveX:defaultAngles[0],gloveY:defaultAngles[1],gloveZ:defaultAngles[2],
   rightGloveX:defaultAngles[0],rightGloveY:defaultAngles[1],rightGloveZ:defaultAngles[2],
   glovePositionX:defaultPosition[0],glovePositionY:defaultPosition[1],glovePositionZ:defaultPosition[2],
@@ -157,6 +157,7 @@ const voice:readonly Row[]=[
 ];
 const coach:readonly Row[]=[
   ...(rigs.length?[{...cycle('coach','코치',rigs,rigs.map(id=>coachNames[id])),hide:'pausedOrLobby' as const}]:[]),
+  cycle('partnerEnabled','치비 파트너',[true,false],['켬','끔']),
   cycle('voiceEnabled','음성',[true,false],['켬','끔']),
   range('voiceVolume','코치 음량',0,100,10,n=>n+'%'),
   cycle('voiceDuck','말할 때 음악',['light','normal','deep'],['조금 줄임','보통','많이 줄임']),

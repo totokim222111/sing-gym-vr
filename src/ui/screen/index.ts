@@ -29,6 +29,7 @@ const openAt=glassReveal;
 const gradeInk={PERFECT:C.yellow,GREAT:'#91F8DB',GOOD:C.cream,WEAK:'#FFCBB0',MISS:'#FF9A84'};
 const powerLayout={x:.86,boostHeight:.20,speedUnitHeight:.255,rollSeconds:.035};
 const swordBoardHeight={left:1.72,right:1.8};
+const boxingPowerHeight=1.08;
 const glassOpacity={score:.67,speech:.70,large:.67,chip:.68};
 
 /** World-space screens, no DOM overlay, camera changes, lights or post-processing. */
@@ -86,8 +87,8 @@ export class ScreenUI implements GameUI {
   get displayedScore(){return this.flights.displayed;}
   private place(){
     const left=this.sword?4.87:2.4,right=this.sword?3.83:2.4,d=this.sword?5.55:5;
-    Object.assign(this.left,frame(-left,this.eye+(this.sword?swordBoardHeight.left:.2),-d,Math.atan2(left,d)));
-    Object.assign(this.right,frame(right,this.eye+(this.sword?swordBoardHeight.right:.2),-d,-Math.atan2(right,d)));
+    Object.assign(this.left,frame(-left,this.eye+(this.sword?swordBoardHeight.left:scoreColumn.eyeOffset),-d,Math.atan2(left,d)));
+    Object.assign(this.right,frame(right,this.eye+(this.sword?swordBoardHeight.right:boxingPowerHeight),-d,-Math.atan2(right,d)));
     Object.assign(this.middle,frame(0,this.eye+.1,-4.2));Object.assign(this.ribbon,frame(0,this.eye+2.05,-6));
     this.left.radius=10;this.right.radius=10;this.middle.radius=12;this.ribbon.radius=12;
   }
@@ -317,7 +318,7 @@ export class ScreenUI implements GameUI {
   }
   private rightScreen(time:number){
     const f=this.right,tone=stageColors[this.energy],ca=time-this.comboAt,ba=time-this.breakAt;
-    f.y=this.eye+(this.sword&&this.phase==='playing'?swordBoardHeight.right:.2)+glassBob(time+.45);f.scale=1;
+    f.y=this.eye+(this.phase==='playing'||this.phase==='countdown'?(this.sword?swordBoardHeight.right:boxingPowerHeight):.2)+glassBob(time+.45);f.scale=1;
     const comboX=-.22,comboY=.28;
     if(this.combo>=5||ba>=0&&ba<.5){
       const reveal=openAt(time-this.comboGlassAt);

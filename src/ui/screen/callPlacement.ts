@@ -10,7 +10,7 @@ export const coachCallLayout = {
 } as const;
 
 export const callWidth = .86, callHeight = 1.21, videoHeight = .96;
-export const scoreColumn={x:.04,width:1.75,eyeOffset:.37,caloriesY:-.24,callTop:-.42} as const;
+export const scoreColumn={x:.04,width:1.75,eyeOffset:1.03,caloriesY:-.24,callTop:-.49} as const;
 export const playCall={header:.25,video:.46,captionHeight:.209,textHeight:.225,padding:.09,captionX:.27,captionWidth:1.10} as const;
 export const playCallHeight=(lines:number)=>Math.max(.56,playCall.header+playCall.captionHeight*lines+playCall.padding);
 

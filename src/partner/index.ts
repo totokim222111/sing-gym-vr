@@ -1,0 +1,82 @@
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {PartnerRig} from './rig';
+import {PartnerKit} from './kit';
+import {PartnerTrack} from './track';
+import type {PlayChart} from '../game/types';
+
+const partnerPath='models/chatjip-chibi-vr.glb';
+
+// A soft studio key and cool rim keep the face legible in night and day venues.
+// Use the skinned normals after the morph and skinning chunks, once per vertex.
+function jacket(texture:T.Texture){
+  const mat=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide,toneMapped:false});
+  mat.name='partner-jacket';
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 vJacketLight;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      vec3 n=normalize(mat3(modelMatrix)*objectNormal);
+      float light=smoothstep(-.62,.81,dot(n,vec3(-.42,.78,.46)));
+      float rim=1.-abs(dot(normalize(-mvPosition.xyz),normalize(normalMatrix*objectNormal)));
+      vJacketLight=vec3(.53,.53,.68)+light*vec3(.58,.55,.50)+rim*rim*vec3(.14,.22,.29);`);
+    shader.fragmentShader='varying vec3 vJacketLight;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      diffuseColor.rgb*=vJacketLight;`);
+  };
+  mat.customProgramCacheKey=()=>mat.name;
+  return mat;
+}
+
+/** One optional, shared partner lives under the recentered stage, independent
+ * of the two resident player skins. No subscriptions to game or input events. */
+export class TrainingPartner {
+  readonly root=new T.Group();
+  private loading?:Promise<void>;
+  private rig?:PartnerRig;
+  private kit?:PartnerKit;
+  private track?:PartnerTrack;
+  constructor(){
+    this.root.name='training-partner';this.root.visible=false;
+    this.root.rotation.y=-1.22;
+    this.root.scale.setScalar(1.03);
+  }
+  get ready(){return !!this.rig;}
+  load(){
+    if(!this.loading)this.loading=this.prepare().catch(error=>{
+      // A missing optional model should not prevent a workout. Retry next song.
+      this.loading=undefined;
+      console.warn('치비 파트너를 불러오지 못했습니다.',error);
+    });
+    return this.loading;
+  }
+  private async prepare(){
+    const url=new URL(partnerPath,document.baseURI);
+    const response=await fetch(url,{signal:AbortSignal.timeout(8500)});
+    if(!response.ok)throw Error('Partner HTTP '+response.status);
+    const gltf=await new GLTFLoader().parseAsync(await response.arrayBuffer(),new URL('.',url).href);
+    const model=gltf.scene.getObjectByName('Chatjip');
+    if(!(model instanceof T.SkinnedMesh)||Array.isArray(model.material)||!model.material.map)throw Error('Invalid partner mesh');
+    const old=model.material;
+    model.material=jacket(old.map);old.dispose();
+    // Cover the envelope of every pose. Never compute CPU skin bounds during play.
+    model.boundingSphere=new T.Sphere(new T.Vector3(0,.47,0),.80);
+    const rig=new PartnerRig(model,gltf.animations[0]);
+    this.kit=new PartnerKit(this.root);
+    this.root.add(gltf.scene);
+    this.rig=rig;
+  }
+  bind(chart:PlayChart){
+    if(this.rig&&this.track?.chart!==chart)this.track=new PartnerTrack(chart);
+  }
+  stop(){this.root.visible=false;this.track=undefined;}
+  update(chart:PlayChart|undefined,eye:number,time:number,beat:number){
+    if(!chart||!this.rig||!this.kit){this.root.visible=false;return;}
+    this.bind(chart);
+    const track=this.track!;
+    this.root.position.set(1.63,Math.max(.12,eye-1.075),-2.46);
+    this.root.visible=true;
+    track.sample(time,beat);
+    this.rig.update(time,beat,track);
+    this.kit.update(track,this.rig,time);
+  }
+}

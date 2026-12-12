@@ -61,6 +61,7 @@ import { modeLibrary,modeListing,loadLibrary, type SongEntry } from '../songs/li
 import { createFavorites } from '../songs/favorites';
 import { FlowMachine,type FlowState } from '../flow/machine';
 import { FlightLoader } from '../flow/flightLoader';
+import { TrainingPartner } from '../partner';
 import { warmScene } from '../flow/warm';
 import { preparationFrame,prepareInFrames } from '../flow/modePreparation';
 import { warmModeMeshes } from '../render/modeWarm';
@@ -134,7 +135,7 @@ const testDuration=import.meta.env.DEV?Math.max(0,Math.min(131,Number(params.get
 const legacyDirect=import.meta.env.DEV&&params.get('direct')==='1';
 const queryAutoplay=(!cinematic||import.meta.env.DEV)&&params.has('autoplay')&&params.get('autoplay')!=='0';
 auto.checked=queryAutoplay;
-const profile:Profile & AudioVolumes & Pick<MenuSettings,'missCueEnabled'|'swordHitVolume'|'lobbyMusicEnabled'>={profileVersion:ORB_PROFILE_VERSION,orbHeightCm:0,duckDepth:'normal',height:0,weight:0,offsetMs:0,maxSpeed:4.5,reach:0,orbSpeedMode:'auto',orbSpeed:defaultSettings.orbSpeed,powerSpeed:defaultSettings.powerSpeed,orbScale:DEFAULT_ORB_SCALE,hitSfx:'A',hitImpact:'normal',contactMargin:defaultSettings.contactMargin,...migrateGloveCalibration({}),gloveSize:100,gloveShape:'mechanical',missCueEnabled:defaultSettings.missCueEnabled,lobbyMusicEnabled:defaultSettings.lobbyMusicEnabled,...defaultAudioVolumes,swordHitVolume:defaultSwordHitVolume};
+const profile:Profile & AudioVolumes & Pick<MenuSettings,'missCueEnabled'|'swordHitVolume'|'lobbyMusicEnabled'|'partnerEnabled'>={partnerEnabled:true,profileVersion:ORB_PROFILE_VERSION,orbHeightCm:0,duckDepth:'normal',height:0,weight:0,offsetMs:0,maxSpeed:4.5,reach:0,orbSpeedMode:'auto',orbSpeed:defaultSettings.orbSpeed,powerSpeed:defaultSettings.powerSpeed,orbScale:DEFAULT_ORB_SCALE,hitSfx:'A',hitImpact:'normal',contactMargin:defaultSettings.contactMargin,...migrateGloveCalibration({}),gloveSize:100,gloveShape:'mechanical',missCueEnabled:defaultSettings.missCueEnabled,lobbyMusicEnabled:defaultSettings.lobbyMusicEnabled,...defaultAudioVolumes,swordHitVolume:defaultSwordHitVolume};
 let coach=defaultSettings.coach, voiceSettings={...voiceDefaults};
 const hitSounds=['A','B','C'] as const;
 const gloveKeys=['gloveLeft','gloveRight'] as const;
@@ -146,6 +147,7 @@ try{const stored=localStorage.getItem('vrgym.profile'),p=JSON.parse(stored||'{}'
   const obsoleteSettings='jump' in p;
   Object.assign(profile,migrateGloveCalibration(p));
   Object.assign(profile,readSettingsVolumes(p));
+  profile.partnerEnabled=p.partnerEnabled!==false;
   profile.missCueEnabled=p.missCueEnabled!==false;
   profile.lobbyMusicEnabled=p.lobbyMusicEnabled!==false;
   profile.swordShell=readShellChoice(p.swordShell);profile.swordBead=readBeadStyle(p.swordBead);profile.cutSfx=readCutSfx(p.cutSfx);
@@ -202,6 +204,8 @@ const labelCourse=()=>renderer.domElement.setAttribute('aria-label',profile.mode
 stage.append(renderer.domElement);labelCourse();renderer.domElement.tabIndex=0;
 const camera=new T.PerspectiveCamera(72,1,.03,1000);
 const events=new GameEvents(),uiRoot=new T.Group();let objectRoot=new T.Group();world.add(uiRoot);scene.add(objectRoot);
+const partner=new TrainingPartner();world.add(partner.root);
+function loadPartner(){return profile.partnerEnabled?partner.load():Promise.resolve();}
 const debugRoot=new T.Group();world.add(debugRoot);
 const hitDebug=params.get('hitdebug')==='1'?(await import('./hitDebug')).startHitDebug(debugRoot,events):undefined;
 let fx:FxLevel=['high','mid','low'].includes(params.get('fx')||'')?params.get('fx') as FxLevel:savedFx;
@@ -934,7 +938,7 @@ function menuProfile():MenuSettings{
   const left=handTuning(0),right=handTuning(1);
   const [gloveX,gloveY,gloveZ]=left.angles,[rightGloveX,rightGloveY,rightGloveZ]=right.angles;
   const [glovePositionX,glovePositionY,glovePositionZ]=left.position,[rightGlovePositionX,rightGlovePositionY,rightGlovePositionZ]=right.position;
-  return {mode:profile.mode!,...swordSettings(profile),swordShell:profile.swordShell!,swordBead:profile.swordBead!,cutSfx:profile.cutSfx!,coach,...voiceSettings,musicVolume:profile.musicVolume,lobbyMusicEnabled:profile.lobbyMusicEnabled,hitVolume:profile.hitVolume,swordHitVolume:profile.swordHitVolume,flightLead:readFlightLead(profile.flightLead),mood,housing:choices.housing,contactMargin:profile.contactMargin!,environment:choices.venue,fx,art,gloveShape:profile.gloveShape!,hitSound:profile.hitSfx!,hitImpact:profile.hitImpact!,duckDepth:profile.duckDepth!,objectScale:profile.orbScale!,orbHeightCm:profile.orbHeightCm!,
+  return {partnerEnabled:profile.partnerEnabled,mode:profile.mode!,...swordSettings(profile),swordShell:profile.swordShell!,swordBead:profile.swordBead!,cutSfx:profile.cutSfx!,coach,...voiceSettings,musicVolume:profile.musicVolume,lobbyMusicEnabled:profile.lobbyMusicEnabled,hitVolume:profile.hitVolume,swordHitVolume:profile.swordHitVolume,flightLead:readFlightLead(profile.flightLead),mood,housing:choices.housing,contactMargin:profile.contactMargin!,environment:choices.venue,fx,art,gloveShape:profile.gloveShape!,hitSound:profile.hitSfx!,hitImpact:profile.hitImpact!,duckDepth:profile.duckDepth!,objectScale:profile.orbScale!,orbHeightCm:profile.orbHeightCm!,
     gloveX,gloveY,gloveZ,rightGloveX,rightGloveY,rightGloveZ,glovePositionX,glovePositionY,glovePositionZ,rightGlovePositionX,rightGlovePositionY,rightGlovePositionZ,
     separateHands:!!profile.separateHands,gloveSize:profile.gloveSize!,missCueEnabled:profile.missCueEnabled,
     offsetMs:profile.offsetMs,orbSpeed:profile.orbSpeed!,orbSpeedMode:profile.orbSpeedMode!,powerSpeed:readPowerSpeed(profile.powerSpeed),weight:profile.weight};
@@ -971,6 +975,12 @@ function resetGlove(){
   glovePoseChanged();saveProfile();
 }
 function menuSettings(patch:Partial<MenuSettings>){
+  if(patch.partnerEnabled!==undefined){
+    profile.partnerEnabled=patch.partnerEnabled;
+    warmedArena=undefined;
+    if(!profile.partnerEnabled)partner.stop();
+    else if(flow.phase==='paused')void loadPartner();
+  }
   if(patch.voiceEnabled!==undefined||patch.voiceLanguage!==undefined||patch.voiceVolume!==undefined||patch.voiceDuck!==undefined){
     voiceSettings=readVoiceSettings({...voiceSettings,...patch});
     voice?.configure(coach,voiceSettings);
@@ -1192,7 +1202,7 @@ function stopRun(){
     void workout.save(partial,coach).catch(error=>{status.textContent=String(error);});
   }
   preparation?.abort();preparation=undefined;busy=false;audio?.stop();unfreeze();hideGloveGuide();alignmentRequested=false;rightAlignAt=-1;
-  chart=undefined;engine=undefined;workoutCues=undefined;lastResult=undefined;songTime=-5;desktopBody.reset();
+  partner.stop();chart=undefined;engine=undefined;workoutCues=undefined;lastResult=undefined;songTime=-5;desktopBody.reset();
   hapticAt.fill(-1);repeatHapticAt.fill(-1);cancelHitHaptics();pauseButtons.fill(-2);
   return quit;
 }
@@ -1268,7 +1278,7 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
       installEnvironment(venue.id);environment.update(0,0,camera);updateFlowDaylight();progress('venue',.35);
       await environment.ready;check();timingSpan('song/venue-assets',prepare,{venue:venue.id,reused});progress('venue');
     })();
-    const loadModels=(cinematic&&art==='new'?warmArt():Promise.resolve()).then(()=>{
+    const loadModels=Promise.all([cinematic&&art==='new'?warmArt():undefined,loadPartner()]).then(()=>{
       check();environment.setArt?.(art);timingSpan('song/models',started);progress('models');
     });
     const prepareHud=async()=>{
@@ -1350,6 +1360,7 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
     ]);
     check();
     chart=loaded;engine=new GameEngine(loaded,profile,events,layout);
+    if(profile.partnerEnabled)partner.bind(loaded);
     if(hitDebug)engine.trace=hitDebug.trace;
     if(introCue==='next_random')await loadingLine;
     loadingVoiceOpen=false;
@@ -2270,7 +2281,7 @@ function warmOtherModeStereo(){
     updateGloves();
   }
 }
-function arenaVariant(){return [art,housing,fx,coach,mood].join('/');}
+function arenaVariant(){return [art,housing,fx,coach,mood,profile.partnerEnabled&&partner.ready].join('/');}
 function needsArenaWarm(){
   return !ui||ui===failedUI||warmedArena?.world!==environment||warmedArena.skin!==objects||warmedArena.hud!==ui||warmedArena.variant!==arenaVariant();
 }
@@ -2278,6 +2289,7 @@ async function warmArena(signal:AbortSignal,progress:(value:number)=>void){
   const resources={world:environment,skin:objects,hud:ui,variant:arenaVariant()};
   await warmScene(renderer,environment.root,camera,scene,signal,value=>progress(value*.62),'song/venue-gpu');
   await warmScene(renderer,objectRoot,camera,scene,signal,value=>progress(.62+value*.30),'song/objects-gpu');
+  if(profile.partnerEnabled&&partner.ready)await warmScene(renderer,partner.root,camera,scene,signal,undefined,'song/partner-gpu');
   await warmScene(renderer,uiRoot,camera,scene,signal,value=>progress(.92+value*.08),'song/hud-gpu');
   signal.throwIfAborted();return resources;
 }
@@ -2502,6 +2514,8 @@ function animate(ms:number){
     else objects.targets.put(0,practiceNote,practiceOrb.x-originX,practiceOrb.y,practiceOrb.z-originZ,time-practiceAt,undefined,undefined,undefined,true);
   }
   drawMenuTargets(time);
+  const performing=flow.phase==='playing'||flow.phase==='countdown'||(pendingWarmDraw&&!pendingWarmDraw.lobby);
+  partner.update(profile.partnerEnabled&&performing?chart:undefined,engine?.eye??profileEye(),songTime,beat);
   if(flow.phase==='playing'&&engine&&chart){
     const previewTime=flightPreviewTime();
     for(let i=engine.first;i<chart.notes.length;i++){
@@ -2600,7 +2614,7 @@ void libraryReady.catch(error=>{
 if(visualQA)void import('./visualQAShots').then(({installVisualQAShots})=>{
   installVisualQAShots(visualQA,{
     libraryReady,flow,flowStage,renderer,camera,scene,objectRoot,uiRoot,events,get objects(){return objects;},
-    profile,choices,ensureMenu,ensureHUD,loadChart,warmArt,anchorFlow,setLobbyBackdrop,move,setPhase,
+    profile,choices,ensureMenu,ensureHUD,loadChart,async warmArt(){await Promise.all([warmArt(),loadPartner()]);},anchorFlow,setLobbyBackdrop,move,setPhase,
     get songs(){return songs;},get coach(){return coach;},get environment(){return environment;},
     async venue(id,value){venueModule??=await loadVenueModule();mood=value;scene.userData.mood=value;
       installEnvironment(id);updateFlowDaylight();await environment.ready;environment.update(0,0,camera);},
