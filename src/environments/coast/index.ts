@@ -1,3 +1,4 @@
+import {sailing} from '../kit/sailing';
 import {skyProbe} from '../zenithAssets';
 import * as T from 'three';
 import type { EnvironmentContext, EnvironmentSettings } from '../types';
@@ -5,11 +6,11 @@ import { assemble, birds, motion, optional, skyDome } from '../kit';
 import {breakwater,coastMoon,quayFloor} from './breakwater';
 import {moonlitSky} from '../lake/moonlight';
 import { paintedSky, painting } from './painting';
-import { sunsetSea, sailboat, mooringBuoys } from './sea';
+import { sunsetSea, mooringBuoys } from './sea';
 import { gulls } from './life';
 import { lighthouseBeam } from './lighthouseBeam';
 
-export const meta={id:'coast',thumb:'environments/coast/thumb.webp',title:'노을 해안',description:'석재 방파제와 황동 가로등을 따라 등대로 이어지는 늦은 오후의 바다'};
+export const meta={id:'coast',thumb:'environments/coast/thumb.webp',title:'노을 해안',description:'등대와 범선 사이로 노을이 내리는 돌 방파제'};
 const sun=[-.81,.19,-.59] as const;
 export const settings={
   laneContrast:1,exposure:.96,probe:skyProbe('coast'),
@@ -36,7 +37,7 @@ export function createEnvironment(context:EnvironmentContext){
     painting('rear-hamlet.webp',155,180,112,-3,38,settings),
     ...breakwater(settings),
     birds({count:17,distance:160,altitude:23,spread:135,color:'#6c617f',seed:19},clock),
-    optional(gulls(clock)),sailboat(clock),mooringBuoys(),lighthouseBeam(clock),
+    optional(gulls(clock)),sailing('coast',clock),mooringBuoys(),lighthouseBeam(clock),
   ];
   const environment=assemble(meta,context,settings,clock,parts,{probe:'environments/coast/probe-night.png',direction:coastMoon});
   environment.root.traverse(o=>{if(o instanceof T.DirectionalLight){o.color.set('#ffc998');o.intensity=Math.PI*.24;}});

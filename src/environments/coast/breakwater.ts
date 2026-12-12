@@ -6,7 +6,7 @@ import {lightWalkway} from '../lake/moonlight';
 
 const top=.004;
 export const coastMoon=[-.82,.31,-1] as const;
-export const beacon={model:'tower',x:-29.2,z:-49.85,y:top,scale:1.18,contact:[2.85,2.85] as const};
+export const beacon={model:'tower',x:-59.8,z:-66.5,y:top,scale:1.08,contact:[2.85,2.85] as const};
 function halfWidth(z:number){return z>=-7?5.85:z< -34?5.42:4.58;}
 export function quayFloor(x:number,z:number){
   if(z>=-52.2&&z<=-46.3&&Math.abs(x)<=5.39)return top;

@@ -40,14 +40,20 @@ export function walkway(id:string,settings:EnvironmentSettings,kind:Finish){
     const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;
     // Clockwise from above (+Y). Clip lengths differ at each cleaved corner.
     const h=Array.from({length:4},()=>Math.min(w*.21,d*.21,clip*(.55+random()*.85)));
-    if(kind==='oak'&&(z < -12 || z > 8)){
-      // At this distance the 9 mm chamfer fits inside a pixel. Keep the four corners
-      // and the same per-board material, seed and grain without the buried side walls.
+    const distantBoard=kind==='oak'&&(z < -12 || z > 8);
+    const distantPaving=kind==='granite'&&depth<=.4&&Math.abs(z)>18;
+    if(distantBoard||distantPaving){
+      // Keep the four corners and per-block seed on distant deck tops. Only
+      // remove buried faces, preserving the raised curbs and the seaward walls.
       const start=positions.length/3,seed=random()*93;
       positions.push(a,y,c,a,y,e,b,y,e,b,y,c);
       surfaces.push(seed,shade,0,0, seed,shade,0,d, seed,shade,w,d, seed,shade,w,0);
       indices.push(start,start+1,start+2,start,start+2,start+3);
       return 4;
+    }
+    if(kind==='granite'&&Math.abs(z)>19&&clip<=.15){
+      block([[a,c],[a,e],[b,e],[b,c]],y,depth,.045,shade);
+      return 12;
     }
     block([[a+h[0],c],[a,c+h[0]],[a,e-h[1]],[a+h[1],e],[b-h[2],e],[b,e-h[2]],[b,c+h[3]],[b-h[3],c]],y,depth,Math.min(kind==='oak'?.009:.045,depth*.16),shade);
     return 24;

@@ -106,14 +106,3 @@ export function mooringBuoys():EnvironmentPart {
   buoys.name='harbour-spar-buoys';
   return {object:buoys};
 }
-
-export function sailboat(clock:Motion):EnvironmentPart {
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.Float32BufferAttribute([
-    -2,0,0,2.2,0,0,1.4,-.6,0,-2,0,0,1.4,-.6,0,-1.1,-.6,0,
-    0,.2,0,0,6,0,-2.2,.2,0,.18,.2,.01,2,.2,.01,.18,4.7,.01,
-  ],3));
-  const material=new T.MeshBasicMaterial({color:'#535274',side:T.DoubleSide,fog:false});
-  const object=new T.Mesh(geometry,material);object.name='distant-sailboat';object.position.set(95,-1.62,-365);
-  return {object,update(t){object.position.x=95+Math.sin(t*.002)*42;object.rotation.z=Math.sin(t*.34)*.035;}};
-}

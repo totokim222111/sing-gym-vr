@@ -203,3 +203,9 @@ WebGL 셰이더 컴파일·링크 로그를 확인한다. Windows에서는 격�
 은빛 아치 너머에 일식이 떠 있는 수상 공연장이다. 수면은 하늘과 도시의 방향을 다시 계산해 반사하고, 박자에 맞춰 양쪽 조명이 차례로 켜진다. 일식의 밝은 테두리는 노트가 다가오는 구역을 벗어나게 잡았다. 원래 모습으로 고정이다.
 
 `node tools/gen/env/eclipse/sky.mjs`로 하늘과 항구의 원경을 생성하고 `node tools/gen/env/eclipse/capture.mjs`로 6방향 반사 프로브와 로비 사진을 굽는다. 고해상도 리소스는 폭 2048px를 넘는 데스크톱에 한해 사용한다. 헤드셋은 4096px 원경을 사용한다. `node tools/visual-review.mjs --shots play-eclipse,sword-play-eclipse,sword-budget-eclipse`로 두 모드와 밀집 구간을 확인한다.
+
+## 호수와 해안의 범선
+
+산정 호수와 노을 해안은 `kit/sailing.ts`의 선체와 돛 구조를 공유한다. 물에 비친 상은 배의 정점 버퍼를 함께 쓰며, 수면 아래에 뒤집은 돛과 한쪽 외판만 그린다. 양쪽 눈에서 카메라와 수면의 교점을 따로 계산한다. 두 수면의 깊이 기록을 켤 경우 반사도 함께 수정해야 한다.
+
+`node tools/gen/env/refresh-venue.mjs lake`와 `node tools/gen/env/refresh-venue.mjs coast`로 선택 화면과 낮밤 조명 프로브를 다시 만든다. `--preview`는 검토용 사진만 저장한다. 바뀐 선착장과 등대의 위치는 `play-lake`, `play-coast`, `play-coast-night`, `sword-play-lake`, `sword-play-coast`에서 확인할 수 있다.

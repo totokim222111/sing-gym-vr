@@ -63,6 +63,7 @@ const housings:Record<string,string>={'play-forge':'forge','play-optic':'optic',
 const swordSettingsShots:Record<string,SettingPage>={'sword-settings':'sword','sword-settings-sound':'voice'};
 const swordVenues:Record<string,string>={
   'sword-play-eclipse':'eclipse','sword-play-dark':'rooftop','sword-play-bright':'mirror','sword-play-new':'geode',
+  'sword-play-coast':'coast','sword-play-coast-night':'coast',
   'sword-play-classic':'classic','sword-play-classic-night':'classic',
 };
 const swordTime=16;
@@ -256,7 +257,7 @@ export function installVisualQAShots(qa:VisualQA,host:Host){
   async function arena(id:string,loaded:Chart){
     if(id==='down-strike')return downStrike(loaded);
     if(id.startsWith('sword-'))return swordArena(id,loaded);
-    const venue=id.startsWith('play-classic')?'classic':id==='play-eclipse'?'eclipse':id==='play-dark'?'rooftop':id==='play-bright'?'mirror':id==='play-new'?'geode':'lake';
+    const venue=swordVenues['sword-'+id]??'lake';
     const mood=id.endsWith('-night')?'night':'day';
     selectedVenue=venue;selectedMood=mood;
     host.setPhase('loading');menu().hide();host.setLobbyBackdrop(false);flowStage.clear();

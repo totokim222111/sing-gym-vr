@@ -9,7 +9,7 @@ import {bakeProbe} from './mirror/probe.mjs';
 // Use the exact sky-probe suffix read by the runtime, including zenith charts.
 const caps=JSON.parse(await readFile('src/environments/zenithProbes.json','utf8'));
 const framing={
-  classic:[21,7,70],eclipse:[0,5,67],lake:[9,0,64],coast:[11,0,67],rooftop:[0,6,67],neogym:[-6,0,67],
+  classic:[21,7,70],eclipse:[0,5,67],lake:[9,0,64],coast:[5,0,76],rooftop:[0,6,67],neogym:[-6,0,67],
 };
 
 export async function captureVenue(venue,{preview=false}={}){

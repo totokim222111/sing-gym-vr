@@ -1,3 +1,4 @@
+import {sailing} from '../kit/sailing';
 import {backgroundCapPath} from '../kit/background';
 import * as T from 'three';
 import type { EnvironmentContext, EnvironmentSettings } from '../types';
@@ -12,7 +13,7 @@ import {zenithProjection} from '../kit/zenith';
 
 const sun=[-.42,.44,-.71] as const;
 
-export const meta={id:'lake',thumb:'environments/lake/thumb.webp',title:'산정 호수',description:'나룻배가 매인 나무 부두 너머로 설산과 소나무 섬이 비치는 맑은 호수'};
+export const meta={id:'lake',thumb:'environments/lake/thumb.webp',title:'산정 호수',description:'설산과 붉은 돛이 비치는 호숫가의 나무 부두'};
 export const settings={
   laneContrast:1,exposure:.96,probe:'environments/probes/lake.png',
   lighting:{direction:sun,key:'#fff0cc',sky:'#b9ddff',ground:'#8c9cbc',rim:'#ffd9a4',fog:'#c1e0eb',deck:{material:'timber',pigment:'#a5805d',ring:'#9d845f'}},
@@ -77,6 +78,6 @@ export function createEnvironment(context:EnvironmentContext){
     optional(lakeMist({x:0,y:2.8,z:175,width:350,height:4.5,opacity:.24,color:settings.lighting.fog},clock),'high'),
     optional(waterfallSpray(clock)),paintedClouds(url('cloud'),clock),
     birds({count:18,distance:115,altitude:37,spread:125,color:'#315d80',seed:31},clock),
-    ...jetty(settings),
+    ...jetty(settings),sailing('lake',clock),
   ],{probe:skyProbe('lake',true)});
 }
