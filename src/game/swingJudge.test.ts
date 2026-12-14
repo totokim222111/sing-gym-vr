@@ -125,6 +125,18 @@ describe('스윙 판정과 점수',()=>{
     expect(simulate({offset:r+.03,hand:'R'})).toMatchObject({events:['miss'],badCut:undefined});
     expect(simulate({offset:r+.03}).events).toEqual(['contact','score']);
   });
+  it.each([72,90,120])('catches a passing stroke outside the rim once at %i Hz without extending bad cuts',hz=>{
+    const r=engine().radiusAt(0);
+    for(const phase of [0,.45,.9])for(const side of [-1,1]){
+      const stroke={hz,phase,offset:side*(r+.14)};
+      const hit=simulate(stroke);
+      expect(hit.events).toEqual(['contact','score']);
+      expect(hit.result.cutStats?.center).toBe(0);
+      expect(simulate({...stroke,hand:'R'}).events).toEqual(['miss']);
+      expect(simulate({...stroke,deviation:180}).events).toEqual(['miss']);
+      expect(simulate({...stroke,offset:side*(r+.16)}).events).toEqual(['miss']);
+    }
+  });
   it('does not convert a poke, stale peak, slow drift or tracking jump into a cut',()=>{
     for(const mode of ['depth','hold','jump','slow','noise']){
       const e=engine(),b=new TrackedBlade();

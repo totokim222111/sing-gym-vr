@@ -1,7 +1,7 @@
 import {isHandNote} from './types';
 import {cutAxes} from './swordLayout';
 import {TrackedBlade,sweepBladeInto,bladeContactMotion,bladeMotion,cutAngle} from './bladeSweep';
-import {badRadius,goodRadius,DIRECTION_LIMIT,SwingCut,SwingMotion,SWING_POINTS} from './swingJudge';
+import {badRadius,entryRadius,goodRadius,DIRECTION_LIMIT,SwingCut,SwingMotion,SWING_POINTS,SWORD_CUT_MARGIN} from './swingJudge';
 import {BLADE_RADIUS} from '../objects/swords/blades';
 import {PreviewStroke} from './swordPreview';
 import {modes,readCutSpeed,SWORD_FEEDBACK_SPEED,swordSpread} from './modes';
@@ -28,7 +28,7 @@ import type { BodyPose } from './bodyJudge';
 const poseKeys=['hx','hy','hz','lx','ly','lz','rx','ry','rz','leftSpeed','rightSpeed'] as const;
 const WRONG_HAND_CONTACT=1,REAR_CONTACT=2,FRONT_CONTACT=3,REAR_PASS_ENDED=4;
 const REAR_CONTACT_STRIDE=12;
-export const SWORD_CUT_MARGIN=0.10;
+export {SWORD_CUT_MARGIN};
 export const SWORD_BLOCK_ANGLE=120;
 export type ContactReason='outside'|'hit'|'resting'|'slow'|'outward'|'tracking'|'face'|'wrong_hand'|'reverse';
 export type ContactTrace=(i:number,hand:Hand,reason:ContactReason,vx:number,vy:number,vz:number,offset:number,x:number,y:number,z:number,measuredSpeed?:number,incidenceDeg?:number,cutAngleDeg?:number|null)=>void;
@@ -220,7 +220,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
       this.contacts[slot]=0;this.trace?.(i,hand,'outside',0,0,0,0,x,y,z1);return null;
     }
     let at:number,z:number,angle:number|undefined,clang:boolean;
-    let core=false;
+    let core=false,refined=false;
     for(;;){
       const {t,u}=contact;
       at=p.songTime+(q.songTime-p.songTime)*t;z=z0+travel*t;
@@ -239,6 +239,21 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
           const earliest=travel>0?Math.max(lo,(n.t-.055-p.songTime)/(q.songTime-p.songTime)):lo;
           if(!sweepBladeInto(p,q,x,y,z0,z1,badRadius(radius,BLADE_RADIUS),contact,earliest,hi))return null;
           core=true;continue;
+        }
+        if(!core&&!refined){
+          // Use the extra reach across the cut plane, not along the approach.
+          // An off-centre sweep can graze the rim without getting a head start
+          // on centre hits. Reuse the pose scratch vectors in the XR loop.
+          const base=this.bladeAxis.lerpVectors(p.base,q.base,t);
+          const normal=this.bladeEnd.lerpVectors(p.tip,q.tip,t).sub(base)
+            .cross(this.bladeOldPoint.set(m.dx,m.dy,m.dz)).normalize();
+          const offset=Math.abs(normal.x*(x-base.x)+normal.y*(y-base.y)+normal.z*(z-base.z));
+          const entry=entryRadius(radius,BLADE_RADIUS);
+          if(offset<radius){
+            const reach=entry+(outer-entry)*(offset/radius)**2;
+            if(!sweepBladeInto(p,q,x,y,z0,z1,reach,contact,t,hi))return null;
+            refined=true;continue;
+          }
         }
         bladeMotion(input,u,t,this.bladePower);
         this.bladePower.dx=m.dx;this.bladePower.dy=m.dy;this.bladePower.dz=m.dz;
@@ -308,7 +323,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     const x=this.x(i),y=this.y(i),z=this.z(i,at);
     const length=this.profile.bladeLength??1;
     if(this.profile.cutJudge!=='fitness'){
-      const outer=goodRadius(this.radiusAt(i),BLADE_RADIUS);
+      const outer=entryRadius(this.radiusAt(i),BLADE_RADIUS);
       const lever=Math.sqrt(Math.max(.01,(.74*length)**2-outer**2));
       let hit:HitEvent|-1|null=null;
       const step=Math.PI/24;

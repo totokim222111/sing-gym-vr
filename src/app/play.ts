@@ -53,7 +53,7 @@ import {bladeFrame,solveBladeCalibration} from '../objects/swords/grips';
 import {BLADE_RADIUS,readBladeStyle} from '../objects/swords/blades';
 import {setSwordBlade,swordBladeMeshes,setMenuBlades} from '../objects/swords';
 import {PreviewStroke} from '../game/swordPreview';
-import {goodRadius} from '../game/swingJudge';
+import {entryRadius,goodRadius} from '../game/swingJudge';
 import {TrackedBlade,sweepBlade} from '../game/bladeSweep';
 import {readCutSfx} from '../objects/swords/cutSynthesis';
 import {readBeadStyle,readShellChoice,readShellStyle} from '../objects/swords/shells';
@@ -774,7 +774,7 @@ function animatePreviewBlades(time:number){
     }
     const n=chart.notes[closest];
     if(n?.k==='slash'&&profile.cutJudge!=='fitness'){
-      const radius=goodRadius(engine.radiusAt(closest),BLADE_RADIUS);
+      const radius=entryRadius(engine.radiusAt(closest),BLADE_RADIUS);
       const lever=Math.sqrt(Math.max(.01,(.74*profile.bladeLength!)**2-radius**2));
       stroke.swing(n,engine.x(closest),engine.y(closest),engine.beatAt(closest),profile.bladeLength!,radius,
         Math.max(-1.25,Math.min(1.45,(songTime-n.t)*SWORD_FEEDBACK_SPEED/lever)));
@@ -2112,7 +2112,7 @@ function sampleMenuPunches(time:number){
         if(guarded){
           practiceCourse.copy(menuWorldPosition).sub(objectRoot.position);
           lobbyBladeLine.closestPointToPoint(practiceCourse,true,lobbyBladeClosest);
-          const inside=lobbyBladeClosest.distanceToSquared(practiceCourse)<=(slashRadius(target.scale??1)+BLADE_RADIUS+.0301)**2;
+          const inside=lobbyBladeClosest.distanceToSquared(practiceCourse)<=(goodRadius(slashRadius(target.scale??1),BLADE_RADIUS)+.0001)**2;
           if(!lobbyHitGuard.contact(hand,target.id,inside))continue;
         }
         if(!moving||(menuRespawn.get(target.id)??-1)>time)continue;
@@ -2153,7 +2153,7 @@ function samplePracticeBlade(hand:number,index:number,time:number){
 function slicePractice(h:number,center:T.Vector3,scale:number,time:number){
   const blade=practiceBlades[h],p=blade.previous,q=blade.current;
   practiceCourse.copy(center).sub(objectRoot.position);
-  const {x,y,z}=practiceCourse,radius=slashRadius(scale),contact=sweepBlade(p,q,x,y,z,z,radius+BLADE_RADIUS+.03);
+  const {x,y,z}=practiceCourse,radius=slashRadius(scale),contact=sweepBlade(p,q,x,y,z,z,goodRadius(radius,BLADE_RADIUS));
   if(!contact)return false;
   const {t,u}=contact;
   practicePath.lerpVectors(q.base,q.tip,u).sub(practiceHit.lerpVectors(p.base,p.tip,u));

@@ -56,8 +56,8 @@ function bladeUniforms(){
 }
 type BladeUniforms=ReturnType<typeof bladeUniforms>;
 
-// Keep the emitter, axis and tip at the measured pose. A fixed 8.25 cm tube only
-// 35 cm away would cover 13 degrees. Fit the light to about 2.3 degrees instead.
+// Keep the emitter, axis and tip at the measured pose. Limit near-field coverage
+// to about 4.25 degrees, restoring the full diameter just past the play plane.
 // Scale by the centreline depth (shared by both eyes for parallel views), never
 // by a rim vertex or one eye's horizontal distance to the controller.
 const focusVarying='varying vec4 focus;';
@@ -72,7 +72,7 @@ void main(){
   L=max(1e-4,length(m[1].xyz));X=m[1].xyz/L;A=m[3].xyz;h=handIndex;
   vec3 p=position;p.y=(p.y<.5?p.y:L-1.+p.y)/L;
   vec3 centre=(viewMatrix*vec4(A+X*(p.y*L),1.)).xyz;
-  focus=vec4(centre.xy,-centre.z,clamp(-centre.z*.49,.115,1.));
+  focus=vec4(centre.xy,-centre.z,clamp(-centre.z*.90,.20,1.));
   p.xz*=focus.w;
   vec4 w=m*vec4(p,1.);W=w.xyz;
   #ifdef FLAME
@@ -91,7 +91,7 @@ float visibility(){
   float z=max(.04,focus.z);
   float eccentricity=dot(focus.xy,focus.xy)/(z*z);
   float centre=1.-smoothstep(.032,.28,eccentricity);
-  return smoothstep(.065,.29,z)*(1.-.71*centre*(1.-smoothstep(.54,1.42,z)));
+  return smoothstep(.065,.29,z)*(1.-.58*centre*(1.-smoothstep(.54,1.30,z)));
 }
 vec3 side;
 void frame(out float u,out float s){

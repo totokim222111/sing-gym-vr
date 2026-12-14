@@ -19,7 +19,12 @@ function continuousGrip(older: BladePose, newer: BladePose) {
 
 // Correct approaches may catch the rim. A wrong hand or direction has to enter
 // the visible bead. This makes close crossovers and neighbouring lanes playable.
-export const goodRadius = (radius: number, thickness: number) => radius + thickness + Math.min(.055, radius * .38);
+// Scale the extra reach down with small targets, whose lanes also move closer.
+export const SWORD_CUT_MARGIN = .11;
+export const goodRadius = (radius: number, thickness: number) => radius + thickness + Math.min(SWORD_CUT_MARGIN, radius * .58);
+// Keep the original entry time for centred cuts. Advancing it would take
+// points away from the pre-swing and could steal the next dot in a stack.
+export const entryRadius = (radius: number, thickness: number) => radius + thickness + Math.min(.055, radius * .38);
 export const badRadius = (radius: number, thickness: number) => radius * .78 + thickness * .5;
 
 export function swingPoints(before: number, after: number, offset: number, radius: number) {
