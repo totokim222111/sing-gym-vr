@@ -171,6 +171,22 @@ describe('스윙 판정과 점수',()=>{
     }
     expect(e.strikeBlade(0,'L',b,5)).toMatchObject({pendingSwing:true});
   });
+  it('shows a positive cut value for a translating rim hit with no wrist rotation',()=>{
+    const e=engine(),b=new TrackedBlade(),y=e.y(0)+e.radiusAt(0)+.04,z=e.beatAt(0);
+    const points:number[]=[];
+    e.events.on('swingScore',hit=>points.push(hit.cutPoints!));
+    for(let i=-6;i<=0;i++){
+      const x=e.x(0)+i*.38/72;
+      b.sample({x,y,z:z+.4},{x,y,z:z-.48},5+i/72,5,0);
+      e.strikeBlade(0,'L',b,5);
+    }
+    const result=e.result(9);
+    expect(points).toEqual([1]);
+    expect(result.cutStats).toEqual({count:1,before:1,after:0,center:0});
+    expect(result.score).toBe(1);
+    expect(result.maxCombo).toBe(1);
+    expect(result.counts.MISS).toBe(0);
+  });
   it('helps the approaching tip without giving the extra depth to a wrong hand or another lane',()=>{
     for(const [gap,offset,hand,hit] of [[.42,0,'L',true],[.42,0,'R',false],[.42,.36,'L',false],[.52,0,'L',false]] as const){
       const e=engine(),b=new TrackedBlade(),y=e.y(0)+offset,z=e.beatAt(0)+gap;

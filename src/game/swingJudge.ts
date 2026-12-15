@@ -30,7 +30,9 @@ export const entryRadius = (radius: number, thickness: number) => radius + thick
 export const badRadius = (radius: number, thickness: number) => radius * .78 + thickness * .5;
 
 export function swingPoints(before: number, after: number, offset: number, radius: number) {
-  const pre = Math.round(70 * Math.min(1, Math.max(0, before / 100)));
+  // Only confirmed hits reach this scorer. Count the initial stroke even
+  // when the player translates the blade without rotating their wrist.
+  const pre = Math.max(1, Math.round(70 * Math.min(1, before / 100)));
   const post = Math.round(30 * Math.min(1, Math.max(0, after / 60)));
   const center = Math.round(15 * Math.max(0, 1 - Math.abs(offset) / Math.max(.001, radius)));
   return { pre, post, center, total: pre + post + center };
