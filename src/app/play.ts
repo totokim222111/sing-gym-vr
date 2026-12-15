@@ -2209,7 +2209,12 @@ events.on('hit',hit=>{
   if(hit.grade==='MISS')updateMissCue({kind:'miss',time:songTime,beat:note.t,x:hit.x});
   else updateMissCue({kind:'hit',time:songTime});
 });
-events.on('deflect',v=>{if(v.kind==='clang')audio?.clang(v.cut?.point.x??v.x);else audio?.deflect(v.metal);});
+events.on('deflect',v=>{
+  if(v.kind==='clang'){
+    audio?.clang(v.cut?.point.x??v.x);
+    if(renderer.xr.isPresenting&&flow.phase==='playing'&&!automatic)pulse(v.hand,objects.haptics.deflect);
+  }else audio?.deflect(v.metal);
+});
 events.on('deflect',v=>{
   // Wrong-direction cuts (right hand, wrong side) raise sword_direction like miss_streak: normal priority, play only.
   if(v.kind!=='clang'||flow.phase!=='playing'||!engine||!chart||automatic||!directionClang(profile.mode??'boxing',chart.notes[v.index],v.hand))return;
@@ -2513,7 +2518,7 @@ function animate(ms:number){
       const h=note.k==='slash'&&note.hand==='R'?1-pass:pass;
       if(!tracking[h])continue;const hand=h===0?'L':'R';
       const result=note.k==='slash'?engine[modes.sword.judge](i,hand,blades[h],time):engine[modes.boxing.judge](i,hand,trackedHands[h],time);
-      if(result===-1)pulse(hand,objects.haptics.deflect);
+      if(result===-1){if(note.k!=='slash')pulse(hand,objects.haptics.deflect);}
       else if(result!==null)feedback(i,result.grade,result.speed,note.k==='slash',hand);
       if(engine.states[i])break;}}
     if(renderer.xr.isPresenting&&!automatic)engine.resolveMisses(automaticHit,chart.mode==='sword'?blades:trackedHands);

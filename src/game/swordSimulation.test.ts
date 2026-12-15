@@ -213,7 +213,8 @@ describe('피트니스 소드 판정',()=>{
       }
       return e.strikeBlade(0,'L',input,5);
     }
-    expect(check(.29,0)).toBeNull();
+    expect(check(.04,0)).toBeNull();
+    expect(check(.29,0)).toMatchObject({grade:'PERFECT'});
     expect(check(.30,0,35)).toMatchObject({grade:'PERFECT'});
     expect(check(.59,.10)).toBeNull();
     expect(check(.60,.10)).toMatchObject({grade:'PERFECT'});

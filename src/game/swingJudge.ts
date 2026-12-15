@@ -7,14 +7,16 @@ import { cutAxes } from './swordLayout';
 
 export type CutJudge = 'swing' | 'fitness';
 export const SWING_POINTS = 115;
-export const DIRECTION_LIMIT = 60;
-export const SWING_SPEED = .85;
+export const DIRECTION_LIMIT = 85;
+export const TIP_DEPTH = .16;
+export const EARLY_REACH_TIME = .105;
+export const RECOVERY_TIME = .085;
 const RAD = 180 / Math.PI;
 const BEFORE = .40, AFTER = .24;
-const DEAD_BAND = .009, SAMPLE_GAP = .065;
-function continuousGrip(older: BladePose, newer: BladePose) {
+const DEAD_BAND = .009, SAMPLE_GAP = .065, CONTACT_GAP = .10;
+function continuousGrip(older: BladePose, newer: BladePose, gap = SAMPLE_GAP) {
   const dt = newer.time - older.time;
-  return dt > 0 && dt <= SAMPLE_GAP && newer.base.distanceTo(older.base) <= Math.min(.33, .035 + 13 * dt);
+  return dt > 0 && dt <= gap && newer.base.distanceTo(older.base) <= Math.min(.46, .035 + 13 * dt);
 }
 
 // Correct approaches may catch the rim. A wrong hand or direction has to enter
@@ -41,27 +43,43 @@ export class SwingMotion {
   private readonly old = new Vector3();
   private readonly delta = new Vector3();
   dx = 0; dy = 0; dz = 0; speed = 0; angle = 0;
+  /** At a wrist pivot the nearest point can be stationary. Clip the blade to
+   * the physical bead and check the part actually moving through it. */
+  movingSection(blade: TrackedBlade, t: number, note: SlashNote, x: number, y: number, z: number, radius: number) {
+    const p = blade.previous, q = blade.current;
+    const base = this.old.lerpVectors(p.base, q.base, t);
+    const axis = this.delta.lerpVectors(p.tip, q.tip, t).sub(base);
+    const center = this.point.set(x,y,z).sub(base), lengthSq = axis.lengthSq();
+    if (lengthSq < 1e-6) return -1;
+    const u = center.dot(axis) / lengthSq;
+    const spanSq = (radius * radius - center.addScaledVector(axis, -u).lengthSq()) / lengthSq;
+    if (spanSq <= 0) return -1;
+    const span = Math.sqrt(spanSq), near = Math.max(0, u - span), far = Math.min(1, u + span);
+    if (near >= far) return -1;
+    if (this.read(blade, far, note) && this.angle <= DIRECTION_LIMIT) return far;
+    if (this.read(blade, near, note) && this.angle <= DIRECTION_LIMIT) return near;
+    return -1;
+  }
+
   read(blade: TrackedBlade, u: number, note: SlashNote) {
     const end = blade.current;
     this.speed = this.angle = 0;
-    if (blade.pending || blade.count < 2 || end.time - blade.previous.time > SAMPLE_GAP) return false;
+    if (blade.pending || blade.count < 2) return false;
     // A fast tip may pivot around a steady grip. A jump of the grip itself
     // between lanes is a tracking discontinuity, not a stroke through both.
-    if (!continuousGrip(blade.previous, end)) return false;
     this.point.lerpVectors(end.base, end.tip, u);
     for (let i = 1; i < blade.count; i++) {
       const p = blade.at(i), dt = end.time - p.time;
-      if (dt > SAMPLE_GAP || dt <= 0) break;
+      if (dt > CONTACT_GAP || !continuousGrip(p, blade.at(i - 1), CONTACT_GAP)) break;
       this.old.lerpVectors(p.base, p.tip, u);
       const delta = this.delta.subVectors(this.point, this.old);
       const lateral = Math.hypot(delta.x, delta.y);
-      if (lateral < DEAD_BAND) {
-        if (dt > .024 || (i === 1 && lateral < .0008)) return false;
-        continue;
-      }
+      // Accumulate a short, continuous stroke across XR frames. Contact only
+      // needs a direction above tracking noise, even during a forward reach.
+      if (i === 1 && lateral < .0004) return false;
+      if (lateral < DEAD_BAND) continue;
       this.speed = lateral / dt;
       this.dx = delta.x; this.dy = delta.y; this.dz = delta.z;
-      if (this.speed < SWING_SPEED - 1e-8 || lateral < .18 * delta.length()) return false;
       if (note.dir !== 'any') {
         const [x, y] = cutAxes[note.dir];
         this.angle = Math.acos(Math.min(1, Math.max(-1, (delta.x * x + delta.y * y) / lateral))) * RAD;

@@ -110,8 +110,8 @@ describe('스윙 판정과 점수',()=>{
     }
   });
   it('clips wrong-direction and wrong-hand collisions to the small core, and accepts dots from any side',()=>{
-    for(const deviation of [-60,60,0])expect(simulate({deviation}).result.score).toBe(115);
-    for(const deviation of [-60.1,60.1,180]){
+    for(const deviation of [-85,-60,0,60,85])expect(simulate({deviation}).result.score).toBe(115);
+    for(const deviation of [-85.1,85.1,90,180]){
       const bad=simulate({deviation});
       expect(bad.events).toEqual(['miss','bad']);
       expect(bad.badCut).toBe('direction');
@@ -142,13 +142,76 @@ describe('스윙 판정과 점수',()=>{
       const e=engine(),b=new TrackedBlade();
       for(let frame=-16;frame<=0;frame++){
         const t=5+frame/90;
-        const x=e.x(0)+(mode==='jump'&&frame<0?-.4:mode==='hold'?Math.min(0,t-4.9)*4:mode==='slow'?frame/180:mode==='noise'?.002*(frame%2):0);
+        const x=e.x(0)+(mode==='jump'&&frame<0?-.4:mode==='hold'?Math.min(0,t-4.9)*4:mode==='slow'?(t-5)*.04:mode==='noise'?.002*(frame%2):0);
         const y=e.y(0),z=mode==='depth'?-.2-frame*.02:-.2;
         b.sample({x,y,z},{x,y,z:z-.95},t,t,0);
       }
       expect(e.strikeBlade(0,'L',b,5),mode).toBeNull();
       expect(e.stats.combo).toBe(0);
     }
+  });
+  it.each([72,90,120])('accepts a light touch and a forward reach in every arrow direction at %i Hz',hz=>{
+    for(const dir of Object.keys(cutAxes) as SlashNote['dir'][])for(const speed of [.265,.5]){
+      const e=engine([{...note,dir}]),b=new TrackedBlade();
+      const [dx,dy]=cutAxes[dir==='any'?'D':dir];
+      for(let i=-Math.ceil(.075*hz);i<=0;i++){
+        const dt=i/hz,x=e.x(0)+dx*speed*dt,y=e.y(0)+dy*speed*dt,z=-.30-5*dt;
+        b.sample({x,y,z},{x,y,z:z-.88},100+dt,5+dt,0);
+      }
+      expect(e.strikeBlade(0,'L',b,5)).toMatchObject({pendingSwing:true});
+      expect(e.strikeBlade(0,'L',b,5)).toBeNull();
+      expect(e.result(9).maxCombo).toBe(1);
+    }
+  });
+  it('reads the moving part of a rotating blade when the closest point is at the pivot',()=>{
+    const e=engine(),b=new TrackedBlade(),x=e.x(0),y=e.y(0),z=e.beatAt(0);
+    for(let i=-3;i<=0;i++){
+      const dx=.44*Math.sin(i*.05),dz=.44*Math.cos(i*.05);
+      b.sample({x:x-dx,y,z:z+dz},{x:x+dx,y,z:z-dz},5+i/90,5,0);
+    }
+    expect(e.strikeBlade(0,'L',b,5)).toMatchObject({pendingSwing:true});
+  });
+  it('helps the approaching tip without giving the extra depth to a wrong hand or another lane',()=>{
+    for(const [gap,offset,hand,hit] of [[.42,0,'L',true],[.42,0,'R',false],[.42,.36,'L',false],[.52,0,'L',false]] as const){
+      const e=engine(),b=new TrackedBlade(),y=e.y(0)+offset,z=e.beatAt(0)+gap;
+      for(let i=-1;i<=0;i++){
+        const x=e.x(0)+i*.04;
+        b.sample({x,y,z:z+.88},{x,y,z},5+i/72,5,0);
+      }
+      e.strikeBlade(0,hand,b,5);
+      expect(e.states[0]).toBe(Number(hit));
+      e.finishSwings();expect(e.deflects).toBe(0);
+    }
+  });
+  it('bridges a brief missing tracking interval with a continuous grip',()=>{
+    const e=engine(),b=new TrackedBlade(),x=e.x(0),y=e.y(0);
+    b.sample({x,y,z:-.2},{x:x-.48,y,z:-1},10,4.96,0);
+    b.missing(10.03);
+    b.sample({x,y,z:-.2},{x:x+.48,y,z:-1},10.08,5.04,0);
+    expect(e.strikeBlade(0,'L',b,5)).toMatchObject({pendingSwing:true});
+  });
+  it.each(['wrong hand','return stroke','reset','timeout'])('gives the correct contact priority after a %s',kind=>{
+    const e=engine(),seen:string[]=[];
+    e.events.on('hit',h=>seen.push(h.badCut??'hit'));
+    e.events.on('deflect',()=>seen.push('clang'));
+    const touch=(time:number,hand:Hand,direction:number)=>{
+      const b=new TrackedBlade(),y=e.y(0),z=e.beatAt(0);
+      for(let i=-1;i<=0;i++){
+        const x=e.x(0)+direction*i*.04;
+        b.sample({x,y,z:z+.4},{x,y,z:z-.48},time+i/90,time,0);
+      }
+      e.time=time;
+      e.strikeBlade(0,hand,b,time);
+      e.resolveMisses(()=>{throw Error('unexpected miss');});
+    };
+    touch(4.99,kind==='return stroke'?'L':'R',kind==='return stroke'?-1:1);
+    expect(seen).toEqual([]);
+    if(kind==='reset')e.reset();
+    else if(kind!=='timeout')touch(5.05,'L',1);
+    e.time=5.08;e.resolveMisses(()=>{throw Error('unexpected miss');});
+    e.finishSwings();
+    expect(seen).toEqual(kind==='reset'?[]:kind==='timeout'?['hand','clang']:['hit']);
+    expect(e.deflects).toBe(Number(kind==='timeout'));
   });
   it('settles only the witnessed follow-through on reversal, reset, pause or end',()=>{
     for(const action of ['reverse','lost','end','reset']){

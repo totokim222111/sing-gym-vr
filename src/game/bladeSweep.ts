@@ -46,18 +46,26 @@ export class TrackedBlade {
 
 const a=new Vector3(),axis=new Vector3(),b=new Vector3(),center=new Vector3();
 interface SweepContact {t:number;u:number}
-function distanceAt(p:BladePose,q:BladePose,t:number,x:number,y:number,z0:number,z1:number,out:SweepContact){
+function distanceAt(p:BladePose,q:BladePose,t:number,x:number,y:number,z0:number,z1:number,out:SweepContact,tipDepth:number){
   a.lerpVectors(p.base,q.base,t);b.lerpVectors(p.tip,q.tip,t);
-  axis.subVectors(b,a);center.set(x,y,z0+(z1-z0)*t).sub(a);
+  const z=z0+(z1-z0)*t;
+  axis.subVectors(b,a);center.set(x,y,z).sub(a);
   out.t=t;out.u=Math.min(1,Math.max(0,center.dot(axis)/(axis.lengthSq()||1)));
-  return center.addScaledVector(axis,-out.u).length();
+  let distanceSq=center.addScaledVector(axis,-out.u).lengthSq();
+  // On the approach side allow a little more depth at the tip. Keep the
+  // actual shaft, lane width and contact point for both scoring and feedback.
+  if(tipDepth>0&&z<b.z){
+    const tipSq=(x-b.x)**2+(y-b.y)**2+Math.max(0,b.z-z-tipDepth)**2;
+    if(tipSq<distanceSq){out.u=1;distanceSq=tipSq;}
+  }
+  return Math.sqrt(distanceSq);
 }
 
 /** Conservative advancement on the swept axis. r includes the target radius and any blade thickness.
  * Endpoint relative travel bounds the
  * distance lost by any material point on the blade, even when the blade rotates. */
 export function sweepBladeInto(p:BladePose,q:BladePose,x:number,y:number,z0:number,z1:number,r:number,
-  out:SweepContact,lo=0,hi=1){
+  out:SweepContact,lo=0,hi=1,tipDepth=0){
   if(lo>hi)return false;
   const dz=z1-z0;
   const bound=Math.max(
@@ -66,21 +74,21 @@ export function sweepBladeInto(p:BladePose,q:BladePose,x:number,y:number,z0:numb
   );
   let t=lo;
   for(let step=0;step<96;step++){
-    const gap=distanceAt(p,q,t,x,y,z0,z1,out)-r;
+    const gap=distanceAt(p,q,t,x,y,z0,z1,out,tipDepth)-r;
     if(gap<=.0001)return true;
     if(bound===0||t>=hi||gap>bound*(hi-t)+.0001)return false;
     t=Math.min(hi,t+gap/bound);
   }
-  return grazing(p,q,x,y,z0,z1,r,out,bound,t,hi);
+  return grazing(p,q,x,y,z0,z1,r,out,bound,t,hi,tipDepth);
 }
 
 // Shallow grazing paths can converge slowly. Keep the same Lipschitz bound while subdividing.
 function grazing(p:BladePose,q:BladePose,x:number,y:number,z0:number,z1:number,r:number,
-  out:SweepContact,bound:number,left:number,right:number):boolean{
-  const mid=(left+right)/2,distance=distanceAt(p,q,mid,x,y,z0,z1,out),reach=bound*(right-left)/2;
+  out:SweepContact,bound:number,left:number,right:number,tipDepth:number):boolean{
+  const mid=(left+right)/2,distance=distanceAt(p,q,mid,x,y,z0,z1,out,tipDepth),reach=bound*(right-left)/2;
   if(distance-reach>r)return false;
   if(reach<=.0001)return true;
-  return grazing(p,q,x,y,z0,z1,r,out,bound,left,mid)||grazing(p,q,x,y,z0,z1,r,out,bound,mid,right);
+  return grazing(p,q,x,y,z0,z1,r,out,bound,left,mid,tipDepth)||grazing(p,q,x,y,z0,z1,r,out,bound,mid,right,tipDepth);
 }
 
 export function sweepBlade(p:BladePose,q:BladePose,x:number,y:number,z0:number,z1:number,r:number,lo=0,hi=1){

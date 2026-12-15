@@ -1,7 +1,8 @@
 import {isHandNote} from './types';
 import {cutAxes} from './swordLayout';
 import {TrackedBlade,sweepBladeInto,bladeContactMotion,bladeMotion,cutAngle} from './bladeSweep';
-import {badRadius,entryRadius,goodRadius,DIRECTION_LIMIT,SwingCut,SwingMotion,SWING_POINTS,SWORD_CUT_MARGIN} from './swingJudge';
+import {badRadius,entryRadius,goodRadius,DIRECTION_LIMIT,EARLY_REACH_TIME,RECOVERY_TIME,
+  SwingCut,SwingMotion,SWING_POINTS,SWORD_CUT_MARGIN,TIP_DEPTH} from './swingJudge';
 import {BLADE_RADIUS} from '../objects/swords/blades';
 import {PreviewStroke} from './swordPreview';
 import {modes,readCutSpeed,SWORD_FEEDBACK_SPEED,swordSpread} from './modes';
@@ -49,6 +50,12 @@ export function prepareLayout(chart:Chart,profile:Profile,eye:number):PreparedLa
   if(chart.mode!=='sword')separateFlightLanes(chart.notes,points,eye,speed,difficulty,depth,0,readFlightLead(profile.flightLead));
   return {eye,points,speed,depth,paths:[]};
 }
+interface PendingClang {
+  event: GameEventMap['deflect'];
+  at: number;
+  peak: number;
+  angle?: number;
+}
 export class GameEngine<C extends Chart=import('./types').Chart> {
   trace?:ContactTrace;
   states:Uint8Array;contacts:Uint8Array;guardStep:Uint8Array;
@@ -78,6 +85,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
   private bladeOldPoint=new Vector3();
   private bladeSweep={t:0,u:0};
   private readonly motion=new SwingMotion();
+  private readonly pendingClangs=new Map<number,PendingClang>();
   private readonly activeCuts:SwingCut[]=[];
   private readonly spareCuts:SwingCut[]=[];
   private ordinal=0;
@@ -156,6 +164,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     return flightZ(arrivalZ,n.t+segmentOffset,time,this.speed);
   }
   reset(){
+    this.pendingClangs.clear();
     for(const cut of this.activeCuts){cut.release();this.spareCuts.push(cut);}
     this.activeCuts.length=this.ordinal=this.lastImperfect=0;
     this.motionCalories=undefined;
@@ -182,6 +191,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     if(pending!==cuts.length){cuts.length=pending;this.hud();}
   }
   finishSwings(){
+    this.settleClangs(true);
     if(!this.activeCuts.length)return;
     for(const cut of this.activeCuts)this.awardSwing(cut,cut.hit.time);
     this.activeCuts.length=0;
@@ -200,6 +210,23 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     this.events.emit('swingScore',h);
     cut.release();this.spareCuts.push(cut);
   }
+  // Resolve after both hands have been swept. A crossover or the return from
+  // the previous note must not consume a note before its intended stroke.
+  private settleClangs(flush=false){
+    if(!this.pendingClangs.size)return;
+    for(const [i,{event,at,peak,angle}] of this.pendingClangs){
+      if(!flush&&this.time<at+RECOVERY_TIME&&!this.punchPassed(i))continue;
+      this.pendingClangs.delete(i);
+      if(this.states[i])continue;
+      const {hand,x,y,z,vx,vy,vz}=event,n=this.chart.notes[i];
+      if(n.k!=='slash')continue;
+      event.time+=Math.max(0,this.time-at);
+      this.trace?.(i,hand,hand===n.hand?'reverse':'wrong_hand',vx,vy,vz,at-n.t,x,y,z,peak,undefined,angle??null);
+      this.deflects++;
+      this.break(i,0,vx,vy,vz,event.time,true,false,z,true,hand,peak);
+      this.events.emit('deflect',event);
+    }
+  }
   strikeBlade(i:number,hand:Hand,input:TrackedBlade,now:number){
     const n=this.chart.notes[i];
     const swing=this.profile.cutJudge!=='fitness';
@@ -208,7 +235,12 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     const x=this.x(i),y=this.y(i),z0=this.z(i,p.songTime),z1=this.z(i,q.songTime);
     const slot=i*2+Number(hand==='R'),radius=this.radiusAt(i),travel=z1-z0,contact=this.bladeSweep;
     const coreRadius=radius+BLADE_RADIUS;
-    const front=windowStart(this.reach,radius,this.beatAt(i)),back0=z0-windowEnd(p.headZ),back1=z1-windowEnd(q.headZ);
+    const tipDepth=hand===n.hand?TIP_DEPTH:0;
+    // A long reach may touch an incoming bead beyond the normal play plane.
+    // Do not pick up the next beat solely because two notes share a lane.
+    const normalFront=windowStart(this.reach,radius,this.beatAt(i));
+    const front=swing&&hand===n.hand?Math.min(normalFront,this.z(i,n.t-EARLY_REACH_TIME)):normalFront;
+    const back0=z0-windowEnd(p.headZ),back1=z1-windowEnd(q.headZ);
     let lo=0,hi=1;
     if(z1<front||q.songTime<this.appearAt(i)||Math.min(back0,back1)>0)hi=-1;
     if(travel>0)lo=Math.max(lo,(front-z0)/travel,(this.appearAt(i)-p.songTime)/(q.songTime-p.songTime));
@@ -216,20 +248,30 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     if(back0>0&&back1<=0)lo=Math.max(lo,back0/(back0-back1));
     if(this.contacts[slot]&&!sweepBladeInto(p,p,x,y,z0,z0,coreRadius,contact,0,0))this.contacts[slot]=0;
     const outer=swing?goodRadius(radius,BLADE_RADIUS):coreRadius+SWORD_CUT_MARGIN;
-    if(!sweepBladeInto(p,q,x,y,z0,z1,outer,contact,lo,hi)){
+    if(!sweepBladeInto(p,q,x,y,z0,z1,outer,contact,lo,hi,tipDepth)){
       this.contacts[slot]=0;this.trace?.(i,hand,'outside',0,0,0,0,x,y,z1);return null;
     }
     let at:number,z:number,angle:number|undefined,clang:boolean;
     let core=false,refined=false;
     for(;;){
-      const {t,u}=contact;
+      const {t}=contact;
+      let u=contact.u;
       at=p.songTime+(q.songTime-p.songTime)*t;z=z0+travel*t;
       if(input.count<2){this.trace?.(i,hand,'tracking',0,0,0,at-n.t,x,y,z);return null;}
       if(swing){
         const m=this.motion;
         if(!m.read(input,u,n)){
-          if(hand===n.hand)this.trace?.(i,hand,m.speed?'slow':'resting',0,0,0,at-n.t,x,y,z,m.speed);
-          return null;
+          if(hand!==n.hand||core)return null;
+          u=m.movingSection(input,t,n,x,y,z,coreRadius);
+          if(u<0){
+            if(!refined&&sweepBladeInto(p,q,x,y,z0,z1,coreRadius,contact,t,hi)){
+              refined=true;continue;
+            }
+            this.trace?.(i,hand,'resting',0,0,0,at-n.t,x,y,z,m.speed);
+            return null;
+          }
+          contact.u=u;
+          refined=true;
         }
         angle=n.dir==='any'?undefined:m.angle;
         clang=hand!==n.hand||m.angle>DIRECTION_LIMIT+1e-7;
@@ -251,7 +293,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
           const entry=entryRadius(radius,BLADE_RADIUS);
           if(offset<radius){
             const reach=entry+(outer-entry)*(offset/radius)**2;
-            if(!sweepBladeInto(p,q,x,y,z0,z1,reach,contact,t,hi))return null;
+            if(!sweepBladeInto(p,q,x,y,z0,z1,reach,contact,t,hi,tipDepth))return null;
             refined=true;continue;
           }
         }
@@ -264,6 +306,13 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
       bladeContactMotion(input,u,t,this.bladeSpeed);
       const {speed,recentPeak}=this.bladeSpeed;
       const moving=speed>=ACTIVE_HAND_SPEED-1e-9||recentPeak>=CONTACT_MIN_SPEED-1e-9;
+      if(!moving&&this.motion.read(input,u,n)&&this.motion.angle<=DIRECTION_LIMIT){
+        const m=this.motion;
+        this.bladePower.dx=m.dx;this.bladePower.dy=m.dy;this.bladePower.dz=m.dz;
+        this.bladePower.peak=this.bladeSpeed.speed=m.speed;
+        angle=n.dir==='any'?undefined:m.angle;
+        clang=false;break;
+      }
       if(!moving){
         this.trace?.(i,hand,speed||recentPeak?'slow':'resting',0,0,0,at-n.t,x,y,z,Math.max(speed,recentPeak));
         return null;
@@ -275,10 +324,11 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
       if(!sweepBladeInto(p,q,x,y,z0,z1,coreRadius,contact,lo,hi))return null;
       core=true;
     }
-    if(clang&&this.contacts[slot])return null;
+    if(clang&&(this.contacts[slot]||this.pendingClangs.has(i)))return null;
     const {t,u}=contact,{peak,dx,dy,dz}=this.bladePower,{speed,recentPeak}=this.bladeSpeed;
     const factor=peak/(Math.hypot(dx,dy,dz)||1),vx=dx*factor,vy=dy*factor,vz=dz*factor;
-    this.trace?.(i,hand,hand!==n.hand?'wrong_hand':clang?'reverse':'hit',vx,vy,vz,at-n.t,x,y,z,Math.max(speed,recentPeak),undefined,angle??null);
+    const defer=clang&&swing&&input!==this.preview?.input;
+    if(!defer)this.trace?.(i,hand,hand!==n.hand?'wrong_hand':clang?'reverse':'hit',vx,vy,vz,at-n.t,x,y,z,Math.max(speed,recentPeak),undefined,angle??null);
     const cut=this.bladeContact??={note:n,scale:1,point:new Vector3(),normal:new Vector3(),path:new Vector3()};
     const {point,path,normal}=cut;
     cut.note=n;cut.scale=this.scaleAt(i);
@@ -294,6 +344,11 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     if(distance>effectRadius){
       const scale=effectRadius/distance;
       point.set(x+ox*scale,y+oy*scale,z+oz*scale);
+    }
+    if(defer){
+      this.pendingClangs.set(i,{at,peak,angle,event:{kind:'clang',metal:true,index:i,hand,time:now,x,y,z,vx,vy,vz,
+        cut:{note:n,scale:cut.scale,point:point.clone(),normal:normal.clone(),path:path.clone()}}});
+      return null;
     }
     if(clang){
       this.contacts[slot]=1;this.deflects++;
@@ -506,6 +561,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     return -1 as const;
   }
   break(i:number,score:number,vx:number,vy:number,vz:number,now:number,miss=false,atBeat=false,contactZ=this.z(i),terminal=true,hand?:Hand,peakSpeed=Math.hypot(vx,vy,vz),cut?:BladeContact,rating?:SwingCut){
+    if(this.pendingClangs.size)this.pendingClangs.delete(i);
     if(this.states[i])return;const n=this.chart.notes[i],s=this.stats,g=miss?'MISS':grade(score),oldCombo=s.combo,oldEnergy=energyLevel(s.combo);
     if(terminal&&n.k==='punch'){
       if(miss){this.finishPunchPass(i,'L',now);this.finishPunchPass(i,'R',now);}
@@ -541,12 +597,15 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     const energy=energyLevel(s.combo);if(energy!==oldEnergy){const e=this.energyValue;e.level=energy;e.previous=oldEnergy;e.time=now;this.events.emit('energy',e);}this.hud();return g;
   }
   advance(time:number,now:number,automatic:boolean,onHit:(i:number,score:number,vx:number,vy:number,vz:number,miss:boolean)=>void,deferMiss=false){
-    this.time=time;for(let i=this.first;i<this.states.length;i++){const n=this.chart.notes[i];if(time<this.appearAt(i))break;if(this.states[i]||!isHandNote(n))continue;
+    this.time=time;
+    if(!deferMiss)this.settleClangs();
+    for(let i=this.first;i<this.states.length;i++){const n=this.chart.notes[i];if(time<this.appearAt(i))break;if(this.states[i]||!isHandNote(n))continue;
       if(automatic&&n.t<=time){const d=n.k==='slash'?[...cutAxes[n.dir],0]:DIRECTIONS[n.dir],v=n.k==='slash'?readCutSpeed(this.profile.cutSpeed):readPowerSpeed(this.profile.powerSpeed);onHit(i,100,d[0]*v,d[1]*v,d[2]*v,false);}else if(!deferMiss&&this.punchPassed(i))onHit(i,0,0,0,0,true);}
     this.prune();
   }
   private punchPassed(i:number){return this.z(i)>windowEnd(this.head.z)+1e-9;}
   resolveMisses(onHit:(i:number,score:number,vx:number,vy:number,vz:number,miss:boolean)=>void,hands?:readonly Pick<TrackedHand,'pending'|'songTime'|'headZ'>[]){
+    this.settleClangs();
     for(let i=this.first;i<this.states.length;i++){
       const n=this.chart.notes[i];if(this.time<this.appearAt(i))break;
       if(!isHandNote(n)||this.states[i]||!this.punchPassed(i))continue;
