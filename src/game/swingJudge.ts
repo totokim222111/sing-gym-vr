@@ -8,9 +8,8 @@ import { cutAxes } from './swordLayout';
 export type CutJudge = 'swing' | 'fitness';
 export const SWING_POINTS = 115;
 export const DIRECTION_LIMIT = 85;
-export const TIP_DEPTH = .16;
+export const CUT_DEPTH = .16;
 export const EARLY_REACH_TIME = .105;
-export const RECOVERY_TIME = .085;
 const RAD = 180 / Math.PI;
 const BEFORE = .40, AFTER = .24;
 const DEAD_BAND = .009, SAMPLE_GAP = .065, CONTACT_GAP = .10;
@@ -45,9 +44,27 @@ export class SwingMotion {
   private readonly old = new Vector3();
   private readonly delta = new Vector3();
   dx = 0; dy = 0; dz = 0; speed = 0; angle = 0;
-  /** At a wrist pivot the nearest point can be stationary. Clip the blade to
-   * the physical bead and check the part actually moving through it. */
-  movingSection(blade: TrackedBlade, t: number, note: SlashNote, x: number, y: number, z: number, radius: number) {
+  /** When the wrist turns inside a note, the hilt and tip can move in
+   * opposite directions. Check both ends of the actual overlap, including
+   * the part of the frame after the first (often tangential) contact. */
+  findStroke(blade: TrackedBlade, note: SlashNote, x: number, y: number, z0: number, travel: number,
+    radius: number, contact: {t:number;u:number}, hi: number) {
+    const p=blade.previous, q=blade.current, start=contact.t;
+    // Short frames need just the two endpoints. Bound the extra work on a
+    // dropped frame and never extrapolate past the playable interval.
+    const distance=Math.max(p.base.distanceTo(q.base),p.tip.distanceTo(q.tip))+Math.abs(travel);
+    const steps=Math.min(8,Math.ceil(distance*(hi-start)/radius));
+    for(let i=0;i<=steps;i++){
+      const t=i===steps?hi:start+(hi-start)*i/steps;
+      const u=this.movingSection(blade,t,note,x,y,z0+travel*t,radius);
+      if(u<0)continue;
+      contact.t=t;contact.u=u;
+      return true;
+    }
+    return false;
+  }
+
+  private movingSection(blade: TrackedBlade, t: number, note: SlashNote, x: number, y: number, z: number, radius: number) {
     const p = blade.previous, q = blade.current;
     const base = this.old.lerpVectors(p.base, q.base, t);
     const axis = this.delta.lerpVectors(p.tip, q.tip, t).sub(base);

@@ -1,8 +1,8 @@
 import {isHandNote} from './types';
 import {cutAxes} from './swordLayout';
 import {TrackedBlade,sweepBladeInto,bladeContactMotion,bladeMotion,cutAngle} from './bladeSweep';
-import {badRadius,entryRadius,goodRadius,DIRECTION_LIMIT,EARLY_REACH_TIME,RECOVERY_TIME,
-  SwingCut,SwingMotion,SWING_POINTS,SWORD_CUT_MARGIN,TIP_DEPTH} from './swingJudge';
+import {badRadius,entryRadius,goodRadius,DIRECTION_LIMIT,EARLY_REACH_TIME,
+  SwingCut,SwingMotion,SWING_POINTS,SWORD_CUT_MARGIN,CUT_DEPTH} from './swingJudge';
 import {BLADE_RADIUS} from '../objects/swords/blades';
 import {PreviewStroke} from './swordPreview';
 import {modes,readCutSpeed,SWORD_FEEDBACK_SPEED,swordSpread} from './modes';
@@ -191,7 +191,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     if(pending!==cuts.length){cuts.length=pending;this.hud();}
   }
   finishSwings(){
-    this.settleClangs(true);
+    for(const i of this.pendingClangs.keys())this.settleClang(i);
     if(!this.activeCuts.length)return;
     for(const cut of this.activeCuts)this.awardSwing(cut,cut.hit.time);
     this.activeCuts.length=0;
@@ -210,22 +210,23 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     this.events.emit('swingScore',h);
     cut.release();this.spareCuts.push(cut);
   }
-  // Resolve after both hands have been swept. A crossover or the return from
-  // the previous note must not consume a note before its intended stroke.
-  private settleClangs(flush=false){
-    if(!this.pendingClangs.size)return;
-    for(const [i,{event,at,peak,angle}] of this.pendingClangs){
-      if(!flush&&this.time<at+RECOVERY_TIME&&!this.punchPassed(i))continue;
-      this.pendingClangs.delete(i);
-      if(this.states[i])continue;
-      const {hand,x,y,z,vx,vy,vz}=event,n=this.chart.notes[i];
-      if(n.k!=='slash')continue;
-      event.time+=Math.max(0,this.time-at);
-      this.trace?.(i,hand,hand===n.hand?'reverse':'wrong_hand',vx,vy,vz,at-n.t,x,y,z,peak,undefined,angle??null);
-      this.deflects++;
-      this.break(i,0,vx,vy,vz,event.time,true,false,z,true,hand,peak);
-      this.events.emit('deflect',event);
-    }
+  // A downswing can cross the next up arrow before the wrist turns. Resolve
+  // the first bad contact only when this note would otherwise time out, after
+  // both hands and any recoverable missing frame have had their last sweep.
+  private settleClang(i:number){
+    const pending=this.pendingClangs.get(i);
+    if(!pending)return false;
+    this.pendingClangs.delete(i);
+    const n=this.chart.notes[i];
+    if(n.k!=='slash'||this.states[i])return false;
+    const {event,at,peak,angle}=pending;
+    const {hand,x,y,z,vx,vy,vz}=event;
+    event.time+=Math.max(0,this.time-at);
+    this.trace?.(i,hand,hand===n.hand?'reverse':'wrong_hand',vx,vy,vz,at-n.t,x,y,z,peak,undefined,angle??null);
+    this.deflects++;
+    this.break(i,0,vx,vy,vz,event.time,true,false,z,true,hand,peak);
+    this.events.emit('deflect',event);
+    return true;
   }
   strikeBlade(i:number,hand:Hand,input:TrackedBlade,now:number){
     const n=this.chart.notes[i];
@@ -235,7 +236,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     const x=this.x(i),y=this.y(i),z0=this.z(i,p.songTime),z1=this.z(i,q.songTime);
     const slot=i*2+Number(hand==='R'),radius=this.radiusAt(i),travel=z1-z0,contact=this.bladeSweep;
     const coreRadius=radius+BLADE_RADIUS;
-    const tipDepth=hand===n.hand?TIP_DEPTH:0;
+    const cutDepth=hand===n.hand?CUT_DEPTH:0;
     // A long reach may touch an incoming bead beyond the normal play plane.
     // Do not pick up the next beat solely because two notes share a lane.
     const normalFront=windowStart(this.reach,radius,this.beatAt(i));
@@ -248,40 +249,36 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     if(back0>0&&back1<=0)lo=Math.max(lo,back0/(back0-back1));
     if(this.contacts[slot]&&!sweepBladeInto(p,p,x,y,z0,z0,coreRadius,contact,0,0))this.contacts[slot]=0;
     const outer=swing?goodRadius(radius,BLADE_RADIUS):coreRadius+SWORD_CUT_MARGIN;
-    if(!sweepBladeInto(p,q,x,y,z0,z1,outer,contact,lo,hi,tipDepth)){
+    if(!sweepBladeInto(p,q,x,y,z0,z1,outer,contact,lo,hi,cutDepth)){
       this.contacts[slot]=0;this.trace?.(i,hand,'outside',0,0,0,0,x,y,z1);return null;
     }
     let at:number,z:number,angle:number|undefined,clang:boolean;
     let core=false,refined=false;
     for(;;){
-      const {t}=contact;
-      let u=contact.u;
+      let {t,u}=contact;
       at=p.songTime+(q.songTime-p.songTime)*t;z=z0+travel*t;
       if(input.count<2){this.trace?.(i,hand,'tracking',0,0,0,at-n.t,x,y,z);return null;}
       if(swing){
         const m=this.motion;
-        if(!m.read(input,u,n)){
-          if(hand!==n.hand||core)return null;
-          u=m.movingSection(input,t,n,x,y,z,coreRadius);
-          if(u<0){
-            if(!refined&&sweepBladeInto(p,q,x,y,z0,z1,coreRadius,contact,t,hi)){
-              refined=true;continue;
-            }
-            this.trace?.(i,hand,'resting',0,0,0,at-n.t,x,y,z,m.speed);
-            return null;
-          }
-          contact.u=u;
+        const measured=m.read(input,u,n);
+        const reverse=measured&&m.angle>DIRECTION_LIMIT+1e-7;
+        if(!core&&hand===n.hand&&(!measured||reverse)&&m.findStroke(input,n,x,y,z0,travel,coreRadius,contact,hi)){
+          // Keep timing, direction, cut plane and score on the same material point.
+          t=contact.t;u=contact.u;
+          at=p.songTime+(q.songTime-p.songTime)*t;z=z0+travel*t;
           refined=true;
-        }
-        angle=n.dir==='any'?undefined:m.angle;
-        clang=hand!==n.hand||m.angle>DIRECTION_LIMIT+1e-7;
-        if(clang&&!core){
-          // A bad cut must meet the smaller core. Ignore a recovery stroke while
-          // the *next* note is still on its way into this hand's working space.
+        }else if(!measured){
+          if(!core&&hand===n.hand)this.trace?.(i,hand,'resting',0,0,0,at-n.t,x,y,z,m.speed);
+          return null;
+        }else if(!core&&(reverse||hand!==n.hand)){
+          // A bad cut must reach the smaller core. Re-read the direction
+          // there even if a different point was moving on the outer rim.
           const earliest=travel>0?Math.max(lo,(n.t-.055-p.songTime)/(q.songTime-p.songTime)):lo;
           if(!sweepBladeInto(p,q,x,y,z0,z1,badRadius(radius,BLADE_RADIUS),contact,earliest,hi))return null;
           core=true;continue;
         }
+        angle=n.dir==='any'?undefined:m.angle;
+        clang=hand!==n.hand||m.angle>DIRECTION_LIMIT+1e-7;
         if(!core&&!refined){
           // Use the extra reach across the cut plane, not along the approach.
           // An off-centre sweep can graze the rim without getting a head start
@@ -293,8 +290,15 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
           const entry=entryRadius(radius,BLADE_RADIUS);
           if(offset<radius){
             const reach=entry+(outer-entry)*(offset/radius)**2;
-            if(!sweepBladeInto(p,q,x,y,z0,z1,reach,contact,t,hi,tipDepth))return null;
-            refined=true;continue;
+            if(sweepBladeInto(p,q,x,y,z0,z1,reach,contact,t,hi,cutDepth)){
+              refined=true;continue;
+            }
+            // A slanted stroke can enter and leave the rim without ever
+            // reaching the centre. Wait for the normal entry while inside,
+            // but keep the valid contact on exit. Dots have no direction
+            // evidence to distinguish a graze from a neighbouring stack.
+            if(n.dir==='any'||sweepBladeInto(p,q,x,y,z0,z1,outer,contact,hi,hi,cutDepth))return null;
+            contact.t=t;contact.u=u;
           }
         }
         bladeMotion(input,u,t,this.bladePower);
@@ -306,8 +310,16 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
       bladeContactMotion(input,u,t,this.bladeSpeed);
       const {speed,recentPeak}=this.bladeSpeed;
       const moving=speed>=ACTIVE_HAND_SPEED-1e-9||recentPeak>=CONTACT_MIN_SPEED-1e-9;
-      if(!moving&&this.motion.read(input,u,n)&&this.motion.angle<=DIRECTION_LIMIT){
-        const m=this.motion;
+      if(moving){
+        bladeMotion(input,u,t,this.bladePower);
+        angle=cutAngle(n,this.bladePower.dx,this.bladePower.dy);
+        clang=angle!==undefined&&angle-SWORD_BLOCK_ANGLE>1e-9;
+        if(!clang)break;
+      }
+      const m=this.motion;
+      if((!moving&&m.read(input,u,n)&&m.angle<=DIRECTION_LIMIT)||
+        (!core&&m.findStroke(input,n,x,y,z0,travel,coreRadius,contact,hi))){
+        at=p.songTime+(q.songTime-p.songTime)*contact.t;z=z0+travel*contact.t;
         this.bladePower.dx=m.dx;this.bladePower.dy=m.dy;this.bladePower.dz=m.dz;
         this.bladePower.peak=this.bladeSpeed.speed=m.speed;
         angle=n.dir==='any'?undefined:m.angle;
@@ -317,10 +329,8 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
         this.trace?.(i,hand,speed||recentPeak?'slow':'resting',0,0,0,at-n.t,x,y,z,Math.max(speed,recentPeak));
         return null;
       }
-      bladeMotion(input,u,t,this.bladePower);
-      angle=cutAngle(n,this.bladePower.dx,this.bladePower.dy);
-      clang=angle!==undefined&&angle-SWORD_BLOCK_ANGLE>1e-9;
-      if(!clang||core)break;
+      clang=true;
+      if(core)break;
       if(!sweepBladeInto(p,q,x,y,z0,z1,coreRadius,contact,lo,hi))return null;
       core=true;
     }
@@ -598,19 +608,19 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
   }
   advance(time:number,now:number,automatic:boolean,onHit:(i:number,score:number,vx:number,vy:number,vz:number,miss:boolean)=>void,deferMiss=false){
     this.time=time;
-    if(!deferMiss)this.settleClangs();
     for(let i=this.first;i<this.states.length;i++){const n=this.chart.notes[i];if(time<this.appearAt(i))break;if(this.states[i]||!isHandNote(n))continue;
-      if(automatic&&n.t<=time){const d=n.k==='slash'?[...cutAxes[n.dir],0]:DIRECTIONS[n.dir],v=n.k==='slash'?readCutSpeed(this.profile.cutSpeed):readPowerSpeed(this.profile.powerSpeed);onHit(i,100,d[0]*v,d[1]*v,d[2]*v,false);}else if(!deferMiss&&this.punchPassed(i))onHit(i,0,0,0,0,true);}
+      if(automatic&&n.t<=time){const d=n.k==='slash'?[...cutAxes[n.dir],0]:DIRECTIONS[n.dir],v=n.k==='slash'?readCutSpeed(this.profile.cutSpeed):readPowerSpeed(this.profile.powerSpeed);onHit(i,100,d[0]*v,d[1]*v,d[2]*v,false);}
+      else if(!deferMiss&&this.punchPassed(i)&&!this.settleClang(i))onHit(i,0,0,0,0,true);}
     this.prune();
   }
   private punchPassed(i:number){return this.z(i)>windowEnd(this.head.z)+1e-9;}
   resolveMisses(onHit:(i:number,score:number,vx:number,vy:number,vz:number,miss:boolean)=>void,hands?:readonly Pick<TrackedHand,'pending'|'songTime'|'headZ'>[]){
-    this.settleClangs();
     for(let i=this.first;i<this.states.length;i++){
       const n=this.chart.notes[i];if(this.time<this.appearAt(i))break;
       if(!isHandNote(n)||this.states[i]||!this.punchPassed(i))continue;
       const hand=hands?.[Number(n.hand==='R')];
       if(hand?.pending&&this.time-hand.songTime<.15&&this.z(i,hand.songTime)<=windowEnd(hand.headZ))continue;
+      if(n.k==='slash'&&this.settleClang(i))continue;
       if(n.k==='slash'&&hand&&('count' in hand && !hand.count || hand.pending))this.trace?.(i,n.hand,'tracking',0,0,0,this.time-n.t,this.x(i),this.y(i),this.z(i));
       onHit(i,0,0,0,0,true);
     }

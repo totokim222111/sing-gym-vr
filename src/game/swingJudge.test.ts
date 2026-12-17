@@ -171,6 +171,63 @@ describe('스윙 판정과 점수',()=>{
     }
     expect(e.strikeBlade(0,'L',b,5)).toMatchObject({pendingSwing:true});
   });
+  it.each([72,90,120])('keeps the second arrow alive through a diagonal down-up reversal at %i Hz',hz=>{
+    for(const hand of ['L','R'] as const)for(const sign of [-1,1])for(const phase of [.03,.27,.56,.90]){
+      for(const orbSpeed of [8,10,11,13]){
+        const target:SlashNote={...note,hand,col:hand==='L'?-1:1,dir:sign<0?'UL':'UR',t:5.12};
+        const e=engine([{...target,t:5,dir:sign<0?'DR':'DL'},target],{orbSpeedMode:'manual',orbSpeed});
+        const blade=new TrackedBlade(),hits:number[]=[],grades:number[]=[];
+        e.events.on('hit',h=>hits.push(h.index));
+        e.events.on('swingScore',h=>grades.push(h.index));
+        for(let frame=-Math.ceil(.25*hz);frame<=Math.ceil(.25*hz);frame++){
+          const dt=(frame+phase)/hz,t=target.t+dt;
+          // One continuous stroke, reversing 56 ms after the second beat.
+          const d=(1.9*Math.abs(dt-.056)-.189)*Math.SQRT1_2;
+          const x=e.x(1)+sign*d,y=e.y(1)+d;
+          blade.sample({x,y,z:-.46},{x,y,z:-1.34},t+100,t,0);
+          e.time=t;e.updateSwings(t+100,t);
+          for(let i=0;i<2;i++)e.strikeBlade(i,hand,blade,t);
+          e.resolveMisses((i,s,a,b,c,miss)=>e.break(i,s,a,b,c,t,miss),[blade,blade]);
+        }
+        e.finishSwings();
+        expect([...e.states],hand+' '+target.dir+' '+phase+' '+orbSpeed).toEqual([1,1]);
+        expect(hits).toEqual([0,1]);
+        expect(grades.sort()).toEqual([0,1]);
+        expect(e.deflects).toBe(0);
+        expect(e.stats.combo).toBe(2);
+      }
+    }
+  });
+  it.each(['swing','fitness'] as const)('finds an upward edge across a counter-rotating wrist in %s',cutJudge=>{
+    for(const side of [-1,1])for(const pivotDepth of [.08,.32]){
+      const e=engine([{...note,dir:side<0?'UL':'UR'}],{cutJudge}),b=new TrackedBlade();
+      // The nearest point travels downward. The rising portion overlaps
+      // the bead only if the rotation axis is less than a radius behind it.
+      for(let i=0;i<=1;i++){
+        const a=.19*i,t=5+i/90;
+        const point=(r:number)=>({x:e.x(0)+side*r*Math.sin(a)*Math.SQRT1_2,
+          y:e.y(0)+r*Math.sin(a)*Math.SQRT1_2,z:e.beatAt(0)-pivotDepth-r*Math.cos(a)});
+        b.sample(point(-.55),point(.33),t,t,0);
+      }
+      e.strikeBlade(0,'L',b,5);
+      e.finishSwings();
+      expect(e.states[0]===1).toBe(pivotDepth===.08);
+      expect(e.deflects).toBe(Number(pivotDepth===.32));
+    }
+  });
+  it('keeps the last oblique rim contact without cutting dots or the opposite arrow on a near miss',()=>{
+    for(const dir of ['UL','DR','any'] as const){
+      const e=engine([{...note,dir}]),b=new TrackedBlade();
+      for(let i=-6;i<=6;i++){
+        const t=4.94+i/120,d=i*.04*Math.SQRT1_2,x=e.x(0)-d,y=e.y(0)+d,z=e.z(0,t)+.47;
+        b.sample({x,y,z:z+.88},{x,y,z},t,t,0);
+        e.time=t;e.strikeBlade(0,'L',b,t);
+      }
+      e.finishSwings();
+      expect(e.states[0],dir).toBe(Number(dir==='UL'));
+      expect(e.deflects).toBe(0);
+    }
+  });
   it('shows a positive cut value for a translating rim hit with no wrist rotation',()=>{
     const e=engine(),b=new TrackedBlade(),y=e.y(0)+e.radiusAt(0)+.04,z=e.beatAt(0);
     const points:number[]=[];
@@ -225,6 +282,11 @@ describe('스윙 판정과 점수',()=>{
     if(kind==='reset')e.reset();
     else if(kind!=='timeout')touch(5.05,'L',1);
     e.time=5.08;e.resolveMisses(()=>{throw Error('unexpected miss');});
+    if(kind==='timeout'){
+      expect(seen).toEqual([]);
+      e.time=5.2;e.resolveMisses(()=>{throw Error('duplicate generic miss');});
+      expect(seen).toEqual(['hand','clang']);
+    }
     e.finishSwings();
     expect(seen).toEqual(kind==='reset'?[]:kind==='timeout'?['hand','clang']:['hit']);
     expect(e.deflects).toBe(Number(kind==='timeout'));
