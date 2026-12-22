@@ -252,17 +252,23 @@ function estimateKcal(chart, weight = 0) {
 const SWORD_PLANE = -.95;
 const SWORD_BEAD_RATIO = .95;
 const slashRadius = (scale) => SWORD_BEAD_RATIO * orbRadius(scale);
-/** Play field at the default target size and 100% spread, in metres. */
-const SWORD_PLAY_LANE = .36;
-const SWORD_PLAY_ROW = .36;
-/** The middle row sits this far below the eyes; no target goes below the floor height. */
-const SWORD_MIDDLE_DROP = .45;
+/** Distance between neighbouring lanes and between rows (m) at the default target size and 100% spread. */
+const SWORD_LANE = .5;
+const SWORD_ROW = .48;
+/**
+* The middle row sits this far below the eyes. With the row distance above, the top row is over the
+* eye line and the middle row under it, so the slot at eye height stays open and the next targets
+* stay in sight. No target goes below the floor height.
+*/
+const SWORD_MIDDLE_DROP = .34;
 const SWORD_FLOOR = .45;
-/** `spread` scales both spacings about the field's centre (middle lane, middle row). */
+/** Four equal lanes: columns −2, −1, +1, +2 stand at ∓1.5 and ∓0.5 lanes. Column 0 only occurs in old charts. */
+const laneOf = (col) => Math.sign(col) * (Math.abs(col) - .5);
+/** `spread` scales both spacings about the field's centre (between the inner lanes, middle row). */
 function slashPoint(note, eye, scale, spread = 1) {
 	return {
-		x: note.col * SWORD_PLAY_LANE * spread * scale / 1.25,
-		y: Math.max(SWORD_FLOOR, eye - SWORD_MIDDLE_DROP + (note.row - 1) * SWORD_PLAY_ROW * spread),
+		x: laneOf(note.col) * SWORD_LANE * spread * scale / 1.25,
+		y: Math.max(SWORD_FLOOR, eye - SWORD_MIDDLE_DROP + (note.row - 1) * SWORD_ROW * spread),
 		z: SWORD_PLANE,
 		scale
 	};

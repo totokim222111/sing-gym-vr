@@ -59,7 +59,8 @@ if curl -fsS --max-time 3 http://127.0.0.1:61680/api/health >/dev/null 2>&1; the
 `;
 const check = `
 rc=0
-for delay in 0 1 1 2 2 3 5 5 5; do
+# A NAS with busy disks can take over a minute to restart the container.
+for delay in 0 1 1 2 2 3 5 5 5 10 10 15 15 20 20; do
   sleep "$delay"
   if result=$(curl -fsS --max-time 5 http://127.0.0.1:61680/api/health 2>/dev/null); then rc=0; break; else rc=$?; fi
 done
