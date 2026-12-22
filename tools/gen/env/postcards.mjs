@@ -74,9 +74,9 @@ function inverse(inner,ramp,boost){
 }
 async function ambient(faces,size,root){
   const az=inverse(1/6,1/24,8.3/12);
-  const density=3600/384;
-  const el=inverse(4/180,4/180,(density-1)/(1-density/15));
-  for(const [width,height,suffix] of [[1024,512,''],[5504,384,'-hires']]){
+  const density=8*180/704;
+  const el=inverse(5/180,8/180,(density-1)/(1-density*18/180));
+  for(const [width,height,suffix] of [[1024,512,''],[2880,704,'-hires']]){
     const result=Buffer.alloc(width*height*3);
     const angles=Array.from({length:width},(_,x)=>{
       const u=(x+.5)/width-.5;

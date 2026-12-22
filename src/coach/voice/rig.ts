@@ -28,6 +28,8 @@ export function animateVoice(actor: RigAnimator, caption: VoiceCaption, time: nu
   }
   actor.play(motion, time, motion === 'warn' ? 10 : 8,
     caption.side === 'L' ? -1 : caption.side === 'R' ? 1 : 0, situation === 'warn_squat');
-  actor.speak(caption.text, time);
-  actor.setMouthOpen(caption.mouth());
+  const level = caption.mouth();
+  // Captions outlast a recording by 0.15 s.
+  actor.speak(caption.text, time, level === null ? undefined : caption.duration - .15);
+  actor.setMouthOpen(level);
 }

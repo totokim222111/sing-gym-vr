@@ -29,7 +29,7 @@ export function createEnvironment(context:EnvironmentContext){
   group.children[1].renderOrder=-90;group.children[2].renderOrder=-91;
   const backdrop=paintedSky(settings,clock);
   const material=(backdrop.object as T.Mesh<T.BufferGeometry,T.ShaderMaterial>).material;
-  moonlitSky(material,coastMoon,1.58,0);
+  moonlitSky(material,coastMoon,1.58,0,[.58,.80]);
   const parts=[sky,backdrop,sunsetSea(settings,clock),
     painting('left-coast.webp',130,-63,100,-19,44,settings),
     painting('right-cape.webp',66,62,96,-22,40,settings),

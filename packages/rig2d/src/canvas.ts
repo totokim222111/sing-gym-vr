@@ -1,6 +1,6 @@
 import { loadRig } from './loader';
 import { posedArm, type Layer, type RigDefinition } from './format';
-import { eyeFrame, registeredEyeFrame, mouthFrame, type Pose } from './pose';
+import { eyeFrame, shownEyeFrame, mouthFrame, type Pose } from './pose';
 
 type Artwork = { definition: RigDefinition; atlas: CanvasImageSource };
 const radians = Math.PI / 180;
@@ -39,7 +39,7 @@ export class CanvasPortrait {
       case 'eyeL':
       case 'eyeR':
         frame = layer.name === 'eyeL' && p.wink > 0.5 ? 0 :
-          def.faceRig ? registeredEyeFrame(p) : eyeFrame(p);
+          def.faceRig ? shownEyeFrame(p) : eyeFrame(p);
         if (def.faceRig && frame!==0 && frame!==3) {
           const [rx,ry,angle]=def.faceRig.iris;
           const sx=p.gazeX*w*rx*.12, sy=-p.gazeY*h*ry*.075;

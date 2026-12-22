@@ -13,8 +13,8 @@ const swordRows = [0, 1, 2] as const;
 /** Outlines of the four lanes × three rows around each `slashPoint` cell at the cut plane. */
 function swordCells(eye: number) {
   const at = (col: SlashNote['col'], row: SlashNote['row']) =>
-    slashPoint({ t: 0, b: 0, k: 'slash', hand: 'L', dir: 'any', col, row }, eye, DEFAULT_ORB_SCALE);
-  const middle = at(0, 1), lane = at(1, 1).x - middle.x, row = at(0, 2).y - middle.y;
+    slashPoint({ col, row }, eye, DEFAULT_ORB_SCALE);
+  const middle = at(0, 1), lane = at(2, 1).x - at(1, 1).x, row = at(0, 2).y - middle.y;
   const edges = new Map<string, number[]>();
   const edge = (x0: number, y0: number, x1: number, y1: number) =>
     edges.set([x0, y0, x1, y1].map((v) => v.toFixed(4)).join(), [x0, y0, middle.z, x1, y1, middle.z]);

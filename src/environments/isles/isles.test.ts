@@ -10,7 +10,7 @@ afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 function mockPaintings() {
   localScenery('isles');
   return vi.spyOn(T.TextureLoader.prototype,'load').mockImplementation((url,onLoad)=>{
-    const sizes:Record<string,number[]>={'daylight-hires':[5504,432],'cloud-bank-v2-hires':[2048,648],'tufts-v2-quest':[768,768],
+    const sizes:Record<string,number[]>={'daylight-hires':[3136,752],'cloud-bank-v2-hires':[2048,648],'tufts-v2-quest':[768,768],
       'cloud-floor':[768,768],'meadow-v2':[768,768],'left':[1122,1402],'right':[1312,1199],'far':[1536,1024],'workshop':[512,512],'day-shadows':[224,896]};
     const dims=sizes[new URL(url).pathname.split('/').pop()!.replace('.webp','')]??[256,512];
     const map=new T.Texture<HTMLImageElement>({width:dims[0],height:dims[1]} as HTMLImageElement);

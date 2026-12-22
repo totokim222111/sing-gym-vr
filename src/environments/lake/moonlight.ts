@@ -13,7 +13,8 @@ const rec709='vec3(.2126,.7152,.0722)';
 
 // The disk is evaluated on the painted sky's view ray, in its existing draw.
 // The paint keeps the clouds and mountains that give each skyline its shape.
-export function moonlitSky(material:T.ShaderMaterial,direction:Direction,radius:number,horizonGlow=.47){
+// `cloud` is the red pigment range between open sky and cloud in the painting.
+export function moonlitSky(material:T.ShaderMaterial,direction:Direction,radius:number,horizonGlow=.47,cloud:readonly [number,number]=[.16,.55]){
   const moon=new T.Vector3(...direction).normalize();
   const east=new T.Vector3(0,1,0).cross(moon).normalize();
   Object.assign(material.uniforms,{
@@ -27,7 +28,7 @@ export function moonlitSky(material:T.ShaderMaterial,direction:Direction,radius:
     vec3 nightZenith(vec3 ray){
       // The same directional sky above both the painted skyline and its dome.
       float fade=smoothstep(.49,.97,ray.y);
-      vec3 blue=mix(vec3(.018,.027,.048),vec3(.009,.015,.033),fade);
+      vec3 blue=mix(vec3(.014,.025,.053),vec3(.007,.014,.037),fade);
       vec2 grid=ray.xz/max(.52,ray.y+.52)*96.;
       vec2 cell=floor(grid);
       float seed=hash21(cell);
@@ -37,6 +38,19 @@ export function moonlitSky(material:T.ShaderMaterial,direction:Direction,radius:
       float aa=clamp(fwidth(distance),.012,.13);
       float star=(1.-smoothstep(size,size+aa,distance))*step(.966,seed);
       return blue+star*mix(vec3(.17,.24,.40),vec3(.46,.35,.23),hash21(cell+37.))*smoothstep(.52,.84,ray.y);
+    }
+    // Conformal cells keep every star round from the skyline up. Below a pixel it dims, not flickers.
+    vec3 nightStars(vec3 ray){
+      vec2 grid=ray.xz/(1.+max(ray.y,-.2))*92.;
+      vec2 cell=floor(grid);
+      float seed=hash21(cell+5.);
+      vec2 point=vec2(hash21(cell+41.),hash21(cell-7.))*.6+.2;
+      float size=mix(.045,.105,pow(hash21(cell+19.),5.));
+      float aa=clamp(length(fwidth(grid))*.5,.015,.30);
+      float star=1.-smoothstep(size-aa*.4,size+aa,length(fract(grid)-point));
+      float share=min(1.,size/(aa*.8));
+      vec3 hue=mix(vec3(.42,.58,.95),vec3(.92,.76,.56),step(.78,hash21(cell+73.)));
+      return hue*star*share*step(.935,seed)*smoothstep(.10,.27,ray.y);
     }
     vec3 withMoon(vec3 sky,vec3 ray){
       float alignment=dot(ray,moonAxis);
@@ -55,9 +69,16 @@ export function moonlitSky(material:T.ShaderMaterial,direction:Direction,radius:
       if(landscapeAmount>.5){
         vec3 ray=normalize(nightRay);
         float forward=-nightRay.z/max(.0001,length(nightRay.xz));
+        float cover=smoothstep(${cloud[0].toFixed(2)},${cloud[1].toFixed(2)},c.r);
         c=gradeNight(c,ray.y,forward,${horizonGlow.toFixed(2)}*smoothstep(24.,130.,length(nightRay)));
-        c*=vec3(.86,.95,1.04);
-        c=mix(c,nightZenith(ray),smoothstep(sin(radians(10.)),sin(radians(42.)),ray.y));
+        c*=vec3(.74,.93,1.19);
+        float upper=smoothstep(sin(radians(10.)),sin(radians(42.)),ray.y);
+        c=mix(c,nightZenith(ray),upper*(1.-.45*cover));
+        // Moonlight pools around the disk and silvers the clouds that face it.
+        float toward=max(0.,dot(ray,moonAxis)),above=smoothstep(.02,.13,ray.y);
+        float pool=pow(toward,26.),wide=pow(toward,5.);
+        c+=above*(vec3(.013,.021,.036)*pool+cover*vec3(.030,.040,.056)*(wide*.55+pool));
+        c+=nightStars(ray)*(1.-.94*cover)*(1.-.75*pool);
         c=withMoon(c,ray);
       }
       gl_FragColor=vec4(c,$1);`);

@@ -223,7 +223,8 @@ export function selectSlots(
     if (chosen.length >= maxSlots) break;
     const { t } = hit,
       rest = rests.find((r) => inSpan(t, r));
-    if (rest && (!restRate || !c.notes.some((n) => n.k === 'punch' && Math.abs(n.t - t) < 1e-6))) continue;
+    // A rest stays light, not empty: its strongest accents carry one hand at the rest's own pace.
+    if (rest && !restRate) continue;
     const i = lowerBound(chosen, t),
       gap = rest ? Math.max(limits.gap, 1 / restRate) : limits.gap;
     if (t - (chosen[i - 1]?.t ?? -Infinity) < gap - 1e-6 || (chosen[i]?.t ?? Infinity) - t < gap - 1e-6)

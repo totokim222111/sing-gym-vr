@@ -1,14 +1,14 @@
 import { LEAD_IN_SECONDS } from '../game/chart';
-import type { CutDirection, Hand, SlashNote } from '../game/types';
+import type { CutDirection, SlashNote } from '../game/types';
 import type { Difficulty } from '../songs/library';
 import type { RuleContext } from './beatsaver/rules';
 import { weakness } from './beatsaver/levels';
 import { loudnessScale } from './loudness';
 import { fitsNoteWindow } from './ruleLimits';
-import { resolveSwordLimits, type Settings } from './settings';
-import { lowerBound } from './stemAnalysis';
+import { resolveSwordLimits, seededRandom, type Settings } from './settings';
 import { swordPacer } from './swordChart';
-import { armWindow, chooseCut, compass, handRest, opposite, type Counts } from './swordMotion';
+import { SwordFlow } from './swordFlow';
+import { handRest } from './swordMotion';
 
 export interface SwordHint {
   t: number;
@@ -53,7 +53,6 @@ export function reducedHints(notes: readonly SlashNote[], beats: readonly { beat
 }
 
 const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
-const reverse = (d: CutDirection): CutDirection => (d === 'any' ? 'any' : compass[(compass.indexOf(d) + 4) % 8]);
 
 export interface SwordDrops {
   /** Before the lead-in (5 s). */
@@ -64,7 +63,7 @@ export interface SwordDrops {
   cap: number;
   /** `swordPacer`: the level's minimum gap between strikes and the breather after a burst. */
   pacer: number;
-  /** `chooseCut` found no cut that keeps R1–R3, reach and hand return. */
+  /** `SwordFlow` found no cut that keeps R1–R4, reach and hand return. */
   cut: number;
 }
 export interface SwordArrangement {
@@ -77,21 +76,19 @@ export interface SwordArrangement {
 }
 
 /**
- * Arrange both osu!standard and derived BeatSaver levels with the native sword rules: hands alternate within a run and, after `handRest` without a cut,
- * start on the hint's side; `chooseCut` picks direction, lane and row with the hint position and
+ * Arrange both osu!standard and derived BeatSaver levels with the native sword rules: hands alternate within a run and, after a rest,
+ * start on the hint's side; `SwordFlow` picks direction, lane and row with the hint position and
  * the map's movement as preferences; `swordPacer` and the 15-second cap keep the level's spacing.
  * Arms never cross (no crossover pattern) and there are no arcs or added doubles.
  */
 export function arrangeHints(hits: readonly SwordHint[], d: Difficulty, s: Settings, ctx: Pick<RuleContext, 'a' | 'end'>,
-  /** Measurement only (the import report): leave out the pacer and the 15-second cap to see what `chooseCut` alone drops. */
+  /** Measurement only (the import report): leave out the pacer and the 15-second cap to see what `SwordFlow` alone drops. */
   measure: { spacing: boolean } = { spacing: true }): SwordArrangement {
   const limits = resolveSwordLimits(s, d);
-  const dirs: CutDirection[] = limits.patterns === 'cardinal' ? ['U', 'D', 'L', 'R', 'any'] : [...compass, 'any'];
   const period = 60 / s.bpm;
   const pace = swordPacer(limits);
-  const notes: SlashNote[] = [];
-  const last: Partial<Record<Hand, SlashNote>> = {};
-  const counts: Counts = { row: [0, 0, 0], col: [0, 0, 0, 0, 0], dir: {}, total: 0 };
+  const flow = new SwordFlow(d, limits, limits.patterns, seededRandom(s.id, d, s.seed));
+  const notes = flow.cuts;
   const drops: SwordDrops = { leadIn: 0, loudness: 0, cap: 0, pacer: 0, cut: 0 };
   let moved = 0;
   for (const h of hits) {
@@ -99,24 +96,13 @@ export function arrangeHints(hits: readonly SwordHint[], d: Difficulty, s: Setti
     if (h.t >= ctx.end || !loudnessScale(ctx.a.loudness, h.t)) { drops.loudness++; continue; }
     if (measure.spacing && limits.notes15s && !fitsNoteWindow(notes, h.t, limits.notes15s)) { drops.cap++; continue; }
     if (measure.spacing && !pace.allows(h.t)) { drops.pacer++; continue; }
-    const { lane, row } = h;
     const previous = notes.at(-1);
-    const hand: Hand = !previous || h.t - previous.t >= handRest - 1e-6 ? (lane < 0 ? 'L' : 'R') : opposite(previous.hand);
-    const prior = last[hand];
-    const preferred: CutDirection = h.move !== 'any' ? h.move
-      : prior && prior.dir !== 'any' && h.t - prior.t < handRest - 1e-6 ? reverse(prior.dir) : 'D';
-    const recent = notes.slice(lowerBound(notes, h.t - armWindow + 1e-9));
-    const n = chooseCut({ t: h.t, b: round6((h.t - s.offset) / period), hand }, prior, limits, counts, dirs, preferred, lane, row,
-      [], undefined, undefined, recent, false);
+    const rested = !previous || h.t - previous.t >= handRest - 1e-6;
+    const [n] = flow.place({ t: h.t, b: round6((h.t - s.offset) / period), high: 1, energy: .6,
+      hint: { lane: h.lane, row: h.row, move: h.move } }, [], false, rested ? (h.lane < 0 ? 'L' : 'R') : undefined);
     if (!n) { drops.cut++; continue; }
-    if (n.col !== lane || n.row !== row) moved++;
+    if (n.col !== h.lane || n.row !== h.row) moved++;
     pace.accept(h.t);
-    notes.push(n);
-    last[hand] = n;
-    counts.total++;
-    counts.row[n.row]++;
-    counts.col[n.col + 2]++;
-    counts.dir[n.dir] = (counts.dir[n.dir] ?? 0) + 1;
   }
   return { notes, drops, moved, offered: hits.length };
 }

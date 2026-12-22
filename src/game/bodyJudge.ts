@@ -1,5 +1,5 @@
 import type { DuckDepth } from './playerHeight';
-import { flightZ } from './trajectory';
+import { flightZ,type Approach } from './trajectory';
 import type { BodyNote,BodyKind,Hand,PunchNote } from './types';
 export const clamp01=(v:number)=>Math.max(0,Math.min(1,v));
 export interface BodyPose {hx:number;hy:number;hz:number;lx:number;ly:number;lz:number;rx:number;ry:number;rz:number;leftTracked:boolean;rightTracked:boolean;leftSpeed:number;rightSpeed:number}
@@ -18,7 +18,7 @@ export const STEP_WALL_WIDTH=1.24,STEP_WALL_HEIGHT=2.30;
 export const GUARD_STRIKE_Z=-.22;
 export const guardBeatTime=(note:Extract<BodyNote,{k:'guard'}>,index:number)=>note.t+index*note.interval;
 export const squatSpanCount=(length:number,speed:number)=>Math.ceil(length/Math.min(.24,1.35/speed));
-export const bodyZ=(noteTime:number,songTime:number,speed:number,arrivalZ=0)=>flightZ(arrivalZ,noteTime,songTime,speed);
+export const bodyZ=(noteTime:number,songTime:number,speed:number,arrivalZ=0,approach?:Approach)=>flightZ(arrivalZ,noteTime,songTime,speed,approach);
 export type DodgeNote=Exclude<BodyNote,{k:'guard'}>;
 export const dodgeSide=(note:BodyNote):Hand|undefined=>note.k==='step'?note.side:note.k==='weave'?(note.dir==='LR'?'R':'L'):undefined;
 export const dodgeSign=(note:BodyNote)=>dodgeSide(note)==='L'?-1:1;

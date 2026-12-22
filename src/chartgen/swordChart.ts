@@ -1,6 +1,6 @@
 import { relativeDb } from './loudness';
 import { bodyEnd } from '../game/bodyJudge';
-import type { CutDirection, Hand, SlashNote, SwordChart } from '../game/types';
+import type { Hand, SlashNote, SwordChart } from '../game/types';
 import type { Difficulty } from '../songs/library';
 import { chartStats } from '../records/chartStats';
 import { at, type Analysis } from './analysis';
@@ -9,35 +9,16 @@ import { fitsNoteWindow } from './ruleLimits';
 import { levels, minLadderRatio, resolveSwordLimits, seededRandom, type Settings, type SwordLimits } from './settings';
 import { lowerBound } from './stemAnalysis';
 import { planSong, type SongPlan } from './songPlan';
-import {
-  armWindow,
-  chooseCut,
-  compass,
-  handRest,
-  opposite,
-  reversalAngle,
-  turnAngle,
-  type Counts,
-  type Family,
-} from './swordMotion';
-import { inSpan, phraseScore, selectSlots, swordBodies, swordTiming, type SwordPhrase } from './swordScore';
+import { handRest, type Family, type SwordBody } from './swordMotion';
+import { SwordFlow, type FlowSlot } from './swordFlow';
+import { inSpan, phraseScore, selectSlots, swordBodies, swordTiming, type Slot, type SwordPhrase } from './swordScore';
 import { intenseSpans, scheduleMusicalRests, type MusicalRest } from './musicalRests';
 import { resolveRestLimits } from './settings';
 
 export type GeneratedSword = SwordChart & { phrases: SwordPhrase[]; musicalRests: MusicalRest[] };
 export type SwordSet = Record<Difficulty, GeneratedSword>;
-const pairs: [CutDirection, CutDirection][] = [
-  ['D', 'D'],
-  ['U', 'U'],
-  ['DR', 'DL'],
-  ['UL', 'UR'],
-  ['L', 'R'],
-  ['R', 'L'],
-  ['D', 'U'],
-  ['U', 'D'],
-  ['DL', 'DR'],
-  ['UR', 'UL'],
-];
+/** Hard adds a second target to this share of the strikes at most: towers on the biggest accents. */
+const stackShare = 0.03;
 /** The sword spacing rule: the per-level minimum gap between strike times
  * (both hands) and, where a level caps fast runs, the breather that follows a
  * burst. The generator and the BeatSaver importer share this one rule. */
@@ -61,6 +42,68 @@ export function swordPacer(limits: SwordLimits) {
       previous = t;
     },
   };
+}
+/**
+ * Big accents for both hands at once. Measured rolls and strikes on the beat always stay; a weak strike next to
+ * an accent gives way when the hands would not get back in time, or when the run up to the next accent would
+ * leave them swinging opposite ways: an even number of single cuts brings both back together.
+ */
+function planDoubles(slots: readonly Slot[], phrases: readonly SwordPhrase[], bodies: readonly SwordBody[],
+  beatOf: (t: number) => number, period: number, limits: SwordLimits) {
+  const accents = new Set<number>(), dropped = new Set<number>();
+  const target = Math.round((slots.length * limits.doubles) / 2);
+  const onBeat = (t: number) => Math.abs(beatOf(t) - Math.round(beatOf(t))) < 0.06;
+  const weak = (i: number) => !!slots[i] && !slots[i].roll && !onBeat(slots[i].t);
+  // A dodge or a squat keeps both hands on one side or down low: no room for a pair.
+  const open = (t: number) => bodies.every((n) => t < n.t - 0.36 || t > bodyEnd(n) + 0.36);
+  const strides: [Family[], number][] = [
+    [['doubles'], period < 0.42 ? 2 : 1], [['jumps', 'windmill', 'sweeps', 'arcs'], 2],
+    [['stream', 'crossovers'], 4], [['jumps', 'sweeps', 'arcs'], 1], [['stream', 'windmill', 'crossovers'], 2],
+    [['windmill', 'crossovers', 'stream'], 1],
+  ];
+  for (const [kinds, stride] of strides) for (const p of phrases) {
+    if (!kinds.includes(p.family)) continue;
+    for (let i = lowerBound(slots, p.start); i < slots.length && slots[i].t < p.end && accents.size < target; i++) {
+      const { t } = slots[i];
+      // Inside a fast roll the hands only take turns. A slower figure has room for an accent.
+      const roll = slots[i].roll && Math.min(t - (slots[i - 1]?.t ?? -Infinity), (slots[i + 1]?.t ?? Infinity) - t) < 0.24;
+      if (roll || accents.has(i) || dropped.has(i) || !onBeat(t) || Math.round(beatOf(t)) % stride || !open(t)) continue;
+      const crowd: number[] = [];
+      let fits = true;
+      for (const step of [-1, 1]) for (let j = i + step; slots[j] && Math.abs(slots[j].t - t) < limits.sameHandGap - 1e-6; j += step) {
+        if (dropped.has(j)) continue;
+        if (weak(j) && !accents.has(j)) crowd.push(j);
+        else fits = false;
+      }
+      if (!fits || crowd.length > 2) continue;
+      accents.add(i);
+      for (const j of crowd) dropped.add(j);
+    }
+  }
+  let singles = 0, before = -Infinity;
+  for (let i = 0, last = -1; i < slots.length; i++) {
+    if (dropped.has(i)) continue;
+    if (slots[i].t - before >= handRest) { singles = 0; last = -1; }
+    before = slots[i].t;
+    if (!accents.has(i)) { singles++; continue; }
+    if (singles % 2) {
+      const spare = [last + 1, i - 1].find((j) => j > last && j < i && !dropped.has(j) && weak(j));
+      if (spare !== undefined) dropped.add(spare);
+    }
+    singles = 0;
+    last = i;
+  }
+  /** The strike after `i` when it can take the accent over, or has one already: on the beat, with room around it. */
+  const heir = (i: number) => {
+    let j = i + 1;
+    while (dropped.has(j)) j++;
+    let k = j + 1;
+    while (dropped.has(k)) k++;
+    const gap = limits.sameHandGap - 1e-6, after = slots[k]?.t ?? Infinity;
+    return slots[j] && (accents.has(j) || !accents.has(k)) && onBeat(slots[j].t) && open(slots[j].t) &&
+      slots[j].t - slots[i].t >= gap && slots[j].t - slots[i].t < 1.2 && after - slots[j].t >= gap ? j : undefined;
+  };
+  return { accents, dropped, heir };
 }
 function realize(
   a: Analysis,
@@ -92,34 +135,26 @@ function realize(
     timing,
     foundation,
   );
-  const dirs: CutDirection[] =
-    limits.patterns === 'cardinal' ? ['U', 'D', 'L', 'R', 'any'] : [...compass, 'any'];
-  const cuts: SlashNote[] = [],
-    last: Partial<Record<Hand, SlashNote>> = {};
-  const counts: Counts = { row: [0, 0, 0], col: [0, 0, 0, 0, 0], dir: {}, total: 0 };
-  let doubles = 0,
-    doubleAngle = '',
-    next: Hand = random() < 0.5 ? 'L' : 'R';
+  const flow = new SwordFlow(d, limits, limits.patterns, random);
+  const beatOf = (t: number) => (t - s.offset) / period;
+  const { accents, dropped, heir } = planDoubles(chosen, phrases, bodies, beatOf, period, limits);
+  /** How many single strikes run into the next accent, this one included. A long pause ends the count. */
+  const untilPair = (i: number) => {
+    let count = 0;
+    for (let j = i, before = chosen[i].t; j < chosen.length && chosen[j].t - before < handRest; j++) {
+      if (dropped.has(j)) continue;
+      if (accents.has(j)) return count || undefined;
+      before = chosen[j].t;
+      if (++count > 24) break;
+    }
+    return undefined;
+  };
   const pace = swordPacer(limits);
-  let phraseIndex = 0,
-    ordinal = 0;
+  let phraseIndex = 0;
   const usedFamilies: { t: number; family: Family }[] = [];
-  const handCuts: Record<Hand, number> = { L: 0, R: 0 };
-  function record(n: SlashNote) {
-    cuts.push(n);
-    handCuts[n.hand]++;
-    last[n.hand] = n;
-    counts.total++;
-    counts.row[n.row]++;
-    counts.col[n.col + 2]++;
-    counts.dir[n.dir] = (counts.dir[n.dir] ?? 0) + 1;
-  }
   for (const [i, hit] of chosen.entries()) {
     const t = hit.t;
-    while (phraseIndex < phrases.length && phrases[phraseIndex].end <= t) {
-      phraseIndex++;
-      ordinal = 0;
-    }
+    while (phraseIndex < phrases.length && phrases[phraseIndex].end <= t) phraseIndex++;
     const p = phrases[phraseIndex],
       work = !!p && inSpan(t, p);
     const family = work
@@ -128,106 +163,40 @@ function realize(
         : p.family
       : 'oneHand';
     const mirror = p?.mirror ?? false;
-    if (!pace.allows(t)) continue;
+    if (dropped.has(i) || !pace.allows(t)) continue;
     const active = bodies.filter((b) => b.t <= t + 0.48 && bodyEnd(b) >= t - 0.48);
     const energy = a.loudness ? (relativeDb(a.loudness, t) + 8) / 8 : at(a.energy, t / a.hopSeconds);
-    const beat = (t - s.offset) / period;
-    const share = (doubles * 2) / Math.max(1, cuts.length);
-    const requestDouble =
-      work &&
-      doubles + chosen.length < maxCuts &&
-      family !== 'oneHand' &&
-      family !== 'rolls' &&
-      !(d === 'hard' && chosen[i + 1]?.roll && chosen[i + 1].t - t < limits.sameHandGap) &&
-      limits.doubles > 0 &&
-      (family === 'doubles' ? share < limits.doubles + 0.035 : share < limits.doubles - 0.012) &&
+    const beat = beatOf(t);
+    let following = i + 1;
+    while (dropped.has(following)) following++;
+    const next = chosen[following]?.t;
+    const onBeat = Math.abs(beat - Math.round(beat)) < 0.06;
+    const slot: FlowSlot = { t, b: beat, high: hit.high, energy, family, mirror, next, untilPair: untilPair(i),
+      strong: family !== 'oneHand' && onBeat && Math.round(beat) % (c.editGrid?.meter ?? plan.meter) === 0 };
+    // Hands that would meet swinging opposite ways hand the accent on by one beat, where they are in step.
+    if (accents.has(i) && !flow.inStep(t)) {
+      const j = heir(i);
+      if (j !== undefined) {
+        accents.delete(i);
+        accents.add(j);
+      }
+    }
+    const wantDouble =
+      accents.has(i) &&
+      flow.doubles + chosen.length < maxCuts &&
       (!limits.notes15s || fitsNoteWindow(occupied, t, limits.notes15s));
-    // R1: take the next double shape in the cycle that swings both hands back (or that hand has rested).
-    const reverses = (q: [CutDirection, CutDirection]) => (['L', 'R'] as const).every((h, k) => {
-      const prior = last[h];
-      if (!prior || prior.dir === 'any' || t - prior.t >= handRest - 1e-6) return true;
-      const angle = turnAngle(prior.dir, q[k]);
-      return angle !== undefined && angle >= reversalAngle - 1e-6;
-    });
-    const cycle = pairs.map((_, k) => pairs[(doubles + k) % pairs.length]);
-    const pair = cycle.find((q) => dirs.includes(q[0]) && dirs.includes(q[1]) && q.join('/') !== doubleAngle && reverses(q)) ??
-      pairs[doubles % pairs.length];
-    function single(hand: Hand, dual: boolean, partner?: SlashNote) {
-      const prior = last[hand],
-        sign = hand === 'L' ? -1 : 1;
-      const phase = ordinal + (mirror ? 1 : 0);
-      let lane = sign * (phase % 4 < (energy > 0.7 ? 3 : 1) ? 2 : 1),
-        height = hit.high;
-      let dir: CutDirection = prior?.dir === 'D' ? 'U' : 'D';
-      // Each hand turns its windmill 135° per cut: every direction in turn, always swinging back.
-      if (family === 'windmill') dir = compass[(3 * handCuts[hand] + (mirror ? 4 : 0) + (hand === 'R' ? 2 : 0)) % 8];
-      if (family === 'sweeps') {
-        dir = prior?.dir === 'L' ? 'R' : 'L';
-        lane = sign * (Math.floor(phase / 2) % 3);
-        height = Math.floor(phase / 6) % 3;
-      }
-      if (family === 'crossovers') lane = phase % 6 === 0 ? -sign : sign;
-      if (family === 'jumps') lane = 2 * sign;
-      if (family === 'rolls') {
-        dir = phase % 4 === 0 ? 'any' : dir;
-        lane = sign;
-        height = 1;
-      }
-      if (family === 'arcs') dir = height === 2 ? 'D' : height === 0 ? 'U' : sign === 1 ? 'L' : 'R';
-      if (dual) {
-        dir = pair[hand === 'L' ? 0 : 1];
-        lane = sign * (1 + (doubles % 2));
-      } else if (prior && prior.dir !== 'any' && t - prior.t < handRest - 1e-6) {
-        // R1: swing back. A pattern's direction that would not reverse the hand's last cut gives way.
-        const angle = turnAngle(prior.dir, dir);
-        if (angle !== undefined && angle < reversalAngle - 1e-6) dir = compass[(compass.indexOf(prior.dir) + 4) % 8];
-      }
-      if (!dirs.includes(dir)) dir = sign === 1 ? 'R' : 'L';
-      if (dir === 'U') height = Math.min(1, height);
-      if (dir === 'D') height = Math.max(1, height);
-      const forbid =
-        partner && partner.dir === doubleAngle.split('/')[0]
-          ? (doubleAngle.split('/')[1] as CutDirection)
-          : undefined;
-      return chooseCut(
-        { t, b: beat, hand },
-        prior,
-        limits,
-        counts,
-        dirs,
-        dir,
-        lane,
-        height,
-        active,
-        partner,
-        forbid,
-        cuts.slice(lowerBound(cuts, t - armWindow + 1e-9)),
-        d === 'hard' && family === 'crossovers',
-      );
-    }
-    let notes: SlashNote[] = [];
-    if (requestDouble) {
-      const l = single('L', true),
-        r = l && single('R', true, l);
-      if (l && r) {
-        notes = [l, r];
-        doubles++;
-        doubleAngle = l.dir + '/' + r.dir;
-        occupied.splice(lowerBound(occupied, t), 0, { t });
-      }
-    }
-    if (!notes.length) {
-      const hand: Hand = family === 'oneHand' ? (mirror ? 'R' : 'L') : next;
-      const n = single(hand, false) ?? (family === 'oneHand' ? undefined : single(opposite(hand), false));
-      if (!n) continue;
-      notes = [n];
-      next = opposite(n.hand);
-    }
+    // Quiet one-hand phrases stay on one side. Everything else alternates.
+    const lead: Hand | undefined = family === 'oneHand' ? (mirror ? 'R' : 'L') : undefined;
+    const notes = flow.place(slot, active, wantDouble, lead);
+    if (!notes.length) continue;
+    if (notes.length === 2) occupied.splice(lowerBound(occupied, t), 0, { t });
+    if (d === 'hard' && !limits.notes15s && work && onBeat && energy > 0.72 && (family === 'jumps' || family === 'doubles' || family === 'stream') &&
+      flow.stacks < stackShare * flow.cuts.length)
+      for (const n of notes) if (flow.stack(n, slot, active) && notes.length === 1) break;
     pace.accept(t);
-    notes.forEach(record);
     if (work) usedFamilies.push({ t, family: notes.length === 2 ? 'doubles' : family });
-    ordinal++;
   }
+  const cuts = flow.cuts;
   // Store the actual roll boundaries so the report and editor describe audible changes.
   const realized: SwordPhrase[] = [];
   for (const p of phrases) {

@@ -161,11 +161,21 @@ export function duckMusic(gain: AudioParam, now: number, spans: readonly {start:
   }
 }
 
+/** About four pitch periods of a voice. A shorter window follows each glottal
+ * pulse and makes the mouth tremble. */
+export const voiceWindow = 1024;
+/** 0-1 for the lips. The shipped lines peak near an RMS of 0.28. */
+export function voiceLevel(samples: Float32Array) {
+  let sum = 0;
+  for (const sample of samples) sum += sample * sample;
+  return Math.min(1, Math.sqrt(sum / samples.length) * 3.6);
+}
+
 export class VoicePlayback {
   private source: AudioBufferSourceNode;
   private analyser: AnalyserNode;
   private gain: GainNode;
-  private samples = new Float32Array(256);
+  private samples = new Float32Array(voiceWindow);
   private ended = false;
   readonly end: number;
   constructor(private ctx: AudioContext, buffer: AudioBuffer, volume: number, readonly start: number, duration: number) {
@@ -201,8 +211,6 @@ export class VoicePlayback {
   level() {
     if (this.ended || this.ctx.currentTime < this.start || this.ctx.currentTime >= this.end) return 0;
     this.analyser.getFloatTimeDomainData(this.samples);
-    let sum = 0;
-    for (const sample of this.samples) sum += sample * sample;
-    return Math.min(1, Math.sqrt(sum / this.samples.length) * 5);
+    return voiceLevel(this.samples);
   }
 }

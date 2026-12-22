@@ -35,8 +35,8 @@ function ridgeHeight(x:number,z:number){
 
 const orbits=[
   {period:670,phase:-.82,incline:.08,elevation:.351,radius:30,distance:208,tint:'#e0d4ba'},
-  {period:620,phase:1.04,incline:.039,elevation:.309,radius:10.7,distance:165,tint:'#b5ccdf',side:-1},
-  {period:470,phase:2.22,incline:.035,elevation:.322,radius:6.1,distance:129,tint:'#c6a47b',side:1},
+  {period:620,phase:1.04,incline:.024,elevation:.49,radius:10.7,distance:165,tint:'#b5ccdf',azimuth:-.33},
+  {period:470,phase:2.22,incline:.022,elevation:.52,radius:6.1,distance:129,tint:'#c6a47b',azimuth:.47},
 ];
 function orbitElevation(o:(typeof orbits)[number],i:number,azimuth:number){
   const offAxis=Math.abs(Math.atan2(Math.sin(azimuth),Math.cos(azimuth)));
@@ -65,7 +65,7 @@ function moons(){
           vec3 n=normalize(norm),v=normalize(cameraPosition-w);
           float lambert=dot(n,sun);
           float penumbra=smoothstep(-.12,.16,lambert);
-          float day=penumbra*(.105+.46*pow(max(0.,lambert),.71));
+          float day=penumbra*(.105+.78*pow(max(0.,lambert),.71));
           float rim=pow(1.-max(0.,dot(n,v)),5.)*(.19+.81*smoothstep(-.27,.45,dot(n,sun)));
           vec3 rock=albedo*(.13+.83*terrain)*(day+.025);
           gl_FragColor=vec4(rock+vec3(.009,.022,.037)+rim*vec3(.046,.071,.100),1.);${finish}}`});
@@ -75,9 +75,10 @@ function moons(){
   function update(time:number){
     for(let i=0;i<orbits.length;i++){
       const o=orbits[i],phase=o.phase+time*Math.PI*2/o.period;
-      // The two outer moons have compact apparent tracks above opposite rims.
-      const angle=o.side?o.side*(1.134+.064*Math.sin(phase)):phase;
-      const el=o.side?o.elevation+o.incline*Math.cos(phase):orbitElevation(o,i,angle);
+      // The two smaller moons drift above the road, so the facing view always holds them.
+      // Their lower edges stay over 22 degrees up, clear of the notes and the score boards.
+      const angle=o.azimuth!==undefined?o.azimuth+.05*Math.sin(phase):phase;
+      const el=o.azimuth!==undefined?o.elevation+o.incline*Math.cos(phase):orbitElevation(o,i,angle);
       const horizontal=o.distance*Math.cos(el);
       bodies[i].position.set(horizontal*Math.sin(angle),1.6+o.distance*Math.sin(el),-horizontal*Math.cos(angle));
     }

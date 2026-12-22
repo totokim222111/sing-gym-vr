@@ -1,14 +1,20 @@
 import layouts from '../backgroundLayouts.json';
 import {useZenithCap} from '../zenithAssets';
 
+/** Rows, front longitude, horizon height, degrees of elevation, then optionally the
+ * width and the peak rows per degree at the horizon. Rows above the horizon must not
+ * fall below the authored chart, or stars and spires smear into vertical streaks. */
 const plates:Readonly<Record<string,number[]>>=layouts;
-const ambient={height:384,u:.5,v:.5,span:180};
+const ambient={height:704,u:.5,v:.5,span:180,peak:8};
 const sizedCards=new Set(['coast/right-cape','coast/rear-hills','isles/cloud-bank-v2','ringworld/planet-clouds','horizon/accretion']);
 
 export function backgroundPath(path:string){
   const key=path.match(/environments\/(.+)\.webp$/)?.[1];
-  return key&&(plates[key]||key.endsWith('/ambient')||sizedCards.has(key))&&useZenithCap()
-    ?path.replace(/\.webp$/,'-hires.webp'):path;
+  if(!key||!useZenithCap())return path;
+  // The shader undoes this exact grid, so a cached picture from an older bake must not be reused.
+  const plate=key.endsWith('/ambient')?[ambient.height,,,,2880]:plates[key];
+  if(plate)return path.replace(/\.webp$/,`-hires.webp?grid=${plate[4]??5504}x${plate[0]}`);
+  return sizedCards.has(key)?path.replace(/\.webp$/,'-hires.webp'):path;
 }
 
 export function backgroundCapPath(path:string){
@@ -17,7 +23,7 @@ export function backgroundCapPath(path:string){
 
 export function backgroundGLSL(key:string,name='sampleBackground'){
   const data=plates[key];
-  const layout=key==='ambient'?ambient:data&&{height:data[0],u:data[1],v:data[2],span:data[3]};
+  const layout=key==='ambient'?ambient:data&&{height:data[0],u:data[1],v:data[2],span:data[3],peak:data[5]??20};
   if(!layout)return `
     vec4 ${name}(sampler2D map,vec2 uv,float bias){return texture2D(map,uv,bias);}
   `;
@@ -29,7 +35,7 @@ export function backgroundGLSL(key:string,name='sampleBackground'){
       return textureGrad(map,uv,dx*exp2(bias),dy*exp2(bias));
     }
   `;
-  const {height,u,v,span}=layout;
+  const {height,u,v,span,peak}=layout;
   const inner=(height<=480?4:5)/span, falloff=(height<=480?4:8)/span;
   const integrated=(distance:number)=>{
     const t=Math.max(0,Math.min(1,(distance-inner)/falloff));
@@ -37,7 +43,7 @@ export function backgroundGLSL(key:string,name='sampleBackground'){
   };
   const bottomArea=integrated(v);
   const area=bottomArea+integrated(1-v);
-  const density=Math.max(1,Math.min(20*span/height,.7/area));
+  const density=Math.max(1,Math.min(peak*span/height,.7/area));
   const boost=(density-1)/(1-density*area);
   const number=(value:number)=>value.toFixed(10);
   return `

@@ -19,8 +19,11 @@ export class SwordStrokes {
       vertexShader:`attribute vec4 ink;varying vec4 dye;varying vec2 st;
         void main(){st=uv;dye=ink;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`varying vec4 dye;varying vec2 st;
-        void main(){float edge=(1.-smoothstep(.08,1.,abs(st.y)))*smoothstep(0.,.14,st.x)*(1.-smoothstep(.82,1.,st.x));float core=exp(-9.*st.y*st.y);
-          gl_FragColor=vec4(mix(dye.rgb,vec3(1.),core*.40),dye.a*edge);
+        void main(){
+          // A slash (u from 2 to 3) is a blade-shaped sliver: pointed at both ends, white along its middle.
+          float lens=step(1.5,st.x),x=st.x-2.*lens,y=abs(st.y)/mix(1.,max(.02,sin(3.14159*x)),lens);
+          float edge=(1.-smoothstep(.08,1.,y))*mix(smoothstep(0.,.14,x)*(1.-smoothstep(.82,1.,x)),1.,lens);float core=exp(-9.*y*y);
+          gl_FragColor=vec4(mix(dye.rgb,vec3(1.),min(1.,core*mix(.40,1.5,lens))),dye.a*min(1.,edge*mix(1.,1.7,lens)));
           #include <colorspace_fragment>
         }`});
     this.mesh=new T.Mesh(g,mat);this.mesh.frustumCulled=false;this.mesh.renderOrder=4;
@@ -40,6 +43,14 @@ export class SwordStrokes {
     this.a.copy(from).sub(this.side);this.b.copy(from).add(this.side);
     this.c.copy(to).addScaledVector(this.side,-taper);this.d.copy(to).addScaledVector(this.side,taper);
     this.quad(this.a,this.b,this.c,this.d,color,opacity,opacity*.80,true);
+  }
+  /** A pointed sliver of light, white-hot along its middle with a rim in `color`. */
+  slash(from:XYZ,to:XYZ,halfWidth:number,color:T.Color,opacity:number){
+    if(this.count+6>this.capacity*6)return;
+    this.delta.subVectors(to,from);this.side.subVectors(this.eye,from).cross(this.delta).normalize().multiplyScalar(halfWidth);
+    this.a.copy(from).sub(this.side);this.b.copy(from).add(this.side);this.c.copy(to).sub(this.side);this.d.copy(to).add(this.side);
+    this.vertex(this.a,2,-1,color,opacity);this.vertex(this.b,2,1,color,opacity);this.vertex(this.c,3,-1,color,opacity);
+    this.vertex(this.c,3,-1,color,opacity);this.vertex(this.b,2,1,color,opacity);this.vertex(this.d,3,1,color,opacity);
   }
   end(){
     this.mesh.visible=this.count>0;this.mesh.geometry.setDrawRange(0,this.count);

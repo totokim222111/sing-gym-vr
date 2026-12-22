@@ -27,7 +27,13 @@ export const parameters = {
   sparkle: ['반짝임', 0, 1, 0],
 } as const;
 export type Param = keyof typeof parameters;
-export type Pose = Record<Param, number> & { speechLevel?: number };
+export type Pose = Record<Param, number> & {
+  speechLevel?: number;
+  /** Vertical opening of the current mouth cel, 1 as painted. */
+  lip?: number;
+  /** Eye cel on screen while an expression changes behind the lids. */
+  eyeCel?: number;
+};
 export const keys = Object.keys(parameters) as Param[];
 export const neutralPose = () => Object.fromEntries(keys.map((k) => [k, parameters[k][3]])) as Pose;
 export const limit = (k: Param, value: number) => Math.min(parameters[k][2], Math.max(parameters[k][1], value));
@@ -58,6 +64,11 @@ export function registeredEyeFrame(p: Pose) {
   if (p.brow >= 2.5) return 1;
   if (p.eye > 1.06 || p.blush > .18) return 5;
   return 2;
+}
+/** The cel to draw. The animator holds the old one until the lids have met. */
+export function shownEyeFrame(p: Pose) {
+  if (p.eyeCel === undefined) return registeredEyeFrame(p);
+  return p.eyeCel !== 3 && p.eye < .28 ? 0 : p.eyeCel;
 }
 export function mouthFrame(p: Pose, frames: number) {
   if (frames >= 7 && p.specialLip > 0.5) return 6;

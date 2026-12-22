@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { loadDefinition } from './loader';
 import { kinds, posedArm, type RigDefinition as Manifest } from './format';
-import { eyeFrame, registeredEyeFrame, mouthFrame } from './pose';
+import { eyeFrame, shownEyeFrame, mouthFrame } from './pose';
 import type { Pose } from './pose';
 
 /** Small on-screen portraits can use a coarser depth grid. Keep feature
@@ -65,7 +65,7 @@ void main(){
   kind=part.x; region=tile; patchUV=uv; alpha=1.;
   vec2 q=position.xy;
   float x=q.x, y=q.y, turn=head.x/15.;
-  float yaw=radians(head.x), pitch=radians(head.y);
+  float yaw=radians(head.x), pitch=radians(head.y), torso=0.;
   if(head.w>.5){
     // All patches and the underlying face move on the same curved surface.
     // Fall off at the collar. The shoulders only inherit translation and lean.
@@ -81,6 +81,7 @@ void main(){
     bent.x+=sign(d.x)*features.w*.014*smoothstep(.06,.162,abs(d.x))*exp(-110.*(d.y-.104)*(d.y-.104));
     bent.y-=.016*jaw.z*exp(-41.*d.x*d.x-104.*d.y*d.y);
     q=mix(q,jaw.xy+rotate2(radians(head.z))*bent,neck);
+    torso=1.-neck;
     // The fringe, longer locks and tied hair have different inertia.
     float tip=1.-smoothstep(-.28,.27,y);
     float swing=hair.x*.007*smoothstep(.08,.32,y)+outer*tip*(hair.y*.022+hair.z*.018);
@@ -169,8 +170,15 @@ void main(){
     }
   }
   q=vec2(0.,-.48)+rotate2(body.x*.055)*(q-vec2(0.,-.48));
-  q.y+=body.y*.009*(1.+y)+body.z*.044;
-  q.x+=body.y*.004*x;
+  // Ribs and shoulders lift and widen; the head only rides on them.
+  if(head.w>.5){
+    q.y+=body.y*(.0045+.0095*torso);
+    q.x+=body.y*.020*x*torso;
+  }else{
+    q.y+=body.y*.009*(1.+y);
+    q.x+=body.y*.004*x;
+  }
+  q.y+=body.z*.044;
   // Lean toward or away from the camera about the upper chest.
   q=vec2(0.,-.20)+(q-vec2(0.,-.20))*(1.+body.w*.14);
   q.y-=body.w*.026;
@@ -202,7 +210,7 @@ uniform float artGain;
 uniform vec4 eyes,framing;
 uniform vec2 bustRange;
 uniform bool bustFramed;
-uniform float eyeTile,continuous;
+uniform float eyeTile,continuous,lip;
 uniform vec4 iris;
 varying vec2 patchUV,windowPos;
 varying vec4 region;
@@ -221,7 +229,13 @@ void main(){
       if(eyeTile==1. || eyeTile==7.)lid*=.20;
       float follow=1.-smoothstep(.58,1.56,length(z*vec2(.80,1.23)));
       p+=normal*iris.y*lid*clamp(z.y+.26,-.78,.98)*(1.-smoothstep(1.,2.7,abs(z.y)));
-      p-=follow*(tangent*eyes.z*iris.x*.32-normal*eyes.w*iris.y*.22);
+      p-=follow*(tangent*eyes.z*iris.x*.38-normal*eyes.w*iris.y*.24);
+    }
+    // In-between openings of the painted mouth. The skin at the rim stays put.
+    if(kind==8. && lip!=1.){
+      vec2 d=p-.5,t=vec2(iris.z,iris.w),n=vec2(-t.y,t.x);
+      float away=length(d*vec2(1.62,1.72));
+      p+=n*dot(d,n)*(1./lip-1.)*(1.-smoothstep(.34,.98,away));
     }
   }else if(kind>4.5 && kind<6.5 && (eyeTile==1. || eyeTile==2. || eyeTile==4. || eyeTile==5.)){
     // Warp within the sclera. Both lash corners and the upper lid remain anchored.
@@ -318,6 +332,7 @@ export class Portrait {
       eyeTile: { value: 2 },
       continuous: { value: 0 },
       jaw: { value: new T.Vector3() },
+      lip: { value: 1 },
       iris: vec(),
       extra: vec(),
       handRect: vec(),
@@ -405,10 +420,11 @@ export class Portrait {
     const u = this.uniforms;
     const reg=this.definition?.faceRig;
     u.jaw.value.z=p.speechLevel??0;
+    u.lip.value=reg?p.lip??1:1;
     u.head.value.set(p.yaw, p.pitch, p.roll, reg?1:0);
     u.body.value.set(p.lean, p.breath, p.bounce, p.forward);
     u.eyes.value.set(p.eye, p.wink, p.gazeX, p.gazeY);
-    u.eyeTile.value = reg?registeredEyeFrame(p):eyeFrame(p);
+    u.eyeTile.value = reg?shownEyeFrame(p):eyeFrame(p);
     u.extra.value.set(p.wink, p.shrug, p.specialLip, p.specialHand);
     u.features.value.set(
       Math.round(p.brow),

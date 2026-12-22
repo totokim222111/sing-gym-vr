@@ -1,7 +1,35 @@
 import * as T from 'three';
 
 /** Instrument canvas paint calls before any VR surfaces or atlases are created. */
+/** A review page may sit in a background tab or a hidden pane, where the browser gives no frames.
+ * A worker clock (not throttled there) then runs the waiting frame callbacks instead. */
+function framesWhileHidden(){
+  const native=window.requestAnimationFrame.bind(window),cancel=window.cancelAnimationFrame.bind(window);
+  const waiting=new Map<number,FrameRequestCallback>();
+  let last=performance.now();
+  const flush=(time:number)=>{
+    last=performance.now();
+    const batch=[...waiting];waiting.clear();
+    for(const [,callback] of batch)callback(time);
+  };
+  let serial=0,frame=0;
+  window.requestAnimationFrame=callback=>{
+    waiting.set(++serial,callback);
+    frame||=native(time=>{frame=0;flush(time);});
+    return serial;
+  };
+  window.cancelAnimationFrame=id=>{waiting.delete(id);};
+  const clock=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'})));
+  clock.onmessage=()=>{
+    if(!waiting.size||performance.now()-last<100)return;
+    if(frame){cancel(frame);frame=0;}
+    flush(performance.now());
+    last=performance.now()-90;
+  };
+}
+
 export function startVisualQA(){
+  framesWhileHidden();
   let seed=0x6f31c57d;
   Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
   const NativeDate=Date, reviewDate=Date.UTC(2026,10,30,3);

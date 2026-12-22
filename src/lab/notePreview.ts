@@ -284,6 +284,7 @@ export class NotePreview {
     this.backdrop.update(motion.head, true);
     this.deck.update(time, beat);
     targets.begin(time, beat, x, y, z, 0, previewEye, 0);
+    bodies.approach = undefined;
     bodies.begin(time, beat, previewEye, level, speed, z, reach, depth, lead);
     this.labels.begin(labels);
     this.guides.begin(grid);
@@ -333,7 +334,7 @@ export class NotePreview {
 
   /** The sword view: the same camera, backdrop and body cues, with the game's slash targets and blades. */
   private paintSword(chart: SwordChart, time: number, previous: number, demo: boolean, labels: boolean, grid: boolean) {
-    const { points, speed, depth } = this.layout!;
+    const { points, speed, depth, approach } = this.layout!;
     const lead = readFlightLead(this.lead);
     const { motion, camera, targets, bodies, gloves } = this;
     const swords = this.swords ??= new PreviewSwords(this.stage);
@@ -356,6 +357,7 @@ export class NotePreview {
     this.backdrop.update(motion.head, true);
     this.deck.update(time, beat);
     targets.begin(time, beat, x, y, z, 0, previewEye, 0);
+    bodies.approach = approach;
     bodies.begin(time, beat, previewEye, level, speed, z, reach, depth, lead);
     swords.begin(time, x, y, z, this.look.look.lighting);
     this.labels.begin(labels);
@@ -366,7 +368,7 @@ export class NotePreview {
         if (note.k === 'slash' && note.t > previous) swords.cut(note, points[i]!, previewEye);
       }
     }
-    const visible = visibleNotes(notes, points, speed, lead, time, start, demo, motion.head.z);
+    const visible = visibleNotes(notes, points, speed, lead, time, start, demo, motion.head.z, approach);
     for (const target of visible.slashes) {
       swords.slash(target);
       if (grid && target.note.t >= time)
@@ -410,7 +412,7 @@ export class NotePreview {
       y -= WEAVE_SLOPE * DUCK_BAR_HALF_WIDTH;
     }
     if (at - time > readFlightLead(this.lead)) return;
-    this.labels.put(this.names[index], x, y, flightZ(arrival, at, time, speed), this.camera);
+    this.labels.put(this.names[index], x, y, flightZ(arrival, at, time, speed, this.layout!.approach), this.camera);
   }
 
   dispose() {

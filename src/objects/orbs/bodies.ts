@@ -3,7 +3,7 @@ import type {BodyNote,Chart} from '../../game/types';
 import type {HitEvent} from '../../game/events';
 import type {DuckDepth} from '../../game/playerHeight';
 import {bodyFlightY,bodyZ,dodgeSign,guardBeatTime,GUARD_STRIKE_Z,STEP_WALL_HEIGHT,WEAVE_SLOPE,squatSpanCount} from '../../game/bodyJudge';
-import {BODY_PREVIEW_LEAD,FLIGHT_LEAD} from '../../game/trajectory';
+import {BODY_PREVIEW_LEAD,FLIGHT_LEAD,type Approach} from '../../game/trajectory';
 import {copyLighting,getSceneLook,lightingUniforms,type LightingPalette} from '../../render/sceneLook';
 import {instances} from './common';
 import {emitterMaterial,fieldMaterial,HAZARD_CORE,HAZARD_EDGE} from './bodyMaterial';
@@ -62,6 +62,7 @@ export class Bodies {
   }
   reset(count:number){this.failAt=new Float64Array(count).fill(-100);this.born.fill(-100);}
   private lead=FLIGHT_LEAD;
+  approach?:Approach;
   begin(time:number,beat:number,eye:number,difficulty:Chart['difficulty']['id'],speed:number,headZ:number,_reach=.68,duckDepth:DuckDepth='normal',lead=FLIGHT_LEAD){
     this.lead=lead;
     const {lighting,palette}=getSceneLook(this.parent);
@@ -129,13 +130,13 @@ export class Bodies {
     if(previewTime<appearAt)return;
     const delta=n.t-songTime;
     const y=bodyFlightY(n,eye,this.difficulty,depth);
-    const z=bodyZ(n.t,songTime,this.speed);
+    const z=bodyZ(n.t,songTime,this.speed,0,this.approach);
     const hex=this.clock.value-this.failAt[index]<.30?failed:pink;
     if(n.k==='guard'){
       for(let j=guardStep;j<n.count;j++){
         const at=guardBeatTime(n,j),remaining=at-songTime;
         if(previewTime<(j===0?appearAt:at-this.lead))break;
-        const gz=bodyZ(at,songTime,this.speed,GUARD_STRIKE_Z);
+        const gz=bodyZ(at,songTime,this.speed,GUARD_STRIKE_Z,this.approach);
         if(gz>.12)continue;
         const next=j===guardStep;
         // Keep the visual seats at judging width as the plate reaches the player.
@@ -167,13 +168,13 @@ export class Bodies {
       }
       if(spans){
         const front=Math.min(this.headZ+.15,z);
-        const back=Math.max(z-length*this.speed,-this.lead*this.speed);
+        const back=Math.max(bodyZ(n.t+length,songTime,this.speed,0,this.approach),bodyZ(this.lead,0,this.speed,0,this.approach));
         if(front>back)this.stamp(this.roof,0,y+.060,(front+back)/2,violet,2*GATE_HALF,1,front-back);
       }
       for(let j=0;j<=spans;j++){
         const at=n.t+(spans?length*j/spans:0);
         if(previewTime<(j===0?appearAt:at-this.lead))break;
-        const bz=bodyZ(at,songTime,this.speed);
+        const bz=bodyZ(at,songTime,this.speed,0,this.approach);
         if(bz>this.headZ+.15)continue;
         if(!j||j===spans){
           this.stampBlade(n.k,y,bz,hex,j===0?1:.75,side<0?Math.PI:0);

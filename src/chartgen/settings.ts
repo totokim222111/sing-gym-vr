@@ -177,7 +177,7 @@ export const ruleDefaults = {
   sword: {
     easy: { patterns:'cardinal', gap: .33, sameHandGap: .60, reset: .60, notes15s: 30, burst: 3, breather: 1.5, doubles: .10 },
     normal: { patterns:'diagonal', gap: .20, sameHandGap: .36, reset: .45, notes15s: 48, burst: 4, breather: 1.2, doubles: .18 },
-    hard: { patterns:'full', gap: .125, sameHandGap: .22, reset: .35, notes15s: 0, burst: 0, breather: 1.2, doubles: .23 },
+    hard: { patterns:'full', gap: .125, sameHandGap: .20, reset: .35, notes15s: 0, burst: 0, breather: 1.2, doubles: .23 },
   },
   limits: {
     easy: { punchGap: 0.45, sameHandGap: 0.71, notes15s: 24, burst: 3, breather: 1.5 },

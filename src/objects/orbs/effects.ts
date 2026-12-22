@@ -166,7 +166,9 @@ export class HitEffects {
   readonly additiveMeshes:T.Object3D[]=[];
   private fx=initialFxLevel();
   setFx(level:FxLevel){this.fx=level;}
-  private orbScale=1;private scales=new Float32Array(N);private tints=new Array<string|undefined>(N);
+  private orbScale=1;private scales=new Float32Array(N);
+  /** How hard each hit landed, 0 for a tap (2 m/s) to 1 for a full punch (9 m/s). An ordinary punch is the middle. */
+  private forces=new Float32Array(N);private tints=new Array<string|undefined>(N);
 
   constructor(private parent:T.Group){
     this.halos=glows(parent);
@@ -213,6 +215,7 @@ export class HitEffects {
     this.positions[o]=x;this.positions[o+1]=y;this.positions[o+2]=z;
     this.rememberAway(x,y,z,this.outward,o);
     const length=Math.hypot(vx,vy,vz)||1;
+    this.forces[i]=T.MathUtils.smoothstep(length,2,9);
     this.vectors[o]=vx/length;this.vectors[o+1]=vy/length;this.vectors[o+2]=vz/length;
     this.grades[i]=GRADES.indexOf(g);this.hands[i]=hand==='L'?0:1;
   }
@@ -252,13 +255,15 @@ export class HitEffects {
     const distance=this.eye.distanceTo(this.origin);
     const visualScale=Math.min(1,distance/.68);
     const streakBoost=1+Math.min(3,Math.floor(this.streaks[i]/3))*.06;
+    // The blow sets how far and how bright the hit bursts; the timing grade keeps its share in `strength`.
+    const force=this.forces[i],reach=.76+.48*force,drive=.55+.90*force;
     if(age<.25)for(let j=0;j<Math.min(this.fx==='low'?6:this.fx==='mid'?8:10,Math.round(style.shards[grade]*style.count));j++){
       const angle=j*2.39996,fan=.45+noise(variation+j)*1.2;
-      const speed=(.7+noise(j*7+i)*1.3)*strength*streakBoost;
+      const speed=(.7+noise(j*7+i)*1.3)*strength*streakBoost*drive;
       this.vector.set(Math.sin(fan)*Math.cos(angle),Math.sin(fan)*Math.sin(angle),.48+Math.cos(fan)).applyQuaternion(this.quaternion);
       keepOutward(this.vector,this.away).normalize();
       temp.position.copy(this.origin).addScaledVector(this.vector,style.shardFront+speed*age).addScaledVector(this.gravity,2.3*age*age);
-      const size=(style.shardMin+style.shardVar[perfect?0:1]*noise(j+variation)*Math.max(0,1-age/.25))*style.scale;
+      const size=(style.shardMin+style.shardVar[perfect?0:1]*noise(j+variation)*Math.max(0,1-age/.25))*style.scale*(.84+.32*force);
       const alpha=this.nearFade(size*.5)*(.88*strength)*Math.min(1,(.25-age)/.09);
       if(alpha<.003)continue;
       temp.rotation.set(.7*j+age*(8+j*.5),j+age*7,.3*j+age*11);
@@ -266,11 +271,11 @@ export class HitEffects {
       this.write(this.shards,alpha,0,style.highlight);
     }
     if(age<style.flashTime){
-      const p=age/style.flashTime,size=diameter*style.flashDiameter*(style.flashStart+(1-style.flashStart)*p)*strength*visualScale;
+      const p=age/style.flashTime,size=diameter*style.flashDiameter*(style.flashStart+(1-style.flashStart)*p)*strength*visualScale*reach;
       temp.position.copy(this.origin).addScaledVector(this.away,.065);
       temp.quaternion.copy(this.cameraRotation);
       temp.scale.set(size,size,1);
-      const opacity=style.flashOpacity*strength*(1-p*p)*overlapGain*this.nearFade(size*.5);
+      const opacity=Math.min(1,style.flashOpacity*strength*(.66+.68*force))*(1-p*p)*overlapGain*this.nearFade(size*.5);
       if(opacity>=.003)this.write(this.flash,opacity*(this.fx==='low'?.60:.93));
       if(this.fx!=='low')this.halos.put(temp.position.x,temp.position.y,temp.position.z,size*.58,size*.58,this.color,opacity*.21);
     }
@@ -282,9 +287,9 @@ export class HitEffects {
       for(let j=0;j<(this.fx==='low'?1:2);j++){
         const p=age/(j?.18:.15);
         if(p>=1)continue;
-        const size=diameter*style.rings[j]*(style.ringStart+(1-style.ringStart)*p)*strength*visualScale;
+        const size=diameter*style.rings[j]*(style.ringStart+(1-style.ringStart)*p)*strength*visualScale*reach;
         const width=Math.min(diameter*style.ringWidth*(j?1.65:1),size*.22);
-        const alpha=style.ringOpacity[j]*strength*(1-p)**style.ringDecay*overlapGain;
+        const alpha=Math.min(1,style.ringOpacity[j]*strength*(.40+1.2*force))*(1-p)**style.ringDecay*overlapGain;
         temp.scale.set(size,size,1);
         if(alpha>=.003)this.write(this.waves,alpha,2*width/Math.max(size,.0001),j?0:style.highlight);
       }
@@ -293,11 +298,11 @@ export class HitEffects {
     this.color.lerp(this.white,.08);
     if(age<.16)for(let j=0;j<rays;j++){
       const angle=(j+.20*noise(j+variation))*Math.PI*2/rays+variation;
-      const travel=.042+age*(1.5+noise(j*3+variation)*1.4)*strength*streakBoost;
+      const travel=.042+age*(1.5+noise(j*3+variation)*1.4)*strength*streakBoost*drive;
       this.vector.set(Math.cos(angle),Math.sin(angle),-.42).applyQuaternion(this.cameraRotation);
       keepOutward(this.vector,this.away).normalize();
       temp.position.copy(this.origin).addScaledVector(this.away,.035).addScaledVector(this.vector,travel);
-      this.spark(style.sparkWidth*style.scale,(style.sparkMin+style.sparkVar[perfect?0:1]*noise(j*9+variation))*style.scale,
+      this.spark(style.sparkWidth*style.scale,(style.sparkMin+style.sparkVar[perfect?0:1]*noise(j*9+variation))*style.scale*reach,
         .94*strength*(1-age/.16)**1.15*overlapGain,style.highlight);
     }
   }

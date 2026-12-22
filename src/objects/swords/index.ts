@@ -11,6 +11,8 @@ import type {BladeStyle} from './blades';
 import {isBeadStyle,readShellStyle} from './shells';
 
 export const meta={id:'swords',title:'듀얼 소드',description:'원뿔에 싸인 구슬과 양손 에너지 검'};
+/** How clean the cut looks, from its grade at the contact (the swing up to the bead and how central it was). */
+const cutQuality={PERFECT:1,GREAT:.88,GOOD:.66,WEAK:.2,MISS:0};
 const isVisible=(object:Object3D)=>!!object.parent&&object.visible&&object.parent.visible;
 const menuSkins=new WeakSet<GameObjects>();
 /** The menu and the movement target occupy separate vertical fields.
@@ -51,6 +53,7 @@ export function* buildObjects(context:SkinContext):Generator<void,GameObjects> {
   const target=objects.targets,begin=target.begin.bind(target),end=target.end.bind(target);
   const eye=new Vector3(),base=new Vector3(),tip=new Vector3(),rotation=new Quaternion();
   const position=new Vector3(),visual:SwordNote={position,hand:'L',kind:'any',angle:0};
+  const blow=new Vector3();
   let time=0,fx=1,length=1;
   const setHousing=(id:string)=>finish.setStyle(isBeadStyle(id)?{bead:id}:{shell:readShellStyle(id)});
 
@@ -70,13 +73,13 @@ export function* buildObjects(context:SkinContext):Generator<void,GameObjects> {
       effects.clearClang(e.index);
       if(!e.cut||e.grade==='MISS')return;
       describe(e.cut.note,e.x,e.y,e.z,e.cut.scale,e.index);
-      effects.cut(visual,e.cut.normal,e.cut.path,e.time,e.power,fx,e.cut.point);
+      effects.cut(visual,e.cut.normal,e.cut.path,e.time,e.power,fx,e.cut.point,cutQuality[e.grade],Math.hypot(e.vx,e.vy,e.vz));
       gloves.hit(e.hand,e.time);objects.stage.spawn(e.time);
     }),
     events.on('deflect',e=>{
       if(!active()||e.kind!=='clang'||!e.cut)return;
       describe(e.cut.note,e.x,e.y,e.z,e.cut.scale,e.index);effects.clearClang(e.index);
-      effects.clang(visual,e.cut.point,e.time,Math.hypot(e.vx,e.vy,e.vz)/8,fx,undefined,e.index);
+      blow.set(e.vx,e.vy,e.vz);effects.clang(visual,e.cut.point,e.time,blow.length()/8,fx,undefined,e.index,blow);
     }),
     events.on('reset',()=>{if(active()){effects.reset();sabers.hide('L');sabers.hide('R');}}),
   ];

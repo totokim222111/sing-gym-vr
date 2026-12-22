@@ -10,7 +10,6 @@ import { generate } from './generate';
 import { levels, ruleDefaults } from './settings';
 import { generateSwordSet, type GeneratedSword } from './swordChart';
 import { minTargetGap, targetGap, targetsApart } from './swordMotion';
-import { inSpan } from './swordScore';
 import { swordMotionStats, swordRuleViolations } from './beatsaver/validate';
 
 type Events = NonNullable<Analysis['stems']>['events'];
@@ -45,50 +44,46 @@ function check(name: string, set: Record<(typeof levels)[number], GeneratedSword
     const c = set[d];
     readChart(c);
     expect(c.notes.some((note) => 'arc' in note), `${name} ${d}`).toBe(false);
-    const cross = (t: number) => d === 'hard' && c.phrases.some((p) => p.family === 'crossovers' && inSpan(t, p));
-    const stats = swordMotionStats(c, cross);
+    const stats = swordMotionStats(c);
     const where = `${name} ${d}`;
-    // R1: no hand repeats a direction within 1.5 s; at least 70 % of its turns are reversals (≥ 135°).
+    // R1: no hand repeats a direction within 1.5 s; of its turns inside that window nearly all are reversals
+    // (≥ 135°). Easy has only the four straight cuts, so each side cut there makes two slow 90° turns.
     expect(stats.r1, where).toBe(0);
-    expect(stats.reversals / Math.max(1, stats.pairs), where).toBeGreaterThanOrEqual(0.7);
-    // R2: crossed arms only inside the hard crossover pattern, within two lanes and not both on top.
-    expect(stats.crossedOutside, where).toBe(0);
-    if (d !== 'hard') expect(stats.crossed, where).toBe(0);
-    // Centre distance for targets on screen together.
+    expect(stats.flowingReversals / Math.max(1, stats.flowing), where).toBeGreaterThanOrEqual(d === 'easy' ? 0.75 : 0.85);
+    // R2: arms never cross. R3: targets on screen together keep their distance.
+    expect(stats.crossed, where).toBe(0);
     expect(stats.overlaps, where).toBe(0);
-    expect(swordRuleViolations(c, { ...ruleDefaults }, cross), where).toEqual([]);
+    // R4: the hands never share a spot, and nothing stands in the line of sight.
+    expect(stats.sameSpots, where).toBe(0);
+    expect(stats.blocked, where).toBe(0);
+    expect(stats.lowDowns / Math.max(1, stats.downs), where).toBeGreaterThanOrEqual(0.75);
+    expect(swordRuleViolations(c, { ...ruleDefaults }), where).toEqual([]);
   }
 }
 
 describe('되받아치기·팔 안전·과녁 간격 (R1–R3)', () => {
-  it('R3: 플레이 레인·높이 36 cm, 가운데 높이, 펼침 배율, 바닥 한계', () => {
-    const n: SlashNote = { t: 5, b: 10, k: 'slash', hand: 'L', col: 0, row: 1, dir: 'D' };
+  it('R3: 같은 너비의 네 레인, 눈높이를 비운 세 줄, 펼침 배율, 바닥 한계', () => {
     const eye = 1.6, at = (col: SlashNote['col'], row: SlashNote['row'], spread?: number) =>
-      slashPoint({ ...n, col, row }, eye, DEFAULT_ORB_SCALE, spread);
-    expect(SWORD_LANE).toBe(0.3);
-    expect(SWORD_ROW).toBe(0.3);
+      slashPoint({ col, row }, eye, DEFAULT_ORB_SCALE, spread);
     for (const spread of [.7, 1, 1.3]) {
-      expect(at(1, 1, spread).x - at(0, 1, spread).x).toBeCloseTo(0.36 * spread, 9);
-      expect(at(0, 2, spread).y - at(0, 1, spread).y).toBeCloseTo(0.36 * spread, 9);
+      const lanes = ([-2, -1, 1, 2] as const).map((col) => at(col, 1, spread).x);
+      for (const i of [1, 2, 3]) expect(lanes[i] - lanes[i - 1]).toBeCloseTo(SWORD_LANE * spread, 9);
+      expect(lanes[0] + lanes[3]).toBeCloseTo(0, 9);
+      expect(at(1, 2, spread).y - at(1, 1, spread).y).toBeCloseTo(SWORD_ROW * spread, 9);
     }
-    expect(at(0, 1).y).toBeCloseTo(eye - 0.45, 9);
-    expect(at(0, 0).y).toBeCloseTo(eye - 0.81, 9);
-    expect(at(2, 2, 1.5).x).toBeCloseTo(2 * 0.54, 9);
-    expect(at(2, 2, 1.5).y - at(0, 1, 1.5).y).toBeCloseTo(0.54, 9);
-    expect(at(0, 1, 1.5)).toEqual(at(0, 1));
-    expect(slashPoint({ ...n, row: 0 }, 1, DEFAULT_ORB_SCALE).y).toBe(0.45);
-    // Two targets on screen together: centres at least 2 × radius + 2 cm apart at the default size.
-    expect(minTargetGap).toBeCloseTo(2 * slashRadius(DEFAULT_ORB_SCALE) + 0.02, 9);
-    expect(minTargetGap).toBeCloseTo(.40, 9);
-    expect(targetGap({ col: 0, row: 1 }, { col: 1, row: 1 })).toBeLessThan(minTargetGap);
-    expect(targetGap({ col: 0, row: 1 }, { col: 1, row: 2 })).toBeGreaterThanOrEqual(minTargetGap);
-  });
-  it('R3: 15칸에서 함께 놓을 수 있는 쌍이 이전 42 cm 기준과 같다', () => {
-    const cells = ([-2, -1, 0, 1, 2] as const).flatMap(col => ([0, 1, 2] as const).map(row =>
-      ({t: 5, b: 10, k: 'slash', hand: 'L', col, row, dir: 'D'} as const)));
+    expect(at(1, 1, 1.5).y).toBeCloseTo(at(1, 1).y, 9);
+    expect(slashPoint({ col: 1, row: 0 }, 1, DEFAULT_ORB_SCALE).y).toBe(0.45);
+    // The slot at eye height stays open between the middle and the top row: the next targets come through it.
+    const radius = slashRadius(DEFAULT_ORB_SCALE);
+    expect(at(1, 1).y + radius).toBeLessThan(eye - 0.1);
+    expect(at(1, 2).y).toBeGreaterThan(eye + 0.1);
+    // Any two cells keep their targets apart at the default size.
+    expect(minTargetGap).toBeCloseTo(2 * radius + 0.02, 9);
+    const cells = ([-2, -1, 1, 2] as const).flatMap((col) => ([0, 1, 2] as const).map((row) => ({ col, row })));
     for (const a of cells) for (const b of cells) {
-      const oldDistance = Math.hypot(.30 * (a.col - b.col), .30 * (a.row - b.row));
-      expect(targetsApart(a, b)).toBe(oldDistance >= .42 - 1e-6);
+      if (a === b) continue;
+      expect(targetGap(a, b)).toBeGreaterThanOrEqual(minTargetGap);
+      expect(targetsApart({ ...a, t: 5, b: 10, k: 'slash', hand: 'L', dir: 'D' }, { ...b, t: 5, b: 10, k: 'slash', hand: 'R', dir: 'D' })).toBe(true);
     }
   });
   it.each(songs)('생성 채보: %s', (name, a) => {

@@ -15,7 +15,8 @@ ROOT = HERE.parents[2]
 ENV = ROOT / 'public/environments'
 LAYOUTS = json.loads((ROOT / 'src/environments/backgroundLayouts.json').read_text())
 WIDTH = 5504
-AMBIENT = (384, .5, .5, 180)
+# Rows, front, horizon, span, width, peak rows per degree. The last two are optional.
+AMBIENT = (704, .5, .5, 180, 2880, 8)
 CARDS = {'coast/right-cape': (1940, 390), 'coast/rear-hills': (2520, 180), 'isles/cloud-bank-v2': (2048, 648)}
 DETAIL = {
     'horizon/accretion': ('horizon/accretion.png', (1800, 600)),
@@ -75,17 +76,18 @@ def restore_lake_front(graded_chart, u, y):
 
 
 def bake_plate(source, target, layout):
-    height, front, center, span = layout
+    height, front, center, span, *grid = layout
+    width, peak = grid or (WIDTH, 20)
     image = Image.open(source)
     image = image.convert('RGBa' if image.mode == 'RGBA' else 'RGB')
     lookup = np.linspace(-.5, .5, 36001)
     warped = (lookup * 12 + np.sign(lookup) * 8.3 * area(abs(lookup), 1/6, 1/24)) / 15.1125 + .5
-    u = (np.interp(output_centers(WIDTH), warped, lookup) + front) % 1
+    u = (np.interp(output_centers(width), warped, lookup) + front) % 1
     inner = (4 if height <= 480 else 5) / span
     falloff = (4 if height <= 480 else 8) / span
     bottom_area = area(center, inner, falloff)
     total_area = bottom_area + area(1-center, inner, falloff)
-    density = max(1, min(20 * span / height, .7 / total_area))
+    density = max(1, min(peak * span / height, .7 / total_area))
     boost = (density - 1) / (1 - density * total_area)
     v = np.linspace(0, 1, 18001)
     offset = v - center

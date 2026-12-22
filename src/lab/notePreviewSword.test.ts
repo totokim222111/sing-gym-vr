@@ -4,9 +4,9 @@ import { GameEvents } from '../game/events';
 import { readChart } from '../game/chart';
 import { windowEnd } from '../game/judge';
 import { DEFAULT_ORB_SCALE } from '../game/punchLayout';
-import { orbSpeedAtBpm } from '../game/punchSpeed';
+import { swordSpeedAt } from '../game/punchSpeed';
 import { slashPoint, SWORD_PLANE } from '../game/swordLayout';
-import { FLIGHT_LEAD, flightZ, noteFlightLead } from '../game/trajectory';
+import { FLIGHT_LEAD, flightZ, noteApproach, noteFlightLead, RUSH_DISTANCE, swordApproach } from '../game/trajectory';
 import type { Profile, SlashNote, SwordChart } from '../game/types';
 import { previewEye } from './notePreviewMotion';
 import { slashName, visibleNotes } from './notePreviewSword';
@@ -34,14 +34,15 @@ const chart: SwordChart = { mode: 'sword', format: 2, songId: 'test', title: '�
 const profile: Profile = { height: 170, weight: 0, offsetMs: 0, maxSpeed: 0, reach: .44 * 1.7, flightLead: FLIGHT_LEAD, orbSpeedMode: 'auto' };
 const layout = prepareLayout(chart, profile, previewEye);
 const engine = new GameEngine(chart, profile, new GameEvents(), layout);
-const { points, speed } = layout;
+const { points, speed, approach } = layout;
 const lead = FLIGHT_LEAD;
-const shown = (time: number, demo = false) => visibleNotes(notes, points, speed, lead, time, 0, demo);
+const shown = (time: number, demo = false) => visibleNotes(notes, points, speed, lead, time, 0, demo, 0, approach);
 const find = (time: number, index: number, demo = false) => shown(time, demo).slashes.find((s) => s.index === index);
 
 describe('듀얼 소드 VR 보기 표적', () => {
   it('uses the game speed for the chart', () => {
-    expect(speed).toBe(orbSpeedAtBpm(bpm));
+    expect(speed).toBe(swordSpeedAt(chart.difficulty.avgHPM));
+    expect(approach).toEqual(swordApproach(speed, lead));
   });
 
   it('puts every target on its slashPoint at the cut plane at hit time', () => {
@@ -66,13 +67,15 @@ describe('듀얼 소드 VR 보기 표적', () => {
       expect(find(appearAt - 1e-6, index)).toBeUndefined();
       const target = find(appearAt, index)!;
       expect(target.appearAt).toBe(appearAt);
-      expect(target.z).toBeCloseTo(flightZ(SWORD_PLANE, note.t, appearAt, speed), 12);
+      expect(target.z).toBeCloseTo(flightZ(SWORD_PLANE, note.t, appearAt, speed, noteApproach(notes, index, lead, speed, approach)), 12);
       expect(target.z).toBeCloseTo(engine.z(index, appearAt), 12);
-      expect(-target.z).toBeCloseTo(-SWORD_PLANE + noteFlightLead(notes, index, lead) * speed, 9);
+      // A target of the usual lead appears at one distance, whatever the chart's speed.
+      if (noteFlightLead(notes, index, lead) === lead) expect(-target.z).toBeCloseTo(-SWORD_PLANE + RUSH_DISTANCE, 9);
     });
     // The opening notes start at zero, as in the game.
     expect(noteFlightLead(notes, 0, lead)).toBe(4);
-    expect(find(0, 0)?.z).toBeCloseTo(SWORD_PLANE - 4 * speed, 12);
+    expect(find(0, 0)?.z).toBeCloseTo(engine.z(0, 0), 12);
+    expect(-find(0, 0)!.z).toBeGreaterThanOrEqual(RUSH_DISTANCE);
   });
 
   it('shows the double as two targets side by side', () => {

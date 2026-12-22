@@ -9,6 +9,7 @@ import {environments} from './catalog';
 import {environments as registeredEnvironments, loadEnvironment} from './registry';
 import {sceneryAssets} from './prefetchAssets';
 import bands from './zenithBands.json';
+import layouts from './backgroundLayouts.json';
 
 // Inspect the materials the registry actually builds. The browser pole test also
 // perturbs the live shader charts, including for procedural stars without maps.
@@ -41,6 +42,18 @@ it('keeps every zenith transition at least twelve degrees wide and clear of the 
   }
 });
 
+it.each(Object.entries(layouts as Record<string,number[]>))('%s keeps its authored detail above the horizon',async (key,[rows,,horizon,span,width=5504,peak=20])=>{
+  const authored=await sharp(`public/environments/${key}.webp`).metadata();
+  const baked=await sharp(`public/environments/${key}-hires.webp`).metadata();
+  expect([baked.width,baked.height]).toEqual([width,rows]);
+  // Same warp as kit/background.ts, evaluated where the horizon boost has ended.
+  const inner=(rows<=480?4:5)/span,ramp=(rows<=480?4:8)/span,area=2*(inner+ramp/2);
+  expect(Math.min(horizon,1-horizon)*span).toBeGreaterThan(0);
+  const density=Math.min(peak*span/rows,.7/area),upper=(1-density*area)/(1-area);
+  // Fewer rows than the chart holds turn stars, spires and cloud edges into vertical streaks.
+  expect(rows*upper/span).toBeGreaterThan(.8*authored.height!/span);
+});
+
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 
 it('lists every registered venue in the catalog and prefetch manifest',()=>{
@@ -56,9 +69,9 @@ it.each(environments)('$id prefetch exactly covers runtime assets and lobby thum
     createElement:()=>({getContext:()=>({drawImage(){}})}),
   });
   const record = (url:string) => {
-    const path = new URL(url,document.baseURI).pathname.slice(1);
-    requested.add(path);
-    return path;
+    const {pathname,search} = new URL(url,document.baseURI);
+    requested.add(pathname.slice(1)+search);
+    return pathname.slice(1);
   };
   vi.spyOn(T.TextureLoader.prototype,'load').mockImplementation((url,onLoad)=>{
     const path=record(url);
@@ -102,5 +115,5 @@ it.each(environments)('$id prefetch exactly covers runtime assets and lobby thum
 
   const files=sceneryAssets[id];
   expect([...files].sort()).toEqual([...requested].sort());
-  for(const path of files)expect((await stat('public/'+path)).isFile(),path).toBe(true);
+  for(const path of files)expect((await stat('public/'+path.split('?')[0])).isFile(),path).toBe(true);
 });

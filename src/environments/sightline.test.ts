@@ -62,7 +62,7 @@ function laneTargets() {
 const lanes = laneTargets();
 const swordRim=slashRadius(scale);
 for(const col of [-2,-1,0,1,2] as const)for(const row of [0,1,2] as const){
-  const center=slashPoint({k:'slash',t:2,b:4,col,row,hand:'L',dir:'any'},eye,scale);
+  const center=slashPoint({col,row},eye,scale);
   lanes.push(center);
   for(let i=0;i<8;i++){
     const angle=i*Math.PI/4;

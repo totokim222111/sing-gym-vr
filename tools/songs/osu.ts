@@ -134,7 +134,7 @@ function runSet(folder: string): SetRun {
   for (const d of levels) {
     const sw = c.sword[d];
     if (sw) {
-      const problems = swordRuleViolations(sw, settings, () => false);
+      const problems = swordRuleViolations(sw, settings);
       try { readChart(sw); } catch (e) { problems.push('readChart: ' + (e as Error).message); }
       if (sw.notes.some((n) => n.t < LEAD_IN_SECONDS)) problems.push('첫 5초 안의 노트');
       checks.push({ label: `소드 ${names[d]}`, ok: !problems.length, problems });

@@ -105,10 +105,13 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
       if(part>1.5&&part<4.5)p+=chipOffset(p)*vec3(.0042,.0030,.0042);
       #endif
       if(partSide!=0.){
-        // Let the cut read at full scale for the first 40 ms, then thin the
-        // halves about their own centres before translating them apart.
-        float size=1.-.89*smoothstep(.125,${SPLIT_END},split);
+        // The halves burst apart and drag to a stop. They stay solid and near full
+        // size while the cut reads, then shrink away about their own centres.
+        float open=1.-exp(-5.2*split);
+        float size=mix(1.,.72,smoothstep(0.,.42,split))*(1.-smoothstep(.27,${SPLIT_END},split));
         p*=size;
+        // Both parts of the target leave along the plane the blade really cut.
+        vec3 apart=normalize(mix(vec3(1.,0.,0.),rotateQ(vec3(1.,0.,0.),cutRotation),.7));
         if(part<1.5){
           #if BEAD==0
             // Jelly: a slow squash along a drifting axis, volume kept, then the soft peel when cut.
@@ -117,33 +120,33 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
             float w=.024*sin(ph)+.011*sin(ph*1.71+1.3)+split*.11*sin(split*18.);
             float along=dot(p,axis);
             p+=axis*along*w-(p-axis*along)*w*.5;
-            float a=-partSide*split*(2.-split)*1.21;
+            float a=-partSide*open*1.05;
             mat2 peel=mat2(cos(a),sin(a),-sin(a),cos(a));
             p.xz=peel*p.xz;n.xz=peel*n.xz;ax.xz=peel*ax.xz;ay.xz=peel*ay.xz;
-            p.x+=partSide*.235*split;p.y-=split*.035;
+            p.x+=partSide*.118*open;
           #elif BEAD==1
             // Plasma: the glass halves part fast and collapse while the core flashes out.
-            float a=-partSide*split*1.35;
+            float a=-partSide*open*1.10;
             mat2 peel=mat2(cos(a),sin(a),-sin(a),cos(a));
             p*=1.-.62*smoothstep(.08,.9,split);
             p.xz=peel*p.xz;n.xz=peel*n.xz;ax.xz=peel*ax.xz;ay.xz=peel*ay.xz;
-            p.x+=partSide*.24*split;
+            p.x+=partSide*.122*open;
           #else
             // Crystal: a rigid cleave. The halves keep their facets and tumble apart.
-            float a=-partSide*split*.95;
+            float a=-partSide*open*.62;
             mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
             p.xy=turn*p.xy;n.xy=turn*n.xy;ax.xy=turn*ax.xy;ay.xy=turn*ay.xy;
-            p.x+=partSide*.245*split;p.y-=split*split*.09;
+            p.x+=partSide*.125*open;
           #endif
           p=rotateQ(p,cutRotation);n=rotateQ(n,cutRotation);ax=rotateQ(ax,cutRotation);ay=rotateQ(ay,cutRotation);
         }else{
-          float a=-partSide*split*1.65;
+          float a=-partSide*(open*.55+split*.75);
           mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
-          p.xy=turn*(p.xy-vec2(0.,-.018))+vec2(partSide*.21*split,-.018);n.xy=turn*n.xy;
-          p.x+=partSide*.095*smoothstep(.22,.82,split);
-          p.y+=split*.14-split*split*.065;
+          p.xy=turn*(p.xy-vec2(0.,-.018))+vec2(0.,-.018);n.xy=turn*n.xy;
+          p+=apart*partSide*.130*open;
+          p.y+=.045*open;
         }
-        fade=1.-smoothstep(.21,${SPLIT_END},split);
+        fade=1.-smoothstep(.52,${SPLIT_END},split);
       }
       mat4 m=modelMatrix*instanceMatrix;vec4 w=m*vec4(p,1.);
       P=w.xyz;N=lookNormal(mat3(m),n);gl_Position=projectionMatrix*viewMatrix*w;
@@ -259,11 +262,11 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
       // The light sits deep inside (in the open half under a cone). Through the soft body it spreads into a wide
       // glow around a small hot heart, while the skin stays dark and saturated: depth in any light.
       vec3 co=o-hood*vec3(0.,-.50,.16),qc=co-d*dot(co,d);float dc2=dot(qc,qc);
-      vec3 lite=mix(tint,vec3(1.),.24);
+      vec3 lite=mix(tint,vec3(1.),.10);
       float lift=dot(n,vec3(-.4766,.8645,.3768));
       vec3 body=(tint*tint*.11+tint*.012)*(.60+.50*max(0.,lift));
       // Light gathers with the depth of jelly the eye looks through, around a soft, wide heart.
-      body+=lite*(.16*thick*thick+exp(-dc2*1.5)*.48*(.35+.65*thick)+exp(-dc2*5.)*.80)+mix(tint,vec3(1.),.58)*exp(-dc2*13.)*.85;
+      body+=lite*(.16*thick*thick+exp(-dc2*1.5)*.48*(.35+.65*thick)+exp(-dc2*5.)*.80)+mix(tint,vec3(1.),.50)*exp(-dc2*13.)*.85;
       // Light that crosses the jelly gathers in a crescent on the side away from the key.
       body+=lite*smoothstep(.40,.92,1.-nv)*smoothstep(-.1,.6,-lift)*.42;
       // Two suspended bubbles at fixed depths parallax against the skin as the note turns.
@@ -411,9 +414,11 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
       float plate=seat<.027?0.:seat<.0804?1.:seat<.1253?2.:3.;
       float hammer=mottle(local*95.+plate*3.1)-.5;
       float brush=sineMean(rr*theta*2200.+2.*sin(seat*900.));
-      vec3 base=vec3(.40,.415,.435)*(1.+.12*hammer);
+      // Anodised in the hand colour: the plates mirror the place, but never pass for a piece of it.
+      vec3 anodised=mix(vec3(1.),tint*1.7,.80);
+      vec3 base=vec3(.40,.415,.435)*(1.+.12*hammer)*anodised;
       float rough=.33+.05*plate-.06*float(plate>2.5)+.03*brush+.06*hammer,ao=1.;
-      if(bevel){base=vec3(.66,.665,.67);rough=.13;}
+      if(bevel){base=vec3(.66,.665,.67)*mix(vec3(1.),anodised,.55);rough=.13;}
       if(under){base=vec3(.10,.105,.115);rough=.48;ao=.42;}
       if(channel){base=vec3(.05,.055,.06);rough=.45;ao=.55;}
       // Staggered panel seams and one rivet per panel just above each plate's proud lower edge.
@@ -427,7 +432,7 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
         rivet=discMean(q,.0021,.0003);
         rivetTop=discMean(q+vec2(.0006,.0006),.00055,.00055);
       }
-      c=lit(base,n,r,nv,1.,max(.08,rough),ao,1.);
+      c=lit(base,n,r,nv,face?.66:1.,max(.08,rough),ao,1.);
       c=c*(1.-.62*seam)+vec3(.20,.21,.22)*seamLight;
       c=mix(c,c*.55+vec3(.06),rivet*.6)+vec3(.42,.43,.45)*rivetTop;
       // Worn edges: the bevels shine brighter where they meet the slit.
@@ -592,10 +597,11 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
       vec3 tint=mix(mint,coral,paint.x),c;
       if(finish<1.5){
         bool drop=piece==0.,cap=finish>.5;
-        // Inside the cone the bead is in shadow: the slit shows a dark gap with a faint glow, not a lit patch.
-        // Those fragments are hidden under the cone anyway, so they skip the bead's shading altogether.
+        // Inside the cone the bead's light fills the slit: one bright line in the hand colour from the open side
+        // to the tip. It is the cut to make, and it reads from far away. No bead shading is needed there.
         float covered=hood*smoothstep(-.026,-.017,local.y+.12*local.z)*(1.-step(.001,paint.z));
-        if(covered>.999){gl_FragColor=vec4(tint*.012,fade);${lookFinish}return;}
+        vec3 seamLight=mix(tint,vec3(1.),.34)*1.22;
+        if(covered>.999){gl_FragColor=vec4(seamLight,fade);${lookFinish}return;}
         vec3 lv=toModel(v);
         float lift=dot(n,vec3(-.4766,.8645,.3768));
         #if BEAD==0
@@ -609,7 +615,9 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
         #else
           c=crystalBead(tint,v,lv,cap,drop);
         #endif
-        c=mix(c,tint*.008+c*.01,covered);
+        c=mix(c,seamLight,covered);
+        // The fresh cut is white-hot and cools to the hand colour within 80 ms.
+        if(cap){float heat=exp(-9.*paint.z);c=mix(c,mix(tint,vec3(1.),.52)*1.55,.86*heat);}
       }else{
         float theta=atan(local.x,local.z+.000001);
         float seat=local.y+.12*local.z;
@@ -628,9 +636,13 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
           float rr=length(local.xz);
           cone(c,n,v,r,max(.001,nv),tint,seat,theta,rr);
           bool outer=finish<3.5||finish>4.5;
+          // The walls behind the slit carry the same light on to the tip, where the bead no longer reaches.
+          if(!outer&&paint.z<=0.)c=mix(c,mix(tint,vec3(1.),.34)*1.22,1.-smoothstep(.012,.020,abs(local.x)));
           float gap=.0065*clamp(rr/.045,0.,1.);
           float edge=pipe(abs(local.x)-gap-.0028,.0017)*smoothstep(-.021,.005,seat)*float(outer);
           c=mix(c,tint*1.08,edge*.87);
+          // A rim of the hand's light keeps the outline apart from any scenery, day or night.
+          c+=tint*pow(1.-nv,2.4)*(.30+.12*nightAmount)*float(outer);
           c+=vec3(.98,.79,.48)*paint.w*(.35+.65*f);
         }
       }

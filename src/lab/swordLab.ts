@@ -220,7 +220,7 @@ const PLAY_EYE=.936*1.70,playCells=[
 ] as const;
 const playAngles:Record<string,number>={U:0,D:Math.PI,L:Math.PI/2,R:-Math.PI/2,UL:Math.PI/4,UR:-Math.PI/4,DL:Math.PI*.75,DR:-Math.PI*.75};
 function placePlayCell(col:SlashNote['col'],row:SlashNote['row'],z:number){
-  const {x,y}=slashPoint({k:'slash',t:0,b:0,hand:'L',dir:'any',col,row},PLAY_EYE,1.25);
+  const {x,y}=slashPoint({col,row},PLAY_EYE,1.25);
   positions.set(x,y,z);
 }
 function playField(t:number){

@@ -17,8 +17,36 @@ export function noteFlightLead(notes:readonly Note[],index:number,lead:number):n
 }
 
 export const BODY_PREVIEW_LEAD = 1.0;
-export const flightZ = (arrivalZ: number, arrivalTime: number, songTime: number, speed: number) =>
-  arrivalZ + (songTime - arrivalTime) * speed;
+
+/**
+ * Dual sword: targets and gates rush in from the distance and settle into the chart's speed for their
+ * last `settle` seconds. Few targets share the near field, and each one arrives at a steady pace.
+ */
+export interface Approach { settle: number; rush: number }
+/** Where a target of the usual lead appears (m). The scenery keeps this corridor clear. */
+export const RUSH_DISTANCE = 62;
+const SETTLE_EASE = .12;
+const easedSeconds = (s: number) => s - SETTLE_EASE * (1 - Math.exp(-s / SETTLE_EASE));
+export function swordApproach(speed: number, lead: number): Approach | undefined {
+  // About 11.5 m of steady flight: long enough to read an arrow, short enough to stay uncrowded.
+  const settle = Math.min(1.05, Math.max(.70, 11.5 / speed));
+  if (lead <= settle + .2) return undefined;
+  const extra = (RUSH_DISTANCE - speed * lead) / easedSeconds(lead - settle);
+  return extra > 0 ? { settle, rush: speed + extra } : undefined;
+}
+/** The opening targets are in the air when the song starts. They come from the same distance, more slowly. */
+export function noteApproach(notes: readonly Note[], index: number, lead: number, speed: number, approach?: Approach) {
+  if (!approach || index >= OPENING_NOTE_LIMIT) return approach;
+  const own = noteFlightLead(notes, index, lead);
+  return own > lead ? swordApproach(speed, own) : approach;
+}
+/** Distance still to fly, `ahead` seconds before the strike time. */
+export function flightDistance(ahead: number, speed: number, approach?: Approach) {
+  if (!approach || ahead <= approach.settle) return ahead * speed;
+  return ahead * speed + (approach.rush - speed) * easedSeconds(ahead - approach.settle);
+}
+export const flightZ = (arrivalZ: number, arrivalTime: number, songTime: number, speed: number, approach?: Approach) =>
+  arrivalZ - flightDistance(arrivalTime - songTime, speed, approach);
 
 // The UI showcase still supplies normalized progress and the legacy strike-plane reference.
 export const SPAWN_Z = -11.5;

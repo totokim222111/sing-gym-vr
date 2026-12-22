@@ -68,6 +68,9 @@ const swordVenues:Record<string,string>={
   'sword-play-neogym':'neogym','sword-play-neogym-night':'neogym',
   'sword-play-classic':'classic','sword-play-classic-night':'classic',
 };
+// Any catalog venue or housing: play-venue-<id>[-night], sword-play-venue-<id>[-night], play-housing-<id>.
+const namedVenue=(id:string)=>/^(?:sword-)?play-venue-([a-z]+)/.exec(id)?.[1];
+const namedHousing=(id:string)=>/^play-housing-(\w+)$/.exec(id)?.[1];
 const swordTime=16;
 function swordScenario(id:string,chart:Chart):Chart{
   const note=(dt:number,hand:Hand,col:SlashNote['col'],row:SlashNote['row'],dir:SlashNote['dir']):SlashNote=>
@@ -259,11 +262,11 @@ export function installVisualQAShots(qa:VisualQA,host:Host){
   async function arena(id:string,loaded:Chart){
     if(id==='down-strike')return downStrike(loaded);
     if(id.startsWith('sword-'))return swordArena(id,loaded);
-    const venue=swordVenues['sword-'+id]??'lake';
+    const venue=namedVenue(id)??swordVenues['sword-'+id]??'lake';
     const mood=id.endsWith('-night')?'night':'day';
     selectedVenue=venue;selectedMood=mood;
     host.setPhase('loading');menu().hide();host.setLobbyBackdrop(false);flowStage.clear();
-    const hud=host.ensureHUD();host.applyHousing(housings[id]??'core');
+    const hud=host.ensureHUD();host.applyHousing(namedHousing(id)??housings[id]??'core');
     await Promise.all([host.venue(venue,mood),host.warmArt(),hud.ready,hud.setCoach?.(host.coach)]);
     const active=new GameEngine(loaded,profile,host.events);active.setEyeHeight(eye);
     host.model(loaded,active);host.anchorFlow();showHands(true,id.startsWith('fists'));
@@ -381,10 +384,17 @@ export function installVisualQAShots(qa:VisualQA,host:Host){
     }
   }
 
+  /** `sword-stream`: a real chart (`?chart=<url>&at=<seconds>`), shifted so that moment falls on the shot's clock. */
+  async function streamed(supplied:Chart):Promise<Chart>{
+    const query=new URLSearchParams(location.search),at=Number(query.get('at')??30);
+    const source:Chart=await (await fetch(query.get('chart')!)).json();
+    const notes=source.notes.map(n=>({...n,t:n.t-at+swordTime})).filter(n=>n.t>5&&n.t<swordTime+20);
+    return {...supplied,notes,difficulty:source.difficulty};
+  }
   async function swordArena(id:string,supplied:Chart){
     if(id.startsWith('sword-feel-'))return swordFeel(id,supplied);
-    const loaded=swordScenario(id,supplied);
-    const venue=id.startsWith('sword-budget-')?id.slice('sword-budget-'.length):swordVenues[id]??'lake';
+    const loaded=id==='sword-stream'?await streamed(supplied):swordScenario(id,supplied);
+    const venue=id.startsWith('sword-budget-')?id.slice('sword-budget-'.length):namedVenue(id)??swordVenues[id]??'lake';
     const mood=environments.find(place=>place.id===venue)?.fixedMood??(id.endsWith('-night')?'night':'day');
     selectedVenue=venue;selectedMood=mood;
     host.setPhase('loading');menu().hide();host.setLobbyBackdrop(false);flowStage.clear();
@@ -413,7 +423,7 @@ export function installVisualQAShots(qa:VisualQA,host:Host){
       return;
     }
     const line=voiceScripts[host.coach].lines.find(l=>l.situation==='combo_50');
-    if(id.startsWith('sword-play')){
+    if(id.startsWith('sword-play')||id==='sword-stream'){
       replay(active,swordTime-.001,1.8);
       if(line)hud.showVoice?.({line,text:line.ko,duration:2,playing:()=>true,mouth:()=>.26},clock-.4);
     }

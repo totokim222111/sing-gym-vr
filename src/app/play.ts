@@ -26,6 +26,7 @@ import { createBodyPose,bodyEnd,virtualBodyPose } from '../game/bodyJudge';
 import { LayerRenderer } from './renderLayers';
 import { environments, environmentId } from '../environments/catalog';
 import type { GameEnvironment } from '../environments/types';
+import { HandHaptics,punchPulse } from './handHaptics';
 import type { HapticPattern } from '../objects/types';
 import { PunchPowerDisplay } from '../objects/punchPowerDisplay';
 import type { GameEngine } from '../game/engine';
@@ -572,7 +573,7 @@ function ensureVoice(){
 }
 if(!cinematic)await ensureVoice();
 if(import.meta.hot)import.meta.hot.on('voice:changed',()=>voice?.refreshFiles());
-const swingReady=[true,true],lastSwing=[-100,-100],swingIndex=[-1,-1],tracking=[false,false],repeatHapticAt=new Float64Array(2).fill(-1);
+const swingReady=[true,true],lastSwing=[-100,-100],swingIndex=[-1,-1],tracking=[false,false];
 const noop=()=>{};
 function now(){return visualQA?.time??((pauseAt??audio?.ctx.currentTime??0)-pausedTotal);}
 function flightPreviewTime(){
@@ -878,7 +879,7 @@ function startCount(cached=false){if(!chart||!audio||!engine)return;alignedEye=0
   if(cinematic){engine.hud();}
   else engine.reset();
   hitDebug?.reset();
-  lastResult=undefined;tailFading=false;lastSwing[0]=lastSwing[1]=-100;swingReady[0]=swingReady[1]=true;swingIndex[0]=swingIndex[1]=-1;for(const hand of [...trackedHands,...blades])hand.reset();repeatHapticAt.fill(-1);
+  lastResult=undefined;tailFading=false;lastSwing[0]=lastSwing[1]=-100;swingReady[0]=swingReady[1]=true;swingIndex[0]=swingIndex[1]=-1;for(const hand of [...trackedHands,...blades])hand.reset();haptics.clear(false);
   syncBodyAfterPause=false;peakCalls=peakTriangles=peakAdditive=peakEnvironmentCalls=peakEnvironmentTriangles=0;lastCount=-1;setPhase('countdown');
   // A cinematic run already has its standing layout. Keep the legacy ready-room measurement at trigger time.
   finishHeightAlignment(cinematic?engine.eye:standingStartEye(),head.x,head.z,false);
@@ -1214,7 +1215,7 @@ function stopRun(){
   }
   preparation?.abort();preparation=undefined;busy=false;audio?.stop();unfreeze();hideGloveGuide();alignmentRequested=false;rightAlignAt=-1;
   partner.stop();chart=undefined;engine=undefined;workoutCues=undefined;lastResult=undefined;songTime=-5;desktopBody.reset();
-  hapticAt.fill(-1);repeatHapticAt.fill(-1);cancelHitHaptics();pauseButtons.fill(-2);
+  haptics.clear();pauseButtons.fill(-2);
   return quit;
 }
 async function startSelection(selected:Selection,skipReady=false,introCue='loading_tip',retry=false,resolved?:SongConditions){
@@ -1601,24 +1602,13 @@ renderer.xr.addEventListener('sessionend',()=>{
 });
 type VibrationGamepad=Gamepad & {vibrationActuator?:{playEffect(type:string,options:{duration:number;strongMagnitude:number;weakMagnitude:number}):Promise<unknown>}};
 const menuHaptic={strength:0,duration:0};
-const hitHapticUntil=new Float64Array(2).fill(-1),hitHapticTimers=new Int32Array(2);
-const secondPunch={strength:.5,duration:30};
-function finishHitHaptic(index:number){
-  hitHapticTimers[index]=0;
-  if(flow.phase!=='paused'&&isVisible())pulse(index===0?'L':'R',secondPunch,true);
-}
-const finishHitHaptics=[()=>finishHitHaptic(0),()=>finishHitHaptic(1)];
-function cancelHitHaptics(){
-  for(let index=0;index<2;index++)clearTimeout(hitHapticTimers[index]);
-  hitHapticTimers.fill(0);hitHapticUntil.fill(-1);
-}
-function pulse(hand:Hand,pattern:HapticPattern,repeat=false){if(!pattern.strength)return;const sources=renderer.xr.getSession()?.inputSources;if(!sources?.length)return;for(let i=0;i<sources.length;i++)if(sources[i].handedness===(hand==='L'?'left':'right')){const pad=sources[i].gamepad as VibrationGamepad|undefined;try{if(typeof pad?.hapticActuators?.[0]?.pulse==='function')void pad.hapticActuators[0].pulse(pattern.strength,pattern.duration).catch(noop);else void pad?.vibrationActuator?.playEffect('dual-rumble',{duration:pattern.duration,strongMagnitude:pattern.strength,weakMagnitude:pattern.strength}).catch(noop);}catch{/* unsupported actuator */}}
-  if(pattern.punch){
-    const h=hand==='L'?0:1,delay=pattern.duration+20;
-    clearTimeout(hitHapticTimers[h]);hitHapticTimers[h]=window.setTimeout(finishHitHaptics[h],delay);
-    hitHapticUntil[h]=now()+(delay+45)/1000;repeatHapticAt[h]=-1;
-  }
-  if(!repeat&&pattern.repeat===2)repeatHapticAt[hand==='L'?0:1]=now()+(pattern.duration+(pattern.gap||0))/1000;
+function rumble(hand:number,strength:number,duration:number){if(!strength)return;const sources=renderer.xr.getSession()?.inputSources;if(!sources?.length)return;for(let i=0;i<sources.length;i++)if(sources[i].handedness===(hand===0?'left':'right')){const pad=sources[i].gamepad as VibrationGamepad|undefined;try{if(typeof pad?.hapticActuators?.[0]?.pulse==='function')void pad.hapticActuators[0].pulse(strength,duration).catch(noop);else void pad?.vibrationActuator?.playEffect('dual-rumble',{duration,strongMagnitude:strength,weakMagnitude:strength}).catch(noop);}catch{/* unsupported actuator */}}}
+const haptics=new HandHaptics(rumble);
+function pulse(hand:Hand,pattern:HapticPattern){
+  const h=hand==='L'?0:1;
+  if(pattern.punch)haptics.hit(h,pattern,now());
+  else if(pattern.repeat===2)haptics.wrong(h,pattern,now());
+  else rumble(h,pattern.strength,pattern.duration);
 }
 function feedback(i:number,g:Grade,speed:number,recordSwing:boolean,hand?:Hand){
   if(!engine||!chart||g==='MISS')return;
@@ -1626,7 +1616,9 @@ function feedback(i:number,g:Grade,speed:number,recordSwing:boolean,hand?:Hand){
   const x=engine.x(i)-engine.head.x;
   if(n.k==='slash')audio?.cut(g,punchPower(speed,profile.cutSpeed!)/100,x,hand??n.hand,false);
   else audio?.hit(g,speed/(2*readPowerSpeed(profile.powerSpeed)),x);
-  pulse(hand??n.hand,objects.haptics[g]);if(recordSwing)engine.swing(Math.max(0,songTime),speed);
+  if(n.k==='slash')pulse(hand??n.hand,objects.haptics[g]);
+  else haptics.hit((hand??n.hand)==='L'?0:1,punchPulse(punchPower(speed,readPowerSpeed(profile.powerSpeed))/100,g),now());
+  if(recordSwing)engine.swing(Math.max(0,songTime),speed);
 }
 const strikeAxis=new T.Vector3();
 function aimedStrike(i:number,hand:Hand,vx:number,vy:number,vz:number,sampleTime=engine!.time,peakSpeed=Math.hypot(vx,vy,vz)){
@@ -1786,7 +1778,7 @@ function visibilityChanged(){
 document.addEventListener('visibilitychange',visibilityChanged);
 function pauseGame(){
   if((flow.phase!=='playing'&&flow.phase!=='countdown')||!audio||!menu)return;
-  pausedFrom=flow.phase;pauseAt=audio.ctx.currentTime;audio.pause();cancelHitHaptics();songTime=audio.time(profile.offsetMs);
+  pausedFrom=flow.phase;pauseAt=audio.ctx.currentTime;audio.pause();haptics.clear(false);songTime=audio.time(profile.offsetMs);
   engine?.motionCalories?.interrupt(audio.time(0));
   desktopBody.reset();voice?.clear();anchorMenu=true;menu.showPause();setPhase('paused');
   if(isVisible())voice?.say('pause',{show:showMenuVoice,priority:'transition',valid:()=>flow.phase==='paused'});
@@ -2180,9 +2172,6 @@ function drawMenuTargets(time:number){
     else objects.targets.put(32+index,target.hand==='right'?rightMenuNote:practiceNote,menuOrbPosition.x,menuOrbPosition.y,menuOrbPosition.z,time-readyAt,0,0,1,true,target.scale??1);
   }
 }
-const hapticAt=new Float64Array(16).fill(-1),hapticHand=new Uint8Array(16),hapticStrength=new Float32Array(16),hapticDuration=new Uint16Array(16);let hapticCursor=0;
-function scheduleHaptic(hand:number,strength:number,duration:number,time:number){const i=hapticCursor++%16;hapticAt[i]=time;hapticHand[i]=hand;hapticStrength[i]=strength;hapticDuration[i]=duration;}
-const queuedHaptic={strength:0,duration:0};
 let comboChain=0,comboCue=0;
 function updateMissCue(event:Parameters<typeof stepMissCue>[1]){
   const next=stepMissCue(missCueState,event);
@@ -2242,9 +2231,9 @@ events.on('hit',hit=>{
   }
   if(hit.grade!=='MISS'){movedAt=songTime;idleChecked=false;}
 });
-events.on('hit',v=>{if(v.noteKind==='punch'||v.noteKind==='slash')return;const success=v.grade!=='MISS';audio?.body(v.noteKind,success,profile.mode);if(!success||v.noteKind==='guard')for(let hand=0;hand<2;hand++)scheduleHaptic(hand,success?.8:.45,success?60:45,v.time);});
-events.on('energy',v=>{if(v.level>v.previous)for(let hand=0;hand<2;hand++)for(let j=0;j<3;j++)scheduleHaptic(hand,.35+j*.25,40,v.time+.120+j*.085);});
-events.on('comboBreak',v=>{comboChain++;for(let hand=0;hand<2;hand++)for(let j=0;j<2;j++)scheduleHaptic(hand,.22,35,v.time+j*.10);});
+events.on('hit',v=>{if(v.noteKind==='punch'||v.noteKind==='slash')return;const success=v.grade!=='MISS';audio?.body(v.noteKind,success,profile.mode);if(!success||v.noteKind==='guard')for(let hand=0;hand<2;hand++)haptics.queue(hand,success?.8:.45,success?60:45,v.time);});
+events.on('energy',v=>{if(v.level>v.previous)for(let hand=0;hand<2;hand++)for(let j=0;j<3;j++)haptics.queue(hand,.18+j*.09,40,v.time+.120+j*.085);});
+events.on('comboBreak',v=>{comboChain++;for(let hand=0;hand<2;hand++)for(let j=0;j<2;j++)haptics.queue(hand,.22,35,v.time+j*.10);});
 const frameValue={time:0,beatPhase:0,headX:0,headY:1.6,headZ:0};
 const demo=params.get('demo')==='ui'?createUiDemo(events,ensureHUD,()=>objects,camera,()=>profile.orbScale!):undefined;
 if(demo){
@@ -2465,7 +2454,7 @@ function animate(ms:number){
   audio?.lobbyMusic.setPreview(songPreviewEngaged);
   if(cinematic&&flow.state==='lobby'&&menu?.isUnfolded)audio?.lobbyMusic.setPhase('lobby');
   songPreviewEngaged=false;
-  for(let i=0;i<16;i++)if(flow.phase!=='paused'&&hapticAt[i]>=0&&time>=hapticAt[i]){hapticAt[i]=-1;if(time<hitHapticUntil[hapticHand[i]])continue;queuedHaptic.strength=hapticStrength[i];queuedHaptic.duration=hapticDuration[i];pulse(hapticHand[i]===0?'L':'R',queuedHaptic,true);}for(let h=0;h<2;h++){if(flow.phase!=='paused'&&repeatHapticAt[h]>=0&&time>=repeatHapticAt[h]){repeatHapticAt[h]=-1;pulse(h===0?'L':'R',objects.haptics.deflect,true);}}
+  if(flow.phase!=='paused')haptics.update(time);
   if(flow.phase==='countdown'){songTime=visualQA?.songTime??audio?.time(profile.offsetMs)??songTime;chartVoice();
     const steps=countSteps,left=steps-(time-countdownAt)/countUnit,count=Math.min(4,Math.ceil(left));
     if(time>=countdownAt&&count!==lastCount){lastCount=count;
@@ -2558,7 +2547,7 @@ function animate(ms:number){
   const targetBeat=profile.housing==='core'&&(flow.phase==='ready'||menu?.view)?(time*(chart?.bpm??120)/60)%1:beat;
   const pinnedHead=menu?.view?menuHead:flow.phase==='ready'?practiceAnchor:null;
   if(objects.blades)setMenuBlades(objects,!!menu?.view&&!triggerAlignment&&!gloveGuideFrom);
-  objects.targets.begin(time,targetBeat,head.x,head.y,head.z,pinnedHead?pinnedHead.x-originX:0,pinnedHead?.y??engine?.eye??profileEye(),pinnedHead?pinnedHead.z-originZ:0);objects.bodies.begin(time,beat,engine?.eye??profileEye(),chart?.difficulty.id??'normal',engine?.speed??orbSpeedAtBpm(130),head.z,engine?.reach||.68,profile.duckDepth,engine?.approach);
+  objects.targets.begin(time,targetBeat,head.x,head.y,head.z,pinnedHead?pinnedHead.x-originX:0,pinnedHead?.y??engine?.eye??profileEye(),pinnedHead?pinnedHead.z-originZ:0);objects.bodies.approach=engine?.flight;objects.bodies.begin(time,beat,engine?.eye??profileEye(),chart?.difficulty.id??'normal',engine?.speed??orbSpeedAtBpm(130),head.z,engine?.reach||.68,profile.duckDepth,engine?.approach);
   if(flow.phase==='ready'&&time>=practiceAt){
     if(objects.blades)objects.targets.slash?.(practiceSlash,practiceOrb.x-originX,practiceOrb.y,practiceOrb.z-originZ,profile.orbScale!);
     else objects.targets.put(0,practiceNote,practiceOrb.x-originX,practiceOrb.y,practiceOrb.z-originZ,time-practiceAt,undefined,undefined,undefined,true);

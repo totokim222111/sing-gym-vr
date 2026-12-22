@@ -7,6 +7,8 @@ import {cutAxes} from '../game/swordLayout';
 
 const limit=(n:number)=>Math.max(0,Math.min(1,n));
 export function ease(x:number){const k=limit(x);return k*k*(3-2*k);}
+/** Wind-up at -1, contact at 0, follow-through at 1. */
+const swing=(u:number)=>Math.abs(u)<1?Math.sin(Math.PI*u)*ease(1-Math.abs(u)):0;
 export const sideOf=(hand:Hand)=>hand==='L'?1:-1;
 const EPS=1e-6;
 const sameTime=1e-5;
@@ -80,6 +82,11 @@ export class ArmMotion {
   private readonly edge=new Vector3();
   private readonly guard=new Vector3();
   private readonly restTip=new Vector3();
+  private readonly from=new Vector3();
+  private readonly to=new Vector3();
+  /** Body behind a blade. The hips lead, the ribs follow and the hair is last.
+   * Positive turns bring the right shoulder forward, a positive fold bends the knees. */
+  hip=0;turn=0;lag=0;fold=0;
   constructor(readonly sign:number){}
   compile(){
     const keys=this.hits;
@@ -109,6 +116,7 @@ export class ArmMotion {
     const keys=this.hits,i=lowerBound(keys,t),last=keys[i-1],next=keys[i];
     const gap=last&&next?Math.max(EPS,next.t-last.t):Infinity;
     this.force=this.trail=0;this.drive.reset();
+    this.hip=this.turn=this.lag=this.fold=0;
     this.guard.set(this.sign*(.144-.065*guard),.427+.081*guard+breath,.076+.056*guard);
     // The nearer lightstick rests across the little stage, clear of the face.
     if(this.sign>0)this.restTip.set(.31,.365+breath,.35);
@@ -142,10 +150,32 @@ export class ArmMotion {
       this.wrist.set(.075*this.sign+this.tip.x*.29,.421+(this.tip.y-.462)*.35,.138);
       this.force=1;
     }else{
+      if(last&&next&&!last.punch&&!next.punch)this.carry(last,next,(t-last.t)/gap,gap);
       if(last)this.blend(last,t-last.t,Math.min(gap,.27));
       if(next)this.blend(next,t-next.t,Math.min(gap,.245));
     }
     this.force=Math.min(1,this.force);
+  }
+  /** Between two cuts the blade moves from one follow-through to the next
+   * wind-up. A down cut leaves it low for the up cut; it only comes back to
+   * rest when there is time. A repeated direction returns closer to the body. */
+  private carry(last:Strike,next:Strike,phase:number,gap:number){
+    const keep=ease((1.5-gap)/.75);
+    if(!keep)return;
+    const {from,to}=this,s=this.sign,u=ease(phase);
+    from.copy(last.point).addScaledVector(last.axis,.34);
+    to.copy(next.point).addScaledVector(next.axis,-.34);
+    const back=Math.sin(Math.PI*u)*Math.min(1,from.distanceTo(to)/.6);
+    // Wait for a high cut with the nearer blade in front of the jacket, below the face.
+    if(s>0){from.y=Math.min(from.y,.56);to.y=Math.min(to.y,.56);}
+    from.lerp(to,u);from.y=Math.max(.05,from.y);
+    from.x+=s*.075*back;from.z-=.10*back;
+    this.restTip.lerp(from,keep);
+    from.set(.075*s+last.point.x*.29,.421+(last.point.y-.462)*.35,.138).addScaledVector(last.axis,.068);
+    to.set(.075*s+next.point.x*.29,.421+(next.point.y-.462)*.35,.138).addScaledVector(next.axis,-.068);
+    from.lerp(to,u);from.x+=s*.022*back;from.z-=.030*back;
+    this.guard.lerp(from,keep);
+    this.tip.copy(this.restTip);this.wrist.copy(this.guard);
   }
   private blend(c:Strike,dt:number,span:number){
     if(c.punch||Math.abs(dt)>=span)return;
@@ -159,6 +189,11 @@ export class ArmMotion {
     this.edge.sub(this.restTip);this.tip.addScaledVector(this.edge,w);
     this.glove.sub(this.guard);this.wrist.addScaledVector(this.glove,w);
     this.force+=w;
+    // Fast rolls stay in the arms. A cut with room behind it uses the legs.
+    const u=dt/span,room=1.6*limit((span-.07)/.15);
+    const aim=.65*c.axis.x-.55*s,body=swing(u)*room,twist=aim*room;
+    this.hip+=twist*swing(u+.17);this.turn+=aim*body;this.lag+=twist*swing(u-.24);
+    this.fold-=c.axis.y*body;
   }
 }
 
@@ -172,6 +207,8 @@ export class PartnerTrack {
   private lastCheer=-Infinity;
   private comboAt=-Infinity;
   glance=0;cheer=0;
+  /** Sways on the beat while no marker is near. */
+  groove=0;
   duck=0;shift=0;guard=0;step=0;impact=0;happy=0;greeting=0;first=0;end=0;
   private readonly wave=new Vector3();
   constructor(readonly chart:Pick<PlayChart,'mode'|'notes'|'bpm'|'duration'>){
@@ -251,9 +288,13 @@ export class PartnerTrack {
       const weight=ease((d+.36)/.32)*ease((bodyEnd(n)-time+.38)/.33);
       if(n.k==='squat')this.duck=Math.max(this.duck,weight);
       if(n.k==='guard')this.guard=Math.max(this.guard,weight);
-      if(n.k==='step'){this.step=sideOf(n.side)*weight;this.shift=this.step;}
+      // Hand over between overlapping moves instead of dropping the first one.
+      if(n.k==='step'){
+        this.step+=(sideOf(n.side)-this.step)*weight;
+        this.shift+=(sideOf(n.side)-this.shift)*weight;
+      }
       if(n.k==='weave'){
-        this.shift=(n.dir==='LR'?1:-1)*(1-2*ease((d+.35)/.6))*weight;
+        this.shift+=((n.dir==='LR'?1:-1)*(1-2*ease((d+.35)/.6))-this.shift)*weight;
         this.duck=Math.max(this.duck,weight*.82);
       }
     }
@@ -280,6 +321,17 @@ export class PartnerTrack {
     this.left.sample(time,this.guard,breath,boxing);
     this.right.sample(time,this.guard,-breath,boxing);
     this.react(time,boxing);
+    const before=this.cues[next-1],after=this.cues[next];
+    this.groove=(before?ease((time-before.t-.45)/.6):1)*(after?ease((after.t-time-.75)/.5):1)
+      *(1-this.duck)*(1-this.guard)*(1-Math.abs(this.step))*(1-this.cheer);
+    if(this.groove){
+      const side=Math.sin(beat*Math.PI)*this.groove;
+      for(let s=-1;s<=1;s+=2){
+        const arm=s>0?this.left:this.right;
+        arm.tip.x+=.075*side;arm.tip.y+=.022*s*side;
+        arm.wrist.x+=.016*side;arm.wrist.y+=.014*s*side;
+      }
+    }
     this.greeting=ease((time+3.3)/.47)*ease((-.53-time)/.46);
     if(this.greeting){
       const sway=Math.sin((time+2.63)*10.4);

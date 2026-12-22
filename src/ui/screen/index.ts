@@ -30,6 +30,9 @@ const openAt=glassReveal;
 const gradeInk={PERFECT:C.yellow,GREAT:'#91F8DB',GOOD:C.cream,WEAK:'#FFCBB0',MISS:'#FF9A84'};
 const powerLayout={x:.86,boostHeight:.20,speedUnitHeight:.255,rollSeconds:.035};
 const swordBoardHeight={left:1.72,right:1.8};
+// The sword boards sit wide of the lanes, where a venue's first arch or column can stand
+// in front of them. While playing, bring them nearer at the same angular size and place.
+const swordBoardReach=.72;
 const boxingPowerHeight=1.08;
 const glassOpacity={score:.67,speech:.70,large:.67,chip:.68};
 
@@ -87,6 +90,8 @@ export class ScreenUI implements GameUI {
     return this.portrait.ready;
   }
   get displayedScore(){return this.flights.displayed;}
+  private leftAt={x:0,z:0};
+  private rightAt={x:0,z:0};
   private leftLimit=Infinity;
   private rightLimit=Infinity;
   setEyeViews(views:readonly T.Camera[]|undefined){
@@ -104,6 +109,7 @@ export class ScreenUI implements GameUI {
     Object.assign(this.middle,frame(0,this.eye+.1,-4.2));
     // Keep combo milestones above the projected grade at either viewing distance.
     Object.assign(this.ribbon,frame(0,this.eye+(this.sword?2.90:1.79),-6));
+    this.leftAt.x=score.x;this.leftAt.z=score.z;this.rightAt.x=power.x;this.rightAt.z=power.z;
     this.left.radius=10;this.right.radius=10;this.middle.radius=12;this.ribbon.radius=12;
   }
   showVoice(caption:VoiceCaption,time:number){
@@ -146,7 +152,7 @@ export class ScreenUI implements GameUI {
     this.flights.launch(h.score,h.points,h.x,h.y,h.z,hand,n,h.time);
     this.popupAt=h.time;this.popupPoints=h.cutPoints??Math.round(h.points);this.popupInk=gradeInk[h.grade];
     if(this.fx!=='low'){
-      const x=scoreColumn.x,y=.25,z=.05,co=Math.cos(this.left.ry),si=Math.sin(this.left.ry);
+      const near=this.left.scale,x=scoreColumn.x*near,y=.25*near,z=.05*near,co=Math.cos(this.left.ry),si=Math.sin(this.left.ry);
       const tx=this.left.x+x*co+z*si,ty=this.left.y+y,tz=this.left.z-x*si+z*co;
       for(let j=0;j<n;j++)this.particles.put(h.time,.45,h.x,h.y,h.z,tx,ty,tz,(noise(j+h.index*9)-.5)*1.1,.6+noise(j+2)*.8,(noise(j+4)-.5)*.4,tint,.055+j%2*.015);
     }
@@ -225,8 +231,10 @@ export class ScreenUI implements GameUI {
   private leftScreen(time:number){
     const f=this.left,scoreAge=time-this.scoreAt,energyAge=time-this.energyAt,tone=stageColors[this.energy];
     const playing=this.phase==='playing',active=playing||this.phase==='countdown',column=scoreColumn;
-    f.y=this.eye+(active?(this.sword?swordBoardHeight.left:column.eyeOffset):.2)+glassBob(time);
-    f.scale=1+(scoreAge>=0&&scoreAge<.24?.05*Math.sin(scoreAge/.24*Math.PI):0);
+    const reach=active&&this.sword?swordBoardReach:1;
+    f.x=this.leftAt.x*reach;f.z=this.leftAt.z*reach;
+    f.y=this.eye+(active?(this.sword?swordBoardHeight.left:column.eyeOffset):.2)*reach+glassBob(time);
+    f.scale=reach*(1+(scoreAge>=0&&scoreAge<.24?.05*Math.sin(scoreAge/.24*Math.PI):0));
     this.panel(f,column.x,.25,column.width,.68,glassOpacity.score,1);this.text(f,'SCORE',-.52,.443,.145,C.cream,.46);this.roll(f,this.score,column.x,.17,.35,1.45,C.cream,true);
     if(playing){
       this.panel(f,column.x,column.caloriesY,column.width,.24,glassOpacity.chip,5);
@@ -338,7 +346,9 @@ export class ScreenUI implements GameUI {
   }
   private rightScreen(time:number){
     const f=this.right,tone=stageColors[this.energy],ca=time-this.comboAt,ba=time-this.breakAt;
-    f.y=this.eye+(this.phase==='playing'||this.phase==='countdown'?(this.sword?swordBoardHeight.right:boxingPowerHeight):.2)+glassBob(time+.45);f.scale=1;
+    const active=this.phase==='playing'||this.phase==='countdown',reach=active&&this.sword?swordBoardReach:1;
+    f.x=this.rightAt.x*reach;f.z=this.rightAt.z*reach;
+    f.y=this.eye+(active?(this.sword?swordBoardHeight.right:boxingPowerHeight):.2)*reach+glassBob(time+.45);f.scale=reach;
     const comboX=-.22,comboY=.28;
     if(this.combo>=5||ba>=0&&ba<.5){
       const reveal=openAt(time-this.comboGlassAt);
@@ -429,6 +439,7 @@ export class ScreenUI implements GameUI {
   }
   private resultsScreen(time:number){
     if(!this.result||this.menuResult){
+      this.right.x=this.rightAt.x;this.right.z=this.rightAt.z;this.right.scale=1;
       this.right.y=this.eye+.2+glassBob(time);this.right.open=1;
       const site=coachCallLayout.menuResult;
       this.callWindow(this.right,this.batch.narrowXR?site.narrowX:site.x,site.y,site.size);

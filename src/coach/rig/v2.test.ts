@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { expect, it } from 'vitest';
-import { registeredEyeFrame, neutralPose, validateDefinition, posedArm } from '@rig2d/core';
+import { registeredEyeFrame, shownEyeFrame, neutralPose, validateDefinition, posedArm } from '@rig2d/core';
 import { portraitGeometry } from '@rig2d/three';
 import { RigAnimator } from './gameRig';
+import { voiceLevel, voiceWindow } from '../voice/audio';
 import { coachNames, coachProfile, type RigCoachId } from './selection';
 
 const cast = Object.keys(coachNames) as RigCoachId[];
@@ -85,4 +86,79 @@ it('smooths jaw travel across different refresh rates and forgets the previous v
     return low;
   };
   expect(travel(72)).toBeCloseTo(travel(90),7);
+});
+
+/** Five syllables a second on a 210 Hz voice, then half a second of silence. */
+function speakSyllables(hz:number){
+  const rate=48000,talk=2,sound=new Float32Array(rate*2.5);
+  for(let i=0;i<rate*talk;i++){
+    const t=i/rate,pulse=Math.exp(-((t*210)%1)*5)*Math.sin(2*Math.PI*1450*t);
+    sound[i]=1.1*pulse*Math.sin(Math.PI*((t*5)%1))**2;
+  }
+  const actor=new RigAnimator('claude'),window=new Float32Array(voiceWindow),lips:number[]=[];
+  actor.speak('가나다라마바사아자차',0,talk);
+  for(let k=0;k<hz*2.5;k++){
+    const end=Math.floor(k/hz*rate);
+    for(let i=0;i<voiceWindow;i++)window[i]=sound[end-voiceWindow+i]??0;
+    actor.setMouthOpen(voiceLevel(window));
+    lips.push(actor.update(k/hz).mouth);
+  }
+  return lips;
+}
+it.each([72,90])('moves the lips with the syllables instead of the pitch at %i Hz',hz=>{
+  const lips=speakSyllables(hz),speech=lips.slice(0,2*hz);
+  const changes=speech.filter((m,i)=>i&&m!==speech[i-1]).length/2;
+  expect(changes).toBeGreaterThan(6);
+  expect(changes).toBeLessThan(22);
+  expect(Math.max(...speech)).toBe(3);
+  expect(lips.slice(Math.ceil(2.12*hz)).every(m=>m===0)).toBe(true);
+  let held=1;
+  for(let i=1;i<speech.length;i++){
+    if(speech[i]===speech[i-1]){held++;continue;}
+    if(i>held)expect(held/hz).toBeGreaterThan(.035);
+    held=1;
+  }
+});
+it.each(cast)('%s changes the painted hand only below the frame and the painted eyes only behind the lids',id=>{
+  const d=definition(id);
+  for(const [first,second] of [['cheer','warn'],['greet','praise'],['praise','signatureB'],['signatureA','cheer'],['finish','greet']])for(const at of [.3,.6,.9]){
+    const actor=new RigAnimator(id);
+    actor.idle=false;actor.update(0);actor.play(first,0,1);
+    let hand=posedArm(d,actor.pose)!,eyes=shownEyeFrame(actor.pose),wink=0,switched=false;
+    for(let i=1;i<72*3;i++){
+      if(!switched&&i/72>=at){actor.play(second,i/72,2);switched=true;}
+      const pose=actor.update(i/72),next=posedArm(d,pose)!,shown=shownEyeFrame(pose);
+      // Grok's beckoning fingers alternate inside one gesture.
+      if(next.index!==hand.index&&!(next.index>3&&hand.index>3))expect(Math.min(next.lift,hand.lift),`${first} ${second} ${at}`).toBeLessThan(.12);
+      if(shown!==eyes&&!wink&&shown!==4&&!([2,5].includes(shown)&&[2,5].includes(eyes)))
+        expect([shown,eyes].some(n=>n===0||n===3),`${eyes} to ${shown}`).toBe(true);
+      hand={...next};eyes=shown;wink=pose.wink;
+    }
+  }
+});
+it('looks at the player most of the time, with the head following an occasional glance',()=>{
+  const actor=new RigAnimator('claude');
+  let away=0,glances=0,before=false;
+  for(let i=0;i<72*60;i++){
+    const aside=Math.abs(actor.update(i/72).gazeX)>.45;
+    if(aside)away++;
+    if(aside&&!before)glances++;
+    before=aside;
+  }
+  expect(glances).toBeGreaterThan(5);
+  expect(away/(72*60)).toBeLessThan(.3);
+});
+it('lets free hair swing past its rest and settle at any refresh rate',()=>{
+  const swing=(hz:number)=>{
+    const actor=new RigAnimator('chatjip');
+    actor.idle=false;actor.update(0);actor.controls.locks=.6;
+    for(let i=1;i<=hz;i++)actor.update(i/hz);
+    actor.controls.locks=0;
+    const out:number[]=[];
+    for(let i=hz+1;i<=hz*3;i++)out.push(actor.update(i/hz).locks);
+    expect(Math.min(...out)).toBeLessThan(-.12);
+    expect(Math.abs(out.at(-1)!)).toBeLessThan(.02);
+    return out[hz/2-1];
+  };
+  expect(swing(72)).toBeCloseTo(swing(90),6);
 });

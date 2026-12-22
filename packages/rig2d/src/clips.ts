@@ -379,7 +379,7 @@ export function speechSample(track: Syllable[], age: number) {
         level = Math.sin(phase * Math.PI) ** 0.75;
       const round = [8, 9, 12, 13, 14, 17, 18].includes(s.vowel);
       const wide = [0, 2, 4, 6].includes(s.vowel);
-      return { mouth: level < 0.27 ? 0 : level < 0.62 ? 1 : round ? 2 : wide ? 3 : 4, level };
+      return { mouth: level < 0.27 ? 0 : level < 0.62 ? 1 : round ? 2 : wide ? 3 : 1, level };
     }
     start = s.end;
   }

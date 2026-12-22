@@ -27,9 +27,9 @@ it('예전 스윙 소리 설정을 무시하고 검 모양을 읽는다',()=>{
 });
 describe('피트니스 소드 판정',()=>{
   it('lays out all lanes, rows, scales and floor clearance',()=>{
-    for(const scale of [1,1.25,2])for(const col of [-2,-1,0,1,2] as const)for(const row of [0,1,2] as const){
+    for(const scale of [1,1.25,2])for(const [col,lane] of [[-2,-1.5],[-1,-.5],[0,0],[1,.5],[2,1.5]] as const)for(const row of [0,1,2] as const){
       const p=slashPoint({...note,col,row},1.6,scale);
-      expect(p.x).toBeCloseTo(col*.36*scale/1.25);expect(p.y).toBeCloseTo([.79,1.15,1.51][row]);
+      expect(p.x).toBeCloseTo(lane*.50*scale/1.25);expect(p.y).toBeCloseTo([.78,1.26,1.74][row]);
       expect(p.z).toBe(-.95);
     }
     expect(slashPoint({...note,row:0},1,1).y).toBe(.45);

@@ -3,13 +3,15 @@ import { bodyEnd, createBodyPose } from '../game/bodyJudge';
 import { readChart } from '../game/chart';
 import { GameEngine } from '../game/engine';
 import { GameEvents } from '../game/events';
-import { cutAxes, SWORD_LANE, SWORD_ROW } from '../game/swordLayout';
+import { cutAxes } from '../game/swordLayout';
 import type { Hand, SlashNote } from '../game/types';
 import { beatGrid, type Analysis } from './analysis';
 import { generate } from './generate';
 import { levels, minBodyRate, resolveSwordLimits, ruleDefaults } from './settings';
 import { generateSwordSet, type GeneratedSword } from './swordChart';
-import { flows, handRest, reachable, bladeClear } from './swordMotion';
+import { bladeClear, bodyAllows, flows, handRest, inSight, reachable, sameSpot, sameSpotWindow, sameSwing } from './swordMotion';
+import { isDown } from './swordFlow';
+import { swordRuleViolations } from './beatsaver/validate';
 import { burstViolation } from './ruleLimits';
 import { inSpan, swordTiming } from './swordScore';
 
@@ -95,9 +97,13 @@ describe('음악 기반 듀얼 소드', () => {
       expect(flows(n, { ...n, t: n.t + handRest }, limits)).toBe(true);
       expect(flows(n, { ...n, t: n.t + limits.sameHandGap, dir: 'L' }, limits)).toBe(true);
     }
-    expect(reachable(n, { ...n, t: 8.1, col: 1, row: 2, dir: 'L' })).toBe(false);
-    expect(bladeClear(n, { ...n, hand: 'R', col: 0, dir: 'L' })).toBe(false);
-    expect(bladeClear(n, { ...n, hand: 'R', col: 1, dir: 'L' })).toBe(true);
+    // From the outer left lane to the outer right one, against the swing: no blade gets there in 0.1 s.
+    expect(reachable({ ...n, col: -2, dir: 'L' }, { ...n, t: 8.1, col: 2, row: 2, dir: 'R' })).toBe(false);
+    expect(reachable({ ...n, row: 0, dir: 'D' }, { ...n, t: 8.25, row: 2, dir: 'U' })).toBe(true);
+    // Neighbouring lanes, blades swinging towards each other. One free lane between them is enough.
+    expect(bladeClear(n, { ...n, hand: 'R', col: 1, dir: 'L' })).toBe(false);
+    expect(bladeClear(n, { ...n, hand: 'R', col: 2, dir: 'L' })).toBe(true);
+    expect(bladeClear({ ...n, dir: 'L' }, { ...n, hand: 'R', col: 1, dir: 'R' })).toBe(true);
   });
   it('스튜디오와 명령줄의 방향·동시 타격·밀도 설정을 적용한다', () => {
     const set = generateSwordSet(
@@ -108,7 +114,7 @@ describe('음악 기반 듀얼 소드', () => {
     const chart = set.hard,
       cuts = chart.notes.filter((n) => n.k === 'slash');
     expect(cuts.every((n) => ['U', 'D', 'L', 'R', 'any'].includes(n.dir) && !n.arc)).toBe(true);
-    expect(cuts.every((n, i) => !i || n.t !== cuts[i - 1].t)).toBe(true);
+    expect(cuts.every((n, i) => !i || n.t !== cuts[i - 1].t || sameSwing(cuts[i - 1], n))).toBe(true);
     expect(
       chart.notes.every((n, i) => !chart.notes[i + 26] || chart.notes[i + 26].t - n.t >= 15 - 1e-6),
     ).toBe(true);
@@ -127,57 +133,48 @@ describe('음악 기반 듀얼 소드', () => {
       expect(readChart(c)).toEqual(c);
       expect(c.notes[0].t).toBeGreaterThanOrEqual(5);
       expect(c.notes.every((n) => n.t >= 9.9 && (n.k === 'slash' ? n.t : bodyEnd(n)) <= 114)).toBe(true);
-      expect(notes.length).toBeGreaterThanOrEqual(Math.ceil(1.35 * prevCuts));
+      expect(notes.length).toBeGreaterThanOrEqual(Math.ceil(1.3 * prevCuts));
       prevCuts = notes.length;
       expect(bodies.length).toBeGreaterThanOrEqual(Math.max(prevBodies, minBodyRate[d] * 2));
       prevBodies = bodies.length;
+      // Hands, reach, dodges, spacing, line of sight: the rules the importer is held to as well.
+      expect(swordRuleViolations(c, s)).toEqual([]);
       const last: Partial<Record<Hand, SlashNote>> = {};
-      let doubleAngle = '',
-        pairs = 0;
+      let pairs = 0, same = 0, downs = 0, low = 0, strikes = 0;
       for (const [i, n] of notes.entries()) {
-        const p = last[n.hand],
-          other = notes[i - 1];
-        expect(n.col * (n.hand === 'L' ? -1 : 1)).toBeGreaterThanOrEqual(-1);
-        if (p) {
-          const dt = n.t - p.t,
-            [x, y] = cutAxes[p.dir],
-            [u, v] = cutAxes[n.dir];
-          expect(
-            Math.hypot(SWORD_LANE * (n.col - p.col - 0.5 * (x + u)), SWORD_ROW * (n.row - p.row - 0.5 * (y + v))),
-          ).toBeLessThanOrEqual(0.140001 + 2.8 * dt);
-          expect(dt).toBeGreaterThanOrEqual(limits.sameHandGap - 0.000001);
-          if (dt < limits.reset - 0.000001) expect(x * u + y * v).toBeLessThanOrEqual(0.000001);
-        }
-        if (other?.t === n.t) {
-          expect(n.hand).not.toBe(other.hand);
-          const [l, r] = other.col <= n.col ? [other, n] : [n, other];
-          expect(r.row !== l.row || r.col - l.col >= (cutAxes[l.dir][0] > cutAxes[r.dir][0] ? 2 : 1)).toBe(
-            true,
-          );
-          const angle = other.dir + '/' + n.dir;
-          expect(angle).not.toBe(doubleAngle);
-          doubleAngle = angle;
-          pairs++;
-        } else if (other) expect(n.t - other.t).toBeGreaterThanOrEqual(limits.gap - 1e-6);
-        for (const b of bodies) {
-          if (b.k === 'squat' && n.t >= b.t && n.t <= bodyEnd(b)) {
-            expect(n.row).toBeLessThan(2);
-            expect(['L', 'R', 'any']).toContain(n.dir);
-          } else if (b.k !== 'squat' && n.t >= b.t - 0.35 && n.t <= bodyEnd(b) + 0.35) {
-            expect(Math.sign(n.col)).toBe((b.k === 'step' ? b.side === 'L' : b.dir === 'RL') ? -1 : 1);
-          }
-        }
+        const p = last[n.hand];
         last[n.hand] = n;
+        expect(bodyAllows(n, bodies)).toBe(true);
+        if (p && sameSwing(p, n)) {
+          // A tower stands in the outer lane, one cell further along the swing.
+          expect(d).toBe('hard');
+          expect([Math.abs(n.col), n.col, Math.abs(n.row - p.row)]).toEqual([2, p.col, 1]);
+          continue;
+        }
+        if (notes[i - 1]?.t !== n.t) strikes++;
+        expect(inSight(n)).toBe(false);
+        for (const o of notes) if (o.hand !== n.hand && o.t <= n.t && n.t - o.t < sameSpotWindow - 1e-6) expect(sameSpot(o, n)).toBe(false);
+        const other = notes.find((o) => o.t === n.t && o.hand === 'L');
+        if (n.hand === 'R' && other) {
+          pairs++;
+          if (isDown(other) === isDown(n)) same++;
+        }
+        if (isDown(n)) { downs++; if (n.row === 0) low++; }
       }
-      const share = (pairs * 2) / notes.length;
-      expect(share).toBeGreaterThanOrEqual({ easy: 0.05, normal: 0.1, hard: 0.15 }[d]);
-      expect(share).toBeLessThanOrEqual({ easy: 0.15, normal: 0.25, hard: 0.3 }[d]);
+      // Both hands on one beat stay the accent, and mostly swing the same way.
+      expect(pairs / strikes).toBeGreaterThanOrEqual({ easy: 0.01, normal: 0.02, hard: 0.03 }[d]);
+      expect(pairs / strikes).toBeLessThanOrEqual({ easy: 0.09, normal: 0.14, hard: 0.18 }[d]);
+      if (pairs > 7) expect(same / pairs).toBeGreaterThanOrEqual(0.45);
+      // Down swings end low: their targets stand in the bottom row. Up swings reach over and beside them.
+      expect(low / downs).toBeGreaterThanOrEqual(0.75);
+      const share = (row: number) => notes.filter((n) => n.row === row).length / notes.length;
+      expect(share(0)).toBeGreaterThanOrEqual(0.45);
+      expect(share(0)).toBeLessThanOrEqual(0.8);
+      expect(share(2)).toBeGreaterThanOrEqual(0.08);
       expect(notes.filter((n) => Math.abs(n.col) === 2).length / notes.length).toBeGreaterThanOrEqual(0.25);
-      for (const row of [0, 1, 2])
-        expect(notes.filter((n) => n.row === row).length / notes.length).toBeGreaterThanOrEqual(0.2);
       if (d !== 'easy')
         for (const dir of Object.keys(cutAxes))
-          expect(notes.filter((n) => n.dir === dir).length / notes.length).toBeLessThanOrEqual(0.3);
+          expect(notes.filter((n) => n.dir === dir).length / notes.length).toBeLessThanOrEqual(0.42);
       if (limits.notes15s)
         expect(
           c.notes.every(

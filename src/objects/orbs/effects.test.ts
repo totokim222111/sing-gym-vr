@@ -59,3 +59,21 @@ it('scales hit strength and FX tiers without overflowing pooled geometry',()=>{
   expect(counts('high','soft')).toEqual([112,40,168]);
   expect(counts('high','strong')).toEqual([160,40,184]);
 });
+
+it('shows how hard a punch landed, on the frame of the contact',()=>{
+  const look=(speed:number)=>{
+    const {effects,camera,batch}=fixture();
+    effects.hit(0,1.6,-1,0,0,-speed,'R','PERFECT',1);effects.update(1,camera);
+    const ring=new T.Matrix4(),flash=new T.Matrix4(),shard=new T.Matrix4();
+    batch('rings').getMatrixAt(0,ring);batch('core').getMatrixAt(0,flash);
+    const light=batch('rings').geometry.getAttribute('impactData').getX(0);
+    effects.update(1.08,camera);batch('shards').getMatrixAt(0,shard);
+    const at=new T.Vector3().setFromMatrixPosition(shard).distanceTo(new T.Vector3(0,1.6,-1));
+    return {ring:ring.elements[0],flash:flash.elements[0],light,at};
+  };
+  const tap=look(2.5),punch=look(5.5),blow=look(10);
+  for(const key of ['ring','flash','light','at'] as const){
+    expect(punch[key],key).toBeGreaterThan(1.1*tap[key]);
+    expect(blow[key],key).toBeGreaterThan(key==='light'?punch[key]:1.1*punch[key]);
+  }
+});

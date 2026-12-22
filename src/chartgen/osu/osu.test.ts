@@ -205,8 +205,8 @@ describe('osu! 세트를 우리 곡으로', () => {
       const sw = c.sword[d];
       if (sw) {
         // The generator's own checker: R1, R2 (no crossing), R3, reach, hand return, gaps, caps, burst breather, statistics.
-        expect(swordRuleViolations(sw, osuImportSettings(set), () => false)).toEqual([]);
-        const m = swordMotionStats(sw, () => false);
+        expect(swordRuleViolations(sw, osuImportSettings(set))).toEqual([]);
+        const m = swordMotionStats(sw);
         expect([m.r1, m.crossed, m.overlaps]).toEqual([0, 0, 0]);
       }
       if (c.boxing[d]) expect(() => checkGeneratedRules(c.boxing[d]!)).not.toThrow();
@@ -277,7 +277,7 @@ describe('osu! 세트를 우리 곡으로', () => {
     // Sword: 8 cuts per second stays inside the momentary ceiling but not the average one (4.126), so it is thinned.
     const swordHard = alone.reports.find((x) => x.mode === 'sword' && x.level === 'hard')!;
     expect([swordHard.treatment, swordHard.inRange]).toEqual(['thinned', true]);
-    expect(swordRuleViolations(alone.sword.hard!, osuImportSettings(await openOsz(osz({ 'x.osu': files['x.osu'] }))), () => false)).toEqual([]);
+    expect(swordRuleViolations(alone.sword.hard!, osuImportSettings(await openOsz(osz({ 'x.osu': files['x.osu'] }))))).toEqual([]);
   });
   it('소드 어려움 상한은 우리 어려움 채보의 최고 평균(4.126)과 최고 순간(8.6): 안이 먼저, 없으면 가장 덜 넘는 원본을 줄인다', async () => {
     expect([swordHardMaxAverage, swordHardMaxMomentary]).toEqual([4.126, 8.6]);
@@ -303,7 +303,7 @@ describe('osu! 세트를 우리 곡으로', () => {
     expect(thinned.average!).toBeLessThanOrEqual(swordHardMaxAverage + 1e-9);
     expect(thinned.momentary!).toBeLessThanOrEqual(swordHardMaxMomentary + 1e-9);
     expect(alone.source.levels.sword.hard).toMatchObject({ from: 'Extreme', kind: 'thinned' });
-    expect(swordRuleViolations(alone.sword.hard!, osuImportSettings(set), () => false)).toEqual([]);
+    expect(swordRuleViolations(alone.sword.hard!, osuImportSettings(set))).toEqual([]);
   });
   it('순간 밀도 때문에만 위로 판정된 난이도는 가장 빽빽한 5초를 줄여 그 난이도에 넣는다 (평균이 위면 후보 아님)', async () => {
     // Unit: a trivial build (the kept items are the chart); two bursts lift the momentary rate while the average fits easy.
@@ -337,7 +337,7 @@ describe('osu! 세트를 우리 곡으로', () => {
     expect(judgeLevel('boxing', easy.average!, easy.momentary!)).toBe('easy');
     expect(c.source.levels.boxing.easy).toMatchObject({ from: 'Burst', kind: 'thinned' });
     expect(() => checkGeneratedRules(c.boxing.easy!)).not.toThrow();
-    for (const d of levels) if (c.sword[d]) expect(swordRuleViolations(c.sword[d]!, osuImportSettings(set), () => false)).toEqual([]);
+    for (const d of levels) if (c.sword[d]) expect(swordRuleViolations(c.sword[d]!, osuImportSettings(set))).toEqual([]);
   });
   it('음원 이름이 맞지 않으면 다시 읽은 이름, 그다음 .osz 안의 유일한(여럿이면 가장 큰) 음원으로 찾고 그렇게 찾았다고 알린다', async () => {
     // AudioFilename names a file the archive does not hold under that name: the only audio entry is used.
@@ -374,7 +374,7 @@ describe('osu! 세트를 우리 곡으로', () => {
     // A sparser level gets the harder source thinned (not our auto chart) when thinning lands it there.
     expect(filled.reports.some((r) => r.treatment === 'thinned' && plain.reports.find((p) => p.mode === r.mode && p.level === r.level)!.treatment === 'missing')).toBe(true);
     for (const d of levels) if (filled.sword[d] && filled.source.levels.sword[d]?.kind === 'thinned')
-      expect(swordRuleViolations(filled.sword[d]!, osuImportSettings(set), () => false)).toEqual([]);
+      expect(swordRuleViolations(filled.sword[d]!, osuImportSettings(set))).toEqual([]);
   });
   it('소드 노트는 시각을 옮기지 않고 osu! 머리 시각에만 놓인다', async () => {
     const set = await openOsz(osz({ 'n.osu': osuText({ name: 'Normal', setId: 44, objects: stream(0.5, 1, 110) }) }));

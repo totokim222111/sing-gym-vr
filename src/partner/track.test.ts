@@ -124,3 +124,58 @@ it('reacts to each guard beat and holds body cues for the authored time',()=>{
   tr.sample(5.5,0);expect(tr.step).toBe(1);
   tr.sample(0,0);expect(tr.duck+tr.shift+tr.guard+tr.impact).toBe(0);
 });
+
+const cut=(t:number,dir:'U'|'D'|'L'|'R',row:0|1|2=1,hand:'L'|'R'='R'):PlayNote=>({t,b:2*t,k:'slash',dir,hand,row,col:hand==='L'?-1:1});
+it('leaves the blade low after a down cut when the next one comes up from below',()=>{
+  for(const gap of [.4,.5,.7]){
+    const tr=new PartnerTrack({...chart([cut(2,'D'),cut(2+gap,'U',0)]),mode:'sword'} as PlayChart);
+    for(let t=2.14;t<2+gap-.06;t+=1/72){
+      tr.sample(t,0);
+      expect(tr.right.tip.y,`${gap} ${t}`).toBeLessThan(.36);
+    }
+    tr.sample(20,0);expect(tr.right.tip.y).toBeGreaterThan(.6);
+  }
+});
+it('moves the blades and hands without a jump at any spacing and direction',()=>{
+  const dirs=['D','U','L','R'] as const;
+  for(const gap of [.09,.2,.33,.5,.8,1.4,1.6])for(const a of dirs)for(const b of dirs){
+    const tr=new PartnerTrack({...chart([cut(2,a),cut(2+gap,b,0),cut(2+2*gap,a,2)]),mode:'sword'} as PlayChart);
+    let tip,wrist;
+    for(let t=1;t<4+3*gap;t+=1/288){
+      tr.sample(t,2*t);
+      if(tip&&wrist){
+        expect(tr.right.tip.distanceTo(tip),`${gap} ${a}${b} ${t}`).toBeLessThan(.09);
+        expect(tr.right.wrist.distanceTo(wrist)).toBeLessThan(.03);
+      }
+      tip=tr.right.tip.clone();wrist=tr.right.wrist.clone();
+    }
+  }
+});
+it('winds the body up before a sword cut and follows through behind the shoulder that swings',()=>{
+  for(const [hand,sign] of [['R',1],['L',-1]] as const){
+    const tr=new PartnerTrack({...chart([cut(2,'D',1,hand)]),mode:'sword'} as PlayChart);
+    const arm=hand==='L'?tr.left:tr.right;
+    tr.sample(1.9,0);expect(arm.turn*sign).toBeLessThan(-.2);expect(arm.fold).toBeLessThan(-.3);
+    tr.sample(2,0);expect(arm.hip*sign).toBeGreaterThan(.15);expect(Math.abs(arm.turn)).toBeLessThan(1e-9);
+    tr.sample(2.1,0);expect(arm.turn*sign).toBeGreaterThan(.2);expect(arm.fold).toBeGreaterThan(.3);
+    tr.sample(3,0);expect([arm.hip,arm.turn,arm.fold].every(v=>v===0)).toBe(true);
+  }
+});
+it('hands a side step over to an overlapping weave without teleporting the hips',()=>{
+  const tr=new PartnerTrack(chart([{k:'step',t:1.82,b:4,side:'L'},{k:'weave',t:2.30,b:5,dir:'LR'}] as PlayNote[]));
+  let last:number|undefined;
+  for(let t=1;t<4;t+=1/72){
+    tr.sample(t,0);
+    if(last!==undefined)expect(Math.abs(tr.shift-last)).toBeLessThan(.2);
+    last=tr.shift;
+  }
+});
+it('sways only while no marker is near',()=>{
+  for(const mode of [undefined,'sword'] as const){
+    const note=mode?cut(6,'D'):punch(6);
+    const tr=new PartnerTrack({...chart([note]),mode} as PlayChart);
+    tr.sample(3,1.5);expect(tr.groove).toBe(1);
+    for(const t of [5.3,6,6.4]){tr.sample(t,0);expect(tr.groove).toBe(0);}
+    tr.sample(8,0);expect(tr.groove).toBeGreaterThan(.5);
+  }
+});

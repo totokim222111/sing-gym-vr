@@ -285,7 +285,7 @@ export function convertOsu({ set, analysis, settings, auto, fillEmpty = false, o
     const finalHits = slashes(chart).length;
     const bodies = chart.notes.length - finalHits;
     const kept = finalHits / Math.max(1, x.u.hitsIn);
-    const violations = swordRuleViolations(chart, settings, () => false);
+    const violations = swordRuleViolations(chart, settings);
     sword[d] = chart;
     reports.push({ mode: 'sword', level: d, treatment, rule: treatment === 'thinned' ? 2 : 1, candidates, from: x.u.label, characteristic: modeNames[0],
       average: x.average, momentary: x.momentary, sourceNotes: x.u.hitsIn, hitsIn: x.u.hitsIn, legalDensity: x.average,

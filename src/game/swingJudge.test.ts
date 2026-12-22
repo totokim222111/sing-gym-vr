@@ -106,7 +106,7 @@ describe('스윙 판정과 점수',()=>{
     };
     for(const hz of [72,90,120]){
       expect(score(hz,1.55)).toEqual([0,1,2,3]);
-      expect(score(hz,.1)).toEqual([0,1]);
+      expect(score(hz,-.15)).toEqual([0,1]);
     }
   });
   it('clips wrong-direction and wrong-hand collisions to the small core, and accepts dots from any side',()=>{

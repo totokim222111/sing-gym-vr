@@ -14,14 +14,14 @@ import type { BladeContact,GameEventMap,HitEvent } from './events';
 import {Vector3} from 'three';
 import { capsuleNormalZ,CONTACT_MIN_SPEED,DIRECTIONS,grade,multiplier,strikeFaceAxis,SWEEP_DEPTH_TOLERANCE,sweepContact,timedPunchScore,windowEnd,windowStart,withinFrontHalf } from './judge';
 import { fistRadius } from './gloveCalibration';
-import { resolveOrbSpeed } from './punchSpeed';
+import { readOrbSpeed,resolveOrbSpeed,swordSpeedAt } from './punchSpeed';
 import { powerMultiplier,punchPower,readPowerSpeed } from './punchPower';
 import { ACTIVE_HAND_SPEED,PULLBACK_SPEED,type PunchMotionHistory } from './punchMotion';
 import { RunStats } from './results';
 import { CaloriesLive } from './caloriesLive';
 import { MotionEnergy } from './motionEnergy';
 import { layoutPunches,orbRadius,readOrbHeightCm,DEFAULT_ORB_SCALE } from './punchLayout';
-import { flightZ,noteFlightLead,readFlightLead } from './trajectory';
+import { flightZ,noteApproach,noteFlightLead,readFlightLead,swordApproach,type Approach } from './trajectory';
 import { separateFlightLanes } from './flightVisibility';
 import { fallbackEye,readDuckDepth,type DuckDepth } from './playerHeight';
 import { bodyFlightY,GUARD_STRIKE_Z,bodyUnits,createBodyPose,dodgeSide,judgeGuard,squatLine,sweepDodge,virtualBodyPose,weaveLine } from './bodyJudge';
@@ -37,18 +37,22 @@ export type PreparedLayout = {
   eye:number;
   points:ReturnType<typeof layoutPunches>;
   speed:number;
+  /** Dual sword only: how targets and gates rush in before they settle into `speed`. */
+  approach?:Approach;
   depth:DuckDepth;
   // The preparation worker still accepts arc-table transfer buffers.
   paths: {cumulative:Float64Array<ArrayBuffer>;tangents:Float64Array<ArrayBuffer>}[];
 };
 export function prepareLayout(chart:Chart,profile:Profile,eye:number):PreparedLayout {
   const reach=profile.reach||.44*((profile.height||170)/100);
-  const speed=resolveOrbSpeed(chart.bpm,profile.orbSpeedMode,profile.orbSpeed);
+  const sword=chart.mode==='sword';
+  const speed=!sword?resolveOrbSpeed(chart.bpm,profile.orbSpeedMode,profile.orbSpeed):
+    profile.orbSpeedMode==='manual'?readOrbSpeed(profile.orbSpeed):swordSpeedAt(chart.difficulty?.avgHPM);
   const depth=readDuckDepth(profile.duckDepth);
   const difficulty=chart.difficulty?.id??'normal';
   const points=modes[chart.mode??'boxing'].layout(chart.notes,eye,reach,profile.orbScale??DEFAULT_ORB_SCALE,readOrbHeightCm(profile.orbHeightCm),difficulty,depth,undefined,swordSpread(profile));
-  if(chart.mode!=='sword')separateFlightLanes(chart.notes,points,eye,speed,difficulty,depth,0,readFlightLead(profile.flightLead));
-  return {eye,points,speed,depth,paths:[]};
+  if(!sword)separateFlightLanes(chart.notes,points,eye,speed,difficulty,depth,0,readFlightLead(profile.flightLead));
+  return {eye,points,speed,approach:sword?swordApproach(speed,readFlightLead(profile.flightLead)):undefined,depth,paths:[]};
 }
 interface PendingClang {
   event: GameEventMap['deflect'];
@@ -66,6 +70,8 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
   motionCalories?:MotionEnergy;
   private punchPoints:ReturnType<typeof layoutPunches>;
   private runSpeed:number;
+  /** The rush-in of this run's targets and gates (dual sword). */
+  flight?:Approach;
   private calibratedEye?:number;
   private readonly bodyReferences=new Map<number,{eye:number;depth:DuckDepth}>();
   private layoutDepth:DuckDepth;
@@ -102,7 +108,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     this.calories=new CaloriesLive(chart.duration,profile);
     if(layout)this.calibratedEye=layout.eye;
     if(!layout||layout.depth!==readDuckDepth(profile.duckDepth))layout=prepareLayout(chart,profile,this.eye);
-    this.punchPoints=layout.points;this.runSpeed=layout.speed;this.layoutDepth=layout.depth;
+    this.punchPoints=layout.points;this.runSpeed=layout.speed;this.flight=layout.approach;this.layoutDepth=layout.depth;
     const n=chart.notes.length;this.states=new Uint8Array(n);this.contacts=new Uint8Array(n*2);this.guardStep=new Uint8Array(n);this.warned=new Uint8Array(n);this.failed=new Uint8Array(n);
     this.rearContacts=new Float64Array(chart.mode==='sword'?0:n*2*REAR_CONTACT_STRIDE);
     this.previousPose.hy=this.eye;
@@ -161,7 +167,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
   z(i:number,time=this.time,segmentOffset=0){
     const n=this.chart.notes[i];
     const arrivalZ=isHandNote(n)?this.beatAt(i):n.k==='guard'?GUARD_STRIKE_Z:0;
-    return flightZ(arrivalZ,n.t+segmentOffset,time,this.speed);
+    return flightZ(arrivalZ,n.t+segmentOffset,time,this.speed,noteApproach(this.chart.notes,i,this.runLead,this.speed,this.flight));
   }
   reset(){
     this.pendingClangs.clear();
@@ -170,7 +176,7 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
     this.motionCalories=undefined;
     this.runLead=readFlightLead(this.profile.flightLead);
     const layout=prepareLayout(this.chart,this.profile,this.eye);
-    this.punchPoints=layout.points;this.runSpeed=layout.speed;this.layoutDepth=layout.depth;this.bodyReferences.clear();
+    this.punchPoints=layout.points;this.runSpeed=layout.speed;this.flight=layout.approach;this.layoutDepth=layout.depth;this.bodyReferences.clear();
     this.states.fill(0);this.contacts.fill(0);this.guardStep.fill(0);this.warned.fill(0);this.failed.fill(0);this.stats=new RunStats();this.calories.reset();this.first=this.deflects=this.consecutiveMiss=this.consecutivePerfect=0;this.time=this.bodyTime=-5;this.previousPose=createBodyPose();this.previousPose.hy=this.eye;this.events.emit('reset',{count:this.states.length,cutJudge:this.profile.cutJudge});this.hud();}
   beginMotionCalories(duration:number){this.motionCalories=new MotionEnergy(duration,this.profile.weight,this.eye);}
   result(duration:number){this.finishSwings();return this.stats.result(this.chart,this.profile,duration,this.motionCalories);}

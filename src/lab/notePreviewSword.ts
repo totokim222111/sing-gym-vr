@@ -5,7 +5,7 @@ import { SWORD_FEEDBACK_SPEED,swordSettings } from '../game/modes';
 import type { PunchPoint } from '../game/punchLayout';
 import { PreviewStroke } from '../game/swordPreview';
 import { cutAxes, slashRadius } from '../game/swordLayout';
-import { flightZ, noteFlightLead } from '../game/trajectory';
+import { flightZ, noteApproach, noteFlightLead, type Approach } from '../game/trajectory';
 import type { Hand, PlayNote, SlashNote } from '../game/types';
 import { savedSwordStyles, type BeadStyle, type ShellStyle } from '../objects/swords/shells';
 import { artFinish, SwordEffects, SwordNotes, SwordSabers, SwordStrokes, type SwordNote } from '../objects/swordArt';
@@ -30,14 +30,14 @@ export interface SlashTarget {
  * once it passes the late plane like a miss.
  */
 export function visibleNotes(notes: readonly PlayNote[], points: readonly (PunchPoint | undefined)[], speed: number,
-  lead: number, time: number, start: number, demo: boolean, headZ = 0) {
+  lead: number, time: number, start: number, demo: boolean, headZ = 0, approach?: Approach) {
   const slashes: SlashTarget[] = [], bodies: { index: number; appearAt: number }[] = [];
   for (let i = start; i < notes.length; i++) {
     const note = notes[i], appearAt = note.t - noteFlightLead(notes, i, lead);
     if (time < appearAt) break;
     if (note.k === 'slash') {
       if (demo && note.t <= time) continue;
-      const point = points[i]!, z = flightZ(point.z, note.t, time, speed);
+      const point = points[i]!, z = flightZ(point.z, note.t, time, speed, noteApproach(notes, i, lead, speed, approach));
       if (z > windowEnd(headZ) + 1e-9) continue;
       slashes.push({ index: i, note, x: point.x, y: point.y, z, scale: point.scale, appearAt });
     } else if (note.k !== 'punch' && bodyEnd(note) >= time - .15) bodies.push({ index: i, appearAt });
