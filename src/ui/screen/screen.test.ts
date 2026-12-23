@@ -3,6 +3,7 @@ import { beforeAll,beforeEach,afterEach,expect,it,vi } from 'vitest';
 import { GameEvents } from '../../game/events';
 import { ScoreFlights } from './flights';
 import { RollingNumber } from './graphics';
+import { glassBob } from '../glass';
 import { ScreenAudio } from './audio';
 import { RunStats } from '../../game/results';
 import type { Chart } from '../../game/types';
@@ -100,6 +101,36 @@ it.each(['boxing','sword'] as const)('separates combo and grade in both eyes fro
     expect(bannerBottom-gradeTop).toBeGreaterThan(.025);
   }
   expect(ui.displayedScore).toBe(234382.5);
+});
+it.each(['boxing','sword'] as const)('keeps every board, number and label still through a run of %s hits',mode=>{
+  events.emit('mode',{value:mode});
+  events.emit('phase',{value:'playing',time:0});
+  const state={score:0,combo:20,multiplier:1.5,progress:.3,nextMultiplier:.4,energy:1,calories:12.3,remaining:90};
+  const slash=mode==='sword'?{noteKind:'slash' as const,cutPoints:115}:{};
+  const position=ui.batch.geometry.getAttribute('position');
+  // The slow idle float is the only movement allowed; the right board runs .45 s ahead of the others.
+  const float=(t:number)=>[glassBob(t),glassBob(t+.45)];
+  let rest:number[]|undefined,restAt=0;
+  for(let frame=0;frame<=216;frame++){
+    const t=1+frame/72,hits=Math.floor(frame/18)+1;
+    if(frame%18===0){
+      events.emit('hit',{...hit(1000+hits,t),...slash,points:172.5});
+      events.emit('state',{...state,score:1000+hits,combo:20+hits});
+    }
+    ui.update(t,0);
+    if(t<1.7)continue;
+    const now=Array.from((position.array as Float32Array).subarray(0,ui.batch.count*12));
+    if(!rest){rest=now;restAt=t;}
+    expect(now).toHaveLength(rest.length);
+    let moved=0;
+    const drift=float(t).map((y,i)=>y-float(restAt)[i]);
+    for(let i=0;i<now.length;i++){
+      const d=now[i]-rest[i];
+      moved=Math.max(moved,i%3===1?Math.min(...drift.map(y=>Math.abs(d-y))):Math.abs(d));
+    }
+    expect(moved).toBeLessThan(1e-5);
+  }
+  expect(ui.displayedScore).toBeGreaterThan(1005);
 });
 it('keeps a cut error visible through simultaneous hits, then shows the next grade',()=>{
   const draw=vi.spyOn(ui as unknown as {text(f:unknown,label:string,...args:unknown[]):void},'text');

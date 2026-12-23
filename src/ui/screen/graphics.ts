@@ -71,7 +71,7 @@ void main(){vec4 outColor=vec4(tint.rgb,tint.a);float age=uTime-d.y;
   }
   else if(d.x<2.5){ // Two atlas samples in a clipped digit cell; rightmost starts first.
     float duration=e.y>0.?e.y:.12;
-    float t=clamp((age-d.w)/duration,0.,1.);float roll=1.-pow(1.-t,3.);roll+=sin(t*3.14159)*.055;
+    float t=clamp((age-d.w)/duration,0.,1.);float roll=1.-pow(1.-t,3.);
     vec2 mask=glyphMask(previous,p+vec2(0.,roll),dx,dy)+glyphMask(rect,p+vec2(0.,roll-1.),dx,dy);
     outColor=glyphColor(mask,tint,e.w);
     outColor.a*=smoothstep(.04,.075,min(p.y,1.-p.y));

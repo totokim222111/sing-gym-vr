@@ -6,7 +6,7 @@ import { glassDepth } from '../glass';
 import { playCallHeight, scoreColumn, setCallFrame } from './callPlacement';
 import { frame, type Frame } from './graphics';
 
-it('keeps the lobby call independent of score pulses, opening animation and bobbing', () => {
+it('keeps the lobby call independent of the board scale, opening animation and bobbing', () => {
   const board = frame(-2.4, 1.8, -5, Math.atan2(2.4, 5)), call = frame();
   board.radius = 10;
   setCallFrame(call, board, 1.6);

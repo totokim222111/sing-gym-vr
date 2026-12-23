@@ -54,7 +54,7 @@ export class ScreenUI implements GameUI {
   private calories=new RollingNumber(6,1);
   /** Song time left; hidden until a state carries it (-1). */
   private clock=new RollingNumber(4,0,true);private remaining=-1;
-  private hitAt=-100;private scoreAt=-100;private comboAt=-100;private breakAt=-100;private energyAt=-100;private maxAt=-100;private bubbleAt=-100;private bannerAt=-100;private countAt=-100;private resultAt=-100;private failureAt=-100;
+  private hitAt=-100;private scoreAt=-100;private breakAt=-100;private energyAt=-100;private maxAt=-100;private bubbleAt=-100;private bannerAt=-100;private countAt=-100;private resultAt=-100;private failureAt=-100;
   private swingMeter=false;
   private popupAt=-100;private popupPoints=0;private popupInk:string=C.yellow;
   private power=0;private speed=0;private expression='deadpan';private speech='';private banner='';private countdown='3';private panelText='곡을 고르고 시작하세요.';private panelVisible=true;
@@ -133,8 +133,7 @@ export class ScreenUI implements GameUI {
       this.remaining=s.remaining;this.clock.set(s.remaining,this.time,this.phase==='playing');
     }
     if(s.combo!==this.combo){
-      this.comboAt=this.hitAt>-99?this.hitAt:this.time;
-      if(this.combo<5&&s.combo>=5)this.comboGlassAt=this.comboAt;
+      if(this.combo<5&&s.combo>=5)this.comboGlassAt=this.hitAt>-99?this.hitAt:this.time;
       this.combo=s.combo;
     }
   }
@@ -186,7 +185,7 @@ export class ScreenUI implements GameUI {
     this.spoken=undefined;this.speech='';this.speechLines=[];
     this.reactions.reset();this.expression='deadpan';this.flights.reset();this.particles.reset();this.score.reset();this.powerNumber.reset();this.resultNumber.reset();this.calories.reset();this.clock.reset();this.remaining=-1;
     this.combo=this.energy=this.power=this.speed=this.progress=this.nextProgress=0;this.multiplier=1;this.result=undefined;
-    this.hitAt=this.scoreAt=this.comboAt=this.breakAt=this.energyAt=this.maxAt=this.bubbleAt=this.bannerAt=this.countAt=this.resultAt=this.failureAt=this.popupAt=-100;
+    this.hitAt=this.scoreAt=this.breakAt=this.energyAt=this.maxAt=this.bubbleAt=this.bannerAt=this.countAt=this.resultAt=this.failureAt=this.popupAt=-100;
     this.judgementAt=this.missedAt=this.comboGlassAt=-100;this.badCut=undefined;
     this.left.scale=this.right.scale=1;
   }
@@ -229,12 +228,14 @@ export class ScreenUI implements GameUI {
     }
   }
   private leftScreen(time:number){
-    const f=this.left,scoreAge=time-this.scoreAt,energyAge=time-this.energyAt,tone=stageColors[this.energy];
+    const f=this.left,energyAge=time-this.energyAt,tone=stageColors[this.energy];
     const playing=this.phase==='playing',active=playing||this.phase==='countdown',column=scoreColumn;
     const reach=active&&this.sword?swordBoardReach:1;
     f.x=this.leftAt.x*reach;f.z=this.leftAt.z*reach;
     f.y=this.eye+(active?(this.sword?swordBoardHeight.left:column.eyeOffset):.2)*reach+glassBob(time);
-    f.scale=reach*(1+(scoreAge>=0&&scoreAge<.24?.05*Math.sin(scoreAge/.24*Math.PI):0));
+    // Boards, numbers and labels never move or swell with a hit: at 4-6 hits a second that reads
+    // as the whole interface shaking. A hit shows as new digits, their flash and the edge light.
+    f.scale=reach;
     this.panel(f,column.x,.25,column.width,.68,glassOpacity.score,1);this.text(f,'SCORE',-.52,.443,.145,C.cream,.46);this.roll(f,this.score,column.x,.17,.35,1.45,C.cream,true);
     if(playing){
       this.panel(f,column.x,column.caloriesY,column.width,.24,glassOpacity.chip,5);
@@ -259,9 +260,8 @@ export class ScreenUI implements GameUI {
     if(this.fx!=='low'&&energyAge>=0&&energyAge<.45)for(let i=0;i<5;i++){const a=i*TAU/5,r=.23+energyAge*.2;this.quad(f,badgeX+Math.cos(a)*r,badgeY+Math.sin(a)*r,.05,.07,.07,'white',tone,11,-100,0,0,1-energyAge/.45,a);}
     const pa=time-this.popupAt;
     if(pa>=0&&pa<.65){
-      const reveal=openAt(pa),visibility=Math.min(1,(.65-pa)/.20);
-      const y=(clock?1.05:.88)+pa*.22;
-      this.text(f,`+${this.popupPoints}`,.05,y,.28*glassScale(reveal),this.popupInk,.84,.03,0,-100,false,false,visibility,0,true);
+      const visibility=Math.min(1,(.65-pa)/.20);
+      this.text(f,`+${this.popupPoints}`,.05,clock?1.10:.93,.28,this.popupInk,.84,.03,0,-100,false,false,visibility,0,true);
     }
     const {lobby,distance}=coachCallLayout,call=this.callFrame;
     if(active)this.callWindow(f,column.x,column.callTop,1);
@@ -345,7 +345,7 @@ export class ScreenUI implements GameUI {
     }
   }
   private rightScreen(time:number){
-    const f=this.right,tone=stageColors[this.energy],ca=time-this.comboAt,ba=time-this.breakAt;
+    const f=this.right,tone=stageColors[this.energy],ba=time-this.breakAt;
     const active=this.phase==='playing'||this.phase==='countdown',reach=active&&this.sword?swordBoardReach:1;
     f.x=this.rightAt.x*reach;f.z=this.rightAt.z*reach;
     f.y=this.eye+(active?(this.sword?swordBoardHeight.right:boxingPowerHeight):.2)*reach+glassBob(time+.45);f.scale=reach;
@@ -364,8 +364,7 @@ export class ScreenUI implements GameUI {
         const value=String(this.breakCombo),h=.68,w=Math.min(1.34,value.length*.38),step=w/value.length;
         for(let j=0;j<4;j++)for(let i=0;i<value.length;i++)this.batch.quad(f,comboX+(i-(value.length-1)/2)*step+(j-1.5)*ba*.22,comboY-ba*ba*2.6+(j%2?1:-1)*ba*.10,.005,step*1.15,h,this.atlas.get(value[i]),C.cream,9,this.breakAt,j,0,Math.min(1,(.5-ba)/.15),(j-1.5)*ba*.20);
       }else{
-        const pop=ca>=0&&ca<.23?1+.08*Math.sin(ca/.23*Math.PI):1;
-        this.text(f,String(this.combo),comboX,comboY,.60*pop,C.cream,1.18);
+        this.text(f,String(this.combo),comboX,comboY,.60,C.cream,1.18);
       }
       this.text(f,'COMBO',comboX,-.155,.19,C.cream,1.05);
       for(let i=0;i<4;i++){
@@ -390,8 +389,8 @@ export class ScreenUI implements GameUI {
     this.text(f,'m/s',x,-.818,speedUnitHeight,C.lavender,.55);
     const ma=time-this.maxAt;
     if(ma>=0&&ma<.62){
-      const opening=openAt(ma),visibility=Math.min(1,(.62-ma)/.16);
-      this.text(f,'MAX',x,1.17,.19*glassScale(opening),C.gold,.52,.03,0,-100,false,false,visibility,0,true);
+      const visibility=Math.min(1,(.62-ma)/.16);
+      this.text(f,'MAX',x,1.17,.19,C.gold,.52,.03,0,-100,false,false,visibility,0,true);
     }
   }
   private centerScreen(time:number){
@@ -430,12 +429,11 @@ export class ScreenUI implements GameUI {
     const grade=protectMiss?'MISS':this.judgement;
     const age=time-(protectMiss?this.missedAt:this.judgementAt);
     if(this.phase!=='playing'||age<0||age>=.62)return;
-    const f=this.middle,y=(this.sword?1.34:.54)+age*.055,visible=Math.min(1,(.62-age)/.16);
+    const f=this.middle,y=this.sword?1.34:.54,visible=Math.min(1,(.62-age)/.16);
     // Show the result on the first frame even during bursts above 10 notes/s.
     // Restarting the 150 ms board fade at every hit made dense runs flicker.
     const label=grade!=='MISS'?grade:this.badCut==='hand'?'색 불일치':this.badCut==='direction'?'방향 불일치':'MISS';
-    const size=.35+.016*Math.max(0,1-age/.115);
-    this.text(f,label,0,y,size,gradeInk[grade],1.72,.03,0,-100,false,false,visible,0,true);
+    this.text(f,label,0,y,.35,gradeInk[grade],1.72,.03,0,-100,false,false,visible,0,true);
   }
   private resultsScreen(time:number){
     if(!this.result||this.menuResult){
