@@ -14,6 +14,8 @@ const tau = Math.PI*2;
  * Every vertex also carries two alternate shapes (posB/nrmB, posC/nrmC) that the vertex shader picks per
  * instance, so one draw holds every finish with its own silhouette. On bead parts B is the plasma glass and
  * C the cut crystal; on cone parts B is the rune basalt and C the lacquer. Only the vertex count must match.
+ * The bamboo cone is not a turned profile: `dressBamboo` lays its own triangles over the cone's vertices in a
+ * fourth set (posD/nrmD/leafD) that only the bamboo programs declare, so the other cones neither read nor pay for it.
  */
 type Alternates = readonly [T.BufferGeometry, T.BufferGeometry];
 const flat = (source:T.BufferGeometry) => {const g=source.index?source.toNonIndexed():source;if(g!==source)source.dispose();return g;};
@@ -45,14 +47,22 @@ class Parts {
   finish(){
     const result=mergeGeometries(this.pieces)!;
     this.pieces.forEach(g=>g.dispose());
-    return result;
+    return withBambooSlots(result);
   }
+}
+/** The fourth shape starts as the first one: xyz and the surface role, the normal, and an empty husk coordinate. */
+function withBambooSlots(g:T.BufferGeometry){
+  const p=g.getAttribute('position'),role=g.getAttribute('role'),d=new Float32Array(p.count*4),leaf=new Float32Array(p.count*4);
+  for(let i=0;i<p.count;i++){d.set([p.getX(i),p.getY(i),p.getZ(i),role?role.getX(i)%16:0],i*4);leaf.set([.012,.5,0,.4],i*4);}
+  g.setAttribute('posD',new T.Float32BufferAttribute(d,4));g.setAttribute('nrmD',g.getAttribute('normal').clone());
+  g.setAttribute('leafD',new T.Float32BufferAttribute(leaf,4));
+  return g;
 }
 /** Gives any geometry the alternate-shape attributes as copies of itself (hilt, droplets). */
 export function withAlternates(g:T.BufferGeometry){
   // Droplets and other single-shape parts: role 0 (gel) unless the caller sets one.
   for(const name of ['B','C']){g.setAttribute('pos'+name,g.getAttribute('position').clone());g.setAttribute('nrm'+name,g.getAttribute('normal').clone());}
-  return g;
+  return withBambooSlots(g);
 }
 const geometryOf=(position:number[],normal:number[])=>{
   const g=new T.BufferGeometry();
@@ -147,6 +157,288 @@ export const coneProfiles:Record<'steel'|'rune'|'lacquer',Turning>={
     [.264,.002,B],[.218,.0065,G],[.014,.105,G],[-.021,.101,G]],
     groups:[-1,1,1,1,-1,2,2,2,2,2,2,2,2,2,2,2,3,3,3,-1,-1,-1]},
 };
+
+/**
+ * The bamboo shoot. Its body follows one smooth profile (authored like the turned cones, so it shares their
+ * apex); ten pointed husks climb round it in a spiral. The husk with the lowest tip lies outermost, and every
+ * edge lies on a 20° lattice that holds the husks' centre lines and the slit, so flat facets of neighbouring
+ * layers sag alike and never cut through each other.
+ */
+const bambooBody:Point[]=shortenCone([[-.021,.1140,M],[0,.1160,M],[.02,.1145,M],[.04,.1095,M],[.068,.0985,M],[.1,.0835,M],[.13,.0670,M],
+  [.16,.0495,M],[.19,.0330,M],[.22,.0185,M],[.245,.0080,M],[.264,0,M]],CORE_RADIUS).map(([y,r]):Point=>[y,r]);
+const LATTICE=Math.PI/9,HUSKS=10,HUSK_FLOOR=-.003,TILT=-.12,SLIT=.0065;
+/** Half-width of a husk along its length, as a share of its widest: broad, then drawn out into a thin leaf tip. */
+const fullOutline:Point[]=[[0,.92],[.26,1],[.50,.82],[.70,.53],[.86,.23],[1,0]];
+const along=(table:readonly Point[],x:number)=>{
+  let i=1;while(i<table.length-1&&x>table[i][0])i++;
+  const [a,p]=table[i-1],[b,q]=table[i];return p+(q-p)*T.MathUtils.clamp((x-a)/(b-a),0,1);
+};
+interface Husk {index:number; angle:number; base:number; tip:number; half:number; lift:number; tone:number; proud:boolean; outline:readonly Point[]}
+const turnTo=(theta:number,centre:number)=>theta-centre-tau*Math.round((theta-centre)/tau);
+const huskHalf=(h:Husk,y:number)=>h.half*along(h.outline,(y-h.base)/(h.tip-h.base));
+/** Distance from a point of the unrolled body to the husk's outline; negative outside it. */
+function huskEdge(h:Husk,theta:number,y:number){
+  const r=along(bambooBody,y),x=Math.abs(turnTo(theta,h.angle))*r;
+  if(y>h.tip)return -Math.hypot(x,y-h.tip);
+  let best=Infinity;
+  for(let i=1;i<h.outline.length;i++){
+    const [va,wa]=h.outline[i-1],[vb,wb]=h.outline[i],ya=h.base+(h.tip-h.base)*va,yb=h.base+(h.tip-h.base)*vb;
+    const ax=wa*h.half*r,bx=wb*h.half*r,dx=bx-ax,dy=yb-ya,t=T.MathUtils.clamp(((x-ax)*dx+(y-ya)*dy)/(dx*dx+dy*dy),0,1);
+    best=Math.min(best,Math.hypot(x-ax-dx*t,y-ya-dy*t));
+  }
+  return y>=h.base-1e-6&&x<=huskHalf(h,y)*r+1e-6?best:-best;
+}
+function layHusks(outline:readonly Point[]){
+  const list=Array.from({length:HUSKS},(_,i):Husk=>{
+    // 140° a step: the golden angle to the nearest lattice line. Husks 0 to 4 rise from the collar itself.
+    const tip=.083+.087*i/(HUSKS-1);
+    return {index:i,angle:((i*7+2)%18)*LATTICE,base:i<5?HUSK_FLOOR:Math.max(HUSK_FLOOR,tip-.118),tip,half:.66+.30*i/(HUSKS-1),
+      lift:.0062-.00055*i,tone:(i*.618034+.2)%1,proud:false,outline};
+  });
+  // Only a leaf tip that lies free over every other husk may stand off.
+  for(const h of list)h.proud=[.62,.72,.82,.92,1].every(v=>{
+    const y=h.base+(h.tip-h.base)*v,w=huskHalf(h,y);
+    return [-w,0,w].every(x=>list.every(o=>o.index>=h.index||huskEdge(o,h.angle+x,y)<0));
+  });
+  return list;
+}
+/** The simpler meshes keep every other corner of the outline. */
+const husksOf={full:layHusks(fullOutline),plain:layHusks([0,1,3,5].map(i=>fullOutline[i]))};
+/** Height of a husk's skin over the body: its layer, and a leaf tip that stands off a little. */
+const huskLift=(h:Husk,y:number)=>h.lift+(h.proud?.0036:0)*T.MathUtils.smoothstep((y-h.base)/(h.tip-h.base),.62,1);
+
+type Leaf=[number,number,number,number]; // distance to the husk's edge, share of its length, angle from its midrib, tone
+interface BambooPoint {p:T.Vector3; n:T.Vector3; role:number; leaf:Leaf}
+/** One jaw of the shoot as loose triangles. */
+function bambooJaw(side:number,detail:NoteDetail){
+  const near=detail==='near',horizon=detail==='horizon',hollow=near||detail==='approach',out:BambooPoint[]=[];
+  const husks=husksOf[near?'full':'plain'];
+  const skinRadius=(theta:number,y:number,from=0)=>{
+    const h=husks.find(o=>o.index>=from&&huskEdge(o,theta,y)>=0);return along(bambooBody,y)+(h?huskLift(h,y):0);
+  };
+  const layer=layers(HUSK_FLOOR);
+  const start=side>0?0:Math.PI,place=(theta:number,y:number,r:number)=>{
+    const z=r*Math.cos(theta);
+    return new T.Vector3(r*Math.sin(theta)+side*SLIT*Math.min(1,r/.045),y+TILT*z,z);
+  };
+  // The outward normal of a skin rising by `slope` metres of radius a metre, tipped `lean` round the axis; the tilt shears it.
+  const facing=(theta:number,slope:number,lean=0)=>{
+    const t=theta+lean,n=new T.Vector3(Math.sin(t),-slope,Math.cos(t));n.z-=TILT*n.y;return n.normalize();
+  };
+  const triangle=(a:BambooPoint,b:BambooPoint,c:BambooPoint)=>{
+    const n=new T.Vector3().subVectors(b.p,a.p).cross(new T.Vector3().subVectors(c.p,a.p));
+    if(n.lengthSq()<1e-16)return;
+    // Notes only ever turn about the view axis. Past 2.8 m the husks on their far side cannot come into sight; the
+    // hollow and the section stay, for the pieces of a cut.
+    if(!near&&a.role!==G&&a.n.z+b.n.z+c.n.z<-.9)return;
+    if(n.dot(a.n)+n.dot(b.n)+n.dot(c.n)<0)out.push(a,c,b);else out.push(a,b,c);
+  };
+  /** A turned strip between two rings, smooth round the turn. */
+  const strip=(ya:number,ra:number,yb:number,rb:number,role:number,sectors:number,leaves:readonly [Leaf,Leaf],inward=false)=>{
+    const slope=Math.abs(yb-ya)>1e-6?(rb-ra)/(yb-ya):Math.sign(rb-ra)*-20,flip=inward?-1:1;
+    const at=(k:number,top:number):BambooPoint=>{
+      const theta=start+k*Math.PI/sectors;
+      return {p:place(theta,top?yb:ya,top?rb:ra),n:facing(theta,slope).multiplyScalar(flip),role,leaf:role===M?[leaves[top][0],leaves[top][1],theta-start-Math.PI/2,leaves[top][3]]:leaves[top]};
+    };
+    for(let k=0;k<sectors;k++){triangle(at(k,0),at(k+1,0),at(k+1,1));triangle(at(k,0),at(k+1,1),at(k,1));}
+  };
+  const sectors=near?9:horizon?4:6,wide:Leaf=[.012,.5,0,.4];
+  // The collar: a cut node ring under the husks, and the lit groove they rise from.
+  const collar:Leaf=[.012,0,0,.4];
+  if(near){
+    strip(-.021,.101,-.020,.111,G,sectors,[[.12,0,1,0],[.12,0,1,0]]);
+    strip(-.020,.111,-.014,.1222,L,sectors,[collar,collar]);
+    strip(-.014,.1222,HUSK_FLOOR-.004,.1222,L,sectors,[collar,collar]);
+  }else strip(-.020,.111,HUSK_FLOOR,.1193,L,horizon?sectors:9,[collar,collar]);
+  if(near)strip(HUSK_FLOOR-.004,.1222,HUSK_FLOOR,along(bambooBody,HUSK_FLOOR)+.0015,B,sectors,[[-.0004,0,0,0],[-.0004,0,0,0]]);
+  if(hollow){
+    // The hollow round the bead, shared with the other cones.
+    const inner=near?6:4;
+    if(near)strip(-.021,.101,.014,.105,G,inner,[[.122,0,2,0],[.12,0,2,0]],true);
+    strip(.014,.105,.148,.006,G,inner,[[.12,0,2,0],[.02,0,2,0]],true);
+  }
+  if(horizon){
+    // Beyond 14 m a husk is a few pixels: only the outline and its average colour are left.
+    const rows=[HUSK_FLOOR,.03,.075,.112,.145,.1760];
+    for(let j=1;j<rows.length;j++){
+      const [a,b]=[rows[j-1],rows[j]].map(y=>y<=HUSK_FLOOR?.1222:y>.17?0:along(bambooBody,y)+.0035);
+      strip(rows[j-1],a,rows[j],b,M,sectors,[wide,wide]);
+    }
+  }else{
+    // The new shoot at the very tip, inside the last husks.
+    const spear=[.070,.125,.1760];
+    for(const h of husks){
+      const shapes:Point[][]=[],gaps:[Point,Point,number,number][]=[],lift=(y:number)=>near?huskLift(h,y):h.lift*.6;
+      const nominal=(y:number)=>along(bambooBody,y)+lift(Math.min(h.tip,y));
+      const skin=(theta:number,y:number,r=nominal(y)):BambooPoint=>{
+        const edge=Math.max(0,huskEdge(h,theta,y)),u=turnTo(theta,h.angle),v=(y-h.base)/(h.tip-h.base);
+        const slope=(nominal(y+.006)-nominal(y-.006))/.012;
+        // Each husk is a shallow trough: its flanks turn away a little more than the body does.
+        return {p:place(theta,y,r),n:facing(theta,slope,.22*T.MathUtils.clamp(u/h.half,-1,1)),role:M,leaf:[edge,v,u,h.tone]};
+      };
+      // Rows of points across the husk, on the lattice between its two edges; a row more where an edge crosses the slit.
+      const heights=h.outline.map(([v])=>h.base+(h.tip-h.base)*v);
+      for(const lap of [-tau,0,tau]){
+        const centre=h.angle+lap,end=start+Math.PI;
+        if(centre+h.half<=start||centre-h.half>=end)continue;
+        const seams:number[]=[];
+        for(let j=1;j<heights.length;j++)for(const way of [-1,1])for(const seam of [start,end]){
+          const [a,b]=[heights[j-1],heights[j]].map(y=>centre+way*huskHalf(h,y)-seam);
+          if(a*b<-1e-9)seams.push(heights[j-1]+(heights[j]-heights[j-1])*a/(a-b));
+        }
+        const rows=[...heights,...seams].sort((a,b)=>a-b).map(y=>{
+          const w=huskHalf(h,y),left=Math.max(start,centre-w),right=Math.min(end,centre+w),row:Point[]=[];
+          if(right<left-1e-6)return row;
+          row.push([left,y]);
+          for(let k=Math.ceil(left/LATTICE);k*LATTICE<right;k++)if(k*LATTICE-left>.07&&right-k*LATTICE>.07)row.push([k*LATTICE,y]);
+          if(right-left>1e-6)row.push([right,y]);
+          return row;
+        }).filter(row=>row.length);
+        for(let j=1;j<rows.length;j++){
+          const [low,high]=[rows[j-1],rows[j]];
+          // Zip the two rows together, always advancing the one that lags.
+          for(let a=0,b=0;a<low.length-1||b<high.length-1;){
+            const next=b>=high.length-1||a<low.length-1&&low[a+1][0]-low[0][0]-(high[Math.min(b+1,high.length-1)][0]-high[0][0])<=(low[low.length-1][0]-low[0][0]-high[high.length-1][0]+high[0][0])/2;
+            const shape:Point[]=next?[low[a],low[a+1],high[b]]:[low[a],high[b+1],high[b]];
+            if(next)a++;else b++;
+            // Nothing is drawn where the husks outside it hide it.
+            if(!covered(husks,h.index,shape))shapes.push(shape);
+          }
+          if(!near)continue;
+          // The gap under the husk's edge: a narrow lit slope down to whatever lies beneath.
+          for(const way of [-1,1]){
+            const [a,b]=way<0?[low[0],high[0]]:[low[low.length-1],high[high.length-1]],mid:Point=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+            if([a,b].some(q=>Math.abs(q[0]-start)<1e-6||Math.abs(q[0]-end)<1e-6)&&Math.abs(a[0]-b[0])<1e-6)continue;
+            if([a,mid,b].every(q=>husks.some(o=>o.index<h.index&&huskEdge(o,...q)>0)))continue;
+            const r=along(bambooBody,mid[1]),dx=(b[0]-a[0])*r,dy=b[1]-a[1],len=Math.hypot(dx,dy),nx=way*dy/len,ny=-way*dx/len;
+            gaps.push([a,b,nx*GAP/r,ny*GAP]);
+          }
+        }
+      }
+      for(const [p,q,r] of layer.lay(shapes,(_,y)=>nominal(y)))triangle(skin(...p),skin(...q),skin(...r));
+      for(const [a,b,dx,dy] of gaps){
+        const lip=(q:Point):BambooPoint=>({...skin(q[0],q[1],Math.min(nominal(q[1]),layer.above(...q,h.index))),role:B,leaf:[0,0,0,h.tone]});
+        const foot=(q:Point):BambooPoint=>{
+          const theta=T.MathUtils.clamp(q[0]+dx,start,start+Math.PI),y=q[1]+dy;
+          const deep=Math.min(skinRadius(theta,y,h.index+1)+.0003,layer.above(theta,y,h.index)),drop=Math.max(0,nominal(q[1])-deep);
+          return {p:place(theta,y,deep),n:facing(theta,-.4),role:B,leaf:[-GAP-.5*drop,0,0,h.tone]};
+        };
+        const [p,q,s,t]=[lip(a),lip(b),foot(b),foot(a)];triangle(p,q,s);triangle(p,s,t);
+      }
+    }
+    // Where no husk reaches, the shoot itself shows between them, lit from inside.
+    const body=(theta:number,y:number,r:number):BambooPoint=>({p:place(theta,y,r),n:facing(theta,-.4),role:B,leaf:[-.0016,0,0,0]});
+    const shoot=(theta:number,y:number,r:number):BambooPoint=>({p:place(theta,y,r),n:facing(theta,-.55),role:M,
+      leaf:[.012,.9*T.MathUtils.clamp((y-spear[0])/(spear[spear.length-1]-spear[0]),0,1),theta-start-Math.PI/2,.3]});
+    for(const [bands,make] of [[near?[HUSK_FLOOR,.024,.048,.072]:[HUSK_FLOOR,.040,.072],body],[spear,shoot]] as const){
+      const shapes:Point[][]=[];
+      for(let j=1;j<bands.length;j++)for(let k=0;k<9;k++){
+        const x0=start+k*LATTICE,x1=x0+LATTICE,quad:Point[]=[[x0,bands[j-1]],[x1,bands[j-1]],[x1,bands[j]],[x0,bands[j]]];
+        for(const shape of [[quad[0],quad[1],quad[2]],[quad[0],quad[2],quad[3]]])if(!covered(husks,HUSKS,shape))shapes.push(shape);
+      }
+      for(const [p,q,r] of layer.lay(shapes,(_,y)=>along(bambooBody,y)))triangle(make(...p),make(...q),make(...r));
+    }
+  }
+  // The light in the channel goes on past the bead to the tip: a narrow lit plate just under the skin.
+  const plate=(y:number,x:number):BambooPoint=>{
+    const z=skinRadius(side*.01,y)-.005;return {p:new T.Vector3(side*x,y+TILT*z,z),n:new T.Vector3(0,0,1),role:G,leaf:[.02,0,1,0]};
+  };
+  triangle(plate(.080,0),plate(.080,SLIT),plate(.140,SLIT));triangle(plate(.080,0),plate(.140,SLIT),plate(.140,0));
+  triangle(plate(.139,0),plate(.139,SLIT),plate(.175,0));
+  if(hollow){
+    // The cut face: the section between the skin at the slit and the hollow.
+    const heights=near?[-.014,HUSK_FLOOR-.004,HUSK_FLOOR,.022,.048,.070,.092,.112,.130,.146,.162,.1760]:[HUSK_FLOOR,.070,.1760];
+    for(const theta of [start,start+Math.PI]){
+      const probe=theta+(theta===start?.01:-.01),outer=(y:number)=>y<HUSK_FLOOR-.001?.1222:y>.175?0:skinRadius(probe,y);
+      const contour:Point[]=[[-.021,.101],[-.020,.111],...heights.map((y):Point=>[y,outer(y)]),[.148,.006],[.014,.105]];
+      const points=contour.map(([y,r],i):BambooPoint=>({p:place(theta,y,r),n:new T.Vector3(-side,0,0),role:G,
+        leaf:[i>heights.length+1?outer(y):r,0,1,0]}));
+      for(const tri of T.ShapeUtils.triangulateShape(contour.map(([y,r])=>new T.Vector2(r,y)),[]))triangle(points[tri[0]],points[tri[1]],points[tri[2]]);
+    }
+  }
+  return out;
+}
+type Placed=[number,number,number]; // angle, height, radius
+/**
+ * Lays skins over one another, outermost first. Flat facets sag between their corners, so an inner skin would
+ * show through the one above it: each corner that lies under an earlier skin sinks until the whole facet clears it.
+ */
+function layers(floor:number){
+  interface Facet {turn:number; at:Placed[]; plane:readonly [number,number,number,number]; low:number; high:number; left:number; right:number}
+  const laid:Facet[]=[],CLEAR=.0004,DEEPEST=.010;let turns=0;
+  const planeOf=([a,b,c]:Placed[]):Facet['plane']=>{
+    const ax=a[2]*Math.sin(a[0]),az=a[2]*Math.cos(a[0]),bx=b[2]*Math.sin(b[0])-ax,bz=b[2]*Math.cos(b[0])-az,by=b[1]-a[1];
+    const cx=c[2]*Math.sin(c[0])-ax,cz=c[2]*Math.cos(c[0])-az,cy=c[1]-a[1],x=by*cz-bz*cy,y=bz*cx-bx*cz,z=bx*cy-by*cx;
+    return [x,y,z,x*ax+y*a[1]+z*az];
+  };
+  const radius=([nx,ny,nz,d]:Facet['plane'],t:number,y:number)=>(d-ny*y)/(nx*Math.sin(t)+nz*Math.cos(t));
+  const holds=([a,b,c]:Placed[],t:number,y:number)=>{
+    const s=(p:Placed,q:Placed)=>(q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(t-p[0]),u=s(a,b),v=s(b,c),w=s(c,a),e=1e-7;
+    return u>=-e&&v>=-e&&w>=-e||u<=e&&v<=e&&w<=e;
+  };
+  /** Radius just under the lowest of the first `count` skins that lie over this point. */
+  const above=(t:number,y:number,count=Infinity)=>{
+    let r=Infinity;
+    for(const f of laid)if(f.turn<count&&y>=f.low&&y<=f.high&&t>=f.left&&t<=f.right&&holds(f.at,t,y))r=Math.min(r,radius(f.plane,t,y));
+    return r-CLEAR;
+  };
+  const lay=(shapes:readonly Point[][],nominal:(theta:number,y:number)=>number)=>{
+    const corners=new Map<string,Placed>(),hidden=new Map<Placed,boolean>();
+    const facets=shapes.map(shape=>shape.map(([t,y])=>{
+      const key=t.toFixed(5)+' '+y.toFixed(5);let c=corners.get(key);
+      if(!c){
+        // The foot of every husk stands on the collar and stays there.
+        const r=nominal(t,y),top=above(t,y);c=[t,y,y>floor+1e-6?Math.min(r,top):r];corners.set(key,c);hidden.set(c,top<Infinity);
+      }
+      return c;
+    })).filter(([a,b,c])=>Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))>1e-9);
+    const STEPS=5,probes:{at:Placed[]; w:number[]; t:number; y:number; top:number}[]=[];
+    for(const at of facets)for(let i=0;i<=STEPS;i++)for(let j=0;j<=STEPS-i;j++){
+      const w=[i/STEPS,j/STEPS,1-(i+j)/STEPS],t=w[0]*at[0][0]+w[1]*at[1][0]+w[2]*at[2][0],y=w[0]*at[0][1]+w[1]*at[1][1]+w[2]*at[2][1];
+      const top=above(t,y);if(top<Infinity)probes.push({at,w,t,y,top});
+    }
+    for(let pass=0;pass<4;pass++)for(const {at,w,t,y,top} of probes){
+      const over=radius(planeOf(at),t,y)-top;if(!(over>1e-6))continue;
+      const share=at.map((c,k)=>hidden.get(c)?w[k]:w[k]*.25),sum=share.reduce((s,q,k)=>s+q*w[k],0);
+      at.forEach((c,k)=>{if(c[1]>floor+1e-6)c[2]=Math.max(0,nominal(c[0],c[1])-DEEPEST,c[2]-over*share[k]/sum);});
+    }
+    for(const at of facets)laid.push({turn:turns,at,plane:planeOf(at),low:Math.min(...at.map(c=>c[1])),high:Math.max(...at.map(c=>c[1])),
+      left:Math.min(...at.map(c=>c[0])),right:Math.max(...at.map(c=>c[0]))});
+    turns++;return facets;
+  };
+  return {lay,above};
+}
+/** Width of the lit gap round a husk. */
+const GAP=.0019;
+/** Whether the husks before `index` together hide a triangle: sampled along its sides and halfway in. */
+function covered(husks:readonly Husk[],index:number,shape:Point[]){
+  const n=shape.length,mx=shape.reduce((s,q)=>s+q[0],0)/n,my=shape.reduce((s,q)=>s+q[1],0)/n;
+  const hidden=(x:number,y:number)=>husks.some(o=>o.index<index&&huskEdge(o,x,y)>.0016);
+  if(!hidden(mx,my))return false;
+  for(let i=0;i<n;i++)for(let k=0;k<4;k++){
+    const a=shape[i],b=shape[(i+1)%n],x=a[0]+(b[0]-a[0])*k/4,y=a[1]+(b[1]-a[1])*k/4;
+    if(!hidden(x,y)||!hidden((x+mx)/2,(y+my)/2))return false;
+  }
+  return true;
+}
+const jaws=new Map<string,BambooPoint[]>();
+/** Lays the shoot over the cone vertices of each jaw; vertices it does not need collapse to a point inside it. */
+export function dressBamboo(g:T.BufferGeometry,detail:NoteDetail){
+  const role=g.getAttribute('role'),part=g.getAttribute('partSide'),[pos,nrm,leaf]=['posD','nrmD','leafD'].map(name=>g.getAttribute(name));
+  const used:number[]=[];
+  for(const side of [-1,1]){
+    const key=side+detail,jaw=jaws.get(key)??bambooJaw(side,detail);jaws.set(key,jaw);let next=0;
+    for(let i=0;i<role.count;i++){
+      if(part.getX(i)!==side||role.getX(i)%16<1.5)continue;
+      const v=jaw[next++];
+      if(v){pos.setXYZW(i,v.p.x,v.p.y,v.p.z,v.role);nrm.setXYZ(i,v.n.x,v.n.y,v.n.z);leaf.setXYZW(i,...v.leaf);}
+      else{pos.setXYZW(i,side*.03,.03,0,G);nrm.setXYZ(i,side,0,0);}
+    }
+    if(next<jaw.length)throw Error(`bamboo ${detail}: ${jaw.length/3} triangles for ${next/3}`);
+    used.push(jaw.length/3);
+  }
+  return used;
+}
 
 /**
  * The cut crystal: 34 irregular facets, each a plane [direction x, y, z, distance in sphere radii]. The
@@ -258,7 +550,9 @@ export function noteGeometry(kind:NoteKind,detail:NoteDetail='near'){
       b.add(head,surface.guard,side,[hidden(head),hidden(head)]);
     }
   }
-  return b.finish();
+  const note=b.finish();
+  if(kind==='directional')dressBamboo(note,detail);
+  return note;
 }
 
 export function hiltGeometry(){

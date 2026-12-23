@@ -27,7 +27,7 @@ try{
     const a=vrgym,r=a.renderer,c=a.camera.clone(),studio=new a.scene.constructor();
     r.setAnimationLoop(null);r.setClearColor(0x132532,1);r.toneMapping=4;
     r.setPixelRatio(1);c.layers.enableAll();
-    const ids=['core','gem','pad','plate','turbine','gyro','forge','optic'];
+    const ids=['core','gem','pad','plate','turbine','gyro','forge','optic','drum','speaker'];
     if(!getSceneLook(a.scene).lighting.useProbe.value)throw Error('Missing lake reflection probe');
     const subjects=ids.map(id=>{
       const group=new a.objects.root.constructor();a.scene.add(group);

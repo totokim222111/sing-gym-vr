@@ -49,8 +49,8 @@ async function lobby(){
   }
   const strip=png(await page.evaluate(()=>vrgym.menu().quick.strip.surface.canvas.toDataURL()));
   await tap('strip','quickList/housing');
-  await page.waitForFunction(()=>vrgym.menu().quickList==='housing'&&[...vrgym.menu().quick.images.keys()].filter(p=>p.startsWith('assets/housings/')).length===8);
-  await page.waitForFunction(()=>vrgym.menu().lobby.areas.some(a=>a.id==='quickPick/housing/optic')&&!vrgym.menu().centerDirty);
+  await page.waitForFunction(()=>vrgym.menu().quickList==='housing'&&[...vrgym.menu().quick.images.keys()].filter(p=>p.startsWith('assets/housings/')).length===10);
+  await page.waitForFunction(()=>vrgym.menu().lobby.areas.some(a=>a.id==='quickPick/housing/speaker')&&!vrgym.menu().centerDirty);
   const list=png(await page.evaluate(()=>vrgym.menu().lobby.surface.canvas.toDataURL()));
   const parts=await Promise.all([strip,list].map(source=>sharp(source).flatten({background:'#122332'}).resize({width:1050}).png().toBuffer({resolveWithObject:true})));
   await sharp({create:{width:1050,height:parts[0].info.height+parts[1].info.height+8,channels:3,background:'#122332'}})
@@ -328,7 +328,7 @@ async function writeBudget(after){
     '| --- | ---: | ---: | ---: | --- | --- |',
     ...rows,
     '',
-    'Before uses OBJ-2 housing geometry and the GLOVE-2 fist swap. After compares all eight housing totals on every frame and verifies each new peak by drawing the corresponding housing. During the 70 ms blend a target can contribute to both body counts.',
+    'Before uses OBJ-2 housing geometry and the GLOVE-2 fist swap. After compares all ten housing totals on every frame and verifies each new peak by drawing the corresponding housing. During the 70 ms blend a target can contribute to both body counts.',
     '',
     'Far shells use 136–208 triangles. Targets blend into full detail at 8.5 m and back into far detail past 10.5 m. The direction guide uses the same aperture and aiming data in both batches.',
     '',
@@ -364,7 +364,7 @@ async function stress(){
     const core=rows.find(r=>r.id==='core'&&r.age===row.age);
     assert.equal(row.objects.calls,core.objects.calls);
   }
-  console.log('8-housing stress peaks',Math.max(...rows.map(r=>r.calls)),Math.max(...rows.map(r=>r.triangles)));
+  console.log('10-housing stress peaks',Math.max(...rows.map(r=>r.calls)),Math.max(...rows.map(r=>r.triangles)));
   await page.close();
 }
 try{

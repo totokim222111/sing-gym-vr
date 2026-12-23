@@ -70,6 +70,17 @@ export const workout={
   summary(){return getSessionSummary(session);},
   async end(){const active=session;await pending;return endSession(active);}
 };
+/** What a returning player sees on the title: the streak, today and this week, or the total after a break. */
+export function playerSummary(p:Progress,now=new Date()):{name:string;value:string}[]{
+  const {todaySeconds,todayKcal,weekSeconds,weekKcal,streakDays}=periods(p,now);
+  const row=(name:string,seconds:number,kcal:number)=>({name,value:workoutTime(seconds)+' · '+Math.round(kcal).toLocaleString('en-US')+' kcal'});
+  const rows:{name:string;value:string}[]=[];
+  if(streakDays>1)rows.push({name:'연속 운동',value:streakDays+'일째'});
+  if(todaySeconds>0)rows.push(row('오늘',todaySeconds,todayKcal));
+  if(weekSeconds>todaySeconds)rows.push(row('이번 주',weekSeconds,weekKcal));
+  if(!rows.length&&p.lifetime.seconds>0)rows.push(row('지금까지',p.lifetime.seconds,p.lifetime.kcal));
+  return rows;
+}
 export function workoutTime(seconds:number){
   const whole=Math.max(0,Math.floor(seconds));
   return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0');

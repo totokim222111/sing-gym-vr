@@ -28,11 +28,12 @@ import { MenuTap } from './sound';
 import type { MenuController, MenuEvents, MenuHand, MenuHost, MenuInput, MenuView, PunchTarget, Selection, SongEntry } from './types';
 import { canStart, hasLevels, LevelPreference, randomLobbySong, resolveSelection } from './levelChoice';
 
-import { awardsSize,categoriesSize,drawAward,drawLifetime,drawMilestoneCategories,drawMilestones,drawNext,drawRecords,drawSessionAwards,drawSummary,recordsSize,summarySize } from './progressBoards';
+import { awardsSize,categoriesSize,drawAward,drawLifetime,drawMilestoneCategories,drawMilestones,drawRecords,drawSessionAwards,drawSummary,recordsSize,summarySize } from './progressBoards';
+import { drawNext,nextBounds,nextSize,type NextCard } from './nextBoard';
 import { ladder,latestArtwork,prepareArtwork } from '../flow/achievements';
 import { AwardArt } from './awardArt';
 import { EnvironmentCards,environmentPageSize } from './environmentCards';
-import { getSongBest,milestones,milestoneIds,type MilestoneStage } from '../progress';
+import { adviseLevel,getSongBest,milestones,milestoneIds,NEXT_CHOICES,type MilestoneStage } from '../progress';
 import { timing } from '../flow/tuning';
 import { drawPrompt,type FlowPrompt } from '../flow/prompt';
 import { timingSpan } from '../flow/timingTrace';
@@ -70,6 +71,7 @@ class VRMenu implements MenuController {
   private categories = new Board(620,657,'archive-side',{x:10,y:10,w:600,h:637});
   private sessionBoard = new Board(960,775,'session-panel',{x:12,y:10,w:936,h:755});
   private sessionAwards = new Board(464,454,'session-awards',{x:9,y:10,w:446,h:434});
+  private nextBoard = new Board(nextSize.w,nextSize.h,'next-workout',nextBounds,4);
   private awardBoard = new Board(1200,816,'award-panel',awardBounds,2,.85,false);
   private awardPlate = new Surface(1200,816,'award-glass',10,.50,0);
   private awardArt = new AwardArt();
@@ -97,7 +99,7 @@ class VRMenu implements MenuController {
   private modeChanging = false;
   private modePanels = new LobbyPanelPreparation();
   private favoriteRevision=0;
-  private fullBoards = [this.modePanel,this.lobby,this.lobbyList,this.quick.strip,this.center,this.settingsPanel,this.left,this.gallery,this.categories,this.sessionBoard,this.sessionAwards,this.awardBoard];
+  private fullBoards = [this.modePanel,this.lobby,this.lobbyList,this.quick.strip,this.center,this.settingsPanel,this.left,this.gallery,this.categories,this.sessionBoard,this.sessionAwards,this.nextBoard,this.awardBoard];
   private pauseBoards = [this.pause];
   private quickListBoards = [this.lobby];
   private rows = new SongRows(this.left);
@@ -172,21 +174,22 @@ class VRMenu implements MenuController {
       if(view==='milestones')this.category=0;
     }
     this.enter(view);
-    this.center.root.visible=view==='choices';
-    this.left.root.visible=false;
+    this.center.root.visible=this.left.root.visible=false;
+    this.nextBoard.root.visible=view==='choices';
     this.gallery.root.visible=this.categories.root.visible=view==='milestones'||view==='records';
     this.sessionBoard.root.visible=view==='summary';
     if(view==='summary')this.summary=this.host.workout.summary();
     this.sessionAwards.root.visible=view==='summary'&&!!this.summary?.unlocked.length;
     this.awardBoard.root.visible=view==='unlock'||view==='medal';
     this.shade.visible=view==='unlock';
-    this.coach.root.visible=view==='summary';
+    this.coach.root.visible=view==='summary'||view==='choices';
     this.awardBoard.surface.mesh.visible=view!=='unlock';
     if(this.awardBoard.root.visible&&this.award)this.awardArt.show(this.award,view==='unlock');
     if(view==='milestones')this.prepareGallery();
     if(view==='unlock'||view==='choices'||view==='summary'){
       this.paint(true);
       this.emit('postgame',view);
+      if(view==='choices')this.host.lobbySelection?.(this.offered);
     }
   }
   private afterResult(){
@@ -509,8 +512,9 @@ class VRMenu implements MenuController {
         await upload(this.awardBoard.surface.texture);signal.throwIfAborted();
       }
       const choice={songId:result.songId,difficulty:result.difficulty};
+      this.offers=undefined;
       this.paintNext(choice);
-      await upload(this.center.surface.texture);
+      await upload(this.nextBoard.surface.texture);
       const songPages=Math.min(2,Math.ceil(summary.results.length/summarySize));
       const awardPages=Math.min(2,Math.ceil(latestArtwork(summary.unlocked).length/awardsSize));
       this.sessionBoard.reservePages(songPages);
@@ -737,7 +741,7 @@ class VRMenu implements MenuController {
     if(view==='unlock'&&!this.awardPlateReady){
       this.awardPlate.paint(c=>outline(c,awardBounds));this.awardPlateReady=true;
     }
-    if(this.view==='select'&&view!=='select')this.host.lobbySelection?.(undefined);
+    if((this.view==='select'||this.view==='choices')&&view!==this.view)this.host.lobbySelection?.(undefined);
     this.quickList=this.lobbyFocus=this.lobbyDrag=undefined;
     this.quickLayout=undefined;
     this.settingPage='play';this.settingsRowPage=0;this.environmentPage=null;
@@ -785,8 +789,9 @@ class VRMenu implements MenuController {
       isQuickStripArea(this.lobbyFocus?.id)?this.lobbyFocus:undefined);
     this.left.root.position.set(-2.3 * Math.sin(LEFT_ANGLE), y, -2.3 * Math.cos(LEFT_ANGLE));
     this.pause.root.position.set(0, y, -1.2);
-    const records=this.view==='records',summary=this.view==='summary';
+    const records=this.view==='records',summary=this.view==='summary',next=this.view==='choices';
     this.gallery.root.position.set(records?-.46:.18,y,-2.4);
+    this.nextBoard.root.position.set(0,y+.01,-2.3);
     this.sessionBoard.root.position.set(.08,y+.02,-2.47);
     this.sessionAwards.root.position.set(-1.46,y+.02,-2.47);
     this.awardBoard.root.position.set(0,y+.04,-2.12);
@@ -795,7 +800,7 @@ class VRMenu implements MenuController {
     this.categories.root.rotation.y=records?-.24:LEFT_ANGLE;
     const settings=this.view==='settings';
     const coachX=this.partnerPreview&&this.profile.partnerSide==='right'?-1.36:1.36;
-    this.coach.layout(summary?1.76:settings?coachX:this.quickLobby?1.635:1.54,summary?-2.78:settings?-2.47:this.quickLobby?-2.22:-2.15,summary?.74:settings?.92:this.quickLobby?.85:1);
+    this.coach.layout(summary?1.76:settings?coachX:this.quickLobby?1.635:next?1.56:1.54,summary?-2.78:settings?-2.47:this.quickLobby?-2.22:next?-2.12:-2.15,summary?.74:settings?.92:this.quickLobby||next?.85:1);
     for(const board of [...this.fullBoards,this.pause]){
       const delayed=board===this.left||board===this.quick.strip||board===this.sessionAwards||board===this.categories&&!records;
       const reveal=glassReveal(this.age-(delayed?timing.stagger:0))*this.foldValue;
@@ -942,9 +947,9 @@ class VRMenu implements MenuController {
     this.centerDirty = true;
   }
 
-  private requestPreview(toggle = false) {
-    const song = this.host.songs[this.songIndex()];
-    const path = song?.charts[this.selection.difficulty];
+  private requestPreview(toggle = false, selected: Selection | undefined = this.selection) {
+    const song = this.host.songs.find(item => item.id === selected?.songId);
+    const path = song?.charts[selected!.difficulty];
     if (!song || !path || this.host.previewAvailable?.() === false) return;
     if (toggle && (this.previewSong === song.id || this.preview.songId === song.id)) {
       this.stopAudioPreview();
@@ -959,7 +964,7 @@ class VRMenu implements MenuController {
     this.previewSong = song.id;
     const request = new AbortController();
     this.previewRequest = request;
-    void this.loadPreview(song, path, this.selection, request, performance.now() / 1000).finally(() => {
+    void this.loadPreview(song, path, selected!, request, performance.now() / 1000).finally(() => {
       if (this.previewRequest !== request) return;
       this.previewRequest = this.previewSong = undefined;
     });
@@ -1177,9 +1182,67 @@ class VRMenu implements MenuController {
   private nextLibrary(choice:Selection){
     return workoutLibrary(this.lobbySongs,this.host.songs,choice.songId);
   }
-  private paintNext(choice:Selection){
+  /** The songs offered after a workout, kept while the board is open so a choice never shuffles them. */
+  private offers?:{key:string;songs:readonly {id:string;reason:string}[];picked:number;seen:Set<string>};
+  private nextOffers(choice:Selection){
     const {songs,allowed,label}=this.nextLibrary(choice);
-    drawNext(this.center,this.host.recommend?.(choice,allowed),choice,songs,label);
+    const key=JSON.stringify([this.profile.mode,choice,label]);
+    if(this.offers?.key!==key){
+      const picked=this.offers?.songs[this.offers.picked]?.id;
+      this.offers={key,songs:[],picked:0,seen:new Set()};
+      this.offerSongs(choice,picked);
+    }
+    return {songs,allowed,label,offers:this.offers!};
+  }
+  /** Ask the host for songs that were not offered yet; `keep` stays selected when it is among them. */
+  private offerSongs(choice:Selection,keep?:string){
+    const offers=this.offers!,{allowed}=this.nextLibrary(choice);
+    const ask=()=>this.host.recommendSet?.(choice,{allowed,skip:offers.seen});
+    let found=ask();
+    if(offers.songs.length&&found?.every(({song})=>offers.seen.has(song.id))){
+      // Every song had its turn, so a new round begins with those that are not on the board now.
+      offers.seen=new Set(offers.songs.map(({id})=>id));found=ask();
+    }
+    const single=found?undefined:this.host.recommend?.(choice,allowed);
+    const list=found??(single&&single.song.id!==choice.songId?[single]:[]);
+    offers.songs=list.map(({song,reason})=>({id:song.id,reason}));
+    offers.picked=Math.max(0,offers.songs.findIndex(({id})=>id===keep));
+    for(const {id} of offers.songs)offers.seen.add(id);
+  }
+  /** The song and level the start button begins, or undefined when only the last song is left. */
+  private get offered():Selection|undefined{
+    const id=this.offers?.songs[this.offers.picked]?.id;
+    return id===undefined?undefined:{...this.selection,songId:id};
+  }
+  /** Repaint, and start loading the song that the start button now begins. */
+  private offerChanged(){this.centerDirty=true;this.host.lobbySelection?.(this.offered);}
+  private nextCard(song:SongEntry,reason:string):NextCard{
+    const levels:NextCard['levels']={};
+    for(const difficulty of difficulties)if(song.charts[difficulty]){
+      const best=this.records.best(song.id,difficulty);
+      levels[difficulty]={hpm:song.stats?.[difficulty]?.hpm,rank:best?.rank,plays:best?.plays??0};
+    }
+    return {id:song.id,title:song.title,artist:song.artist??'',duration:song.duration,bpm:song.bpm,reason,
+      favorite:this.favorites.ids.has(song.id),levels};
+  }
+  private paintNext(choice:Selection){
+    const {songs,label,offers}=this.nextOffers(choice),{difficulty}=choice;
+    const current=this.host.songs.find(song=>song.id===choice.songId);
+    const again=current?.charts[difficulty]?current:undefined;
+    const cards=offers.songs.flatMap(({id,reason})=>{
+      const song=this.host.songs.find(song=>song.id===id);
+      return song?[this.nextCard(song,reason)]:[];
+    });
+    const replay=!cards.length&&!!again;
+    const open=Object.fromEntries(difficulties.map(d=>[d,songs.some(song=>!!song.charts[d])])) as Record<Difficulty,boolean>;
+    const playable=songs.filter(song=>song.charts[difficulty]),others=playable.filter(song=>song.id!==choice.songId);
+    const summary=this.host.workout?.summary(),runs=summary?.results??[];
+    drawNext(this.nextBoard,{
+      cards:replay?[this.nextCard(again!,'방금 한 곡')]:cards,picked:replay?0:offers.picked,difficulty,open,
+      advice:adviseLevel(runs[runs.length-1],d=>open[d]),
+      list:label,total:playable.length,again:again?.title,replay,more:others.length>NEXT_CHOICES,random:others.length>0,
+      session:{songs:runs.length,seconds:summary?.totals.seconds??0,kcal:summary?.totals.kcal??0},
+    });
   }
   private nextSelection() {
     const index = this.songIndex();
@@ -1235,14 +1298,17 @@ class VRMenu implements MenuController {
       }
       if(this.view==='choices'&&!this.centerDirty){
         if(code==='Enter'){
-          const primary=this.center.areas.find(a=>!a.id.startsWith('nextDifficulty/'));
-          return !!primary&&click(this.center,primary.id);
+          return ['next','retry','toSelect'].some(id=>click(this.nextBoard,id));
         }
-        if(code==='KeyR')return click(this.center,'random');
+        if(code==='KeyR')return click(this.nextBoard,'random');
+        if(code==='KeyN')return click(this.nextBoard,'nextMore');
+        if(code==='Space'){this.unlockAudio();this.requestPreview(true,this.offered);return true;}
+        if(code==='ArrowUp'||code==='ArrowDown')
+          return click(this.nextBoard,'pick/'+((this.offers?.picked??0)+(code==='ArrowDown'?1:-1)));
         if(code==='ArrowLeft'||code==='ArrowRight'){
           const step=code==='ArrowRight'?1:-1;
           for(let i=difficulties.indexOf(this.selection.difficulty)+step;i>=0&&i<difficulties.length;i+=step)
-            if(click(this.center,'nextDifficulty/'+difficulties[i]))return true;
+            if(click(this.nextBoard,'nextDifficulty/'+difficulties[i]))return true;
         }
       }
       if(this.view==='summary'){
@@ -1419,11 +1485,27 @@ class VRMenu implements MenuController {
           this.selection={...this.selection,difficulty};
           this.preference.preferred=difficulty;
           this.profile={...this.host.profile(difficulty)};
-          this.centerDirty=true;
+          this.stopAudioPreview();
+          this.nextOffers(this.selection);this.offerChanged();
           this.host.cue?.('diff_'+difficulty);
         }
         break;
       }
+      case 'pick':{
+        const offers=this.offers,index=Number(parameter);
+        if(this.view!=='choices'||!offers?.songs[index])break;
+        const again=offers.picked===index;
+        offers.picked=index;this.offerChanged();
+        this.requestPreview(again,this.offered);
+        if(!again)this.host.cue?.('song_pick');
+        break;
+      }
+      case 'nextMore':
+        if(this.view==='choices'&&this.offers){
+          this.stopAudioPreview();
+          this.offerSongs(this.selection);this.offerChanged();
+        }
+        break;
       case 'scroll': this.scroll(parameter === 'up' ? -1 : 1); break;
       case 'settings': this.switchPanels(()=>this.showSettings()); break;
       case 'back': this.switchPanels(()=>this.showSelect()); break;
@@ -1488,6 +1570,7 @@ class VRMenu implements MenuController {
       case 'resume': this.emit('resume', undefined); break;
       case 'restart': this.emit('restart', undefined); break;
       case 'next': {
+        if(this.view==='choices'){if(this.offered)this.emit('next',this.offered);break;}
         const {allowed}=this.nextLibrary(this.selection);
         const suggestion=this.host.recommend?.(this.selection,allowed);
         const selected = suggestion?{...this.selection,songId:suggestion.song.id}:allowed?undefined:this.nextSelection();

@@ -1,12 +1,10 @@
 import {scoreText} from '../records/scoreText';
-import { getTotalScore,milestoneIds,type MilestoneStage,type Progress,type SessionSummary,type Recommendation } from '../progress';
+import { getTotalScore,milestoneIds,type MilestoneStage,type Progress,type SessionSummary } from '../progress';
 import { artImage,countUnlocked,cumulative,drawMedal,earnedOn,gradeNames,ladder,latestArtwork,metals,nextStage } from '../flow/achievements';
 import { Board,button,durationText,labels,rankColors } from './boards';
-import { C,write,rule,controlCell,ellipsis,type Ink } from './graphics';
+import { C,rule,controlCell,ellipsis,type Ink } from './graphics';
 import {modes} from '../game/modes';
 import {modeIcon} from './modeIcon';
-import { difficulties } from '../records/difficulty';
-import type { Selection,SongEntry } from './types';
 
 export const summarySize=5, recordsSize=7, categoriesSize=5, awardsSize=4;
 const totalScore=(p:Progress)=>scoreText(getTotalScore(p))+'점';
@@ -25,49 +23,6 @@ function pageButtons(b:Board,c:Ink,page:number,pages:number,y:number){
   button(b,c,'page/-1','‹',{x:w-286,y,w:66,h:56},false,page>0,34);
   text(c,(page+1)+' / '+pages,w-167,y+38,29,C.edge,'center');
   button(b,c,'page/1','›',{x:w-114,y,w:66,h:56},false,page+1<pages,34);
-}
-export function drawNext(b:Board,recommendation:Recommendation|undefined,choice:Selection,songs:readonly SongEntry[],listLabel=''){
-  const current=songs.find(song=>song.id===choice.songId);
-  const available=difficulties.map(level=>songs.some(song=>!!song.charts[level]));
-  const retry=!!current?.charts[choice.difficulty];
-  const other=songs.some(song=>song.id!==choice.songId&&!!song.charts[choice.difficulty]);
-  const suggested=recommendation?.song;
-  const pick=suggested??(retry?current:undefined);
-  const replay=pick?.id===choice.songId;
-  b.paint(c=>{
-    text(c,'다음 운동',48,78,46);
-    difficulties.forEach((difficulty,i)=>{
-      const enabled=available[i],selected=enabled&&choice.difficulty===difficulty;
-      const r={x:315+i*148,y:30,w:139,h:68};
-      controlCell(c,r,selected?'selected':'secondary');
-      write(c,labels[difficulty],r.x+r.w/2,r.y+r.h/2,31,selected?C.navy:enabled?C.cream:'#9299b5','center',r.w-12,'',700);
-      if(enabled&&!selected)b.mark('nextDifficulty/'+difficulty,r);
-    });
-    const area={x:48,y:124,w:702,h:160};
-    if(pick){
-      controlCell(c,area,'primary');
-      b.mark(replay?'retry':'next',area);
-      const metadata=[pick.duration>0?durationText(pick.duration):'',pick.bpm>0?Math.round(pick.bpm)+' BPM':''].filter(Boolean);
-      const reason=recommendation&&!replay?recommendation.reason:'다시 하기';
-      write(c,listLabel?listLabel+' · '+reason:reason,77,169,29,C.navy,'left',319,'',600);
-      write(c,metadata.join('  ·  '),715,169,29,C.navy,'right',307,'',600);
-      write(c,ellipsis(c,pick.title,570,41,700),76,232,41,C.navy,'left',570,'',700);
-      c.fillStyle=C.navy;c.beginPath();c.moveTo(681,209);c.lineTo(715,230);c.lineTo(681,251);c.fill();
-    }else{
-      button(b,c,other?'random':'toSelect',other?'무작위 곡 시작':'곡 선택',area,true,true,40,true);
-    }
-    const options=[
-      ...(pick&&other?[['random','무작위 곡']]:[]),
-      ...(pick||other?[['toSelect','곡 선택']]:[]),
-      ...(retry&&!replay?[['retry','다시 하기']]:[]),
-    ];
-    options.forEach(([id,label],i)=>{
-      const width=717/options.length;
-      button(b,c,id,label,{x:48+i*width,y:304,w:width-15,h:77},false,true,33);
-    });
-    rule(c,48,408,702);
-    button(b,c,'summary','이번 운동 정리',{x:195,y:432,w:408,h:75},false,true,33);
-  },JSON.stringify(['next',listLabel,choice,available,retry,other,pick?.id,pick?.title,pick?.bpm,pick?.duration,recommendation?.reason]));
 }
 export function drawSessionAwards(b:Board,p:Progress,s:SessionSummary,page:number){
   const distinct=latestArtwork(s.unlocked),pages=Math.ceil(distinct.length/awardsSize);

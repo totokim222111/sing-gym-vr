@@ -10,7 +10,7 @@ import {setSceneLook,daylight,applyMood} from '../../render/sceneLook';
 import {orbRadius} from '../../game/punchLayout';
 import {HAND_COLORS} from './common';
 import type {Direction,PunchNote} from '../../game/types';
-const ids=['core','gem','pad','plate','turbine','gyro','forge','optic'];
+const ids=['core','gem','pad','plate','turbine','gyro','forge','optic','drum','speaker'];
 it('uses the active start control accent and restores the guide for the next menu target',()=>{
   const scene=new T.Scene(),stage=new T.Group(),menu=new T.Group();scene.add(stage,menu);
   const targets=new Targets(stage),guide=stage.getObjectByName('orb-face-light') as T.InstancedMesh;

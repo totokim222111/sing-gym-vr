@@ -36,7 +36,7 @@ export const flat = (map?: T.Texture) => new T.MeshBasicMaterial({
 });
 
 // Dense score and session tables stay legible against daylight and moving scenery.
-const scorePanels=new Set(['menu:center-panel','menu:left-panel','menu:session-panel','menu:session-awards','menu:archive-panel','menu:archive-side']);
+const scorePanels=new Set(['menu:center-panel','menu:left-panel','menu:session-panel','menu:next-workout','menu:session-awards','menu:archive-panel','menu:archive-side']);
 const windowAreas = new WeakMap<Ink, Rect>();
 type SurfacePage = {canvas:HTMLCanvasElement;ink:Ink;texture:T.Texture;area?:Rect};
 export const pendingPageBitmaps=new WeakSet<T.Texture>();

@@ -82,7 +82,10 @@ describe('swing ribbon',()=>{
   it('switches style with a uniform, never a new program',()=>{
     const {sabers,ribbon,dispose}=rig(),version=ribbon.material.version;
     sabers.setStyle('flame');expect(ribbon.material.uniforms.flame.value).toBe(1);
-    sabers.setStyle('beam');expect(ribbon.material.uniforms.flame.value).toBe(0);
+    const looks=()=>(['flame','steel','crystal'] as const).map(key=>ribbon.material.uniforms[key].value);
+    sabers.setStyle('steel');expect(looks()).toEqual([0,1,0]);
+    sabers.setStyle('crystal');expect(looks()).toEqual([0,0,1]);
+    sabers.setStyle('beam');expect(looks()).toEqual([0,0,0]);
     expect(ribbon.material.version).toBe(version);expect(ribbon.material.customProgramCacheKey()).toBe('sword-ribbon');
     // Peak opacity per layer is capped at 0.10, so even four stacked layers cover a target by ≤ 0.35.
     expect(ribbon.material.fragmentShader).toContain('min(.10,');expect(1-(1-.10)**4).toBeLessThanOrEqual(.35);

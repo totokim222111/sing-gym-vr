@@ -1,6 +1,8 @@
 import {scoreText} from '../records/scoreText';
 import {housings} from '../objects/orbs/housingRegistry';
 import {shellLabels,shellStyles} from '../objects/swords/shells';
+import {bladeChoices,bladeLabels} from '../objects/swords/blades';
+import {gloveLabels,gloveShapes} from '../render/models';
 import { Board, durationText, labels } from './boards';
 import { C, baseURL, ellipsis, place, rule, textWidth, wrap, wrapWords, type Ink, type Rect } from './graphics';
 import { registerGlassBoard } from '../ui/menuGlass';
@@ -22,12 +24,11 @@ export const lobbyWidth = 958;
 export const lobbyHeight = 794;
 export const lobbyBounds = {x:8,y:8,w:942,h:603};
 const listBounds = {...lobbyBounds,h:778};
-const shellBounds = {...listBounds,h:322};
 const stripWidth = 938, stripHeight = 188;
 const edge = '#c9faff', white = '#f2fbff', secondary = '#b7d4df';
 type Choice = import('../flow/songConditions').LobbyChoiceKind;
 export type LobbyFocus = {id:string; pressed:boolean};
-export type ChoiceIcon = 'lock' | 'random' | 'day' | 'night' | 'venue' | 'coach' | 'housing' | 'left' | 'right' | 'check' | 'list' | 'star';
+export type ChoiceIcon = 'lock' | 'random' | 'day' | 'night' | 'venue' | 'coach' | 'housing' | 'gear' | 'left' | 'right' | 'check' | 'list' | 'star';
 type Option = {id:string; title:string; description?:string; thumb?:string; icon?:ChoiceIcon};
 const random:Option = {id:'random',title:'무작위',icon:'random'};
 const day:Option = {id:'day',title:'기본',icon:'day'};
@@ -38,16 +39,20 @@ const options:Record<Choice,readonly Option[]> = {
   venue:[random,...environments],
   mood:[day,night,random],
   coach:[random,...availableCoaches.map(id=>({id,title:coachNames[id],thumb:'assets/coach/'+id+'/thumb.webp'}))],
+  gear:gloveShapes.map(id=>({id,title:gloveLabels[id],thumb:'assets/fists/'+id+'.webp'})),
 };
-const swordShells:readonly Option[]=[random,...shellStyles.map(id=>({id,title:shellLabels[id]}))];
-const titles = {venue:'장소',mood:'시간대',coach:'코치',housing:'타깃'};
-const kinds = ['venue','mood','coach','housing'] as const;
-const tileWidth=136,arrowWidth=44,cardGap=10;
+const swordBlades:readonly Option[]=bladeChoices.map(id=>({id,title:bladeLabels[id],thumb:'assets/swords/'+id+'.webp'}));
+const swordShells:readonly Option[]=[random,...shellStyles.map(id=>({id,title:shellLabels[id],thumb:'assets/swords/cone-'+id+'.webp'}))];
+const titles = {venue:'장소',mood:'시간대',coach:'코치',housing:'타깃',gear:'주먹'};
+const titleOf=(kind:Choice,sword:boolean)=>kind==='gear'&&sword?'검':titles[kind];
+const kinds = ['venue','mood','coach','housing','gear'] as const;
+const cardWidth=178,arrowWidth=42,cardGap=8;
 const nightThumbs=new Set(Object.keys(import.meta.glob('/public/environments/*/thumb-night.webp',{query:'?url'})).map(path=>path.slice(8)));
+const swordOptions:Partial<Record<Choice,readonly Option[]>>={housing:swordShells,gear:swordBlades};
 export const moodFixed = (choices:LobbyChoices) => !!environments.find(place=>place.id===choices.venue)?.fixedMood;
 
 export function cycleChoice(kind:Choice, id:string, step:number, sword=false) {
-  const cycle = kind==='mood' ? moodChoices : (kind==='housing'&&sword?swordShells:options[kind]).map(option=>option.id);
+  const cycle = kind==='mood' ? moodChoices : (sword&&swordOptions[kind]||options[kind]).map(option=>option.id);
   return cycle[(cycle.findIndex(value=>value===id)+step+cycle.length)%cycle.length];
 }
 
@@ -79,6 +84,8 @@ export function choiceIcon(c:Ink, type:ChoiceIcon, x:number, y:number, size:numb
     c.moveTo(-19,11);c.lineTo(-7,-6);c.lineTo(1,4);c.lineTo(9,-9);c.lineTo(20,11);c.stroke();
   }else if(type==='housing'){
     c.arc(0,0,16,0,Math.PI*2);c.moveTo(5,-8);c.ellipse(5,0,7,8,0,-Math.PI/2,3*Math.PI/2);c.stroke();
+  }else if(type==='gear'){
+    c.moveTo(-14,14);c.lineTo(14,-14);c.moveTo(14,14);c.lineTo(-14,-14);c.moveTo(-16,4);c.lineTo(-4,16);c.moveTo(16,4);c.lineTo(4,16);c.stroke();
   }else if(type==='coach'){
     c.arc(0,-5,7,0,Math.PI*2);c.moveTo(-14,14);c.quadraticCurveTo(0,0,14,14);c.stroke();
   }else if(type==='check'){
@@ -107,26 +114,6 @@ export function choiceIcon(c:Ink, type:ChoiceIcon, x:number, y:number, size:numb
 
 function drawGoldStar(c:Ink,x:number,y:number,size:number){
   choiceIcon(c,'star',x,y,size,true);
-}
-
-function shellIcon(c:Ink,x:number,y:number,size:number,stone:boolean){
-  c.save();c.translate(x,y);c.scale(size/64,size/64);
-  const gel=c.createLinearGradient(-10,6,10,25);
-  gel.addColorStop(0,'#baf8df');gel.addColorStop(.5,'#51cbaa');gel.addColorStop(1,'#177f79');
-  c.beginPath();c.arc(0,11,17,0,Math.PI*2);c.fillStyle=gel;c.fill();
-  c.beginPath();c.moveTo(-20,9);c.lineTo(stone?-12:-14,-9);c.lineTo(0,-30);c.lineTo(stone?12:14,-9);
-  c.lineTo(20,9);c.quadraticCurveTo(0,18,-20,9);c.closePath();
-  const shell=c.createLinearGradient(-18,3,17,-4);
-  shell.addColorStop(0,stone?'#6f5140':'#213a50');
-  shell.addColorStop(.48,stone?'#be9b72':'#789cab');
-  shell.addColorStop(.52,stone?'#8b694c':'#416179');
-  shell.addColorStop(1,stone?'#715443':'#223b4d');
-  c.fillStyle=shell;c.fill();
-  c.strokeStyle=stone?'#d6ac82':'#a9c9d6';c.lineWidth=2;c.stroke();
-  c.beginPath();c.moveTo(0,-29);c.lineTo(stone?-3:0,13);c.moveTo(-14,0);
-  c.lineTo(stone?-8:-9,stone?-13:-4);c.lineTo(stone?11:13,3);
-  c.strokeStyle=stone?'#543c32':'#243e52';c.stroke();
-  c.restore();
 }
 
 function font(c:Ink,size:number,weight:number){
@@ -438,7 +425,7 @@ export class QuickChoices {
   }
 
   private list(kind:Choice,venue:string,sword=false):readonly Option[]{
-    if(kind==='housing'&&sword)return swordShells;
+    if(sword&&swordOptions[kind])return swordOptions[kind];
     if(kind!=='mood')return options[kind];
     const place=environments.find(item=>item.id===venue)??environments.find(item=>item.id==='lake');
     const original=place?.thumb;
@@ -446,17 +433,16 @@ export class QuickChoices {
     return [{...day,thumb:original},{...night,thumb:nightThumbs.has(dark)?dark:original},random];
   }
 
-  private candidates(kind:Choice,venue:string):readonly Option[]{
-    if(kind==='mood'){
-      return this.list(kind,venue).slice(0,2);
-    }
+  private candidates(kind:Choice,venue:string,sword=false):readonly Option[]{
+    const list=this.list(kind,venue,sword);
+    if(kind==='mood')return list.slice(0,2);
     const indices=kind==='venue'?[4,8,10]:[1,2,3];
-    return indices.map(i=>options[kind][i]).filter(Boolean);
+    return indices.map(i=>list[i]).filter(Boolean);
   }
 
   prepareList(kind:Choice,venue:string,redraw:()=>void,sword=false){
     for(const option of this.list(kind,venue,sword))this.image(option.thumb,redraw);
-    for(const option of this.candidates(kind,venue))this.image(option.thumb,redraw);
+    for(const option of this.candidates(kind,venue,sword))this.image(option.thumb,redraw);
   }
 
   private art(c:Ink,r:Rect,option:Option,kind:Choice,venue:string,sword=false) {
@@ -464,28 +450,31 @@ export class QuickChoices {
     c.beginPath();c.roundRect(r.x,r.y,r.w,r.h,7);c.clip();
     const gradient=c.createLinearGradient(r.x,r.y,r.x+r.w,r.y+r.h);
     gradient.addColorStop(0,'#24536e');gradient.addColorStop(1,'#0e2237');
-    c.fillStyle=kind==='housing'&&option.id!=='random'?'#132532':gradient;c.fillRect(r.x,r.y,r.w,r.h);
+    const object=kind==='housing'||kind==='gear';
+    c.fillStyle=object&&option.id!=='random'?'#132532':gradient;c.fillRect(r.x,r.y,r.w,r.h);
     const image=option.thumb?this.images.get(option.thumb):undefined;
-    if(image)picture(c,r,image,kind==='coach'||kind==='housing');
-    if(kind==='housing'&&sword){
-      if(option.id==='random'){
-        shellIcon(c,r.x+r.w*.29,r.y+r.h*.45,r.h*.61,false);
-        shellIcon(c,r.x+r.w*.71,r.y+r.h*.45,r.h*.61,true);
-        this.badge(c,'random',r.x+r.w/2,r.y+r.h*.72,Math.min(35,r.h*.34));
-      }else shellIcon(c,r.x+r.w/2,r.y+r.h/2,r.h*.98,option.id!=='steel');
-    }else if(option.id==='random'){
-      const candidates=this.candidates(kind,venue);
+    if(image)picture(c,r,image,kind==='coach'||object);
+    if(image&&kind==='gear'&&!sword){
+      // The forearm leaves the picture on the left: let it sink into the tile instead of ending on a line.
+      const side=Math.min(r.w,r.h),left=r.x+(r.w-side)/2,fade=c.createLinearGradient(left,0,left+side*.24,0);
+      fade.addColorStop(0,'#132532');fade.addColorStop(1,'#13253200');
+      c.fillStyle=fade;c.fillRect(left-1,r.y,side*.24+1,r.h);
+    }
+    if(option.id==='random'){
+      const candidates=this.candidates(kind,venue,sword);
       const side=Math.min(r.w/candidates.length-5,r.h*.57);
+      // Low tiles start at the top edge; tall ones hold the pictures and the die in the middle.
+      const top=Math.max(r.h*.06,(r.h-side-46)/2);
       candidates.forEach(({thumb},i)=>{
         const image=thumb&&this.images.get(thumb);
         if(!image)return;
         const x=r.x+(r.w-side)/2+(i-(candidates.length-1)/2)*(side+4);
-        const photo={x,y:r.y+r.h*.06,w:side,h:side};
+        const photo={x,y:r.y+top,w:side,h:side};
         c.save();c.beginPath();c.rect(photo.x,photo.y,side,side);c.clip();
         picture(c,photo,image,kind!=='venue'&&kind!=='mood');
         c.restore();
       });
-      this.badge(c,'random',r.x+r.w/2,r.y+r.h*.79,Math.min(35,r.h*.31));
+      this.badge(c,'random',r.x+r.w/2,r.y+Math.min(r.h*.79,top+side+28),Math.min(35,r.h*.31));
     }else if(!image){
       choiceIcon(c,option.icon??(kind==='mood'?'day':kind),r.x+r.w/2,r.y+r.h/2,Math.min(r.h*.62,90));
     }
@@ -530,38 +519,43 @@ export class QuickChoices {
         const sword=choices.mode==='sword',list=self.list(kind,choices.venue,sword);
         const option=!enabled?{...fixed,thumb:list[0].thumb}:list.find(item=>item.id===choices[kind])??random;
         self.image(option.thumb,()=>{});
-        if(option.id==='random')for(const candidate of self.candidates(kind,choices.venue))self.image(candidate.thumb,()=>{});
-        const w=tileWidth,y=8,h=172,r={x:x+arrowWidth,y,w,h};
+        if(option.id==='random')for(const candidate of self.candidates(kind,choices.venue,sword))self.image(candidate.thumb,()=>{});
+        const w=cardWidth,y=8,h=172,card={x,y,w,h},photo={x:x+6,y:y+36,w:w-12,h:76};
         c.fillStyle='#102B40';
-        c.fillRect(x,y,w+2*arrowWidth,h);
-        for(const [dir,left] of [[-1,x+3],[1,r.x+w]]){
-          const button={x:left,y,w:arrowWidth-3,h};
-          control(self.strip,c,'quickStep/'+kind+'/'+dir,button,focus,state=>{
-            if(state){c.fillStyle=state.pressed?'#156659':'#285369';c.fillRect(left,y,button.w,button.h);}
-            const center=left+button.w/2;
-            c.strokeStyle=state?white:'#91C3D1';c.lineWidth=4;
-            c.beginPath();c.moveTo(center-dir*6,y+h/2-11);c.lineTo(center+dir*5,y+h/2);c.lineTo(center-dir*6,y+h/2+11);c.stroke();
-          },enabled);
-        }
-        control(self.strip,c,'quickList/'+kind,r,focus,state=>{
+        c.fillRect(x,y,w,h);
+        // The arrows lie over the ends of the picture. They come first, so they win over the card under them.
+        const arrows=([[-1,x],[1,x+w-arrowWidth]] as const).map(([dir,left])=>({dir,id:'quickStep/'+kind+'/'+dir,rect:{x:left,y:photo.y-6,w:arrowWidth,h:photo.h+12}}));
+        if(enabled)for(const {id,rect} of arrows)self.strip.mark(id,rect);
+        control(self.strip,c,'quickList/'+kind,card,focus,state=>{
           const move=prepare?undefined:self.moves.get(kind),slide=move?7*move.dir*(1-(time-move.at)/.068):0;
-          write(c,titles[kind],r.x+w/2,y+20,26,secondary,'center',640);
-          const photoHeight=70;
-          const photo={x:r.x,y:y+36,w,h:photoHeight};
-          c.save();c.beginPath();c.roundRect(photo.x,photo.y,w,photoHeight,7);c.clip();
+          write(c,titleOf(kind,sword),x+w/2,y+20,26,secondary,'center',640);
+          c.save();c.beginPath();c.roundRect(photo.x,photo.y,photo.w,photo.h,7);c.clip();
           self.art(c,{...photo,x:photo.x+slide},option,kind,choices.venue,sword);
-          if(state){c.fillStyle=state.pressed?'#07162750':'#e3fcff22';c.fillRect(photo.x,photo.y,w,photoHeight);}
+          if(state){c.fillStyle=state.pressed?'#07162750':'#e3fcff22';c.fillRect(photo.x,photo.y,photo.w,photo.h);}
+          if(enabled)for(const {dir,id} of arrows){
+            const near=focus?.id===id?focus:undefined,edgeX=dir<0?photo.x:photo.x+photo.w,inner=edgeX-dir*(arrowWidth-6);
+            if(near)c.fillStyle=near.pressed?'#156659':'#285369ee';
+            else{
+              const shade=c.createLinearGradient(edgeX,0,inner,0);
+              shade.addColorStop(0,'#071627e6');shade.addColorStop(.55,'#071627a6');shade.addColorStop(1,'#07162700');
+              c.fillStyle=shade;
+            }
+            c.fillRect(Math.min(edgeX,inner),photo.y,arrowWidth-6,photo.h);
+            const center=edgeX-dir*15,middle=photo.y+photo.h/2;
+            c.strokeStyle=near?white:'#D2EEF4';c.lineWidth=4;c.lineCap='round';c.lineJoin='round';
+            c.beginPath();c.moveTo(center-dir*5,middle-11);c.lineTo(center+dir*6,middle);c.lineTo(center-dir*5,middle+11);c.stroke();
+          }
           c.restore();
-          c.beginPath();c.roundRect(photo.x,photo.y,w,photoHeight,7);
+          c.beginPath();c.roundRect(photo.x,photo.y,photo.w,photo.h,7);
           c.lineWidth=state?3.6:1.4;c.strokeStyle=state?'#ddfcff':'#7eacc783';c.stroke();
-          if(!enabled)choiceIcon(c,'lock',r.x+w-7,y+16,24);
+          if(!enabled)choiceIcon(c,'lock',x+w-20,y+18,24);
           if(kind==='mood'&&enabled&&option.id!=='random'&&option.icon){
-            self.badge(c,option.icon,photo.x+w-18,photo.y+photo.h/2,27);
+            self.badge(c,option.icon,photo.x+photo.w/2,photo.y+photo.h-17,27);
           }
           const caption=kind==='housing'?option.title.replace(/ 코어$/,''):option.title;
-          tileLabel(c,caption,r.x+w/2,y+138,w+7,31,white,'strip');
+          tileLabel(c,caption,x+w/2,y+142,w-10,31,white,'strip');
         },true,enabled);
-        x+=w+2*arrowWidth+cardGap;
+        x+=w+cardGap;
         yield;
       }
     };
@@ -583,7 +577,7 @@ export class QuickChoices {
     const visible=tiles(offset);
     const bottom=bounds.y+bounds.h;
     board.paint(c=>{
-      write(c,titles[kind]+' 선택',26,45,47,white,'left',750);
+      write(c,titleOf(kind,sword)+' 선택',26,45,47,white,'left',750);
       action(board,c,'quickBack','돌아가기',{x:773,y:17,w:160,h:55},focus);
       const hovered=list.find(option=>focus?.id==='quickPick/'+kind+'/'+option.id);
       const detail=hovered?.description??(kind==='venue'?'운동할 장소를 고르세요':undefined);
@@ -627,7 +621,7 @@ export class QuickChoices {
         c.beginPath();c.roundRect(940,bounds.y+thumb.y,6,thumb.height,3);
         c.fillStyle=focus?.id!==quickScrollbarId?edge+'b3':focus.pressed?edge:edge+'e6';c.fill();
       }
-    },'',kind==='housing'&&sword?shellBounds:listBounds);
+    },'',listBounds);
   }
 
   dispose(){this.disposed=true;}

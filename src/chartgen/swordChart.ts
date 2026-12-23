@@ -11,7 +11,9 @@ import { lowerBound } from './stemAnalysis';
 import { planSong, type SongPlan } from './songPlan';
 import { handRest, type Family, type SwordBody } from './swordMotion';
 import { SwordFlow, type FlowSlot } from './swordFlow';
-import { inSpan, phraseScore, selectSlots, swordBodies, swordTiming, type Slot, type SwordPhrase } from './swordScore';
+import { barLikeness, type Likeness } from './musicEcho';
+import { EchoGuide } from './swordEcho';
+import { inSpan, phraseScore, sameStrike, selectSlots, swordBodies, swordTiming, type Slot, type SwordPhrase } from './swordScore';
 import { intenseSpans, scheduleMusicalRests, type MusicalRest } from './musicalRests';
 import { resolveRestLimits } from './settings';
 
@@ -93,6 +95,19 @@ function planDoubles(slots: readonly Slot[], phrases: readonly SwordPhrase[], bo
     singles = 0;
     last = i;
   }
+  // Where the music returns, the first time decides which strikes both hands take and which give way.
+  for (const p of phrases) {
+    if (!p.back) continue;
+    for (let j = lowerBound(slots, p.start - sameStrike); j < slots.length && slots[j].t < p.end - sameStrike; j++) {
+      const then = slots[j].t - p.back.lag,
+        i = lowerBound(slots, then - sameStrike),
+        found = i < j && slots[i].t <= then + sameStrike;
+      if (found && dropped.has(i) && weak(j)) dropped.add(j);
+      else if (found) dropped.delete(j);
+      if (found && accents.has(i)) accents.add(j);
+      else if (found || dropped.has(j)) accents.delete(j);
+    }
+  }
   /** The strike after `i` when it can take the accent over, or has one already: on the beat, with room around it. */
   const heir = (i: number) => {
     let j = i + 1;
@@ -111,6 +126,7 @@ function realize(
   c: GeneratedChart,
   plan: SongPlan,
   timing: ReturnType<typeof swordTiming>,
+  likeness: (meter: number) => Likeness | undefined,
   foundation: readonly SlashNote[],
   minimumBodies: number,
   maxCuts = Infinity,
@@ -121,7 +137,7 @@ function realize(
   const random = seededRandom(s.id, d, s.seed),
     period = plan.period;
   const bodies = swordBodies(c, a, s, end, minimumBodies);
-  const phrases = phraseScore(c, a, s, end, random);
+  const phrases = phraseScore(c, a, s, end, random, likeness(c.editGrid?.meter ?? s.beatsPerBar ?? 4));
   const { chosen, occupied } = selectSlots(
     a,
     s,
@@ -134,6 +150,7 @@ function realize(
     Math.max(1, Math.floor(maxCuts * (1 - limits.doubles / 2))),
     timing,
     foundation,
+    phrases,
   );
   const flow = new SwordFlow(d, limits, limits.patterns, random);
   const beatOf = (t: number) => (t - s.offset) / period;
@@ -150,13 +167,16 @@ function realize(
     return undefined;
   };
   const pace = swordPacer(limits);
-  let phraseIndex = 0;
+  let phraseIndex = 0,
+    guide: EchoGuide | undefined,
+    guided = -1;
   const usedFamilies: { t: number; family: Family }[] = [];
   for (const [i, hit] of chosen.entries()) {
     const t = hit.t;
-    while (phraseIndex < phrases.length && phrases[phraseIndex].end <= t) phraseIndex++;
+    // An attack just ahead of the bar line opens the new phrase.
+    while (phraseIndex < phrases.length && phrases[phraseIndex].end <= t + sameStrike) phraseIndex++;
     const p = phrases[phraseIndex],
-      work = !!p && inSpan(t, p);
+      work = !!p && inSpan(t + sameStrike, p);
     const family = work
       ? hit.roll && (d === 'hard' || (phraseIndex % 3 === 0 && p.family === 'stream'))
         ? 'rolls'
@@ -173,8 +193,15 @@ function realize(
     const onBeat = Math.abs(beat - Math.round(beat)) < 0.06;
     const slot: FlowSlot = { t, b: beat, high: hit.high, energy, family, mirror, next, untilPair: untilPair(i),
       strong: family !== 'oneHand' && onBeat && Math.round(beat) % (c.editGrid?.meter ?? plan.meter) === 0 };
+    if (work && guided !== phraseIndex) {
+      guided = phraseIndex;
+      guide = p.back && new EchoGuide(flow, p, p.back);
+    }
+    const step = work ? guide?.step(t, onBeat && !hit.roll, !onBeat && !hit.roll) : undefined;
+    if (step?.skip) continue;
+    slot.echo = step?.moves;
     // Hands that would meet swinging opposite ways hand the accent on by one beat, where they are in step.
-    if (accents.has(i) && !flow.inStep(t)) {
+    if (step?.both === undefined && accents.has(i) && !flow.inStep(t)) {
       const j = heir(i);
       if (j !== undefined) {
         accents.delete(i);
@@ -182,11 +209,11 @@ function realize(
       }
     }
     const wantDouble =
-      accents.has(i) &&
+      (step?.both ?? accents.has(i)) &&
       flow.doubles + chosen.length < maxCuts &&
       (!limits.notes15s || fitsNoteWindow(occupied, t, limits.notes15s));
     // Quiet one-hand phrases stay on one side. Everything else alternates.
-    const lead: Hand | undefined = family === 'oneHand' ? (mirror ? 'R' : 'L') : undefined;
+    const lead: Hand | undefined = step?.lead ?? (family === 'oneHand' ? (mirror ? 'R' : 'L') : undefined);
     const notes = flow.place(slot, active, wantDouble, lead);
     if (!notes.length) continue;
     if (notes.length === 2) occupied.splice(lowerBound(occupied, t), 0, { t });
@@ -240,13 +267,18 @@ export function generateSwordSet(
 ): SwordSet {
   const plan = planSong(a, s),
     timing = swordTiming(a),
-    charts = {} as SwordSet;
+    charts = {} as SwordSet,
+    known = new Map<number, Likeness | undefined>();
+  const likeness = (meter: number) => {
+    if (!known.has(meter)) known.set(meter, barLikeness(a, s.bpm, s.offset, meter));
+    return known.get(meter);
+  };
   function levelChart(d: Difficulty, bodyMinimum: number, maxCuts = Infinity) {
     let c = boxing[d];
     const end = musicalChartEnd(c, a);
     const lower = d === 'hard' ? charts.normal : d === 'normal' ? charts.easy : undefined;
     const foundation = lower?.notes.filter((n): n is SlashNote => n.k === 'slash') ?? [];
-    let sword = realize(a, s, c, plan, timing, foundation, bodyMinimum, maxCuts);
+    let sword = realize(a, s, c, plan, timing, likeness, foundation, bodyMinimum, maxCuts);
     // Re-evaluate effort after adding doubles and measured rolls. Reuse the boxing
     // rest planner on strike times when this realization creates a longer work span.
     const rest = resolveRestLimits(s, d);
@@ -281,7 +313,7 @@ export function generateSwordSet(
         ...scheduled.notes.filter((n) => added.some((p) => inSpan(n.t, p)) && (n.k !== 'punch' || !forced)),
       ].sort((x, y) => x.t - y.t);
       c = { ...c, notes, musicalRests: rests };
-      sword = realize(a, s, c, plan, timing, foundation, bodyMinimum, maxCuts);
+      sword = realize(a, s, c, plan, timing, likeness, foundation, bodyMinimum, maxCuts);
     }
     return sword;
   }

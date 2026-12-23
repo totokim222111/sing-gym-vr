@@ -20,7 +20,7 @@ const sheets={
   play:['play-lake','play-lake-night','play-coast','play-coast-night','play-eclipse','play-classic','play-classic-night','play-hit','play-squat','play-weave','play-step','play-guard','play-dark','play-neogym','play-neogym-night','play-bright','play-new','play-deflect','play-forge','play-optic','play-turbine'],
   fists:['fists','fists-night'],
   'sword-play':['sword-play-lake','sword-play-coast','sword-play-eclipse','sword-play-classic','sword-play-classic-night','sword-play-dark','sword-play-neogym','sword-play-bright','sword-play-new','sword-cut','sword-cut-late','sword-double','sword-clang','sword-arc','sword-squat','sword-weave','sword-step','sword-far'],
-  'sword-ui':['sword-lobby','sword-list-shell','sword-settings','sword-settings-sound','sword-loading','sword-pause','sword-result','sword-summary'],
+  'sword-ui':['sword-lobby','sword-list-shell','sword-settings','sword-settings-sound','sword-loading','sword-pause','sword-result','sword-next','sword-summary'],
   'sword-budget':['sword-budget-lake','sword-budget-autumn','sword-budget-dreamwood','sword-budget-clockwork','sword-budget-threemoons','sword-budget-eclipse','sword-budget-classic','sword-budget-coast','sword-budget-rooftop','sword-budget-neogym'],
 };
 const all=Object.values(sheets).flat();

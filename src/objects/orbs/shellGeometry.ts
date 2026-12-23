@@ -6,6 +6,8 @@ export const TAU=Math.PI*2;
 export const skin={
   facet:10, edge:11, dye:12, leather:13, brass:14, armour:15, recess:16,
   titanium:17, heat:18, chrome:19, iron:20, barrel:21, knurl:22, blade:23, glass:24, ringLine:25,
+  lacquer:26, laced:27, hide:28, rope:29, paint:30, hoop:31,
+  rubber:32, cast:33, grille:34, magnet:35, copper:36, tack:37,
 } as const;
 export function polar(angle:number,azimuth:number,radius=R){
   const rim=radius*Math.sin(angle);
@@ -69,4 +71,37 @@ export function rivet(b:HousingBuilder,angle:number,azimuth:number,width:number,
   const base=ring(width,0),cap=ring(width*.69,width*.43);
   base.forEach((p,i)=>{const j=(i+1)%sides;b.face([p,base[j],cap[j],cap[i]],role);});
   b.face(cap,role);
+}
+
+/** A lathe walked by radius and depth in metres, for bodies that leave the sphere. `tilt` is the normal's angle from +Z. */
+export function turned(b:HousingBuilder,shoulder:T.Vector3[],sides=shoulder.length){
+  const shell=lathe(b,shoulder,sides);
+  return {
+    to(r:number,z:number,role:number,tilt:number,crease=false){
+      shell.turn(Math.atan2(r,z),role,Math.hypot(r,z)-R,tilt,crease);
+    },
+    /** Close the back with a flat disc instead of the sphere's pole. */
+    cap(r:number,z:number,role:number){
+      const pole=new T.Vector3(0,0,z),back=new T.Vector3(0,0,-1);
+      const rim=Array.from({length:sides},(_,i)=>polar(Math.PI/2,TAU*i/sides,r).setZ(z));
+      rim.forEach((p,i)=>b.triangle(p,pole,rim[(i+1)%sides],role,back,back,back));
+    },
+  };
+}
+
+/** Fastener standing on any surface point. A dome is a smooth-shaded cone, a bolt keeps its flats. */
+export function stud(b:HousingBuilder,centre:T.Vector3,normal:T.Vector3,width:number,height:number,role:number,sides:number,dome:boolean){
+  const x=new T.Vector3(-centre.y,centre.x,0).normalize(),y=normal.clone().cross(x);
+  const ring=(r:number,h:number)=>Array.from({length:sides},(_,i)=>centre.clone()
+    .addScaledVector(x,r*Math.cos(i*TAU/sides)).addScaledVector(y,r*Math.sin(i*TAU/sides)).addScaledVector(normal,h));
+  const base=ring(width,0);
+  if(dome){
+    const top=centre.clone().addScaledVector(normal,height);
+    const lean=base.map(p=>p.clone().sub(centre).normalize().addScaledVector(normal,.35).normalize());
+    base.forEach((p,i)=>{const j=(i+1)%sides;b.triangle(p,base[j],top,role,lean[i],lean[j],normal);});
+    return;
+  }
+  const crown=ring(width*.86,height);
+  base.forEach((p,i)=>{const j=(i+1)%sides;b.face([p,base[j],crown[j],crown[i]],role);});
+  b.face(crown,role);
 }

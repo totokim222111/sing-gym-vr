@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic cinematic night matte painting, real camera optics, natural noise-free tones, rich detail in the shadows. Clear full-moon night, deep indigo blue air, cool silver moonlight. Ultra-wide 3:1 panoramic background plate covering a 180 degree view, camera level, seen from inside the courtyard of a Joseon dynasty Korean royal palace in Seoul, looking back over the rooftops away from the moon, everything softly front-lit by moonlight.\nAlong the lowest fifth of the frame only: a dark, layered band of distant Korean palace roofs, dark grey giwa tiles, thick white lime-plastered ridge lines, long calm eaves lifting only gently at the corners, hip-and-gable shapes; between and behind them groups of old Korean red pines with flat cloud-like crowns and a few bare zelkova trees.\nBehind the roofs: a long low chain of forested hills with an old stone fortress wall running faintly along one crest, rolling between 20 and 30 percent of the frame height from the bottom; at the extreme left and right edges the ridge is low, dark and simple, 22 percent of the frame height from the bottom.\nUpper half: calm empty deep blue night sky, slightly paler near the ridge line, darker toward the top, with a few very thin long silver cirrus streaks. Thin silver mist lies between the roofs and the hills.\nThe sky is quiet and smooth. No moon disc, no stars, no bright lamps, only two or three tiny dim amber windows. No people, no letters, no signs, no water, no cherry blossom, no Japanese or Chinese architecture, no pagoda, no modern buildings, no frame, no vignette.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

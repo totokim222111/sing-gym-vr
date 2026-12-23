@@ -28,12 +28,13 @@ export class AwardArt {
         float frame=.83+.05*clarity;
         vec2 uv=point/frame+.5;
         float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+        // The line lies over both sides of the picture's edge, so the slanted edge itself never shows as steps.
+        float outer=max(abs(point.x),abs(point.y));
+        float border=1.-smoothstep(.001,.001+max(.005,1.5*fwidth(outer)),abs(outer-frame*.5));
         if(edge>.5){
-          float outer=max(abs(point.x),abs(point.y));
           float spill=(.34+ray*.52)*halo*(1.+flash);
-          float border=.84*(1.-smoothstep(.002,.009,abs(outer-frame*.5)));
           float falloff=(1.-smoothstep(.49,.62,abs(point.y)))*(1.-smoothstep(.63,.86,abs(point.x)));
-          gl_FragColor=vec4(metal,border+spill*falloff);
+          gl_FragColor=vec4(metal,max(border,spill*falloff));
         }else{
           vec2 blur=vec2(.054*(1.-clarity));
           vec3 color=texture2D(art,uv).rgb*.24;
@@ -46,7 +47,7 @@ export class AwardArt {
                       texture2D(art,clamp(uv+blur*vec2(1.,-1.),0.,1.)).rgb+
                       texture2D(art,clamp(uv+blur*vec2(-1.,1.),0.,1.)).rgb);
           color=mix(metal*.15,color,.29+.71*clarity);
-          gl_FragColor=vec4(color,.68+.32*clarity);
+          gl_FragColor=vec4(mix(color,metal,border),max(border,.68+.32*clarity));
         }
         #include <colorspace_fragment>
       }`,

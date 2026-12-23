@@ -10,7 +10,7 @@
 
 </div>
 
-> **VR GYM** is a WebXR fitness rhythm game for Meta Quest, built with three.js, Vite and TypeScript, with two modes: **boxing** (punch orbs that arrive on the beat, squat through tunnels, weave under blades, step aside and guard) and **dual sword** (cut cone-shielded orbs from their open side with two energy blades). Five voiced coaches and 20 venues. Drop in your own music and a rule-based chart generator (optionally helped by Demucs stem separation) builds easy, normal and hard charts for both modes; the static build then deploys to your own Cloudflare Pages. When you run it yourself, the chart studio can also import BeatSaver maps and osu! beatmaps for private play ([guide](docs/맵-가져오기.md)). The repository ships **no songs**: add only tracks you have the rights to use. Released under [the Unlicense](LICENSE); third-party material keeps its own licence ([list](LICENSE-ASSETS.md)). The docs are in Korean, and AI coding agents can follow [AGENTS.md](AGENTS.md) end to end. Try the [live demo](https://sing-gym-vr.pages.dev) in the Quest browser or on a desktop.
+> **VR GYM** is a WebXR fitness rhythm game for Meta Quest, built with three.js, Vite and TypeScript, with two modes: **boxing** (punch orbs that arrive on the beat, squat through tunnels, weave under blades, step aside and guard) and **dual sword** (cut cone-shielded orbs from their open side with two energy blades). Five voiced coaches and 22 venues. Drop in your own music and a rule-based chart generator (optionally helped by Demucs stem separation) builds easy, normal and hard charts for both modes; the static build then deploys to your own Cloudflare Pages. When you run it yourself, the chart studio can also import BeatSaver maps and osu! beatmaps for private play ([guide](docs/맵-가져오기.md)). The repository ships **no songs**: add only tracks you have the rights to use. Released under [the Unlicense](LICENSE); third-party material keeps its own licence ([list](LICENSE-ASSETS.md)). The docs are in Korean, and AI coding agents can follow [AGENTS.md](AGENTS.md) end to end. Try the [live demo](https://sing-gym-vr.pages.dev) in the Quest browser or on a desktop.
 
 ## 특징
 
@@ -22,15 +22,16 @@
 - **치비 파트너**는 기본으로 오른쪽 앞에서 얼굴이 보이도록 105° 돌아서 같은 채보를 칩니다. **설정 → 코치**에서 나란히(0°), 옆모습(75°), 비스듬히(105°), 마주보기(140°)를 고르거나 5°씩 돌릴 수 있습니다. 위치와 크기도 조절할 수 있고 일시정지 중에도 미리 볼 수 있습니다. 복싱에서는 잽·스트레이트·훅·어퍼컷·내려치기에 맞춰 체중을 옮기고, 연타에서는 준비와 복귀를 짧게 이어 갑니다. 듀얼 소드와 몸동작도 곡에 맞춰 따라갑니다. 왼쪽 점수판 아래의 트레이너가 따로 운동을 안내합니다.
 - **VR 프레임 관리**는 브라우저가 알려 주는 주사율과 플레이 중의 프레임 간격을 사용합니다. 여러 초 동안 반복해서 지연될 때 지원 주사율 중 72 Hz 이상의 낮은 단계로 조정하고 필요하면 연출을 잠시 줄입니다. 프로필에 저장된 연출 설정은 그대로 유지됩니다. [기기에서 수치 확인하기](docs/WebXR.md)
 - **코치**: 다섯 명이 통화 창에서 상황에 맞춰 말합니다. 한국어 음성 705줄이 들어 있고, 음성이 없는 대사는 자막으로 나옵니다.
-- **배경 20곳**과 낮·밤, **타깃 모양 8종**, 주먹 모양(기계팔 기본, 스포츠 장갑)을 고르거나 무작위로 정합니다.
-- **로비**에서 모드별 최근 곡, 즐겨찾기, 길이·BPM 정렬과 24초 미리듣기를 이용하세요. 가져온 곡이 있으면 **외부 맵**에서 원본 난이도와 간소화 여부를 확인할 수 있습니다. 하단에서 장소·시간대·코치·타깃을 선택합니다. [로비 조작과 단축키](src/menu/README.md)
-- **운동 결과**에서 명중률과 정확도를 따로 보여 줍니다. 마일스톤(14종 × 20단계), 추정 칼로리(몸무게를 비워 두면 65 kg 기준)를 확인합니다. 보상이 여러 개일 때 **다음 운동**으로 바로 이동해도 달성 기록은 남습니다. 다음 운동의 추천과 무작위 곡은 로비에서 고른 목록을 따릅니다.
+- **배경 22곳**과 낮·밤, **타깃 모양 10종**, **주먹 네 가지**(기계팔·스포츠 장갑·복싱 글러브·강철 건틀릿)를 고릅니다. 듀얼 소드에서는 **검 네 가지**(빛줄기·불꽃 플라스마·은빛 장검·수정검)와 **원뿔 네 가지**를 고릅니다. 모양을 바꿔도 판정은 같습니다.
+- **로비**에서 모드별 최근 곡, 즐겨찾기, 길이·BPM 정렬과 24초 미리듣기를 이용하세요. 가져온 곡이 있으면 **외부 맵**에서 원본 난이도와 간소화 여부를 확인할 수 있습니다. 하단의 그림 카드에서 장소·시간대·코치·타깃·주먹(검)을 바로 바꿉니다. [로비 조작과 단축키](src/menu/README.md)
+- **운동 결과**에서 명중률과 정확도를 따로 보여 줍니다. 마일스톤(14종 × 20단계), 추정 칼로리(몸무게를 비워 두면 65 kg 기준)를 확인합니다. 보상이 여러 개일 때 **다음 운동**으로 바로 이동해도 달성 기록은 남습니다.
+- **다음 운동**에서는 이유가 다른 추천 곡 세 개와 난이도를 한 화면에서 고르고 바로 시작합니다. 방금 한 판의 결과로 알맞은 난이도를 알려 주고, 15분을 넘게 운동했으면 가볍게 마무리할 곡을 넣습니다. 추천과 무작위 곡은 로비에서 고른 목록을 따릅니다.
 - **내 곡이 바로 게임이 됩니다**: 음원을 넣으면 두 모드의 쉬움·보통·어려움 채보가 자동으로 만들어집니다.
 - **BeatSaver·osu! 맵 가져오기**: 직접 구동할 때 채보 스튜디오(`/note`)에서 맵 번호·주소나 zip, `.osz`로 가져와 개인 플레이할 수 있습니다. [가이드](docs/맵-가져오기.md)
 
-| 산정 호수 | 고리 행성의 아침 | 멈춘 시간의 정원 | 하늘 거울 |
+| 산정 호수 | 달빛 궁궐 | 챔피언 아레나 | 일식 수상 무대 |
 |---|---|---|---|
-| ![산정 호수](public/environments/lake/thumb.webp) | ![고리 행성의 아침](public/environments/ringworld/thumb.webp) | ![멈춘 시간의 정원](public/environments/clockwork/thumb.webp) | ![일식 수상 무대](public/environments/eclipse/thumb.webp) |
+| ![산정 호수](public/environments/lake/thumb.webp) | ![달빛 궁궐](public/environments/palace/thumb.webp) | ![챔피언 아레나](public/environments/arena/thumb.webp) | ![일식 수상 무대](public/environments/eclipse/thumb.webp) |
 
 ## 세 가지 시스템
 

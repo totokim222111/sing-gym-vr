@@ -24,6 +24,14 @@ const paths:Record<string,string[]> = {
     'environments/abyss/thumb.webp',
     'models/env/abyss/scenery.glb',
   ],
+  arena:[
+    'environments/arena/ambient.webp',
+    'environments/arena/panorama.webp',
+    skyProbe('arena'),
+    'environments/arena/thumb.webp',
+    'environments/kit/surface-atlas.webp',
+    'models/env/arena/scenery.glb',
+  ],
   aurora:[
     'environments/aurora/ambient.webp',
     'environments/aurora/material.webp',
@@ -183,6 +191,15 @@ const paths:Record<string,string[]> = {
     'environments/neogym/thumb-night.webp',
     'environments/neogym/thumb.webp',
     'models/env/neogym/scenery.glb',
+  ],
+  palace:[
+    'environments/palace/ambient.webp',
+    'environments/palace/granite.webp',
+    'environments/palace/moon.webp',
+    'environments/palace/panorama.webp',
+    skyProbe('palace'),
+    'environments/palace/thumb.webp',
+    'models/env/palace/scenery.glb',
   ],
   ringworld:[
     'environments/kit/surface-atlas.webp',

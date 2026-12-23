@@ -113,6 +113,8 @@ export interface MenuHost {
   workout?:typeof import('../flow/workout').workout;
   unlocks?():readonly import('../progress').MilestoneStage[];
   recommend?(s:Selection,allowed?:ReadonlySet<string>):import('../progress').Recommendation|undefined;
+  /** Several songs to choose from after a workout, without the ones in `skip` while others are left. */
+  recommendSet?(s:Selection,options:{allowed?:ReadonlySet<string>;skip?:ReadonlySet<string>}):readonly import('../progress').Recommendation[];
   random?(s:Selection,allowed?:ReadonlySet<string>):{id:string}|undefined;
   songIndexURL?: string | URL;
   coachId?: string;

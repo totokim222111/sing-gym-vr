@@ -15,13 +15,13 @@ const NEAR_DIRECTIONAL_LIMIT=TODAY_NEAR_DIRECTIONAL+Math.floor((LIMIT_TWELVE-TOD
 const kinds:NoteKind[]=['directional','any'];
 
 describe('sword target styles',()=>{
-  it('exports three beads and three cones with Korean labels and defaults from one place',()=>{
+  it('exports three beads and four cones with Korean labels and defaults from one place',()=>{
     expect([...beadStyles]).toEqual(['gel','plasma','crystal']);
-    expect([...shellStyles]).toEqual(['steel','rune','lacquer']);
+    expect([...shellStyles]).toEqual(['steel','rune','lacquer','bamboo']);
     expect(beadChoices).toBe(beadStyles);
     expect(beadLabels).toEqual({gel:'젤리',plasma:'플라스마',crystal:'크리스털'});
-    expect([...shellChoices]).toEqual(['random','steel','rune','lacquer']);
-    expect(shellLabels).toEqual({random:'무작위',steel:'강철',rune:'룬석',lacquer:'나전 칠기'});
+    expect([...shellChoices]).toEqual(['random','steel','rune','lacquer','bamboo']);
+    expect(shellLabels).toEqual({random:'무작위',steel:'강철',rune:'룬석',lacquer:'나전 칠기',bamboo:'죽순'});
     expect(DEFAULT_BEAD).toBe('gel');expect(DEFAULT_SHELL).toBe('steel');
   });
   it('loads a stored stone cone as rune and anything unknown as the default',()=>{
@@ -46,7 +46,7 @@ describe('dual-sword art contracts',()=>{
         const g=noteGeometry(kind,detail);
         expect(new Set(g.attributes.partSide.array)).toEqual(new Set([-1,1]));
         expect(g.attributes.position.count/3).toBeLessThanOrEqual(detail==='approach'?570:detail==='far'?400:190);
-        for(const name of ['position','posB','posC'] as const){
+        for(const name of ['position','posB','posC','posD'] as const){
           const bounds=(geometry:T.BufferGeometry)=>new T.Box3().setFromBufferAttribute(geometry.getAttribute(name) as T.BufferAttribute);
           const full=bounds(near),reduced=bounds(g);
           // A bare, faceted crystal has no apex. Its upper facet moves by less
@@ -103,7 +103,7 @@ describe('dual-sword art contracts',()=>{
     for(const kind of kinds){
       const g=noteGeometry(kind),p=g.attributes.position;
       expect(new Set(g.attributes.partSide.array)).toEqual(new Set([-1,1]));
-      for(const name of ['posB','posC','nrmB','nrmC'])expect(g.getAttribute(name).count,name).toBe(p.count);
+      for(const name of ['posB','posC','nrmB','nrmC','posD','nrmD','leafD'])expect(g.getAttribute(name).count,name).toBe(p.count);
       expect(p.count/3).toBe({directional:1376,any:752}[kind]);
       expect(p.count/3).toBeLessThanOrEqual(NEAR_DIRECTIONAL_LIMIT);
       g.dispose();
@@ -112,9 +112,9 @@ describe('dual-sword art contracts',()=>{
   });
   it('keeps the judged cone: every finish ends at the same tip and stays outside the sphere',()=>{
     expect(CONE_PROTRUSION).toBe(.45);
-    const g=noteGeometry('directional'),tip={position:0,posB:0,posC:0};
+    const g=noteGeometry('directional'),tip={position:0,posB:0,posC:0,posD:0};
     const box=new T.Box3();
-    for(const name of ['position','posB','posC'] as const){
+    for(const name of ['position','posB','posC','posD'] as const){
       box.setFromBufferAttribute(g.getAttribute(name) as T.BufferAttribute);tip[name]=box.max.y;
     }
     // Cone tip beyond the sphere, in sphere radii: 1.5408 before the shortening, now CONE_PROTRUSION of that.
@@ -131,6 +131,48 @@ describe('dual-sword art contracts',()=>{
       expect(nearest/CORE_RADIUS,name).toBeGreaterThan(1.015);
     }
     g.dispose();
+  });
+  it('lays the bamboo husks inside the shared cone budget, clear of the sphere and closed round it',()=>{
+    for(const detail of ['near','approach','far','horizon'] as const){
+      const g=noteGeometry('directional',detail),pos=g.getAttribute('posD'),leaf=g.getAttribute('leafD'),steel=g.getAttribute('position'),role=g.getAttribute('role');
+      const [a,b,c,p]=Array.from({length:4},()=>new T.Vector3()),tri=new T.Triangle(a,b,c),reach=new T.Box3().setFromBufferAttribute(steel as T.BufferAttribute);
+      let nearest=Infinity,husks=0;
+      for(let i=0;i<pos.count;i+=3){
+        const what=pos.getW(i);
+        for(let k=0;k<3;k++){
+          expect([pos.getX(i+k),pos.getY(i+k),pos.getZ(i+k),leaf.getX(i+k)].every(Number.isFinite)).toBe(true);
+          expect(pos.getW(i+k)).toBe(what);
+        }
+        if(role.getX(i)%16<1.5||what===surface.gasket)continue; // the bead itself; the hollow, the section and the light in the slit
+        a.fromBufferAttribute(pos,i);b.fromBufferAttribute(pos,i+1);c.fromBufferAttribute(pos,i+2);
+        tri.closestPointToPoint(new T.Vector3(),p);nearest=Math.min(nearest,p.length());if(what===surface.jacket)husks++;
+        // Husks may stand off a little, but the target keeps the outline of the other cones.
+        for(const v of [a,b,c]){expect(Math.abs(v.x)).toBeLessThan(reach.max.x+.006);expect(v.y).toBeLessThan(reach.max.y+1e-4);}
+      }
+      // Distant facets sag between their corners, on this cone less than on the turned ones.
+      expect(nearest/CORE_RADIUS,detail).toBeGreaterThan(detail==='near'?1.015:.97);
+      expect(husks,detail).toBeGreaterThan(detail==='horizon'?20:60);
+      g.dispose();
+    }
+  });
+  it('gives only the bamboo programs the extra attributes and keeps every program within sixteen',()=>{
+    for(const shell of shellStyles)for(const bead of beadStyles){
+      const f=artFinish({bead,shell}),{BEAD,SHELL}=f.material.defines as {BEAD:number;SHELL:number};
+      const open:boolean[]=[],taken:boolean[]=[];let count=2; // three.js itself declares position and normal, used by every program
+      for(const line of f.material.vertexShader.split(/\r?\n/)){
+        const m=line.match(/^\s*#(if|elif|else|endif)\s*(.*)$/);
+        const holds=(test:string)=>Boolean(Function('BEAD','SHELL','return '+test)(BEAD,SHELL));
+        if(m?.[1]==='if'){const on=holds(m[2]);open.push(on);taken.push(on);}
+        else if(m?.[1]==='elif'){const on=!taken.at(-1)!&&holds(m[2]);open[open.length-1]=on;taken[taken.length-1]||=on;}
+        else if(m?.[1]==='else')open[open.length-1]=!taken.at(-1)!;
+        else if(m?.[1]==='endif'){open.pop();taken.pop();}
+        else if(open.every(Boolean)&&/^\s*attribute\s/.test(line)){
+          for(const part of line.split(';').filter(s=>/^\s*attribute\s/.test(s)))count+=part.split(',').length;
+          expect(/posD|nrmD|leafD/.test(line),shell).toBe(shell==='bamboo'&&/posD|nrmD|leafD/.test(line));
+        }
+      }
+      expect(count,bead+' '+shell).toBeLessThanOrEqual(16);f.material.dispose();
+    }
   });
   it('draws and judges the sphere at 95% of the boxing orb size at every size setting',()=>{
     expect(SPHERE_RADIUS).toBe(.152);
@@ -168,8 +210,8 @@ describe('dual-sword art contracts',()=>{
       for(const root of [sabers.root,fx.root])root.traverse(o=>{if(o instanceof T.InstancedMesh&&o.material instanceof T.ShaderMaterial&&o.geometry.getAttribute('role'))expect(o.material).toBe(f.material);});
       notes.dispose();sabers.dispose();fx.dispose();strokes.dispose();f.material.dispose();
     }
-    // Nine distinct programs, each with its own defines, so the renderer caches every one separately.
-    expect(programs.size).toBe(9);
+    // Twelve distinct programs, each with its own defines, so the renderer caches every one separately.
+    expect(programs.size).toBe(12);
   });
   it('switches style without new batches and moves the plasma filaments with the clock',()=>{
     const f=artFinish(),notes=new SwordNotes(f,4);

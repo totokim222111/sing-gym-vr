@@ -16,6 +16,7 @@ import {CUT_CHOICES,DEFAULT_CUT_SFX,cutChoiceLabel,stepCutChoice} from '../objec
 import {BLADE_ANGLE_LIMIT,BLADE_OFFSET_LIMIT,CUT_SPEED_DEFAULT,CUT_SPEED_MIN,CUT_SPEED_MAX,CUT_SPEED_STEP,SWORD_SPREAD_MAX,SWORD_SPREAD_MIN,SWORD_SPREAD_STEP} from '../game/modes';
 import {beadChoices,beadLabels,DEFAULT_BEAD,shellChoices,shellLabels} from '../objects/swords/shells';
 import {bladeChoices,bladeLabels,DEFAULT_BLADE_STYLE} from '../objects/swords/blades';
+import {gloveLabels,gloveShapes} from '../render/models';
 import type {GameMode,Profile} from '../game/types';
 import {partnerDefaults} from '../partner/settings';
 
@@ -128,7 +129,7 @@ const recalibrate:Action={key:'recalibrate',label:'글러브 맞추기'};
 const boxingHands=(profile:MenuSettings,hand:number):readonly Row[]=>[
   triggerAlign,
   recalibrate,
-  {...cycle('gloveShape','주먹 모양',['mechanical','sport'],['기계팔','스포츠 장갑']),hide:'paused'},
+  {...cycle('gloveShape','주먹 모양',gloveShapes,gloveShapes.map(shape=>gloveLabels[shape])),hide:'paused'},
   handSize,
   handShare,
   ...(profile.separateHands?[{key:'editGloveHand',label:hand===0?'왼손 조정 중 · 오른손으로':'오른손 조정 중 · 왼손으로'} as const]:[]),

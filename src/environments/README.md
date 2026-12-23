@@ -208,6 +208,18 @@ WebGL 셰이더 컴파일·링크 로그를 확인한다. Windows에서는 격�
 
 `node tools/gen/env/eclipse/sky.mjs`로 하늘과 항구의 원경을 생성하고 `node tools/gen/env/eclipse/capture.mjs`로 6방향 반사 프로브와 로비 사진을 굽는다. 고해상도 리소스는 폭 2048px를 넘는 데스크톱에 한해 사용한다. 헤드셋은 4096px 원경을 사용한다. `node tools/visual-review.mjs --shots play-eclipse,sword-play-eclipse,sword-budget-eclipse`로 두 모드와 밀집 구간을 확인한다.
 
+### 달빛 궁궐 (`palace`)
+
+보름달 아래 화강석 어도가 이층 정전까지 이어지는 궁궐 마당이다. 품계석 18쌍과 청사초롱 8쌍, 석등이 길 양쪽에 서고 좌우를 행각이 두른다. 뒤를 돌아보면 이층 문루가 있다. 문살·단청·기와는 텍스처 없이 셰이더가 거리에 맞춰 걸러 그린다. 청사초롱과 문살의 불빛은 박자를 약하게 따르고, 먼 하늘에는 풍등 열한 개가 떠오른다. 원래 모습으로 고정이다.
+
+`node art/env/palace/build.mjs`로 모델 묶음을, `python tools/gen/env/palace/prepare.py`와 `python tools/gen/env/budget-textures.py palace`로 하늘·달·돌 질감을 만든다. 반사 프로브와 로비 사진은 개발 서버에 연 페이지에서 `tools/gen/env/palace/stage.ts`의 `shoot`으로 여섯 면(`face0`–`face5`)과 `card`를 찍은 뒤 `node tools/gen/env/palace/bake.mjs <폴더>`로 굽는다. 확인 장면은 `play-venue-palace`와 `sword-play-venue-palace`다.
+
+### 챔피언 아레나 (`arena`)
+
+타이틀전이 열리는 밤의 실내 경기장이다. 플레이어는 입장 무대에 서서 88 m 앞의 링을 바라본다. 하단 관중석 13줄, 유리 박스석, 상단 11줄은 셰이더가 줄마다 앉은 사람을 그리고, 무대 옆 앞 두 줄과 가까운 바닥석만 입체 인물이다. 조명 빔은 16박에 한 번 왕복하고, 관중의 불빛 물결은 16박, 흔들림은 8박 주기다. 번쩍이는 연출은 없고 빔은 레인 가운데를 지나지 않는다. 화면과 전광판에는 글자와 상표를 쓰지 않는다. 원래 모습으로 고정이다.
+
+`node art/env/arena/build.mjs`로 모델 묶음을, `python tools/gen/env/arena/prepare.py`와 `python tools/gen/env/budget-textures.py arena`로 먼 관중과 지붕 그림을 만든다. 프로브는 달빛 궁궐과 같은 방법으로 `tools/gen/env/arena/`에서 굽는다. 로비 사진은 링이 보이도록 런웨이 중간(`at:[0,1.9,-34]`, 시야각 52°, 위로 6°)에서 찍는다. 확인 장면은 `play-venue-arena`와 `sword-play-venue-arena`다.
+
 ## 호수와 해안의 범선
 
 산정 호수와 노을 해안은 `kit/sailing.ts`의 선체와 돛 구조를 공유한다. 물에 비친 상은 배의 정점 버퍼를 함께 쓰며, 수면 아래에 뒤집은 돛과 한쪽 외판만 그린다. 양쪽 눈에서 카메라와 수면의 교점을 따로 계산한다. 두 수면의 깊이 기록을 켤 경우 반사도 함께 수정해야 한다.

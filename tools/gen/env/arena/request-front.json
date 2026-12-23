@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic cinematic matte painting, real camera optics, clean noise-free tones, deep blacks that still hold detail. Ultra-wide 3:1 background plate covering a 180 degree view inside a colossal modern indoor arena at night, minutes before a title fight, house lights off. Camera level, standing on the arena floor and looking up over the lower stands, so only the highest parts of the building are in the picture.\nBottom quarter of the frame: the topmost rows of the steep upper grandstand, one long gently curving bank running unbroken from the left edge to the right edge, packed with a dark crowd seen as small silhouettes far away, with a sparse, irregular scatter of tiny warm phone lights, some aisles between the seating blocks with faint step lights. Its top edge is a clean, almost level line at 27 percent of the frame height from the bottom.\nDirectly above the stand: a low dark back wall with a narrow service gangway, a thin handrail, a few small dim amber doorways and dark acoustic panels, up to 38 percent of the frame height.\nUpper part: the underside of the huge roof, almost black navy, seen through thin haze: faint wide-span steel trusses, purlins and ventilation ducts receding into darkness, low contrast, calm, getting darker and simpler towards the top edge until it is plain near-black navy.\nIn the haze around the centre third a very soft warm glow rises from far below, from the ring that is outside the picture; it stays dim.\nColour: near-black navy and slate, warm white and amber in the small lights only, a hint of ice blue in the haze. Even brightness from left to right, no single bright spot, no light beams, no lens flare, no spotlights pointing at the camera, no screens, no scoreboard, no banners, no flags, no letters, no numbers, no logos, no recognisable faces, no foreground objects, no floor, no ring, no pink, no purple, no green, no frame, no vignette.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

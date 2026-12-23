@@ -16,7 +16,12 @@ const blender = process.env.BLENDER?.trim() || localConfig().blenderPath || 'ble
 const work = resolve('.local/art2c'), models = resolve('public/models'), shots = resolve('tools/shots/pbr1');
 const sceneWork = resolve(work,'scene'), staging = resolve(work,'packed');
 for (const dir of [work, models, shots, sceneWork, staging]) await mkdir(dir, {recursive:true});
-const handOnly=process.argv.includes('--mechanical-hand');
+// `--fists`, or `--fists=boxing-glove`, rebuilds only the sculpted fists.
+const sculpted={'boxing-glove':'boxing_glove.py','steel-gauntlet':'steel_gauntlet.py'};
+const fistFlag=process.argv.find(arg=>/^--fists(=|$)/.test(arg));
+const fists=Object.keys(sculpted).filter(name=>!fistFlag?.includes('=')||name===fistFlag.split('=')[1]);
+if(!fists.length)throw Error(`Unknown fist in ${fistFlag}`);
+const handOnly=!!fistFlag||process.argv.includes('--mechanical-hand');
 const python=process.env.ART_PYTHON?.trim()||'python';
 const pythonPackages=resolve('.local/art-python');
 const env={...process.env,PYTHONPATH:[pythonPackages,process.env.PYTHONPATH].filter(Boolean).join(delimiter)};
@@ -33,7 +38,8 @@ if(!handOnly){
 function blenderScript(script,workDir,output,...args){
   run(blender,['-b','--factory-startup','--python-exit-code','1','-P',resolve('art',script),'--',workDir,output,...args]);
 }
-blenderScript('mechanical_hand.py',work,shots);
+if(!fistFlag)blenderScript('mechanical_hand.py',work,shots);
+if(fistFlag||!handOnly)for(const name of fists)blenderScript(sculpted[name],work,shots);
 if(!handOnly){
   blenderScript('sport_hand.py',work,shots);
   run(python,[resolve('art/reflection_probes.py')],env);
@@ -46,8 +52,8 @@ const pinned=JSON.parse(await readFile(resolve('art/blender2b-model-sha256.json'
 const hashes={};
 const assets = [];
 const mechanical=['mechanical-hand'];
-for (const name of handOnly?mechanical:['glove',...mechanical,'pad','deck','lake-near','lake-isles']) {
-  const hand=name==='glove'||mechanical.includes(name);
+for (const name of fistFlag?fists:handOnly?mechanical:['glove',...mechanical,...fists,'pad','deck','lake-near','lake-isles']) {
+  const hand=name==='glove'||mechanical.includes(name)||name in sculpted;
   const doc = await io.read(resolve(hand?work:sceneWork,name+'.glb'));
   if (['deck','lake-near','lake-isles'].includes(name)) {
     const unlit = doc.createExtension(KHRMaterialsUnlit);
@@ -63,6 +69,9 @@ for (const name of handOnly?mechanical:['glove',...mechanical,'pad','deck','lake
   const limit=6500;
   if(mechanical.includes(name)&&(triangles>limit||doc.getRoot().listMeshes().length!==1||doc.getRoot().listMeshes()[0].listPrimitives().length!==1)){
     throw Error(`${name} must fit ${limit} triangles in one draw`);
+  }
+  if(name in sculpted&&(triangles>5000||(await stat(dest)).size>90_000||doc.getRoot().listMeshes().flatMap(mesh=>mesh.listPrimitives()).length!==1)){
+    throw Error(`${name} must fit 5000 triangles and 90 KB in one draw`);
   }
   const textures = doc.getRoot().listTextures().map(texture=>texture.getSize());
   assets.push({name,triangles,textures,bytes:(await stat(dest)).size});

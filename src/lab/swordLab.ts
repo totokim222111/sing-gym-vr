@@ -34,7 +34,7 @@ const params0=new URLSearchParams(location.search);
 // pieces. Views that put several combinations side by side draw each other combination with its own finish.
 const finish=artFinish({bead:readBeadStyle(params0.get('bead')),shell:readShellStyle(params0.get('shell'))});
 const notes=new SwordNotes(finish),sabers=new SwordSabers(finish),fx=new SwordEffects(finish),strokes=new SwordStrokes();
-// ?blade=beam|flame picks the blade style; ?swing keeps the automatic swing on a fixed clock (?t=) for captures;
+// ?blade=<id from bladeChoices> picks the blade style; ?swing keeps the automatic swing on a fixed clock (?t=) for captures;
 // ?bench hides the place behind the blade views so pixel metrics measure the blades alone.
 let pickedBlade:BladeStyle=readBladeStyle(params.get('blade'));sabers.setStyle(pickedBlade);
 const swingOnFixedClock=params.has('swing'),benchOnly=params.has('bench');
@@ -110,7 +110,7 @@ function cellX(k:number){return compact()?.20+(k%5)*.171:xColumn(k);}
 function cellY(k:number,row:number){return compact()?.435+(row*2+Math.floor(k/5))*.075:heights[row];}
 const handName=(h:Hand)=>h==='L'?'왼손':'오른손';
 const gridX=(i:number,n:number)=>(i+.5)/n;
-const farX=(i:number)=>.13+i*.103;
+const farX=(i:number)=>.13+i*.824/(combos.length-1);
 function describe(){
   labels.replaceChildren();
   const cone0=coneStyles[0],cone1=coneStyles[1]??coneStyles[0];
@@ -129,7 +129,7 @@ function describe(){
     hands.forEach((h,row)=>label(.04,.30+row*.42,handName(h),'row'));
   }
   if(view==='combos'){
-    combos.forEach((c,i)=>{const col=i%3,row=Math.floor(i/3);label(gridX(col,3),.035+row*.322,beadLabels[c.bead]+' · '+coneLabels[c.cone],'legend');});
+    combos.forEach((c,i)=>{const n=coneStyles.length,col=i%n,row=Math.floor(i/n);label(gridX(col,n),.035+row*.322,beadLabels[c.bead]+' · '+coneLabels[c.cone],'legend');});
   }
   if(view==='vs'){
     vsCells().forEach((c,i)=>label(gridX(i%4,4),.05+Math.floor(i/4)*.47,c.name,'legend'));
@@ -140,7 +140,7 @@ function describe(){
   }
   if(view==='cut'||view==='clang')label(.5,.925,view==='cut'?beadLabels[pickedBead]+' 절단':coneLabels[pickedCone]+' 충돌','hero');
   hint.textContent=({near:'둥근 머리에서 뾰족한 끝으로 베세요.',far:'같은 크기의 노트를 실제 거리에서 비교합니다.',sabers:'화면을 좌우로 끌어 광검을 휘두르세요.',wave:'여러 거리에서 날아오는 타깃',cut:'베기를 누르면 절단을 다시 봅니다.',clang:'튕기기를 누르면 충돌을 다시 봅니다.',hilt:'기계 주먹과 방출구의 결합부',ribbon:'빠른 스윙의 잔광',
-    beads:'구슬 세 가지를 양손 색으로 비교합니다.',cones:'원뿔 세 가지를 양손 색으로 비교합니다.',combos:'구슬과 원뿔의 아홉 가지 조합',vs:'복싱 기물과 같은 조명·카메라에서 비교합니다.',play:'게임 화면 구도에서 날아오는 타깃',distant:'12 m와 20 m에서 보는 먼 거리 모델',cost:'성능 측정용 화면',
+    beads:'구슬 세 가지를 양손 색으로 비교합니다.',cones:'원뿔 네 가지를 양손 색으로 비교합니다.',combos:'구슬과 원뿔의 열두 가지 조합',vs:'복싱 기물과 같은 조명·카메라에서 비교합니다.',play:'게임 화면 구도에서 날아오는 타깃',distant:'12 m와 20 m에서 보는 먼 거리 모델',cost:'성능 측정용 화면',
     blades:'양손 검날을 가까이에서 비교합니다.',closeup:'오른손 검날 하나를 눈앞에서 봅니다.',tip:'검날 끝을 옆에서 가까이 봅니다.',stroke:'정해진 스윙으로 잔상을 봅니다.'} as Record<View,string>)[view];
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.view===view)));
 }
@@ -164,7 +164,7 @@ function gallery(){
     submit(hands[row%2],row>>1?cone1:cone0,k===8?'any':'directional',k<8?k*Math.PI/4:-.46,.71*narrow);
   }
 }
-/** Three columns by two hands: the same pose per column so the material is the only difference. */
+/** One column per style by two hands: the same pose per column so the material is the only difference. */
 function styleGrid(kind:'beads'|'cones'){
   const n=kind==='beads'?beadStyles.length:coneStyles.length,narrow=Math.min(1,camera.aspect/1.4);
   for(let i=0;i<n;i++)for(let row=0;row<2;row++){
@@ -176,8 +176,8 @@ function styleGrid(kind:'beads'|'cones'){
 function comboGrid(){
   const narrow=Math.min(1,camera.aspect/1.4);
   combos.forEach((c,i)=>{
-    const col=i%3,row=Math.floor(i/3);at(positions,gridX(col,3),.19+row*.322,2.9);
-    submit(hands[i%2],c.cone,'directional',[2.19,-2.19,2.6][(i+row)%3],1.25*narrow,c.bead);
+    const n=coneStyles.length,col=i%n,row=Math.floor(i/n);at(positions,gridX(col,n),.19+row*.322,2.9);
+    submit(hands[(col+row)%2],c.cone,'directional',[2.19,-2.19,2.6][(i+row)%3],1.25*narrow,c.bead);
   });
 }
 function vsCells(){
@@ -506,7 +506,7 @@ const api={
   bladeStyle(style:BladeStyle){pickedBlade=readBladeStyle(style);sabers.setStyle(pickedBlade);bladeSelect.value=pickedBlade;draw(elapsed);return pickedBlade;},
   /**
    * Fragment cost of the blades. The close-up blade is rendered alone over the bench colour at device pixel
-   * ratio 2, at a distance where its plasma covers about a third of the view, alternating beam / flame /
+   * ratio 2, at a distance where its plasma covers about a third of the view, alternating every style and
    * nothing in every round. Each sample is the mean of `frames` renders closed by a pixel read; the blade
    * cost is the median sample minus the median empty frame. GPU timer queries are added when available.
    */
@@ -536,27 +536,29 @@ const api={
       let n=0;for(let i=0;i<px.length;i+=4)if(Math.abs(px[i]-ref[0])+Math.abs(px[i+1]-ref[1])+Math.abs(px[i+2]-ref[2])>6)n++;
       return n/(w*h);
     };
-    const cover={beam:coverage('beam'),flame:coverage('flame')};
-    const times:Record<string,number[]>={beam:[],flame:[],none:[]};
+    const cases:(BladeStyle|null)[]=[...bladeChoices,null],empty=()=>Object.fromEntries(cases.map(style=>[style??'none',[] as number[]]));
+    const cover=Object.fromEntries(bladeChoices.map(style=>[style,coverage(style)])),times:Record<string,number[]>=empty();
     for(let r=0;r<rounds;r++){
-      const order:(BladeStyle|null)[]=r%2?['flame','beam',null]:['beam','flame',null];
+      const order=cases.map((_,i)=>cases[(i*(r%2?1:cases.length-1)+r)%cases.length]);
       for(const style of order)times[style??'none'].push(sample(style));
       await new Promise(done=>setTimeout(done,0));
     }
     const median=(list:number[])=>{const v=[...list].sort((x,y)=>x-y);return v.length%2?v[v.length>>1]:(v[v.length/2-1]+v[v.length/2])/2;};
-    const m={beam:median(times.beam),flame:median(times.flame),none:median(times.none)};
+    const medians=(lists:Record<string,number[]>)=>Object.fromEntries(Object.entries(lists).map(([key,list])=>[key,median(list)])),m=medians(times);
+    // Each style's cost over the empty frame, in units of the beam's.
+    const ratios=(v:Record<string,number>)=>Object.fromEntries(bladeChoices.map(style=>[style,(v[style]-v.none)/Math.max(1e-6,v.beam-v.none)]));
     let gpu:Record<string,number>|null=null;
     if(timer){
       await new Promise(done=>setTimeout(done,300));
-      const lists:Record<string,number[]>={beam:[],flame:[],none:[]};
+      const lists:Record<string,number[]>=empty();
       for(const {style,query} of queries){
         if(gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE)&&!gl.getParameter(timer.GPU_DISJOINT_EXT))lists[style].push(gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6/frames);
         gl.deleteQuery(query);
       }
-      if(lists.beam.length&&lists.flame.length&&lists.none.length)gpu={beam:median(lists.beam),flame:median(lists.flame),none:median(lists.none)};
+      if(Object.values(lists).every(list=>list.length))gpu=medians(lists);
     }
     const result={frames,rounds,distance,pixels:[gl.drawingBufferWidth,gl.drawingBufferHeight],coverage:cover,msPerRender:m,samples:times,
-      ratio:(m.flame-m.none)/Math.max(1e-6,m.beam-m.none),gpu,gpuRatio:gpu?(gpu.flame-gpu.none)/Math.max(1e-6,gpu.beam-gpu.none):null};
+      ratio:ratios(m),gpu,gpuRatio:gpu?ratios(gpu):null};
     for(const [o,v] of shown)o.visible=v;hilt.visible=true;
     closeDistance=oldDistance;renderer.setPixelRatio(oldRatio);view=oldView;setCamera();resize();
     sabers.setStyle(oldStyle);pickedBlade=oldStyle;draw(elapsed);
@@ -607,9 +609,11 @@ const api={
     const steady:number[]=[];for(let i=0;i<5;i++)steady.push(frame());steady.sort((x,y)=>x-y);
     // First switch after compiling only (it also uploads the flame's noise tile), then switches after one warm draw
     // of each style, which is what the game's loader does with warmMeshes.
-    const start=pickedBlade,next=bladeChoices.find(s=>s!==start)!,switches:Record<string,number>={};
-    sabers.setStyle(next);switches['first to '+next]=frame();sabers.setStyle(start);switches['back to '+start]=frame();
-    sabers.setStyle(next);switches['warm to '+next]=frame();sabers.setStyle(start);switches['warm back to '+start]=frame();
+    const start=pickedBlade,switches:Record<string,number>={};
+    for(const next of bladeChoices)if(next!==start){
+      sabers.setStyle(next);switches['first to '+next]=frame();sabers.setStyle(start);frame();
+      sabers.setStyle(next);switches['warm to '+next]=frame();sabers.setStyle(start);switches['warm back from '+next]=frame();
+    }
     pickedBlade=start;
     return {constructMs:built,compileAndFirstDrawMs:compiled,programs,steadyFrameMs:steady[2],switchFrameMs:switches};
   },

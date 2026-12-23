@@ -4,7 +4,7 @@ import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {MeshoptDecoder} from 'meshoptimizer';
 import {expect,it} from 'vitest';
-import {sculptGlove,bakedGlove} from '../../render/gloveAppearance';
+import {sculptGlove,bakedGlove,boxingGlove,gauntletGlove} from '../../render/gloveAppearance';
 import {commonFace,HousingBuilder} from './housingGeometry';
 const padOpening={radius:.120,z:.079,sides:32,rim:.010,lip:.113};
 
@@ -63,6 +63,39 @@ it('keeps glove bounds and knuckle centre within 1 cm at the 175 cm hand scale',
   for(const [i,dim] of [.10,.085,.115].entries())expect(size.getComponent(i)).toBeCloseTo(dim,3);
   expect(next.bounds.min.z).toBeCloseTo(-.05,4);
   legacy.geometry.dispose();baked.geometry.dispose();geometry.dispose();
+});
+
+it.each([
+  ['boxing-glove',boxingGlove,.125,5],['steel-gauntlet',gauntletGlove,.105,7],
+] as const)('keeps %s light and its face on the judged knuckle plane in both hands',async(name,build,width,roles)=>{
+  const bytes=await readFile(new URL(`../../../public/models/${name}.glb`,import.meta.url));
+  expect(bytes.byteLength).toBeLessThanOrEqual(90_000);
+  const doc=await readModel(name),meshes=doc.getRoot().listMeshes();
+  expect(meshes.flatMap(mesh=>mesh.listPrimitives())).toHaveLength(1);
+  expect(doc.getRoot().listTextures()).toHaveLength(0);
+  const primitive=meshes[0].listPrimitives()[0],p=primitive.getAttribute('POSITION')!,paint=primitive.getAttribute('COLOR_0')!;
+  const indices=primitive.getIndices()!;
+  expect(indices.getCount()/3).toBeLessThanOrEqual(5000);
+  const found=new Set<string>(),cell:number[]=[];let darkest=1;
+  for(let i=0;i<paint.getCount();i++){paint.getElement(i,cell);found.add(cell.slice(0,3).map(Math.round).join());darkest=Math.min(darkest,cell[3]);}
+  expect(found.size).toBe(roles);
+  expect(darkest).toBeLessThan(.7);
+  const matrix=new T.Matrix4().fromArray(doc.getRoot().listNodes().find(node=>node.getMesh())!.getWorldMatrix());
+  const point=new T.Vector3(),out=new T.Float32BufferAttribute(p.getCount()*3,3);
+  for(let i=0;i<p.getCount();i++){point.fromArray(p.getElement(i,cell)).applyMatrix4(matrix);out.setXYZ(i,point.x,point.y,point.z);}
+  const source=new T.BufferGeometry().setAttribute('position',out).setIndex([...indices.getArray()!]);
+  for(const hand of [0,1]){
+    const mesh=build(hand,'#3fd6b0',source),fist=measure(mesh.geometry.getAttribute('position') as T.BufferAttribute);
+    expect(fist.bounds.min.z).toBeCloseTo(-.05,4);
+    // The judged ball is 60 mm around the middle of the striking face.
+    expect(Math.hypot(fist.centre.x,fist.centre.y)).toBeLessThanOrEqual(.012);
+    const front=new T.Box3();
+    for(let i=0;i<out.count;i++)if(out.getZ(i)<.04)front.expandByPoint(point.fromBufferAttribute(mesh.geometry.getAttribute('position') as T.BufferAttribute,i));
+    expect(front.max.x-front.min.x).toBeLessThanOrEqual(width);
+    mesh.material.emissiveIntensity=.5;
+    expect(mesh.material.uniforms.strike.value).toBe(.5);
+    mesh.geometry.dispose();mesh.material.dispose();
+  }
 });
 
 it('fits a pad instance including its ink, aperture and face lights in 1600 triangles',async()=>{

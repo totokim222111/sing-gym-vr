@@ -109,7 +109,7 @@ function coatedMesh<M extends StrikeCoating>(geometry:T.BufferGeometry,material:
   return mesh;
 }
 
-export function mechanicalGlove(hand:number,color:string,source:T.BufferGeometry){
+function fittedHand(hand:number,color:string,source:T.BufferGeometry,name:string,fragmentShader:string){
   const geometry=source.clone();
   mirrorHand(geometry,hand);
   const material=new StrikeCoating({
@@ -121,7 +121,13 @@ export function mechanicalGlove(hand:number,color:string,source:T.BufferGeometry
         world=p.xyz;n=mat3(modelMatrix)*normal;local=position;paint=color;
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
-    fragmentShader:`${pbrGLSL}
+    fragmentShader,
+  });
+  return coatedMesh(geometry,material,name);
+}
+
+export function mechanicalGlove(hand:number,color:string,source:T.BufferGeometry){
+  return fittedHand(hand,color,source,'mechanical-fist',`${pbrGLSL}
       uniform float strike; uniform vec3 accent; varying vec3 world,n,local; varying vec4 paint;
       void main(){
         float role=dot(step(vec3(.5),paint.rgb),vec3(1.,2.,4.));
@@ -150,9 +156,109 @@ export function mechanicalGlove(hand:number,color:string,source:T.BufferGeometry
         float nose=1.-smoothstep(-.032,.018,local.z);
         if(!liner)lit+=accent*strike*(.045+.55*nose);
         gl_FragColor=vec4(lit,1.);${lookFinish}
-      }`,
-  });
-  return coatedMesh(geometry,material,'mechanical-fist');
+      }`);
+}
+
+// Height fields in metres, turned into a normal with screen derivatives. `detail` fades a pattern
+// of the given frequency (radians per mm) before its period reaches two pixels, so a moving hand
+// never shimmers. Every derivative is taken once, outside the branches on the coating role.
+const reliefGLSL=`
+  vec3 relief(vec3 N,float h){
+    vec3 dx=dFdx(world),dy=dFdy(world),a=cross(dy,N),b=cross(N,dx);
+    float det=dot(dx,a);
+    return normalize(abs(det)*N-sign(det)*(dFdx(h)*a+dFdy(h)*b));
+  }
+  float detail(float frequency,float texel){return 1.-smoothstep(.7,2.4,frequency*texel);}`;
+
+/** Padded boxing glove. Roles: leather, piping, cuff leather, strap, lining. */
+export function boxingGlove(hand:number,color:string,source:T.BufferGeometry){
+  return fittedHand(hand,color,source,'boxing-glove',`${pbrGLSL}
+      uniform float strike; uniform vec3 accent; varying vec3 world,n,local; varying vec4 paint;
+      ${reliefGLSL}
+      void main(){
+        float role=dot(step(vec3(.5),paint.rgb),vec3(1.,2.,4.));
+        vec3 N=normalize(n),V=normalize(cameraPosition-world),mm=local*1000.;
+        vec3 span=fwidth(mm);
+        float texel=max(span.x,max(span.y,span.z)),turn=atan(mm.y,mm.x),ao=paint.a,rough=.36,h=0.;
+        vec3 base=accent*.58;
+        if(role==1.||role==3.){
+          // Pebbled grain, then the long creases where the hand folds against the cuff.
+          vec2 g=vec2(mm.x+mm.y*.62,mm.z-mm.y*.48)*2.6;
+          g+=1.1*sin(g.yx*.37+vec2(0.,1.7));
+          float grain=smoothstep(-1.3,.9,sin(g.x)+sin(.5*g.x+.866*g.y)+sin(.5*g.x-.866*g.y+2.));
+          h=.000045*grain*detail(4.,texel);
+          float fold=exp(-pow((mm.z-40.)/12.,2.))*step(role,1.5);
+          float crease=sin(mm.z*.92+2.1*sin(turn*3.)+1.2*sin(turn*7.+1.));
+          h+=.00042*fold*crease;
+          base*=1.-.16*fold*(1.-smoothstep(-.9,.1,crease));
+          rough+=.06*(1.-grain)*detail(3.,texel);
+          if(role==3.){base*=.80;rough=.46;}
+        }else if(role==2.){base=vec3(.66,.63,.55);rough=.50;}
+        else if(role==4.){
+          // Webbing with two rows of thread in the hand colour.
+          base=vec3(.028,.040,.052);rough=.70;
+          h=.00005*sin(mm.z*3.6)*detail(3.6,texel);
+          float row=min(abs(mm.z-67.6),abs(mm.z-94.4)),along=turn*18.;
+          float thread=(1.-smoothstep(.55,.80+texel,row))*mix(.62,smoothstep(-.35,.1,sin(along)),detail(.45,texel));
+          base=mix(base,accent*.85,thread);
+        }else{base=mix(vec3(.030,.038,.046),accent,.07);rough=.92;}
+        N=relief(N,h);
+        vec3 lit=surfaceLight(base,N,V,role==5.?0.:.03,rough,ao,role==5.?.1:1.);
+        float dark=max(landscapeAmount,1.-smoothstep(.045,.28,dot(lookSky,vec3(.2126,.7152,.0722))));
+        float rim=pow(1.-abs(dot(N,V)),3.);
+        lit+=dark*(base*(.22+.20*max(N.y,0.))+lookRim*rim*.05)*ao;
+        float nose=1.-smoothstep(-.036,.040,local.z);
+        if(role!=5.)lit+=accent*strike*(.10+.52*nose);
+        gl_FragColor=vec4(lit,1.);${lookFinish}
+      }`);
+}
+/** Plate gauntlet. Roles: plate, polished edge, leather, inlay, dark plate, lining, engraved band. */
+export function gauntletGlove(hand:number,color:string,source:T.BufferGeometry){
+  return fittedHand(hand,color,source,'steel-gauntlet',`${pbrGLSL}
+      uniform float strike; uniform vec3 accent; varying vec3 world,n,local; varying vec4 paint;
+      ${reliefGLSL}
+      void main(){
+        float role=dot(step(vec3(.5),paint.rgb),vec3(1.,2.,4.));
+        vec3 N=normalize(n),V=normalize(cameraPosition-world),mm=local*1000.;
+        vec3 span=fwidth(mm);
+        float texel=max(span.x,max(span.y,span.z)),turn=atan(mm.y,mm.x),ao=paint.a,h=0.,glow=0.;
+        vec3 base=vec3(.40,.44,.48);float metal=.90,rough=.34;
+        if(role==2.){base=vec3(.66,.69,.71);rough=.22;}
+        else if(role==3.){
+          base=vec3(.105,.066,.044);metal=0.;rough=.66;
+          float grain=sin(mm.x*2.1+sin(mm.z*1.7))*sin(mm.z*2.3+mm.y*1.9);h=.00004*grain*detail(3.,texel);
+        }else if(role==4.){base=vec3(.020,.024,.028);metal=.4;rough=.6;glow=1.;}
+        else if(role==5.){base=vec3(.15,.17,.19);rough=.42;}
+        else if(role==6.){base=mix(vec3(.060,.052,.050),accent,.10);metal=0.;rough=.9;float quilt=sin(turn*8.);h=.0009*quilt*quilt*smoothstep(18.,30.,length(mm.xy));}
+        if(role==1.||role==7.){
+          // Planished steel: broad, shallow hammer marks that only bend the highlight.
+          vec2 p=vec2(mm.x+.4*mm.y,mm.z+.5*mm.y)*.62;
+          h=.00005*(sin(p.x+1.4*sin(p.y*.8))+sin(p.y*1.1+1.2*sin(p.x*.9)));
+          rough+=.05*sin((mm.z+.2*mm.x)*7.)*detail(7.,texel);
+        }
+        // Two crossing waves with a bead in every loop, cut into a darkened band. Select it by weight:
+        // Direct3D drivers dropped this block when it sat in a branch.
+        float band=step(6.5,role),bell=step(90.,mm.z),lead=4.*pow(max(.001,sin(turn)),8.)*step(mm.z,64.8);
+        float v=mix((mm.z-64.8+lead)/3.1,(mm.z-112.2)/3.7,bell),wave=sin(turn*mix(8.,11.,bell)),aa=.27*texel+.03;
+        float inlay=1.-smoothstep(.13,.13+aa,min(abs(v-.62*wave),abs(v+.62*wave)));
+        inlay=max(inlay,1.-smoothstep(.20,.20+aa,length(vec2(v,1.9-1.9*abs(wave)))));
+        inlay*=band*(1.-smoothstep(.95,1.05,abs(v)));
+        glow=max(glow,inlay);
+        base=mix(base,mix(base*.42,vec3(.02),inlay),band);rough=mix(rough,.5,band);
+        N=relief(N,h);
+        vec3 lit=surfaceLight(base,N,V,metal,rough,ao,role==6.?.12:1.);
+        float dark=max(landscapeAmount,1.-smoothstep(.045,.28,dot(lookSky,vec3(.2126,.7152,.0722))));
+        // Maps without a reflection probe still need a horizon in the metal.
+        vec3 R=reflect(-V,N);
+        float horizon=smoothstep(-.10,.06,R.y)*(1.-smoothstep(.10,.75,R.y));
+        lit+=metal*base*lookSky*horizon*(.30+.75*dark)*ao*step(role,5.5);
+        float rim=pow(1.-abs(dot(N,V)),2.5);
+        lit+=dark*(base*(.26+.34*max(N.y,0.))+vec3(.09,.115,.145)*rim)*ao;
+        lit+=accent*glow*(.62+.55*dark+3.4*strike);
+        float nose=1.-smoothstep(-.034,.030,local.z);
+        if(role!=6.)lit+=accent*strike*(.06+.50*nose);
+        gl_FragColor=vec4(lit,1.);${lookFinish}
+      }`);
 }
 export function bakedGlove(hand:number,color:string,geometry:T.BufferGeometry){return gloveMesh(hand,color,geometry.clone());}
 

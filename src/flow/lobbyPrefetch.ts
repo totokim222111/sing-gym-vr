@@ -1,4 +1,4 @@
-import type { LobbyChoices } from './songConditions';
+import type { SongChoices } from './songConditions';
 import type { SongEntry, Difficulty } from '../songs/library';
 import { sceneryAssets } from '../environments/prefetchAssets';
 
@@ -17,7 +17,7 @@ export class LobbyPrefetch {
     return this.fetched.has(url)||url.startsWith('blob:')?'force-cache':'no-cache';
   }
 
-  select(song:SongEntry|undefined,difficulty:Difficulty|undefined,choices:LobbyChoices){
+  select(song:SongEntry|undefined,difficulty:Difficulty|undefined,choices:SongChoices){
     const key=song?JSON.stringify([song.id,difficulty,song.mode,choices.venue,choices.mood,choices.coach]):'';
     if(key===this.key)return;
     this.cancel();

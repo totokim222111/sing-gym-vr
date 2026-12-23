@@ -12,6 +12,7 @@ import type { VoiceCaption } from '../coach/voice/director';
 import { animateVoice } from '../coach/voice/rig';
 import { placeCallPortrait } from '../menu/coach';
 import type { Mood } from '../render/mood';
+import type { GameMode } from '../game/types';
 import type { EnvironmentSettings } from '../environments/types';
 import { warmScene } from './warm';
 
@@ -213,13 +214,13 @@ export class FlowStage {
     this.loadingCard.complete();this.display('song',card.map,card.key);this.cardFade(0);
   }
   greet(){this.display('call',this.maps.get('call'),this.caption?.text??'');}
-  showVoice(caption:VoiceCaption, card:'call'|'finish'|'loading'){
+  showVoice(caption:VoiceCaption, card:'call'|'finish'|'loading', mode?:GameMode){
     this.caption=caption;
     animateVoice(this.actor,caption,performance.now()/1000);
     if(card==='loading'){this.loadingCard.voice(this.coach,caption.text);return;}
     this.maps.get(card)?.dispose();
     this.maps.set(card,card==='call'
-      ?makeCard('call',caption.text,coachNames[this.coach],'트리거 또는 펀치로 건너뛰기')
+      ?makeCard('call',caption.text,coachNames[this.coach],`트리거 또는 ${mode==='sword'?'휘두르기로':'펀치로'} 건너뛰기`)
       :makeCard('finish','FINISH','',caption.text));
     if(card==='call')this.greet();
   }

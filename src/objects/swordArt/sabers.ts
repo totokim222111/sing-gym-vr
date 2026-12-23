@@ -2,15 +2,15 @@ import * as T from 'three';
 import {bladeGeometry,bladeShape,hiltGeometry,type BladePart} from './geometry';
 import {artBatch} from './notes';
 import type {ArtFinish} from './finish';
+import {bladeVertex,f,flickerGLSL,frameGLSL} from './bladeShader';
+import {solidGeometry,solidMaterial,type SolidPart} from './solidBlades';
 import {bladeLength,DEFAULT_BLADE,handTint,type Hand,type XYZ} from './types';
 import type {SwordStrokes} from './strokes';
-import {BLADE_RADIUS,DEFAULT_BLADE_STYLE,type BladeStyle} from '../swords/blades';
+import {BLADE_RADIUS,bladeChoices,DEFAULT_BLADE_STYLE,type BladeStyle} from '../swords/blades';
 
 const mount=.117;
 const up=new T.Vector3(0,1,0);
 const S=bladeShape,R=BLADE_RADIUS;
-/** GLSL float literal. */
-const f=(x:number)=>{const s=String(+x.toFixed(6));return s.includes('.')||s.includes('e')?s:s+'.';};
 
 /**
  * A tileable 128² noise texture (four independent gradient-noise channels, two octaves each), built once.
@@ -56,60 +56,6 @@ function bladeUniforms(){
 }
 type BladeUniforms=ReturnType<typeof bladeUniforms>;
 
-// Keep the emitter, axis and tip at the measured pose. Limit near-field coverage
-// to about 4.25 degrees, restoring the full diameter just past the play plane.
-// Scale by the centreline depth (shared by both eyes for parallel views), never
-// by a rim vertex or one eye's horizontal distance to the controller.
-const focusVarying='varying vec4 focus;';
-const vertexShader=`attribute float handIndex;
-varying vec3 W,A,X;varying float L,h;
-${focusVarying}
-#ifdef FLAME
-uniform vec4 flow[2];uniform vec3 swing[2];varying vec4 F;varying vec3 V;
-#endif
-void main(){
-  mat4 m=modelMatrix*instanceMatrix;
-  L=max(1e-4,length(m[1].xyz));X=m[1].xyz/L;A=m[3].xyz;h=handIndex;
-  vec3 p=position;p.y=(p.y<.5?p.y:L-1.+p.y)/L;
-  vec3 centre=(viewMatrix*vec4(A+X*(p.y*L),1.)).xyz;
-  focus=vec4(centre.xy,-centre.z,clamp(-centre.z*.90,.20,1.));
-  p.xz*=focus.w;
-  vec4 w=m*vec4(p,1.);W=w.xyz;
-  #ifdef FLAME
-  F=handIndex<.5?flow[0]:flow[1];V=mat3(modelMatrix)*(handIndex<.5?swing[0]:swing[1]);
-  #endif
-  gl_Position=projectionMatrix*viewMatrix*w;
-}`;
-// Every blade fragment finds where its view ray passes the blade axis: u metres above the emitter and s metres
-// to the side (signed). Radii are then exact for any view, so edges, glow and flame need no fine mesh.
-const frameGLSL=`uniform vec3 mint,coral;uniform float seconds;
-varying vec3 W,A,X;varying float L,h;
-${focusVarying}
-// Broad, continuous falloff near the line of sight. Read the incoming note
-// through both beams when the hands cross. No extra mask, texture or draw.
-float visibility(){
-  float z=max(.04,focus.z);
-  float eccentricity=dot(focus.xy,focus.xy)/(z*z);
-  float centre=1.-smoothstep(.032,.28,eccentricity);
-  return smoothstep(.065,.29,z)*(1.-.58*centre*(1.-smoothstep(.54,1.30,z)));
-}
-vec3 side;
-void frame(out float u,out float s){
-  vec3 v=normalize(W-cameraPosition),w0=cameraPosition-A;
-  float b=dot(v,X),d=dot(v,w0),e=dot(X,w0),k=1./max(1e-4,1.-b*b);
-  u=(e-b*d)*k;
-  side=cross(X,v);side*=inversesqrt(max(1e-8,dot(side,side)));
-  s=dot(w0+v*((b*e-d)*k),side)/focus.w;
-}
-// Beam core radius: the bloom from the emitter, then a slight taper to the rounded tip.
-float coreRadius(float u){
-  float tip=L-${f(S.tipRadius)};
-  return u<${f(S.bodyStart)}?${f(S.rootRadius)}+${f(R-S.rootRadius)}*smoothstep(${f(S.bloomStart)},${f(S.bloomEnd)},u)
-    :mix(${f(R)},${f(S.tipRadius)},clamp((u-${f(S.bodyStart)})/(tip-${f(S.bodyStart)}),0.,1.));
-}
-float shellRadius(float u,float outer){return ${f(S.shellRootRadius)}+(outer-${f(S.shellRootRadius)})*smoothstep(${f(S.shellStart)},${f(S.shellBloomEnd)},u);}
-`;
-const flickerGLSL=`(.985+.015*sin(seconds*28.+u*9.))`;
 
 const fragment:Record<BladePart,string>={
   // White-hot centre, a saturated band to the edge (never darker toward it), a white-hot root at the emitter.
@@ -193,10 +139,18 @@ void main(){
 }`,
 };
 
+const isSolid=(part:BladePart|SolidPart):part is SolidPart=>part.startsWith('steel')||part.startsWith('crystal');
 /** One instanced mesh of a blade part for both hands; all parts share one instance matrix buffer. */
-function bladeBatch(part:BladePart,uniforms:BladeUniforms,matrices:T.InstancedBufferAttribute){
-  const g=bladeGeometry(part),solid=part==='beam'||part==='flameCore';
-  const m=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:fragment[part],
+function bladeBatch(part:BladePart|SolidPart,uniforms:BladeUniforms,matrices:T.InstancedBufferAttribute,finish:ArtFinish){
+  const g=isSolid(part)?solidGeometry(part):bladeGeometry(part);
+  const solid=part==='beam'||part==='flameCore'||part==='steel'||part==='crystal';
+  const m=isSolid(part)?solidMaterial(part,finish.uniforms,uniforms,bladeVertex):energyMaterial(part,uniforms,solid);
+  g.setAttribute('handIndex',new T.InstancedBufferAttribute(new Float32Array([0,1]),1));
+  const mesh=new T.InstancedMesh(g,m,2);mesh.instanceMatrix=matrices;mesh.frustumCulled=false;mesh.name='blade-'+part;
+  mesh.renderOrder=solid?2:3;return mesh;
+}
+function energyMaterial(part:BladePart,uniforms:BladeUniforms,solid:boolean){
+  const m=new T.ShaderMaterial({uniforms,vertexShader:bladeVertex,fragmentShader:fragment[part],
     defines:part==='flame'||part==='flameCore'?{FLAME:''}:{},
     transparent:true,depthWrite:false,
     // Glow and plasma are premultiplied display colours: they can tint a bright sky and add light at once.
@@ -204,10 +158,10 @@ function bladeBatch(part:BladePart,uniforms:BladeUniforms,matrices:T.InstancedBu
     blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor});
   // Each part is its own program, never shared by accident with another part or another style.
   m.customProgramCacheKey=()=>'sword-blade-'+part;
-  g.setAttribute('handIndex',new T.InstancedBufferAttribute(new Float32Array([0,1]),1));
-  const mesh=new T.InstancedMesh(g,m,2);mesh.instanceMatrix=matrices;mesh.frustumCulled=false;mesh.name='blade-'+part;
-  mesh.renderOrder=solid?2:3;return mesh;
+  return m;
 }
+
+type BladeMesh=ReturnType<typeof bladeBatch>;
 
 /** Seconds of path the swing ribbon keeps behind the blade. */
 export const RIBBON_LIFE=.3;
@@ -226,7 +180,7 @@ varying vec4 Rb;varying float Pth;varying vec3 Wl;
 void main(){Rb=ribbon;Pth=ribbonPath;Wl=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 // Light left along the swing, premultiplied display colours like the blades. Brightness at a point of the path
 // depends only on its age and on the swing speed when the blade passed. It starts at the blade axis.
-const ribbonFragment=`uniform vec3 mint,coral;uniform sampler2D noise;uniform float flame;
+const ribbonFragment=`uniform vec3 mint,coral;uniform sampler2D noise;uniform float flame,steel,crystal;
 varying vec4 Rb;varying float Pth;varying vec3 Wl;
 void main(){
   float age=Rb.x,v=Rb.y,gain=Rb.z;
@@ -240,9 +194,14 @@ void main(){
   // Across: soft toward the hilt and building toward the tip, where the blade moved fastest; a thin line in the
   // hand colour (hot at its centre) on the tip's path; a soft rim just past it. Opacity stays at or under 0.10 per
   // layer: where a figure-eight folds four layers over a target they still cover it by at most 0.35.
-  float line=exp(-pow((v-1.)/max(.010,1.2*fwidth(v)),2.));
+  float line=exp(-pow((v-1.)/max(.010-.0055*steel,1.2*fwidth(v)),2.));
   float body=v*v*smoothstep(0.,.4,v)*(1.-smoothstep(.96,${f(RIBBON_OUTER)},v));
-  gl_FragColor=vec4(dye*(.62*body*k)+mix(dye,vec3(1.),.3*line)*(.50*line*min(k,1.1)),min(.10,(.12*body+.04*line)*k));
+  // Steel leaves a thin, white-hot edge and less light behind it; crystal leaves splinters that flash and go out.
+  body*=1.-.38*steel;
+  float glint=0.;
+  if(crystal>.5){vec4 chip=texture2D(noise,vec2(Pth*3.4+v*2.3,v*5.3-Pth*1.1));
+    glint=smoothstep(.70,.78,chip.g*.55+chip.a*.45)*smoothstep(.45,.95,v)*(1.-smoothstep(.97,1.01,v))*smoothstep(0.,.10,age);}
+  gl_FragColor=vec4(dye*(.62*body*k)+mix(dye,vec3(1.),.3*line+.62*steel*line)*((.50+.22*steel)*line*min(k,1.1))+mix(dye,vec3(1.),.40)*(.55*glint*min(k,1.)),min(.10,(.12*body+.04*line)*k));
 }`;
 /**
  * The light a swung blade leaves along its path, both hands in one draw. Each hand keeps a ring of pose samples;
@@ -260,7 +219,7 @@ class SwingRibbon {
   private tangentO=Array.from({length:RIBBON_SAMPLES},()=>new T.Vector3());private tangentD=Array.from({length:RIBBON_SAMPLES},()=>new T.Vector3());
   private o=new T.Vector3();private d=new T.Vector3();private p=new T.Vector3();private q=new T.Vector3();private pair=0;
   constructor(shared:{mint:{value:T.Color};coral:{value:T.Color};noise:{value:T.Texture}}){
-    this.uniforms={mint:shared.mint,coral:shared.coral,noise:shared.noise,flame:{value:0}};
+    this.uniforms={mint:shared.mint,coral:shared.coral,noise:shared.noise,flame:{value:0},steel:{value:0},crystal:{value:0}};
     const g=new T.BufferGeometry(),vertices=2*2*RIBBON_PAIRS;
     const attr=(size:number)=>new T.BufferAttribute(new Float32Array(vertices*size),size).setUsage(T.DynamicDrawUsage);
     g.setAttribute('position',this.position=attr(3));g.setAttribute('ribbon',this.ribbon=attr(4));g.setAttribute('ribbonPath',this.path=attr(1));
@@ -376,7 +335,7 @@ class SwingRibbon {
   dispose(){this.mesh.removeFromParent();this.mesh.geometry.dispose();this.mesh.material.dispose();}
 }
 
-/** Sparks and wisps that leave the flame blade on a fast swing, drawn into the shared strokes batch. */
+/** Wisps that leave the flame blade, and splinters of light that leave the crystal, on a fast swing (in the strokes batch). */
 interface Wisp{born:number;life:number;position:T.Vector3;velocity:T.Vector3}
 const WISPS=12;
 
@@ -385,8 +344,9 @@ export class SwordSabers {
   private hilt;
   private uniforms=bladeUniforms();
   private matrices=new T.InstancedBufferAttribute(new Float32Array(32),16).setUsage(T.DynamicDrawUsage);
-  private blade=bladeBatch('beam',this.uniforms,this.matrices);private halo=bladeBatch('halo',this.uniforms,this.matrices);
-  private flameCore=bladeBatch('flameCore',this.uniforms,this.matrices);private flame=bladeBatch('flame',this.uniforms,this.matrices);
+  /** Each style's body and its light, all built here; only the chosen pair is drawn. */
+  private styles:Record<BladeStyle,readonly [body:BladeMesh,light:BladeMesh]>;
+  private blade:BladeMesh;
   private ribbon=new SwingRibbon(this.uniforms);
   private form=new T.Object3D();private axis=new T.Vector3();
   private segments=[0,1].map(()=>({origin:new T.Vector3(),axis:new T.Vector3(),length:1,time:-Infinity}));
@@ -404,30 +364,34 @@ export class SwordSabers {
   private wisps=[0,1].map(()=>Array.from({length:WISPS},():Wisp=>({born:-Infinity,life:0,position:new T.Vector3(),velocity:new T.Vector3()})));
   private wispCursor=[0,0];private wispSeed=[0x2f6b1d,0x51c3a7];private wispDebt=[0,0];
   private scratch=new T.Vector3();private scratch2=new T.Vector3();private wispColor=new T.Color();
-  /** Every blade mesh of both styles, so a loader can pre-compile them. */
-  get warmMeshes():readonly T.Object3D[]{return [this.blade,this.halo,this.flameCore,this.flame,this.ribbon.mesh];}
+  /** Every blade mesh of every style (two per style, in the order of `bladeChoices`) and the ribbon, so a loader can pre-compile them. */
+  get warmMeshes():readonly T.Object3D[]{return [...this.bladeMeshes(),this.ribbon.mesh];}
+  private bladeMeshes(){return bladeChoices.flatMap(style=>[...this.styles[style]]);}
   /** The swing ribbon (one mesh for both hands; it hides itself while it has nothing to draw). */
   get ribbonMesh():T.Object3D{return this.ribbon.mesh;}
   /** Triangles of one hand's swing ribbon in the last frame. */
   ribbonTriangles(hand:Hand){return this.ribbon.triangles(hand==='L'?0:1);}
-  /** Switches the blade style; both styles' meshes exist from construction. */
+  /** Switches the blade style; every style's meshes exist from construction. */
   setStyle(style:BladeStyle){
     if(style!==this.style)for(const pool of this.wisps)for(const w of pool)w.born=-Infinity;
-    this.style=style;this.ribbon.uniforms.flame.value=style==='flame'?1:0;this.applyVisibility();
+    this.style=style;const {flame,steel,crystal}=this.ribbon.uniforms;
+    flame.value=style==='flame'?1:0;steel.value=style==='steel'?1:0;crystal.value=style==='crystal'?1:0;this.applyVisibility();
   }
   constructor(finish:ArtFinish){
+    const pair=(body:BladePart|SolidPart,light:BladePart|SolidPart)=>[bladeBatch(body,this.uniforms,this.matrices,finish),bladeBatch(light,this.uniforms,this.matrices,finish)] as const;
+    this.styles={beam:pair('beam','halo'),flame:pair('flameCore','flame'),steel:pair('steel','steelGlow'),crystal:pair('crystal','crystalGlow')};
+    this.blade=this.styles.beam[0];
     this.hilt=artBatch(hiltGeometry(),finish,2);this.hilt.mesh.count=2;
     for(let i=0;i<2;i++){this.hilt.state.setXYZW(i,i,0,0,0);this.hilt.rotation.setXYZW(i,0,0,0,1);}
     // The beam core stays the first blade child (tests and callers read its instance matrix there).
-    this.root.add(this.hilt.mesh,this.blade,this.halo,this.flameCore,this.flame,this.ribbon.mesh);
+    this.root.add(this.hilt.mesh,...this.warmMeshes);
     // Hide untracked hands until the caller supplies a grip.
     this.hide('L');this.hide('R');
   }
   private applyVisibility(){
-    const shown=this.tracked!==0,beam=this.style==='beam';
+    const shown=this.tracked!==0;
     this.hilt.mesh.visible=shown;
-    this.blade.visible=this.halo.visible=shown&&beam;
-    this.flameCore.visible=this.flame.visible=shown&&!beam;
+    for(const style of bladeChoices)for(const mesh of this.styles[style])mesh.visible=shown&&style===this.style;
   }
   hide(hand:Hand){
     const h=hand==='L'?0:1,o=this.form;
@@ -478,7 +442,7 @@ export class SwordSabers {
     this.ribbon.record(h,time,o.position,this.axis,len);this.ribbon.build(h,time);
     this.track(h,time,len,o.position,strokes);
   }
-  /** Tip velocity, flame flow and wisps for one hand. */
+  /** Tip velocity, flame flow and the wisps or splinters for one hand. */
   private track(h:number,time:number,len:number,origin:T.Vector3,strokes:SwordStrokes){
     const v=this.ribbon.tipVelocity(h,this.scratch);
     const dt=Number.isFinite(this.lastPose[h])?T.MathUtils.clamp(time-this.lastPose[h],0,.1):0;this.lastPose[h]=time;
@@ -490,10 +454,12 @@ export class SwordSabers {
     const flow=this.flow[h],rates=[1.25+.45*speed,3.7+1.3*speed,.62+.16*speed,1.65+.42*speed];
     for(let i=0;i<4;i++)flow[i]=(flow[i]+dt*rates[i])%1;
     this.uniforms.flow.value[h].fromArray(flow);
-    if(this.style!=='flame')return;
-    // Fast swings shed a few wisps from the trailing side, drifting back and toward the tip.
+    const shards=this.style==='crystal';
+    if(this.style!=='flame'&&!shards)return;
+    // Fast swings shed a few wisps from the trailing side, drifting back and toward the tip. The crystal's splinters
+    // are fewer, scatter wider and hang a little longer.
     const pool=this.wisps[h],rand=()=>{this.wispSeed[h]=(Math.imul(this.wispSeed[h],1664525)+1013904223)>>>0;return this.wispSeed[h]/4294967296;};
-    this.wispDebt[h]+=dt*42*T.MathUtils.smoothstep(speed,2.2,6.5);
+    this.wispDebt[h]+=dt*(shards?30:42)*T.MathUtils.smoothstep(speed,2.2,6.5);
     while(this.wispDebt[h]>=1){
       this.wispDebt[h]-=1;
       const w=pool[this.wispCursor[h]=(this.wispCursor[h]+1)%WISPS],along=.3+.7*rand(),lever=(along*len+mount)/(len+mount);
@@ -502,15 +468,17 @@ export class SwordSabers {
       back.multiplyScalar(-1/sideways);
       w.position.copy(origin).addScaledVector(this.axis,along*len).addScaledVector(back,R*(.9+.4*rand()));
       w.velocity.copy(back).multiplyScalar(sideways*lever*(.22+.12*rand())).addScaledVector(this.axis,.5+.6*rand());
-      w.velocity.x+=(rand()-.5)*.3;w.velocity.y+=(rand()-.5)*.3;w.velocity.z+=(rand()-.5)*.3;
-      w.born=time;w.life=.15+.13*rand();
+      const scatter=shards?1.1:.3;w.velocity.x+=(rand()-.5)*scatter;w.velocity.y+=(rand()-.5)*scatter;w.velocity.z+=(rand()-.5)*scatter;
+      w.born=time;w.life=(shards?.22:.15)+.13*rand();
     }
-    const tint=handTint[h?'R':'L'];this.wispColor.copy(tint).lerp(this.sparkColor,.25);
+    const tint=handTint[h?'R':'L'];this.wispColor.copy(tint).lerp(this.sparkColor,shards?.55:.25);
     for(const w of pool){
       const age=(time-w.born)/w.life;if(!(age>=0&&age<1))continue;
       const at=this.scratch.copy(w.position).addScaledVector(w.velocity,time-w.born);
-      const tail=this.scratch2.copy(at).addScaledVector(w.velocity,-.06);
-      strokes.line(at,tail,.0075*(1-age*.6),this.wispColor,.92*(1-age)*(1-age),.2);
+      const tail=this.scratch2.copy(at).addScaledVector(w.velocity,shards?-.022:-.06);
+      // A splinter flashes as it turns over.
+      const flash=shards?.35+.65*Math.abs(Math.sin(w.life*90+age*11)):1;
+      strokes.line(at,tail,(shards?.0058:.0075)*(1-age*.6),this.wispColor,.92*(1-age)*(1-age)*flash,shards?.5:.2);
     }
   }
   /** Optional. Submit once after both poses and before strokes.end(). */
@@ -539,7 +507,7 @@ export class SwordSabers {
   }
   dispose(){
     this.root.removeFromParent();this.hilt.mesh.geometry.dispose();this.hilt.mesh.dispose();
-    for(const mesh of [this.blade,this.halo,this.flameCore,this.flame]){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}
+    for(const mesh of this.bladeMeshes()){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}
     this.ribbon.dispose();this.uniforms.noise.value.dispose();
   }
 }

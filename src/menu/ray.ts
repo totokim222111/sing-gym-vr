@@ -176,22 +176,45 @@ export class RayVisuals {
   dispose() { this.geometry.dispose(); this.mesh.material.dispose(); }
 }
 
+/** Units of the frame that never stretch, how far it stands outside its area, and its bend on a curved board. */
+const CORNER = 12, OUTSIDE = 3, BENDS = 6;
+
+/** The frame around what the pointer is on. Its line stays equally thin on a small arrow and on a wide card. */
 export class HoverMark {
-  private surface = new Surface(128, 48, 'hover', 25);
+  private surface = new Surface(64, 64, 'hover', 25);
+  private fitted = '';
   constructor() {
     this.surface.paint(c => {
-      const light = c.createLinearGradient(0, 46, 0, 2);
-      light.addColorStop(0, C.edge + '34');
-      light.addColorStop(1, C.edge + '08');
       c.beginPath();
-      c.roundRect(2, 2, 124, 44, 22);
-      c.fillStyle = light;
+      c.roundRect(3, 3, 58, 58, 4);
+      c.fillStyle = '#e3fcff1a';
       c.fill();
-      c.strokeStyle = C.edge;
-      c.lineWidth = 1;
+      c.strokeStyle = '#ddfcff';
+      c.lineWidth = 3.6;
       c.stroke();
     });
+    const mesh = this.surface.mesh;
+    mesh.geometry.dispose();
+    mesh.geometry = new T.PlaneGeometry(1, 1, BENDS + 2, 3);
     this.show();
+  }
+
+  private fit(w: number, h: number) {
+    if (this.fitted === w + '/' + h) return;
+    this.fitted = w + '/' + h;
+    const { position, uv } = this.surface.mesh.geometry.attributes, side = Math.min(CORNER, w / 2, h / 2);
+    const across = [0, ...Array.from({ length: BENDS + 1 }, (_, i) => i / BENDS), 1], down = [0, 0, 1, 1];
+    down.forEach((v, y) => across.forEach((u, x) => {
+      const i = y * across.length + x, last = across.length - 1;
+      // Outer columns and rows carry the corners; everything between them stretches.
+      position.setXY(i,
+        ((x === 0 ? 0 : x === last ? w : side + u * (w - 2 * side)) - w / 2) / 500,
+        (h / 2 - (y === 0 ? 0 : y === 3 ? h : side + v * (h - 2 * side))) / 500);
+      uv.setXY(i, x === 0 ? 0 : x === last ? 1 : (CORNER + u * (64 - 2 * CORNER)) / 64,
+        1 - (y === 0 ? 0 : y === 3 ? 1 : (CORNER + v * (64 - 2 * CORNER)) / 64));
+    }));
+    position.needsUpdate = uv.needsUpdate = true;
+    this.surface.mesh.geometry.computeBoundingSphere();
   }
 
   show(board?: Board, area?: Area, press = false) {
@@ -202,8 +225,9 @@ export class HoverMark {
       return;
     }
     if (mesh.parent !== board.root) board.root.add(mesh);
-    mesh.scale.set(area.w / this.surface.w * (press ? .96 : 1), area.h / this.surface.h * (press ? .91 : 1), 1);
-    mesh.material.opacity = press ? .84 : .49;
+    this.fit(area.w + 2 * OUTSIDE, area.h + 2 * OUTSIDE);
+    mesh.scale.setScalar(press ? .97 : 1);
+    mesh.material.opacity = press ? 1 : .9;
     place(this.surface, board.surface, area.x + area.w / 2, area.y + area.h / 2, press ? .008 : .02);
   }
 

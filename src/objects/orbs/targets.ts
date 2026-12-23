@@ -202,12 +202,12 @@ export class Targets implements SkinTargets {
   const width=radius*(ready?2.05:1.12);
   const cx=x+this.axis.x*front,cy=y+this.axis.y*front,cz=z+this.axis.z*front;
   const facing=Math.max(0,this.axis.dot(this.playerDirection));
-  this.halos.put(cx,cy,cz,width,width,this.color,charge*(.11+.21*facing)*(ready?1.25:1));
+  this.halos.put(cx,cy,cz,width,width,this.color,charge*(.11+.21*facing)*(ready?1.25:1),false,radius,true);
   const approach=radius*.82;
   this.travel.set(-d[0],-d[1],-d[2]);
   if(n.dir==='F')this.travel.copy(this.axis);
   if(!this.uniforms.nightAmount.value)this.halos.put(cx+this.travel.x*approach,cy+this.travel.y*approach,cz+this.travel.z*approach,
-    width*.92,width*.92,this.color,.11*charge);
+    width*.92,width*.92,this.color,.11*charge,false,radius,n.dir==='F');
   this.shadows.put(x,y,z,radius,radius,fade,this.color);
   if(this.quality==='high'&&!this.uniforms.nightAmount.value&&z<-3){this.axis.set(dx,dy,dz).normalize();const length=Math.min(2,(-z-3)/6)*scale,behind=.18*scale+.45*length;temp.position.set(x-this.axis.x*behind,y-this.axis.y*behind,z-this.axis.z*behind);temp.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP,this.axis);temp.scale.set(scale,length,scale);temp.updateMatrix();this.tails.setMatrixAt(this.tailCount,temp.matrix);this.tails.setColorAt(this.tailCount++,this.color);}
  }

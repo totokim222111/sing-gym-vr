@@ -68,7 +68,7 @@ import {partnerDefaults,readPartnerSettings,type PartnerSettings} from '../partn
 import { warmScene } from '../flow/warm';
 import { preparationFrame,prepareInFrames } from '../flow/modePreparation';
 import { warmModeMeshes } from '../render/modeWarm';
-import { readMoodChoice, resolveSongConditions, type LobbyChoices,type LobbyChoiceKind, type SongConditions } from '../flow/songConditions';
+import { readMoodChoice, resolveSongConditions, type LobbyChoices,type LobbyChoiceKind, type SongChoices, type SongConditions } from '../flow/songConditions';
 import { availableCoaches } from '../flow/coachSelection';
 import { selectedCoach } from '../coach/rig/selection';
 import { LobbyPrefetch } from '../flow/lobbyPrefetch';
@@ -80,7 +80,7 @@ import { FlowMusic } from '../flow/music';
 import { TransitionSound } from '../flow/sound';
 import { workout } from '../flow/workout';
 import { prepareArtwork } from '../flow/achievements';
-import { randomNext,recommendNext,workoutDay,type MilestoneStage } from '../progress';
+import { randomNext,recommendNext,recommendSet,WIND_DOWN_SECONDS,workoutDay,type MilestoneStage } from '../progress';
 import { enableLanding,refreshLanding,entryProgress,syncLandingMode } from '../flow/landing';
 import { labels } from '../menu/boards';
 import { nearestLevel } from '../menu/levelChoice';
@@ -142,7 +142,7 @@ const profile:Profile & AudioVolumes & PartnerSettings & Pick<MenuSettings,'miss
 let coach=defaultSettings.coach, voiceSettings={...voiceDefaults};
 const hitSounds=['A','B','C'] as const;
 const gloveKeys=['gloveLeft','gloveRight'] as const;
-let savedChoices:LobbyChoices={venue:cinematic?'lake':'classic',mood:defaultSettings.mood,coach,housing:'core'};
+let savedChoices:SongChoices={venue:cinematic?'lake':'classic',mood:defaultSettings.mood,coach,housing:'core'};
 let savedEnvironment='lake',savedUI='screen',savedObjects='orbs',savedFx:FxLevel='high',savedArt:ArtMode='new';
 try{const stored=localStorage.getItem('vrgym.profile'),p=JSON.parse(stored||'{}');savedEnvironment=environmentId(p.environment??(cinematic?'lake':'classic'));savedUI=uiId(p.ui);savedObjects=objectsId(p.objects);savedArt=readArtMode(p.art);savedFx=['high','mid','low'].includes(p.fx)?p.fx:'high';for(const key of ['height','weight','offsetMs','maxSpeed','reach'] as const)if(Number.isFinite(p[key]))profile[key]=p[key];Object.assign(profile,migrateOrbProfile(p),swordSettings(p),{mode:readMode(p.mode)});profile.duckDepth=readDuckDepth(p.duckDepth);profile.hitSfx=hitSounds.includes(p.hitSfx)?p.hitSfx:'A';profile.hitImpact=readHitImpact(p.hitImpact);profile.contactMargin=readContactMargin(p.contactMargin);
   savedChoices={housing:housingChoice(p.housing),venue:p.venue==='random'?'random':environmentId(p.venue??savedEnvironment),
@@ -185,13 +185,15 @@ const choices:LobbyChoices={
   venue:venueParam===null?savedChoices.venue:venueParam==='random'?'random':environmentId(venueParam),
   mood:readMoodChoice(params.get('mood')??savedChoices.mood),
   coach:coachParam===null?savedChoices.coach:coachParam==='random'?'random':selectedCoach(coachParam),
+  gear:profile.gloveShape!,
 };
 if(choices.coach!=='random')coach=choices.coach;
 const swordChoices:LobbyChoices={...choices,mode:'sword'};
 function lobbyChoices(mode=profile.mode){
+  choices.gear=profile.gloveShape!;
   if(mode!=='sword')return choices;
   swordChoices.venue=choices.venue;swordChoices.mood=choices.mood;swordChoices.coach=choices.coach;
-  swordChoices.housing=profile.swordShell!;
+  swordChoices.housing=profile.swordShell!;swordChoices.gear=profile.swordBlade!;
   return swordChoices;
 }
 profile.orbScale=readOrbScale(params.get('orbScale'),profile.orbScale);
@@ -420,7 +422,7 @@ function setLobbyBackdrop(visible:boolean){
   else flowStage.arena();
 }
 function refreshPrefetch(){
-  if(!cinematic||!lobbySelected||flow.state!=='lobby'||performance.now()<modeNetworkAfter||params.get('prefetch')==='off'){lobbyPrefetch.cancel();return;}
+  if(!cinematic||!lobbySelected||flow.state!=='lobby'&&flow.state!=='choices'||performance.now()<modeNetworkAfter||params.get('prefetch')==='off'){lobbyPrefetch.cancel();return;}
   lobbyPrefetch.select(songs.find(song=>song.id===lobbySelected?.songId),lobbySelected.difficulty,choices);
 }
 function refreshLobbyCoach(){
@@ -434,6 +436,10 @@ function changeLobbyChoice(kind:LobbyChoiceKind,id:string){
   if(kind==='housing'){
     if(profile.mode==='sword')selectSwordShell(id);
     else selectHousing(id);
+    return;
+  }
+  if(kind==='gear'){
+    menuSettings(profile.mode==='sword'?{swordBlade:readBladeStyle(id)}:{gloveShape:readGloveShape(id)});
     return;
   }
   if(kind==='mood')selectMood(id);
@@ -476,7 +482,7 @@ function selectArt(value:ArtMode){
   const url=new URL(location.href);url.searchParams.set('art',art);history.replaceState(null,'',url);
 }
 let artReady:Promise<void>|undefined;
-const warmArt=()=>artReady??=preloadModels(!cinematic).then(applyArt);
+const warmArt=()=>artReady??=preloadModels(!cinematic,profile.mode==='sword'?'mechanical':profile.gloveShape).then(applyArt);
 if(!cinematic)void warmArt();
 applyArt();
 const grips=[renderer.xr.getControllerGrip(0),renderer.xr.getControllerGrip(1)],controllers=[renderer.xr.getController(0),renderer.xr.getController(1)];
@@ -1071,7 +1077,7 @@ function ensureMenu(){
   const instance=createMenu({scene:menuAnchor,eyeHeight:currentEye,get songs(){return menuSongs;},selectMode:selectMenuMode,loadChart:loadMenuChart,
     lobbyHitsBlocked:()=>renderer.xr.isPresenting&&flow.state==='lobby'&&lobbyHitGuard.blocked,
     lobbyFrameGap:()=>renderer.xr.isPresenting&&flow.state==='lobby'&&lobbyHitGuard.gap,
-    previewAvailable:()=>flow.state==='lobby'&&isVisible()&&(!session||renderer.xr.isPresenting)
+    previewAvailable:()=>(flow.state==='lobby'||flow.state==='choices')&&isVisible()&&(!session||renderer.xr.isPresenting)
       &&(!revealingLobby||!profile.lobbyMusicEnabled||profile.musicVolume===0),
     previewPausedMusic:()=>{if(flow.state==='paused'&&isVisible()&&!resuming)audio?.previewPaused();},
     stopPausedMusicPreview:immediate=>audio?.stopPausedPreview(immediate),
@@ -1102,6 +1108,9 @@ function ensureMenu(){
       unlocks:()=>recentUnlocks,
       recommend:(selected:Selection,allowed?:ReadonlySet<string>)=>
         recommendNext(songs,workout.progress,selected.songId,{...selected,allowed}),
+      recommendSet:(selected:Selection,options:{allowed?:ReadonlySet<string>;skip?:ReadonlySet<string>})=>
+        recommendSet(songs,workout.progress,selected.songId,{...selected,...options,favorites:favorites?.ids,
+          windDown:workout.session.totals.seconds>=WIND_DOWN_SECONDS}),
       random:(selected:Selection,allowed?:ReadonlySet<string>)=>
         randomNext(songs,workout.progress,selected.songId,{...selected,favorites,allowed}),
     }:{}),
@@ -1522,7 +1531,7 @@ async function begin(useVR:boolean){
         if(flow.skipRequested)return 0;
         let seconds=0;
         voice?.say(welcome,{priority:'transition',valid:()=>flow.state==='opening'&&!flow.skipRequested,show:caption=>{
-          flowStage.showVoice(caption,'call');seconds=caption.duration;
+          flowStage.showVoice(caption,'call',profile.mode);seconds=caption.duration;
         }});
         return seconds;
       });openingSignal.throwIfAborted();remember('opening');
@@ -1568,7 +1577,7 @@ async function exit(){
     let duration=0;
     voice?.say('goodbye',{priority:'transition',show:caption=>{
       duration=caption.duration;
-      if(cinematic){anchorFlow();flowStage.showVoice(caption,'call');}else showMenuVoice(caption);
+      if(cinematic){anchorFlow();flowStage.showVoice(caption,'call',profile.mode);}else showMenuVoice(caption);
     }});
     try{
       await director.fade(1,Math.max(timing.exit,duration));

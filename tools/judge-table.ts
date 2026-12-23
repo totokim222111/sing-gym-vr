@@ -26,7 +26,7 @@ const load=async (dir:string)=>{
 };
 type Game=Awaited<ReturnType<typeof load>>;
 const profile={height:170,reach:.68,maxSpeed:4.5,weight:65,offsetMs:0};
-const housings=['core','pad','gem','plate','turbine','gyro','forge','optic'];
+const housings=['core','pad','gem','plate','turbine','gyro','forge','optic','drum','speaker'];
 const directions:Direction[]=['F','L','R','U','UL','UR','D','DL','DR'];
 const cuts=['R','UR','U','UL','L','DL','D','DR'] as const;
 const speeds=[.3,.6,1,2,4];
@@ -51,7 +51,7 @@ function boxing(game:Game){
     const chart={duration:9,bpm:120,difficulty:{id:'normal'},notes:[{t:5,b:10,k:'punch',hand,dir,row:'mid',col:0}]} as Chart;
     const e=new game.GameEngine(chart,{...profile,housing,contactMargin:'wide'},new game.GameEvents());
     const centre=new Vector3(e.x(0),e.y(0),e.z(0,5)),face=new Vector3();
-    // All eight production housings orient the lit face with the course's core axis.
+    // All ten production housings orient the lit face with the course's core axis.
     game.strikeFaceAxis('core',dir,-centre.x,e.punchEyeAt(0)-centre.y,-centre.z,face);
     const tangent=new Vector3(1,0,0).cross(face).normalize(),bitangent=face.clone().cross(tangent);
     const offsets=[...approaches,{name:'axis',axis:face},{name:'rear axis',axis:face.clone().negate()}];
@@ -158,7 +158,7 @@ function write(name:'boxing'|'sword',before:Row[],after:Row[],keys:readonly stri
     '# '+name+' judging sweep','',
     'Identical deterministic pose streams run through the pre-change and current engines. The song clock is held at the beat to isolate world-space approach and contact geometry. A failed trial is listed by its first contact rejection. Controls are extra checks outside the acceptance denominator.',
     name==='boxing'
-      ?'Eight housings, 26 approach vectors, 40 surface normals (26 axes/edges/corners, two face poles and 88°/90°/92° boundaries), and five speeds (0.3, 0.6, 1, 2, 4 m/s). Each pass runs through exit or a terminal judgement. “Front” includes the equator.'
+      ?'Ten housings, 26 approach vectors, 40 surface normals (26 axes/edges/corners, two face poles and 88°/90°/92° boundaries), and five speeds (0.3, 0.6, 1, 2, 4 m/s). Each pass runs through exit or a terminal judgement. “Front” includes the equator.'
       :'Eight target directions and nine swings, with and without arcs. Contacts span the endpoints and both halves (segment fractions 0, 0.25, 0.75, 1), three entry angles, and five speeds (0.3, 0.6, 1, 2, 4 m/s).', '',
     '| Direction | Before | After | After rejection counts |','| --- | ---: | ---: | --- |',
   ];

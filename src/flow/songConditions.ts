@@ -7,7 +7,10 @@ import {readShellStyle,shellStyles} from '../objects/swords/shells';
 
 export type MoodChoice = Mood | 'random';
 export type CoachChoice = RigCoachId | 'random';
-export interface LobbyChoices { housing:string; venue: string; mood: MoodChoice; coach: CoachChoice; mode?:GameMode }
+/** What a song is played with. */
+export interface SongChoices { housing:string; venue: string; mood: MoodChoice; coach: CoachChoice; mode?:GameMode }
+/** The cards under the lobby. `gear` is the fist in boxing and the blade in dual sword. */
+export interface LobbyChoices extends SongChoices { gear:string }
 export type LobbyChoiceKind = keyof Omit<LobbyChoices,'mode'>;
 export interface SongConditions { housing:string; venue: string; mood: Mood; coach: RigCoachId }
 
@@ -21,7 +24,7 @@ function pick<T>(options: readonly T[], previous: T | undefined, random: () => n
 }
 
 export function resolveSongConditions(
-  preferences: LobbyChoices,
+  preferences: SongChoices,
   venues: readonly EnvironmentMeta[],
   coaches: readonly RigCoachId[],
   previous?: SongConditions,

@@ -96,6 +96,17 @@ export interface ManifestRow extends SongMeta {
   stats: NonNullable<SongEntry['stats']>;
 }
 export const audioName = /^[^/\\:\x00-\x1f]+\.(mp3|ogg|m4a|wav|flac)$/i;
+/**
+ * A title as it reads on a song card. Files saved from video sites end in the video's id and a note
+ * about the file, neither of which names the song. The stored title stays as it is.
+ */
+export function displayTitle(title: string) {
+  const plain = title
+    .replace(/\s*\[([\w-]{11})\]\s*$/, (tail, id: string) => /[\d_-]|[a-z][A-Z]|[A-Z]{2}[a-z]/.test(id) ? '' : tail)
+    .replace(/(?:\s*[([](?:official\s+)?(?:audio|video|music video|lyrics?|lyrics? video|visuali[sz]er)[)\]])+\s*$/i, '')
+    .replaceAll('＂', '"').trim();
+  return plain || title;
+}
 export function songId(title: string) {
   return title
     .normalize('NFKC')

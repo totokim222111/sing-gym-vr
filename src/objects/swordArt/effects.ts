@@ -17,6 +17,8 @@ const CLOCK_SLACK=.020;
 const xAxis=new T.Vector3(1,0,0),yAxis=new T.Vector3(0,1,0),zAxis=new T.Vector3(0,0,1);
 const amber=new T.Color('#ffbb67'),hot=new T.Color('#fff0d4'),white=new T.Color('#f4fffb'),flash=new T.Color('#ffffff');
 const clamp=T.MathUtils.clamp;
+/** What flies off a cut shoot: pale fibres, and flakes of its husks. Linear and strong, as a stroke is part white along its middle. */
+const fibre=new T.Color('#f3e6b0'),flakes=[new T.Color(.30,.40,0),new T.Color(.52,.17,0),new T.Color(.78,.55,.06)] as const;
 const noise=(n:number)=>{const f=Math.sin(n*78.13+1.28)*4375.8;return f-Math.floor(f);};
 const eventSlot=()=>({
   note:{position:new T.Vector3(),angle:0,hand:'L',kind:'directional',scale:NOTE_SCALE} as SwordNote & {position:T.Vector3},
@@ -202,6 +204,7 @@ export class SwordEffects {
         notes.glow?.put(front.x,front.y,front.z,size,size,this.ink,.85*glow*q*level);
       }
     }
+    if(this.finish.style.shell==='bamboo'&&e.note.kind==='directional'){this.splinters(e,age,scale,level,strokes);return;}
     const sparks=Math.round((2+8*q)*level);
     for(let j=0;j<sparks;j++){
       const seed=e.seed+j*17,span=.10+.10*noise(seed+3);if(age>=span)continue;
@@ -213,6 +216,34 @@ export class SwordEffects {
       this.end.copy(this.t).addScaledVector(this.vel,-(.025+.020*speed)*(.3+.7*left));
       this.ink.copy(tint).lerp(hot,.45+.5*left*q);
       strokes.line(this.t,this.end,scale*(.0042+.0036*noise(seed+6))*(.45+.55*left),this.ink,Math.min(1,1.6*left),.12);
+    }
+  }
+  /** Bamboo gives no sparks. Torn fibres whip ahead of the blade and curl, small husk flakes flutter down after them. */
+  private splinters(e:ReturnType<typeof eventSlot>,age:number,scale:number,level:number,strokes:SwordStrokes){
+    const q=e.quality,front=this.from,dim=1-.45*this.finish.uniforms.nightAmount.value;
+    const count=Math.round((3+8*q)*level);
+    for(let j=0;j<count;j++){
+      const flake=j%2===1,seed=e.seed+j*23,span=flake?.20+.09*noise(seed+3):.12+.09*noise(seed+3);if(age>=span)continue;
+      const a=noise(seed)*Math.PI*2,wide=flake?.45+.55*noise(seed+1):.20+.45*noise(seed+1),left=1-age/span;
+      this.vel.set(Math.cos(a)*wide,Math.sin(a)*wide,-.30*noise(seed+2)).addScaledVector(e.path,flake?.45+.5*noise(seed+4):.75+.6*noise(seed+4));
+      const speed=(flake?1.6+2.2*noise(seed+5):2.2+3.4*noise(seed+5))*(.45+.55*q),drag=flake?.09:.12;
+      this.t.copy(front).addScaledVector(e.path,scale*.22*(noise(seed+7)-.35))
+        .addScaledVector(this.vel,speed*drag*(1-Math.exp(-age/drag))+.02).y-=.5*GRAVITY*(flake?.6:1)*age*age;
+      if(flake){
+        // A flake turns over as it falls: its width opens and closes while it spins.
+        const spin=age*(13+15*noise(seed+8))+a,length=scale*(.024+.020*noise(seed+9)),open=.25+.75*Math.abs(Math.cos(spin*1.3));
+        this.end.set(Math.cos(spin),Math.sin(spin),.3).multiplyScalar(length).add(this.t);
+        this.ink.copy(flakes[(j>>1)%flakes.length]).multiplyScalar(dim);
+        strokes.line(this.t,this.end,length*.34*open,this.ink,Math.min(1,2.6*left),.45);
+      }else{
+        // Two joined strokes make a fibre with a curl in it.
+        const reach=scale*(.040+.040*noise(seed+6))*(.5+.5*left);
+        this.axis.set(-this.vel.y,this.vel.x,0).normalize().multiplyScalar(reach*(noise(seed+10)-.5)*1.1);
+        this.vel.normalize();this.ink.copy(fibre).multiplyScalar(dim);
+        const thin=scale*(.0022+.0016*noise(seed+11)),light=Math.min(1,1.8*left);
+        this.end.copy(this.t).addScaledVector(this.vel,-reach).add(this.axis);strokes.line(this.end,this.t,thin,this.ink,light,.5);
+        this.t.copy(this.end).addScaledVector(this.vel,-reach*.9).sub(this.axis);strokes.line(this.end,this.t,thin,this.ink,light*.9,.3);
+      }
     }
   }
   dispose(){this.root.removeFromParent();this.drops.mesh.geometry.dispose();this.drops.mesh.dispose();}

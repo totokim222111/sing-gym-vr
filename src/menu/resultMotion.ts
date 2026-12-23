@@ -105,7 +105,7 @@ export class ResultMotion {
       if (this.newBest) {
         const slide = Math.max(0, Math.min(1, (age-timing.best) / .3));
         const flash=Math.sin(Math.PI*slide);
-        put(batch,ribbonTile,this.center,685,149,slide,1.02+.10*flash);
+        put(batch,ribbonTile,this.center,684,149,slide,.95+.10*flash);
         if(flash>.01)put(batch,glintTile,this.center,617+133*slide,129,flash,.65+.35*flash);
       }
       batch.end();

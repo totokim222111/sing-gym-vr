@@ -1,6 +1,7 @@
 import * as T from 'three';
-import { bakedGlove, sculptGlove, mechanicalGlove, type GloveCoating } from '../../render/gloveAppearance';
-import {findModel,type ArtMode,type GloveShape} from '../../render/models';
+import { bakedGlove, boxingGlove, gauntletGlove, sculptGlove, mechanicalGlove, type GloveCoating } from '../../render/gloveAppearance';
+import {warmModeMeshes} from '../../render/modeWarm';
+import {findGlove,type ArtMode,type GloveShape} from '../../render/models';
 import type { Hand } from '../../game/types';
 import { GlovePose } from '../../game/glovePose';
 import { KNUCKLE_DEPTH } from '../../game/gloveCalibration';
@@ -12,6 +13,7 @@ function glove(hand:number){
   fit.add(mesh);
   const root=new T.Group();root.add(fit);root.visible=false;return root;
 }
+const builders={mechanical:mechanicalGlove,sport:bakedGlove,boxing:boxingGlove,gauntlet:gauntletGlove};
 const SAMPLES=16;
 const TRAIL_TRIANGLES=[0,1,2,1,3,2] as const;
 export class Gloves implements SkinGloves {
@@ -27,6 +29,10 @@ export class Gloves implements SkinGloves {
   private legacy=this.roots.map(root=>root.children[0].children[0] as T.Mesh<T.BufferGeometry,GloveCoating>);
   private models:Partial<Record<GloveShape,ReturnType<typeof mechanicalGlove>[]>>={};
   private materials=this.legacy.map(mesh=>mesh.material);
+  private shown?:GloveShape;
+  // The renderer and scene of the last drawn hand. A hand that was never seen can change at once.
+  private drawn?:{renderer:T.WebGLRenderer;scene:T.Scene};
+  private pending?:{shape:GloveShape;steps:Generator<unknown>;waiting:boolean};
   constructor(private stage:T.Group){
     const forward=new T.Vector3(0,-1,0);
     for(const h of [0,1])this.align(h,forward);
@@ -40,20 +46,51 @@ export class Gloves implements SkinGloves {
   }
   setArt(mode:ArtMode,shape:GloveShape='mechanical'){
     if(mode==='new'&&!this.models[shape]){
-      const geometry=findModel(shape==='mechanical'?'mechanical-hand':'glove')?.geometry;
+      const geometry=findGlove(shape)?.geometry;
       if(geometry?.index&&geometry.getAttribute('color')?.itemSize===4){
-        const build=shape==='mechanical'?mechanicalGlove:bakedGlove;
         this.models[shape]=this.roots.map((root,i)=>{
-          const mesh=build(i,HAND_COLORS[i],geometry);
+          const mesh=builders[shape](i,HAND_COLORS[i],geometry);
+          mesh.visible=false;
+          mesh.onAfterRender=(renderer,scene)=>{this.drawn??={renderer,scene};};
           root.children[0].add(mesh);
           return mesh;
         });
       }
     }
+    if(mode==='new'&&this.shown){
+      if(this.pending?.shape===shape)return;
+      this.cancelPending();
+      if(this.shown===shape)return;
+      // Keep the current hand up while the chosen one downloads and compiles.
+      const next=this.models[shape];
+      if(!next)return;
+      if(this.drawn){
+        this.pending={shape,waiting:false,steps:warmModeMeshes(this.drawn.renderer,this.drawn.scene,next)};
+        return;
+      }
+    }
+    this.cancelPending();
+    this.show(mode==='new'&&this.models[shape]?shape:undefined);
+  }
+  private show(shape:GloveShape|undefined){
+    this.shown=shape;
     for(let i=0;i<2;i++){
-      const active=(mode==='new'&&this.models[shape]?.[i])||this.legacy[i];
+      const active=(shape&&this.models[shape]?.[i])||this.legacy[i];
       for(const mesh of this.roots[i].children[0].children)mesh.visible=mesh===active;
       this.materials[i]=active.material;
+    }
+  }
+  private cancelPending(){this.pending?.steps.return(undefined);this.pending=undefined;}
+  /** One preparation step a frame, then swap both hands together. */
+  private prepare(){
+    const pending=this.pending;
+    if(!pending||pending.waiting)return;
+    const {done,value}=pending.steps.next();
+    if(done){this.pending=undefined;this.show(pending.shape);}
+    else if(value instanceof Promise){
+      pending.waiting=true;
+      const resume=()=>{pending.waiting=false;};
+      void value.then(resume,resume);
     }
   }
   hit(hand:Hand,time:number){this.born[hand==='L'?0:1]=time;}
@@ -64,6 +101,7 @@ export class Gloves implements SkinGloves {
   reset(){this.count.fill(0);this.tracked.fill(0);this.born.fill(-100);}
   sample(hand:Hand,x:number,y:number,z:number,speed:number,time:number,tracked:boolean){const h=hand==='L'?0:1;this.tracked[h]=tracked?1:0;if(!tracked){this.count[h]=0;return;}const i=(h*SAMPLES+this.cursors[h])*4;this.history[i]=x;this.history[i+1]=y;this.history[i+2]=z;this.history[i+3]=time;this.cursors[h]=(this.cursors[h]+1)%SAMPLES;this.count[h]=Math.min(SAMPLES,this.count[h]+1);this.speeds[h]=speed;}
   update(time:number,camera:T.Camera){
+    this.prepare();
     camera.getWorldPosition(this.eye);this.eye.sub(this.stage.position);
     let vertex=0;
     for(let h=0;h<2;h++){

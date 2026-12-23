@@ -3,6 +3,9 @@ import { createMenu } from './controller';
 import { createRecordsStore } from '../records';
 import { createFavorites } from '../songs/favorites';
 import {housingOptions} from '../objects/orbs/housingRegistry';
+import {shellStyles} from '../objects/swords/shells';
+import {bladeChoices} from '../objects/swords/blades';
+import {gloveShapes} from '../render/models';
 import {defaultSettings,stepSetting,settingRows} from './settings';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Board } from './boards';
@@ -99,15 +102,15 @@ it('keeps taller favorites rows and their hit areas in the same global song orde
   board.dispose();parent.dispose();
 });
 
-it('fits all four interactive quick choices inside the 928 px strip',()=>{
+it('fits all five interactive quick choices inside the 928 px strip',()=>{
   stubCanvas();
   vi.stubGlobal('Image',class{async decode(){}});
   const quick=new QuickChoices();
-  const choices={venue:'lake',coach:'random',mood:'day',housing:'core'} as const;
+  const choices={venue:'lake',coach:'random',mood:'day',housing:'core',gear:'mechanical'} as const;
   quick.update(choices,0,true);
   const areas=quick.strip.areas;
-  expect(areas).toHaveLength(12);
-  for(const kind of ['venue','mood','coach','housing']){
+  expect(areas).toHaveLength(15);
+  for(const kind of ['venue','mood','coach','housing','gear']){
     for(const id of ['quickList/'+kind,'quickStep/'+kind+'/-1','quickStep/'+kind+'/1'])
       expect(areas.some(a=>a.id===id)).toBe(true);
   }
@@ -117,6 +120,18 @@ it('fits all four interactive quick choices inside the 928 px strip',()=>{
   const picks=board.areas.filter(a=>a.id.startsWith('quickPick/'));
   expect(picks.map(a=>a.id.split('/')[2])).toEqual(housingOptions.map(h=>h.id));
   expect(picks.every(a=>a.y+a.h<=lobbyHeight)).toBe(true);
+  // The cones of dual sword stay on the board as well.
+  quick.drawList(board,'housing',{...choices,mode:'sword',housing:'steel',gear:'beam'},0);
+  const cones=board.areas.filter(a=>a.id.startsWith('quickPick/'));
+  expect(cones.map(a=>a.id.split('/')[2])).toEqual(['random',...shellStyles]);
+  expect(cones.every(a=>a.y>=100&&a.y+a.h<=773)).toBe(true);
+  // The strip steps through fists in boxing and blades in dual sword; neither has a random entry.
+  for(const [mode,gear,ids] of [['boxing','mechanical',gloveShapes],['sword','beam',bladeChoices]] as const){
+    quick.drawList(board,'gear',{...choices,mode,gear},0);
+    expect(board.areas.filter(a=>a.id.startsWith('quickPick/')).map(a=>a.id.split('/')[2])).toEqual([...ids]);
+    let id:string=gear;
+    for(const expected of [...ids.slice(1),gear])expect(id=cycleChoice('gear',id,1,mode==='sword')).toBe(expected);
+  }
   board.dispose();quick.strip.dispose();quick.dispose();
 });
 
@@ -124,7 +139,7 @@ it('draws all 20 venues and the random choice with hit areas clipped to the boar
   const {rect,clip}=stubCanvas();
   const quick=new QuickChoices();
   const board=new Board(lobbyWidth,lobbyHeight,'venue-list',lobbyBounds);
-  const choices={venue:'venue-19',coach:'random',mood:'day',housing:'core'} as const;
+  const choices={venue:'venue-19',coach:'random',mood:'day',housing:'core',gear:'mechanical'} as const;
   const layout=quick.listLayout('venue',choices),{bounds,content,height}=layout;
   const thumb=listScrollbar(0,content,bounds.h)!;
   const last='quickPick/venue/venue-19';
@@ -184,7 +199,7 @@ it('keeps keyboard focus, paging and favourites aligned with playable global ind
   const favorites=createFavorites(null);
   const menu=createMenu({
     scene:new Scene(),eyeHeight:()=>1.65,songs:library,records:createRecordsStore(null),favorites,
-    profile:()=>({...defaultSettings}),lobbyChoices:()=>({mode:'boxing',venue:'lake',mood:'day',coach:'random',housing:'steel'}),
+    profile:()=>({...defaultSettings}),lobbyChoices:()=>({mode:'boxing',venue:'lake',mood:'day',coach:'random',housing:'steel',gear:'beam'}),
     previewAvailable:()=>false,loadChart:()=>{throw Error('Unexpected chart load');},inputs:()=>[],haptic:()=>{},
   });
   const controls=menu as unknown as {activate(id:string):void;lobbyOffset:number};
@@ -248,7 +263,7 @@ it('rebuilds settled alternate-mode pages for a changed library, selection and s
   const menu=createMenu({
     scene:new Scene(), eyeHeight:()=>1.65, songs:boxing, modeSongs:()=>sword,
     profile:()=>({...defaultSettings,weight}), records,
-    lobbyChoices:(mode='boxing')=>({mode,venue:'lake',mood:'day',coach:'random',housing}),
+    lobbyChoices:(mode='boxing')=>({mode,venue:'lake',mood:'day',coach:'random',housing,gear:'mechanical'}),
     selectMode, previewAvailable:()=>false, loadChart:()=>{throw Error('불필요한 채보 요청');}, inputs:()=>[], haptic:()=>{},
   });
   try{

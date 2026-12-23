@@ -45,7 +45,7 @@ export function* buildObjects(context:SkinContext):Generator<void,GameObjects> {
   stage.add(notes.root,sabers.root,effects.root,strokes.mesh);
   // Each bead's halo goes into the stage's shared glow batch (the boxing targets reset it every frame).
   notes.glow=glows(stage);
-  // Build all nine bead × cone programs now, so a style chosen later or picked at random per song is ready.
+  // Build every bead × cone program now (three by four), so a style chosen later or picked at random per song is ready.
   if(!context.deferShaders)void finish.precompile(renderer,new PerspectiveCamera()).catch(()=>{});
   const gloves=objects.gloves,blades=attachSabers(gloves.roots);
   const setHands=gloves.setArt!.bind(gloves);

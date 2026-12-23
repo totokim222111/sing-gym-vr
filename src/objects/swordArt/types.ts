@@ -4,7 +4,7 @@ export type Hand = 'L' | 'R';
 /** The glowing sphere in the hand's colour. The index in this list is the shader's BEAD define. */
 export const beadStyles = ['gel','plasma','crystal'] as const;
 /** The hard cone around it. The index in this list is the shader's SHELL define. */
-export const shellStyles = ['steel','rune','lacquer'] as const;
+export const shellStyles = ['steel','rune','lacquer','bamboo'] as const;
 export type BeadStyle = typeof beadStyles[number];
 export type ShellStyle = typeof shellStyles[number];
 export type NoteKind = 'directional' | 'any';

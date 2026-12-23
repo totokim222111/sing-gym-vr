@@ -1,5 +1,5 @@
 import { localLibrary, libraryEvent } from './local';
-import { readSongSource, type SongSource } from './format';
+import { displayTitle, readSongSource, type SongSource } from './format';
 
 import {modes} from '../game/modes';
 import type { GameMode } from '../game/types';
@@ -92,5 +92,5 @@ export async function loadLibrary(): Promise<SongEntry[]> {
   return [
     ...(bundled.status === 'fulfilled' ? bundled.value : []),
     ...(local.status === 'fulfilled' ? local.value : []),
-  ];
+  ].map(song => ({ ...song, title: displayTitle(song.title) }));
 }

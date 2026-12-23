@@ -9,7 +9,7 @@ import type {Chart,Direction,Hand} from './types';
 
 const directions=Object.keys(DIRECTIONS) as Direction[];
 const margins=Object.keys(contactAngles) as ContactMargin[];
-const housings=['core','pad','gem','plate','turbine','gyro','forge','optic'];
+const housings=['core','pad','gem','plate','turbine','gyro','forge','optic','drum','speaker'];
 function setup(dir:Direction,margin:ContactMargin){
   const hand:Hand=allowedDirection('L',dir)?'L':'R';
   const chart={duration:3,bpm:120,difficulty:{id:'normal'},notes:[

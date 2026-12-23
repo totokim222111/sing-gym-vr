@@ -17,149 +17,11 @@ const facetsGLSL=`const vec4 facetPlane[${FACETS}]=vec4[${FACETS}](${gemFacets.m
   const k=1/(h*Math.hypot(x,y,z)),tier=[.24,.55,1,.36,.85,.18,.70][(i*5+3)%7];
   return `vec4(${(x*k).toFixed(5)},${(y*k).toFixed(5)},${(z*k).toFixed(5)},${tier.toFixed(2)})`;}).join(',')});`;
 
-export interface SwordStyle {bead:BeadStyle; shell:ShellStyle}
-const defines=({bead,shell}:SwordStyle)=>({BEAD:beadStyles.indexOf(bead),SHELL:shellStyles.indexOf(shell)});
 /**
- * Plasma filaments: four bolts steered on the CPU once per frame (direction, reach and flicker), each built here
- * as a kinked polyline with a fork (three points: kink, end, fork tip) for both nucleus positions: the centre of
- * a free bead and the open half under a cone. The shader only turns them per note and measures their distance.
+ * The studio shared by the targets, the hilt and the solid sword blades: footprint-filtered lines, the three
+ * analytic light cards and the metal lobe. Needs pbrGLSL before it and `studioTone` set in main().
  */
-const FILAMENTS=4;
-/** The nucleus under a cone, in bead radii: in the open half, toward the eye. */
-export const HOODED_NUCLEUS=[0,-.52,.16] as const;
-const steer=new T.Vector3(),side=new T.Vector3(),side2=new T.Vector3(),nucleus=new T.Vector3(),kink=new T.Vector3();
-const across=new T.Vector3(.31,.83,.47).normalize();
-function boltPoints(seconds:number,i:number,d:T.Vector3,crawl:number,hooded:boolean,out:T.Vector4[]){
-  nucleus.set(0,0,0);if(hooded)nucleus.set(...HOODED_NUCLEUS);
-  const b=nucleus.dot(d),L=(-b+Math.sqrt(Math.max(0,b*b-nucleus.lengthSq()+.90)))*crawl;
-  side.crossVectors(d,across).normalize();side2.crossVectors(d,side);
-  const ph=seconds*(3.1+i*.7)+i*2.3,o=(hooded?3*FILAMENTS:0)+3*i;
-  kink.copy(nucleus).addScaledVector(d,L*.45).addScaledVector(side,Math.cos(ph)*L*.22).addScaledVector(side2,Math.sin(ph*1.3)*L*.22);
-  out[o].set(kink.x,kink.y,kink.z,0);
-  const e=steer.copy(nucleus).addScaledVector(d,L).addScaledVector(side2,Math.cos(ph*.8)*L*.12).addScaledVector(side,-Math.sin(ph*1.1)*L*.12);
-  out[o+1].set(e.x,e.y,e.z,0);
-  kink.addScaledVector(d,L*.34*.55).addScaledVector(side2,L*.34*.80);
-  out[o+2].set(kink.x,kink.y,kink.z,0);
-}
-const direction=new T.Vector3();
-function steerFilaments(seconds:number,paths:T.Vector4[],flicker:number[],points:T.Vector4[]){
-  for(let i=0;i<FILAMENTS;i++){
-    const t=seconds;
-    // A fan across the open half, in the plane facing the player, each arm swinging slowly.
-    const a=Math.PI*(.94+.40*i)+.38*Math.sin(t*(.29+.05*i)+1.1*i);
-    const d=direction.set(Math.cos(a),.92*Math.sin(a)-.10,.22*Math.sin(t*(.25+.04*i)+i*2.09)).normalize();
-    const crawl=.70+.30*T.MathUtils.smoothstep(.5+.5*Math.sin(t*(.83+.11*i)+i*1.9),.15,.85);
-    paths[i].set(d.x,d.y,d.z,crawl);
-    flicker[i]=.80+.20*Math.sin(t*(9+i*2.3)+i)*Math.sin(t*(5.3+i*.9)+2*i);
-    boltPoints(t,i,d,crawl,false,points);boltPoints(t,i,d,crawl,true,points);
-  }
-}
-
-/**
- * The material of every sword target, cut piece and saber hilt. A song shows one bead and one cone, so the
- * program is specialised per combination with two defines: each of the nine programs carries only its own
- * two finishes. Hands and note kinds still share each draw. `precompile` builds all nine up front, so a
- * style shown for the first time compiles nothing. Reflections are the place's prefiltered probe plus a dark
- * studio with three bright cards evaluated analytically: no texture, no extra pass. Fine detail is
- * integrated over its pixel footprint.
- */
-export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisampled?:boolean}&Partial<SwordStyle>={}){
-  const filamentPaths=Array.from({length:FILAMENTS},()=>new T.Vector4()),filamentFlicker=new Array<number>(FILAMENTS).fill(1);
-  const filamentPoints=Array.from({length:6*FILAMENTS},()=>new T.Vector4());
-  const uniforms={...lightingUniforms(),seconds:{value:0},viewportHeight:{value:900},mint:{value:handTint.L},coral:{value:handTint.R},
-    filamentPaths:{value:filamentPaths},filamentFlicker:{value:filamentFlicker},filamentPoints:{value:filamentPoints}};
-  const style:SwordStyle={bead,shell};
-  const material=new T.ShaderMaterial({uniforms,alphaToCoverage:multisampled,defines:defines(style),
-    blending:multisampled?T.NoBlending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
-    vertexShader:`
-    ${lookNormalGLSL}
-    attribute float role,partSide;
-    attribute vec4 state,cutRotation;
-    attribute vec3 posB,posC,nrmB,nrmC;
-    uniform float seconds;
-    varying float projectedDepth;varying vec3 P,N,local,axisX,axisY,eyeModel;
-    varying vec4 paint;
-    varying float finish,fade,piece,hood,spin;
-    vec3 rotateQ(vec3 p,vec4 q){return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);}
-    vec3 chipOffset(vec3 p){
-      vec3 q=floor(p*2600.+.5);
-      return fract(sin(vec3(dot(q,vec3(12.9898,78.233,37.719)),dot(q,vec3(39.346,11.135,83.155)),dot(q,vec3(73.156,52.235,9.151))))*43758.5453)-.5;
-    }
-    void main(){
-      const float bead=float(BEAD),shell=float(SHELL);
-      hood=step(4095.5,role);float packed=role-4096.*hood;
-      float roleA=mod(packed,16.),roleB=mod(floor(packed/16.+.001),16.),roleC=floor(packed/256.+.001);
-      float alt=roleA<1.5?bead:shell;
-      vec3 p=alt<.5?position:alt<1.5?posB:posC;
-      vec3 n=alt<.5?normal:alt<1.5?nrmB:nrmC;
-      float part=alt<.5?roleA:alt<1.5?roleB:roleC;
-      float split=max(0.,state.z);
-      local=p;paint=state;finish=part;fade=1.;piece=partSide;
-      // The note's own seed (state.y), stable while it flies: filament turn, wobble phase, sparkle timing.
-      spin=state.y-.5;
-      // The cut faces only exist once the bead parts; on a whole note they would show through the slit.
-      if(part>.5&&part<1.5&&state.z<=0.)p=vec3(0.);
-      vec3 ax=vec3(1.,0.,0.),ay=vec3(0.,1.,0.);
-      #if SHELL==1
-      // Basalt is hewn: every vertex moves by a hash of its own position, so the faces stay closed.
-      if(part>1.5&&part<4.5)p+=chipOffset(p)*vec3(.0042,.0030,.0042);
-      #endif
-      if(partSide!=0.){
-        // The halves burst apart and drag to a stop. They stay solid and near full
-        // size while the cut reads, then shrink away about their own centres.
-        float open=1.-exp(-5.2*split);
-        float size=mix(1.,.72,smoothstep(0.,.42,split))*(1.-smoothstep(.27,${SPLIT_END},split));
-        p*=size;
-        // Both parts of the target leave along the plane the blade really cut.
-        vec3 apart=normalize(mix(vec3(1.,0.,0.),rotateQ(vec3(1.,0.,0.),cutRotation),.7));
-        if(part<1.5){
-          #if BEAD==0
-            // Jelly: a slow squash along a drifting axis, volume kept, then the soft peel when cut.
-            float ph=seconds*1.75+state.y*6.2831853;
-            vec3 axis=normalize(vec3(.45*sin(ph*.41),1.,.38*cos(ph*.33)));
-            float w=.024*sin(ph)+.011*sin(ph*1.71+1.3)+split*.11*sin(split*18.);
-            float along=dot(p,axis);
-            p+=axis*along*w-(p-axis*along)*w*.5;
-            float a=-partSide*open*1.05;
-            mat2 peel=mat2(cos(a),sin(a),-sin(a),cos(a));
-            p.xz=peel*p.xz;n.xz=peel*n.xz;ax.xz=peel*ax.xz;ay.xz=peel*ay.xz;
-            p.x+=partSide*.118*open;
-          #elif BEAD==1
-            // Plasma: the glass halves part fast and collapse while the core flashes out.
-            float a=-partSide*open*1.10;
-            mat2 peel=mat2(cos(a),sin(a),-sin(a),cos(a));
-            p*=1.-.62*smoothstep(.08,.9,split);
-            p.xz=peel*p.xz;n.xz=peel*n.xz;ax.xz=peel*ax.xz;ay.xz=peel*ay.xz;
-            p.x+=partSide*.122*open;
-          #else
-            // Crystal: a rigid cleave. The halves keep their facets and tumble apart.
-            float a=-partSide*open*.62;
-            mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
-            p.xy=turn*p.xy;n.xy=turn*n.xy;ax.xy=turn*ax.xy;ay.xy=turn*ay.xy;
-            p.x+=partSide*.125*open;
-          #endif
-          p=rotateQ(p,cutRotation);n=rotateQ(n,cutRotation);ax=rotateQ(ax,cutRotation);ay=rotateQ(ay,cutRotation);
-        }else{
-          float a=-partSide*(open*.55+split*.75);
-          mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
-          p.xy=turn*(p.xy-vec2(0.,-.018))+vec2(0.,-.018);n.xy=turn*n.xy;
-          p+=apart*partSide*.130*open;
-          p.y+=.045*open;
-        }
-        fade=1.-smoothstep(.52,${SPLIT_END},split);
-      }
-      mat4 m=modelMatrix*instanceMatrix;vec4 w=m*vec4(p,1.);
-      P=w.xyz;N=lookNormal(mat3(m),n);gl_Position=projectionMatrix*viewMatrix*w;
-      // The eye from the note's centre in model axes: one value per note (the crystal's sparkle sits on it).
-      vec3 toEye=cameraPosition-m[3].xyz;eyeModel=vec3(dot(toEye,m[0].xyz),dot(toEye,m[1].xyz),dot(toEye,m[2].xyz));
-      axisX=normalize(mat3(m)*ax);axisY=normalize(mat3(m)*ay);
-      projectedDepth=gl_Position.w/(projectionMatrix[1][1]*max(.00001,length(m[0].xyz)));
-    }`,fragmentShader:`
-    ${pbrGLSL}
-    uniform float viewportHeight;varying float projectedDepth;varying vec3 P,N,local,axisX,axisY,eyeModel;varying vec4 paint;varying float finish,fade,piece,hood,spin;
-    uniform vec3 mint,coral;uniform float seconds;
-    uniform vec4 filamentPoints[${6*FILAMENTS}];uniform float filamentFlicker[${FILAMENTS}];
-    ${card('KEY',[-.48,.69,.56])}
+export const studioGLSL=`${card('KEY',[-.48,.69,.56])}
     ${card('STRIP',[.86,.16,.48])}
     ${card('BACK',[.12,.62,-.78])}
     vec3 studioTone;
@@ -249,7 +111,186 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
       vec3 f0=mix(vec3(.045),base,metal),F=f0+(1.-f0)*pow5(1.-nv);
       vec3 spec=reflectedSky(r,rough)*(1.-.36*rough)+cards(r,rough)*cardGain*(1.-.5*rough);
       return (base*(1.-metal)*wrappedIrradiance(n)+spec*F)*ao+lookRim*pow(1.-nv,4.)*(.035+.38*nightAmount)*ao;
+    }`;
+
+export interface SwordStyle {bead:BeadStyle; shell:ShellStyle}
+const defines=({bead,shell}:SwordStyle)=>({BEAD:beadStyles.indexOf(bead),SHELL:shellStyles.indexOf(shell)});
+/**
+ * Plasma filaments: four bolts steered on the CPU once per frame (direction, reach and flicker), each built here
+ * as a kinked polyline with a fork (three points: kink, end, fork tip) for both nucleus positions: the centre of
+ * a free bead and the open half under a cone. The shader only turns them per note and measures their distance.
+ */
+const FILAMENTS=4;
+/** The nucleus under a cone, in bead radii: in the open half, toward the eye. */
+export const HOODED_NUCLEUS=[0,-.52,.16] as const;
+const steer=new T.Vector3(),side=new T.Vector3(),side2=new T.Vector3(),nucleus=new T.Vector3(),kink=new T.Vector3();
+const across=new T.Vector3(.31,.83,.47).normalize();
+function boltPoints(seconds:number,i:number,d:T.Vector3,crawl:number,hooded:boolean,out:T.Vector4[]){
+  nucleus.set(0,0,0);if(hooded)nucleus.set(...HOODED_NUCLEUS);
+  const b=nucleus.dot(d),L=(-b+Math.sqrt(Math.max(0,b*b-nucleus.lengthSq()+.90)))*crawl;
+  side.crossVectors(d,across).normalize();side2.crossVectors(d,side);
+  const ph=seconds*(3.1+i*.7)+i*2.3,o=(hooded?3*FILAMENTS:0)+3*i;
+  kink.copy(nucleus).addScaledVector(d,L*.45).addScaledVector(side,Math.cos(ph)*L*.22).addScaledVector(side2,Math.sin(ph*1.3)*L*.22);
+  out[o].set(kink.x,kink.y,kink.z,0);
+  const e=steer.copy(nucleus).addScaledVector(d,L).addScaledVector(side2,Math.cos(ph*.8)*L*.12).addScaledVector(side,-Math.sin(ph*1.1)*L*.12);
+  out[o+1].set(e.x,e.y,e.z,0);
+  kink.addScaledVector(d,L*.34*.55).addScaledVector(side2,L*.34*.80);
+  out[o+2].set(kink.x,kink.y,kink.z,0);
+}
+const direction=new T.Vector3();
+function steerFilaments(seconds:number,paths:T.Vector4[],flicker:number[],points:T.Vector4[]){
+  for(let i=0;i<FILAMENTS;i++){
+    const t=seconds;
+    // A fan across the open half, in the plane facing the player, each arm swinging slowly.
+    const a=Math.PI*(.94+.40*i)+.38*Math.sin(t*(.29+.05*i)+1.1*i);
+    const d=direction.set(Math.cos(a),.92*Math.sin(a)-.10,.22*Math.sin(t*(.25+.04*i)+i*2.09)).normalize();
+    const crawl=.70+.30*T.MathUtils.smoothstep(.5+.5*Math.sin(t*(.83+.11*i)+i*1.9),.15,.85);
+    paths[i].set(d.x,d.y,d.z,crawl);
+    flicker[i]=.80+.20*Math.sin(t*(9+i*2.3)+i)*Math.sin(t*(5.3+i*.9)+2*i);
+    boltPoints(t,i,d,crawl,false,points);boltPoints(t,i,d,crawl,true,points);
+  }
+}
+
+/**
+ * The material of every sword target, cut piece and saber hilt. A song shows one bead and one cone, so the
+ * program is specialised per combination with two defines: each of the twelve programs carries only its own
+ * two finishes. Hands and note kinds still share each draw. `precompile` builds all twelve up front, so a
+ * style shown for the first time compiles nothing. Reflections are the place's prefiltered probe plus a dark
+ * studio with three bright cards evaluated analytically: no texture, no extra pass. Fine detail is
+ * integrated over its pixel footprint.
+ */
+export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisampled?:boolean}&Partial<SwordStyle>={}){
+  const filamentPaths=Array.from({length:FILAMENTS},()=>new T.Vector4()),filamentFlicker=new Array<number>(FILAMENTS).fill(1);
+  const filamentPoints=Array.from({length:6*FILAMENTS},()=>new T.Vector4());
+  const uniforms={...lightingUniforms(),seconds:{value:0},viewportHeight:{value:900},mint:{value:handTint.L},coral:{value:handTint.R},
+    filamentPaths:{value:filamentPaths},filamentFlicker:{value:filamentFlicker},filamentPoints:{value:filamentPoints}};
+  const style:SwordStyle={bead,shell};
+  const material=new T.ShaderMaterial({uniforms,alphaToCoverage:multisampled,defines:defines(style),
+    blending:multisampled?T.NoBlending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    vertexShader:`
+    ${lookNormalGLSL}
+    attribute float role,partSide;
+    attribute vec4 state,cutRotation;
+    #if SHELL==3
+    // Declared attributes count against the limit of 16 even when unused: only what this program reads.
+    attribute vec4 posD,leafD;attribute vec3 nrmD;varying vec4 leaf;
+    #if BEAD==2
+    attribute vec3 posC,nrmC;
+    #endif
+    #else
+    attribute vec3 posB,posC,nrmB,nrmC;
+    #endif
+    uniform float seconds;
+    varying float projectedDepth;varying vec3 P,N,local,axisX,axisY,eyeModel;
+    varying vec4 paint;
+    varying float finish,fade,piece,hood,spin;
+    vec3 rotateQ(vec3 p,vec4 q){return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);}
+    vec3 chipOffset(vec3 p){
+      vec3 q=floor(p*2600.+.5);
+      return fract(sin(vec3(dot(q,vec3(12.9898,78.233,37.719)),dot(q,vec3(39.346,11.135,83.155)),dot(q,vec3(73.156,52.235,9.151))))*43758.5453)-.5;
     }
+    void main(){
+      const float bead=float(BEAD),shell=float(SHELL);
+      hood=step(4095.5,role);float packed=role-4096.*hood;
+      float roleA=mod(packed,16.),roleB=mod(floor(packed/16.+.001),16.),roleC=floor(packed/256.+.001);
+      #if SHELL==3
+      // The bamboo cone brings its own triangles, roles and husk coordinates; hilts and droplets carry a plain copy.
+      #if BEAD==2
+      vec3 p=posC,n=nrmC;
+      #else
+      vec3 p=position,n=normal;
+      #endif
+      float part=roleA;leaf=leafD;
+      if(roleA>1.5){p=posD.xyz;n=nrmD;part=posD.w;}
+      #else
+      float alt=roleA<1.5?bead:shell;
+      vec3 p=alt<.5?position:alt<1.5?posB:posC;
+      vec3 n=alt<.5?normal:alt<1.5?nrmB:nrmC;
+      float part=alt<.5?roleA:alt<1.5?roleB:roleC;
+      #endif
+      float split=max(0.,state.z);
+      local=p;paint=state;finish=part;fade=1.;piece=partSide;
+      // The note's own seed (state.y), stable while it flies: filament turn, wobble phase, sparkle timing.
+      spin=state.y-.5;
+      // The cut faces only exist once the bead parts; on a whole note they would show through the slit.
+      if(part>.5&&part<1.5&&state.z<=0.)p=vec3(0.);
+      vec3 ax=vec3(1.,0.,0.),ay=vec3(0.,1.,0.);
+      #if SHELL==1
+      // Basalt is hewn: every vertex moves by a hash of its own position, so the faces stay closed.
+      if(part>1.5&&part<4.5)p+=chipOffset(p)*vec3(.0042,.0030,.0042);
+      #endif
+      if(partSide!=0.){
+        // The halves burst apart and drag to a stop. They stay solid and near full
+        // size while the cut reads, then shrink away about their own centres.
+        float open=1.-exp(-5.2*split);
+        float size=mix(1.,.72,smoothstep(0.,.42,split))*(1.-smoothstep(.27,${SPLIT_END},split));
+        p*=size;
+        // Both parts of the target leave along the plane the blade really cut.
+        vec3 apart=normalize(mix(vec3(1.,0.,0.),rotateQ(vec3(1.,0.,0.),cutRotation),.7));
+        if(part<1.5){
+          #if BEAD==0
+            // Jelly: a slow squash along a drifting axis, volume kept, then the soft peel when cut.
+            float ph=seconds*1.75+state.y*6.2831853;
+            vec3 axis=normalize(vec3(.45*sin(ph*.41),1.,.38*cos(ph*.33)));
+            float w=.024*sin(ph)+.011*sin(ph*1.71+1.3)+split*.11*sin(split*18.);
+            float along=dot(p,axis);
+            p+=axis*along*w-(p-axis*along)*w*.5;
+            float a=-partSide*open*1.05;
+            mat2 peel=mat2(cos(a),sin(a),-sin(a),cos(a));
+            p.xz=peel*p.xz;n.xz=peel*n.xz;ax.xz=peel*ax.xz;ay.xz=peel*ay.xz;
+            p.x+=partSide*.118*open;
+          #elif BEAD==1
+            // Plasma: the glass halves part fast and collapse while the core flashes out.
+            float a=-partSide*open*1.10;
+            mat2 peel=mat2(cos(a),sin(a),-sin(a),cos(a));
+            p*=1.-.62*smoothstep(.08,.9,split);
+            p.xz=peel*p.xz;n.xz=peel*n.xz;ax.xz=peel*ax.xz;ay.xz=peel*ay.xz;
+            p.x+=partSide*.122*open;
+          #else
+            // Crystal: a rigid cleave. The halves keep their facets and tumble apart.
+            float a=-partSide*open*.62;
+            mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+            p.xy=turn*p.xy;n.xy=turn*n.xy;ax.xy=turn*ax.xy;ay.xy=turn*ay.xy;
+            #if SHELL==3
+            float b=-partSide*open*.70;mat2 peel=mat2(cos(b),sin(b),-sin(b),cos(b));
+            p.xz=peel*p.xz;n.xz=peel*n.xz;ax.xz=peel*ax.xz;ay.xz=peel*ay.xz;
+            #endif
+            p.x+=partSide*.125*open;
+          #endif
+          p=rotateQ(p,cutRotation);n=rotateQ(n,cutRotation);ax=rotateQ(ax,cutRotation);ay=rotateQ(ay,cutRotation);
+        }
+        #if SHELL==3
+        else{
+          // Bamboo splits clean: each jaw leaves with its half of the bead, and the section turns to the player.
+          float a=-partSide*(split*.42+open*(BEAD==2?.62:0.)),b=-partSide*open*(BEAD==2?.70:1.05);
+          mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a)),peel=mat2(cos(b),sin(b),-sin(b),cos(b));
+          p.xy=turn*p.xy;n.xy=turn*n.xy;p.xz=peel*p.xz;n.xz=peel*n.xz;
+          p.x+=partSide*.124*open;
+          p=rotateQ(p,cutRotation);n=rotateQ(n,cutRotation);
+        }
+        #else
+        else{
+          float a=-partSide*(open*.55+split*.75);
+          mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+          p.xy=turn*(p.xy-vec2(0.,-.018))+vec2(0.,-.018);n.xy=turn*n.xy;
+          p+=apart*partSide*.130*open;
+          p.y+=.045*open;
+        }
+        #endif
+        fade=1.-smoothstep(.52,${SPLIT_END},split);
+      }
+      mat4 m=modelMatrix*instanceMatrix;vec4 w=m*vec4(p,1.);
+      P=w.xyz;N=lookNormal(mat3(m),n);gl_Position=projectionMatrix*viewMatrix*w;
+      // The eye from the note's centre in model axes: one value per note (the crystal's sparkle sits on it).
+      vec3 toEye=cameraPosition-m[3].xyz;eyeModel=vec3(dot(toEye,m[0].xyz),dot(toEye,m[1].xyz),dot(toEye,m[2].xyz));
+      axisX=normalize(mat3(m)*ax);axisY=normalize(mat3(m)*ay);
+      projectedDepth=gl_Position.w/(projectionMatrix[1][1]*max(.00001,length(m[0].xyz)));
+    }`,fragmentShader:`
+    ${pbrGLSL}
+    uniform float viewportHeight;varying float projectedDepth;varying vec3 P,N,local,axisX,axisY,eyeModel;varying vec4 paint;varying float finish,fade,piece,hood,spin;
+    uniform vec3 mint,coral;uniform float seconds;
+    uniform vec4 filamentPoints[${6*FILAMENTS}];uniform float filamentFlicker[${FILAMENTS}];
+    ${studioGLSL}
     vec3 toWorld(vec3 d){vec3 az=cross(axisX,axisY);return normalize(d.x*axisX+d.y*axisY+d.z*az);}
     vec3 toModel(vec3 d){vec3 az=cross(axisX,axisY);return normalize(vec3(dot(d,axisX),dot(d,axisY),dot(d,az)));}
     // ---------- beads ----------
@@ -521,7 +562,7 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
       c=mix(c,tint*1.25+vec3(.06),glow)+tint*spill*(band?.16:.10)*(1.-glow);
       if(lipEdge)c*=1.10;
     }
-    #else
+    #elif SHELL==2
     void cone(inout vec3 c,vec3 n,vec3 v,vec3 r,float nv,vec3 tint,float seat,float theta,float rr){
       bool body=finish>1.5&&finish<2.5,gold=finish>4.5&&finish<5.5,inner=finish>3.5&&finish<4.5;
       // A faint cool light along the silhouette keeps the black body apart from a night sky.
@@ -586,6 +627,93 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
       nacre*=mix(1.,.62,nightAmount);
       c=paintCoverage(lac,mix(lac,nacre,.95),pearl)+vec3(.30,.42,.62)*edgeCool;
 
+    }
+    #else
+    // leaf: distance to the husk's edge, share of its length, angle from its midrib, tone of the husk.
+    // On the cut section: skin radius, -, 1 for the flat face or 2 for the hollow.
+    varying vec4 leaf;
+    // The flesh laid open: pale walls, stacked chambers parted by thin floors, and the husks' layers at the skin.
+    vec3 flesh(vec3 n,vec3 v,vec3 tint,float seat,float rr){
+      float depth=leaf.x-rr,storey=seat/.0132,w=fwidth(storey);
+      bool hollow=leaf.z>1.5;
+      float floors=stripe(storey,.15,w);
+      vec3 pale=vec3(1.,.92,.55),c=pale*(.42+.62*wrappedIrradiance(n))*mix(1.,.80,nightAmount);
+      if(hollow){
+        c=mix(c*vec3(.46,.42,.34)+tint*.14,c*1.05,floors);
+      }else{
+        float dw=fwidth(depth);
+        float room=(1.-floors)*smoothstep(.0085,.0085+.004+dw,depth);
+        c=mix(c,c*vec3(.58,.52,.40)+tint*.10,room);
+        float layers=stripe(depth/.0030,.13,dw/.0030)*(1.-smoothstep(.0085,.0085+dw+.0005,depth));
+        c=mix(c,vec3(.17,.17,.05)*(.4+.6*wrappedIrradiance(n)),layers*.75);
+      }
+      return c;
+    }
+    void cone(inout vec3 c,vec3 n,vec3 v,vec3 r,float nv,vec3 tint,float seat,float theta,float rr){
+      bool face=finish>1.5&&finish<2.5,inner=finish>3.5&&finish<4.5,gap=finish>4.5&&finish<5.5;
+      if(inner){c=flesh(n,v,tint,seat,rr);return;}
+      float e=leaf.x,along=leaf.y,few=fwidth(e),px=fwidth(seat);
+      if(gap){
+        // Light from inside spills out from under the husk's edge and dies away over the one below.
+        float g=exp(min(0.,e)/.0009);
+        c=vec3(.030,.026,.012)*wrappedIrradiance(n)+tint*(.08+1.05*g)+vec3(.10)*g*g;
+        return;
+      }
+      // Older husks low on the shoot are brown, the young ones olive; each has its own tone. The hand's colour
+      // stains them, so a left shoot leans green and a right one russet.
+      vec3 stain=mix(vec3(1.),tint*1.7,.20);
+      float age=smoothstep(.2,.8,.62-seat*3.2+1.1*(leaf.w-.5)+.36*(paint.x-.5));
+      vec3 base=mix(vec3(.125,.200,.022),vec3(.280,.105,.020),age);
+      float rib=leaf.z*30.,ribW=fwidth(rib);
+      // The free target's band is a plain strip of the same bamboo.
+      float groove=0.,pale=0.,fleck=0.,rough=.44,foot=1.-step(.25,along);
+      vec3 bn=n,round=toWorld(normalize(vec3(local.z,0.,-local.x)+vec3(1e-5)));
+      if(face){
+        // Lengthwise ribs run together toward the tip. Their slope tips the silky highlight.
+        // Every fourth one is a stout vein.
+        groove=.65*stripe(rib,.12,ribW)+.55*stripe(rib*.25,.045,ribW*.25);
+        float phase=rib*6.2831853,slope=sineMeanAt(phase,phase);
+        float roll=(1.-smoothstep(0.,.0065,e))*sign(leaf.z);
+        bn=normalize(n+round*(.17*slope+.42*roll));
+        // Paler and greener where the husk wraps the shoot, darker toward its leaf tip.
+        base=mix(base,mix(vec3(.500,.560,.130),vec3(.640,.370,.110),age),.85*(1.-smoothstep(.0,.62,along)));
+        base=mix(base,vec3(.120,.040,.040),.60*smoothstep(.62,.98,along)*smoothstep(.002,.010,e));
+        // Purple-brown flecks gather near the tip: short dashes along the ribs.
+        vec2 q=vec2(rib*.5,seat*105.+leaf.w*17.),cellW=fwidth(q);
+        float share=.62*smoothstep(.40,.92,along),far=smoothstep(.45,1.1,max(cellW.x,cellW.y));
+        float h=hash3(vec3(floor(q),floor(leaf.w*97.)));
+        vec2 d=(fract(q)-.5)*vec2(1.,.62);
+        float dash=(1.-smoothstep(.10+.16*fract(h*37.),.30+cellW.x,length(d)))*step(1.-share,h);
+        fleck=mix(dash,share*.22,far);
+        // The fibrous edge: pale, and frayed rib by rib.
+        float fray=.0030+.0026*mix(hash1(floor(rib*1.5)+floor(leaf.w*31.)*7.),.5,smoothstep(.4,1.,ribW*1.5));
+        pale=1.-smoothstep(fray-.0012-few,fray+.0004+few,e);
+      }else{
+        // The cut node at the foot: a pale ring with its row of root buds.
+        base=vec3(.56,.45,.19);rough=.55;
+        float a=theta*3.8197,arc=.2618*rr;
+        fleck=foot*.85*discMean(vec2((fract(a)-.5)*arc,seat+.0105),.0034,.0007);
+        pale=foot*pipeW(seat+.0175,.0016,px)*.6;
+      }
+      base*=stain;
+      base=mix(base,base*.42,groove*.75);
+      base=mix(base,vec3(.115,.040,.050),fleck*.80);
+      base=mix(base,vec3(.62,.53,.29)*mix(vec3(1.),stain,.35),pale*.85);
+      // A dry, silky sheen: the painted sky and one broad card, no wet reflection.
+      vec3 sr=reflect(-v,bn);float bnv=max(.001,dot(bn,v)),F=.045+.40*pow5(1.-bnv);
+      vec3 sky=mix(lookGround*.21,lookSky*.85,smoothstep(-.28,.6,sr.y));
+      float ao=face?mix(.86,1.,smoothstep(0.,.12,along)):.95;
+      c=(base*wrappedIrradiance(bn)*1.12+sky*F)*ao+cards(sr,rough)*(.035+F*.8)*(1.-.5*pale);
+      c+=lookRim*pow(1.-bnv,4.)*(.02+.20*nightAmount);
+      // The simpler distant meshes have no groove above the foot ring: its light is painted on.
+      float line=face?pipeW(e,.0011,few):foot*pipeW(seat+.0045,.0014,px);
+      if(face){
+        // Lit from inside: the thin edge glows and the hand's colour soaks a little way into the husk.
+        c+=tint*(.02+.20*exp(-max(0.,e)/.0060))*(1.-.4*groove);
+        // Far away the upper half turns to the hand's colour: an arrowhead for the way to cut.
+        c=mix(c,tint*(.62+.38*wrappedIrradiance(n)),smoothstep(.0035,.0100,px)*.62*smoothstep(.055,.140,seat));
+      }
+      c=mix(c,tint*1.22+vec3(.10),line);
     }
     #endif
     void main(){
@@ -663,13 +791,15 @@ export function artFinish({multisampled=true,bead='gel',shell='steel'}:{multisam
       style.bead=bead;style.shell=shell;material.defines=defines(style);material.needsUpdate=true;
     },
     /**
-     * Compiles the nine combinations (the same shaders with each pair of defines share the renderer's
+     * Compiles the twelve combinations (the same shaders with each pair of defines share the renderer's
      * program cache) without drawing them. Resolves once all are linked.
      */
     precompile(renderer:T.WebGLRenderer,camera:T.Camera){
       const scene=new T.Scene(),box=new T.BufferGeometry();
       box.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(9),3));
       for(const name of ['normal','posB','posC','nrmB','nrmC'])box.setAttribute(name,new T.Float32BufferAttribute(new Float32Array(9),3));
+      for(const name of ['posD','leafD'])box.setAttribute(name,new T.Float32BufferAttribute(new Float32Array(12),4));
+      box.setAttribute('nrmD',new T.Float32BufferAttribute(new Float32Array(9),3));
       for(const name of ['role','partSide'])box.setAttribute(name,new T.Float32BufferAttribute(new Float32Array(3),1));
       box.setAttribute('state',new T.InstancedBufferAttribute(new Float32Array(4),4));
       box.setAttribute('cutRotation',new T.InstancedBufferAttribute(new Float32Array([0,0,0,1]),4));

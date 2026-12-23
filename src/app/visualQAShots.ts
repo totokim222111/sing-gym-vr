@@ -60,7 +60,7 @@ interface Host {
 const eye=1.59, songId='bittersweet-echoes', playTime=46.08, clockStart=100;
 const settings:Record<string,SettingPage>={'settings-play':'play','settings-fist':'hands','settings-sound':'voice','settings-coach':'coach','settings-other':'other'};
 const bodyShots:Record<string,string>={'play-squat':'squat','play-weave':'weave','play-step':'step','play-guard':'guard'};
-const housings:Record<string,string>={'play-forge':'forge','play-optic':'optic','play-turbine':'turbine'};
+const housings:Record<string,string>={'play-forge':'forge','play-optic':'optic','play-turbine':'turbine','play-drum':'drum','play-speaker':'speaker'};
 const swordSettingsShots:Record<string,SettingPage>={'sword-settings':'sword','sword-settings-sound':'voice'};
 const swordVenues:Record<string,string>={
   'sword-play-eclipse':'eclipse','sword-play-dark':'rooftop','sword-play-bright':'mirror','sword-play-new':'geode',
@@ -71,6 +71,8 @@ const swordVenues:Record<string,string>={
 // Any catalog venue or housing: play-venue-<id>[-night], sword-play-venue-<id>[-night], play-housing-<id>.
 const namedVenue=(id:string)=>/^(?:sword-)?play-venue-([a-z]+)/.exec(id)?.[1];
 const namedHousing=(id:string)=>/^play-housing-(\w+)$/.exec(id)?.[1];
+/** `?place=<venue>` moves a contact shot elsewhere. */
+const requestedVenue=()=>new URLSearchParams(location.search).get('place')??undefined;
 const swordTime=16;
 function swordScenario(id:string,chart:Chart):Chart{
   const note=(dt:number,hand:Hand,col:SlashNote['col'],row:SlashNote['row'],dir:SlashNote['dir']):SlashNote=>
@@ -262,7 +264,7 @@ export function installVisualQAShots(qa:VisualQA,host:Host){
   async function arena(id:string,loaded:Chart){
     if(id==='down-strike')return downStrike(loaded);
     if(id.startsWith('sword-'))return swordArena(id,loaded);
-    const venue=namedVenue(id)??swordVenues['sword-'+id]??'lake';
+    const venue=requestedVenue()??namedVenue(id)??swordVenues['sword-'+id]??'lake';
     const mood=id.endsWith('-night')?'night':'day';
     selectedVenue=venue;selectedMood=mood;
     host.setPhase('loading');menu().hide();host.setLobbyBackdrop(false);flowStage.clear();
@@ -394,7 +396,7 @@ export function installVisualQAShots(qa:VisualQA,host:Host){
   async function swordArena(id:string,supplied:Chart){
     if(id.startsWith('sword-feel-'))return swordFeel(id,supplied);
     const loaded=id==='sword-stream'?await streamed(supplied):swordScenario(id,supplied);
-    const venue=id.startsWith('sword-budget-')?id.slice('sword-budget-'.length):namedVenue(id)??swordVenues[id]??'lake';
+    const venue=id.startsWith('sword-budget-')?id.slice('sword-budget-'.length):requestedVenue()??namedVenue(id)??swordVenues[id]??'lake';
     const mood=environments.find(place=>place.id===venue)?.fixedMood??(id.endsWith('-night')?'night':'day');
     selectedVenue=venue;selectedMood=mood;
     host.setPhase('loading');menu().hide();host.setLobbyBackdrop(false);flowStage.clear();
@@ -528,7 +530,7 @@ export function installVisualQAShots(qa:VisualQA,host:Host){
       });
       await Promise.all([flowStage.setCoach(host.coach),flowStage.loadingCard.preparePicture(host.coach,host.flow.signal,profile.mode)]);
       flowStage.loading(.64);frame(.02);
-    }else if(['result','award','next','summary','records','milestones','sword-result','sword-summary'].includes(id)){
+    }else if(['result','award','next','summary','records','milestones','sword-result','sword-next','sword-summary'].includes(id)){
       await resultView(id,sampleSong,chart);
     }else await arena(id,chart);
     render();await elapsed();
@@ -610,5 +612,5 @@ export function installVisualQAShots(qa:VisualQA,host:Host){
     }
     return rows;
   }
-  Object.assign(window,{__qaHook:{goto,freeze(value:boolean){qa.frozen=value;},step:frame,render,inspect,places}});
+  Object.assign(window,{__qaHook:{goto,freeze(value:boolean){qa.frozen=value;},step:frame,render,inspect,places,menu,settleMenu,camera,scene,ui:host.uiRoot,grips,objects}});
 }

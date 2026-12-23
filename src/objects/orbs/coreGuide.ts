@@ -72,30 +72,32 @@ export function coreGuideMaterial(u:HousingUniforms,radius:number,lip:number,bea
       varying vec2 coord;
       varying float strand,gain,seed;
       void main(){
+        // Interpolation leaves 4 at 3.9999997 in some pixels, which used to drop them at random.
+        float id=floor(strand+.5);
         float t=coord.y;
         float distanceToEye=length(cameraPosition-worldPos);
         float endFade=1.-smoothstep(.57,1.,t);
         float alpha;vec3 color;
-        if(strand<0.){
+        if(id<0.){
           float facing=abs(dot(normalize(cameraPosition-worldPos),normalize(surfaceNormal)));
           alpha=(.004+.20*smoothstep(.02,.74,facing))*endFade*(1.-.44*t);
           color=mix(tint,vec3(1.),.11*(1.-t));
           if(nightAmount>.5){alpha*=.41*(1.-smoothstep(.47,.84,t));color=tint;}
         }else{
           // Increasing beat phase moves the bright head from the wide end to the lip.
-          float wave=fract(t*1.65+beat+seed+strand*.38197);
+          float wave=fract(t*1.65+beat+seed+id*.38197);
           float streak=smoothstep(.48,.92,wave)*(1.-smoothstep(.92,1.,wave));
           alpha=(.23+.85*streak)*endFade*(1.-smoothstep(.05,1.,abs(coord.x)));
           // Keep the hand colour in the strands; only the travelling head goes near-white.
           color=mix(tint,vec3(.97,1.,1.),.16+.57*streak*streak);
           if(nightAmount>.5){
-            if(mod(strand,2.)>.5)discard;
+            if(mod(id,2.)>.5)discard;
             float taper=1.-smoothstep(.14,1.,t);
             alpha=(.15+.76*streak)*taper*(1.-smoothstep(0.,max(.001,taper),abs(coord.x)));
             color=tint;
           }
         }
-        if(strand>=5.)alpha*=1.-smoothstep(7.1,8.35,distanceToEye);
+        if(id>4.5)alpha*=1.-smoothstep(7.1,8.35,distanceToEye);
         alpha*=gain*smoothstep(.50,.68,distanceToEye);
         if(alpha<.0039)discard;
         gl_FragColor=vec4(color*1.45,alpha);

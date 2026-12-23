@@ -8,7 +8,7 @@ export type {BeadStyle,ShellStyle};
 /** Cone (원뿔) row: a fixed finish, or a per-song random pick that skips the previous song's finish. */
 export const shellChoices = ['random',...shellStyles] as const;
 export type ShellChoice = typeof shellChoices[number];
-export const shellLabels = {random:'무작위',steel:'강철',rune:'룬석',lacquer:'나전 칠기'} as const satisfies Record<ShellChoice,string>;
+export const shellLabels = {random:'무작위',steel:'강철',rune:'룬석',lacquer:'나전 칠기',bamboo:'죽순'} as const satisfies Record<ShellChoice,string>;
 export const DEFAULT_SHELL:ShellStyle = 'steel';
 /** A stored 'stone' (the retired 현무암) loads as its successor 'rune'; anything unknown as the default. */
 export const readShellStyle = (value:unknown):ShellStyle =>

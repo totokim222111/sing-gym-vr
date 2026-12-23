@@ -112,6 +112,108 @@ const finishes:Record<string,string>={
     }
     accent=lightPipe(p.z-.039,.0017,fwidth(p.z));
   `,
+  drum:`
+    // Every pattern fades to its average before a period falls under about two pixels.
+    float px=length(fwidth(p)),reach=length(p.xy),depth=p.z;
+    float turn=theta/(2.*pbrPI);
+    // The arena grade cools every shell. Warm the pigments first so red stays red and hide stays amber.
+    vec3 ember=mix(vec3(1.),vec3(1.85,1.35,1.),nightAmount);
+    metallic=.02;
+    if(surfaceId==${skin.lacquer}.||surfaceId==${skin.laced}.){
+      float plank=floor(turn*20.),joint=(.5-abs(fract(turn*20.)-.5))*reach*(2.*pbrPI/20.);
+      float tone=.5+.5*sin(mod(plank,20.)*2.39996);
+      float figure=sin(reach*theta*620.+2.6*sin(depth*41.+plank*1.7)+1.3*sin(depth*97.))*(1.-smoothstep(.0014,.0040,px));
+      metal=mix(vec3(.230,.026,.012),vec3(.150,.019,.010),tone)*(1.+.13*figure)*ember;
+      metal*=1.-.72*(1.-smoothstep(.0005,.0005+max(.0007,px),joint))*min(1.,.0016/px);
+      rough=.25;stripGain=1.6;N=normalize(N+.16*V);
+      if(surfaceId==${skin.laced}.){
+        // The far body has no modelled cord, hoop or band. Draw them where the near one has them.
+        float down=clamp((.061-depth)/.138,0.,1.);
+        float zig=abs(abs(fract(turn*8.+.5)-.5)*2.-down)*reach*.365;
+        metal=mix(metal,vec3(.40,.30,.185)*ember,clamp((.0042+.5*px-zig)/px,0.,1.)*min(1.,.0084/px));
+        metal=mix(metal,vec3(.075,.085,.10),lightPipe(depth-.044,.010,px));
+        metal=mix(metal,vec3(.030,.021,.019),lightPipe(depth-.0600,.0060,px));
+        N=normalize(N+.30*V);
+        accent=lightPipe(depth-.0575,.0022,px);
+      }
+    }
+    if(surfaceId==${skin.hide}.){
+      float mottle=sin(p.x*61.+2.*sin(p.y*47.))*sin(p.y*53.+1.7*sin(p.x*39.+p.z*50.));
+      metal=vec3(.50,.310,.145)*(1.+.10*mottle);
+      // Matte skin keeps no bright grazing edge beside the lens.
+      N=normalize(N+.45*V);
+      // Shade the hide where it dives under the lens lip and where it is stretched between tacks.
+      metal*=mix(.40,1.,smoothstep(.1185,.1265,reach));
+      float level=abs(depth+.008),row=level>.093?0.:.5;
+      metal*=1.-.16*(.5+.5*cos(theta*32.))*(1.-smoothstep(.082,.108,level))*step(.079,level);
+      metal*=mix(.55,1.,smoothstep(.0792,.0822,level));
+      vec2 tack=vec2((fract(turn*16.+row+.5)-.5)*reach*(2.*pbrPI/16.),level-(row<.25?.0995:.0865));
+      float gap=length(tack),dome=clamp((.0046+.5*px-gap)/px,0.,1.)*min(1.,.0092/px);
+      metal*=1.-.55*(1.-smoothstep(.0046,.0072,gap));
+      metal=mix(metal,vec3(.72,.39,.12),dome);metallic=.80*dome;
+      rough=mix(.62,.30,dome);stripGain=mix(.12,.8,dome);metal*=ember;
+    }
+    if(surfaceId==${skin.rope}.){
+      float lay=sin(depth*900.+reach*theta*420.);
+      float show=1.-smoothstep(.0012,.0032,px);
+      metal=vec3(.52,.375,.21)*(.90+.24*lay*show);rough=.70;stripGain=.05;metal*=ember;N=normalize(N+.45*V);
+    }
+    if(surfaceId==${skin.tack}.){metal=vec3(.78,.42,.13)*ember;rough=.27;metallic=.88;}
+    if(surfaceId==${skin.hoop}.){
+      metal=vec3(.030,.021,.019);rough=.22;stripGain=6.;N=normalize(N+.40*V);
+      accent=lightPipe(depth-.0575,.0021,px);
+    }
+    if(surfaceId==${skin.paint}.){
+      // Dancheong: nested half petals on indigo between two chalk lines.
+      float across=(depth-.034)/.020;
+      vec2 cell=vec2((fract(turn*36.)-.5)*1.36,across-.05);
+      float ring=length(cell),soft=max(.03,px/.020);
+      vec3 pattern=vec3(.030,.060,.165);
+      pattern=mix(vec3(.030,.165,.125),pattern,smoothstep(.84-soft,.84+soft,ring));
+      pattern=mix(vec3(.60,.55,.44),pattern,smoothstep(.64-soft,.64+soft,ring));
+      pattern=mix(vec3(.42,.065,.030),pattern,smoothstep(.55-soft,.55+soft,ring));
+      pattern=mix(vec3(.62,.36,.075),pattern,smoothstep(.27-soft,.27+soft,ring));
+      pattern=mix(vec3(.15,.12,.11),pattern,1.-smoothstep(.0035,.0085,px));
+      float chalk=min(across,1.-across);
+      metal=mix(vec3(.55,.50,.40),pattern,smoothstep(.07,.07+soft,chalk));
+      metal*=ember;rough=.42;stripGain=.8;N=normalize(N+.30*V);
+    }
+  `,
+  speaker:`
+    float px=length(fwidth(p)),reach=length(p.xy);
+    float turn=theta/(2.*pbrPI);
+    metal=vec3(.33,.35,.375);rough=.33;metallic=.86;
+    if(surfaceId==${skin.rubber}.){
+      // The beat only swells the gleam on the roll.
+      metal=vec3(.026,.027,.031);metallic=0.;rough=.40;stripGain=9.+4.*pulse;N=normalize(N+.30*V);
+      metal*=mix(.35,1.,smoothstep(.1185,.1235,reach));
+    }
+    if(surfaceId==${skin.cast}.){
+      float grit=sin(p.x*1500.+3.*sin(p.y*1130.))*sin(p.y*1410.+3.*sin(p.z*1270.));
+      metal*=1.+.10*grit*(1.-smoothstep(.0008,.0022,px));
+      accent=lightPipe(p.z-.0745,.0021,px);
+      // The far flange has no separate chamfer, so its outer slope is coppered here.
+      if(p.z>.0795&&p.z<.0880)metal=mix(vec3(.72,.31,.16),vec3(1.35,.49,.18),nightAmount);
+    }
+    if(surfaceId==${skin.grille}.){
+      // Staggered round perforation, 88 holes to a row.
+      vec2 cell=vec2(turn*88.,p.z/.0095);
+      cell.x+=.5*mod(floor(cell.y),2.);
+      vec2 hole=(fract(cell)-.5)*vec2(reach*(2.*pbrPI/88.),.0095);
+      float open=1.-smoothstep(.0034-.5*px,.0034+.5*px,length(hole));
+      open=mix(open,.33,smoothstep(.0034,.0052,px));
+      metal=mix(vec3(.62,.65,.68),vec3(.006,.007,.009),open);
+      rough=mix(.30,.75,open);stripGain=.8;N=normalize(N+.25*V);
+    }
+    if(surfaceId==${skin.magnet}.){
+      metal=vec3(.060,.066,.076);rough=.32;stripGain=1.4;
+      // Back plate: a copper collar around the dark throat of the port.
+      float plate=step(p.z,-.1175);
+      metal=mix(metal,vec3(.72,.31,.16),plate*lightPipe(reach-.052,.0035,px));
+      metal*=1.-.90*plate*(1.-smoothstep(.0485-.5*px,.0485+.5*px,reach));
+    }
+    if(surfaceId==${skin.copper}.){metal=mix(vec3(.72,.31,.16),vec3(1.,.36,.13)*1.35,nightAmount);rough=.29;N=normalize(N+.35*V);}
+  `,
 };
 
 export function shellFinish(id:string){

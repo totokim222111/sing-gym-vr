@@ -4,9 +4,11 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
 export type ArtMode = 'new' | 'legacy';
 export const readArtMode = (value: unknown): ArtMode => value === 'legacy' ? 'legacy' : 'new';
-export type GloveShape = 'mechanical' | 'sport';
-export const readGloveShape = (value: unknown): GloveShape => value === 'sport' ? 'sport' : 'mechanical';
-type ModelName = 'mechanical-hand' | 'glove' | 'deck' | 'lake-near' | 'lake-isles';
+export const gloveShapes = ['mechanical','sport','boxing','gauntlet'] as const;
+export type GloveShape = typeof gloveShapes[number];
+export const gloveLabels: Record<GloveShape,string> = {mechanical:'기계팔',sport:'스포츠 장갑',boxing:'복싱 글러브',gauntlet:'강철 건틀릿'};
+export const readGloveShape = (value: unknown): GloveShape => gloveShapes.find(shape=>shape===value) ?? 'mechanical';
+type ModelName = 'mechanical-hand' | 'glove' | 'boxing-glove' | 'steel-gauntlet' | 'deck' | 'lake-near' | 'lake-isles';
 interface ModelMesh {
   geometry: T.BufferGeometry;
   map: T.Texture | null;
@@ -15,7 +17,12 @@ const cache = new Map<ModelName, ModelMesh>();
 const downloads = new Map<ModelName,Promise<void>>();
 const url = (name: string) => new URL(`models/${name}`, document.baseURI).href;
 
+const gloveModels: Record<GloveShape,ModelName> = {
+  mechanical:'mechanical-hand',sport:'glove',boxing:'boxing-glove',gauntlet:'steel-gauntlet',
+};
+
 export const findModel = (name: ModelName) => cache.get(name);
+export const findGlove = (shape: GloveShape) => cache.get(gloveModels[shape]);
 
 async function loadObject(loader: GLTFLoader, name: ModelName) {
   const gltf = await loader.loadAsync(url(name+'.glb'));
@@ -45,11 +52,12 @@ function preload(names:ModelName[]):Promise<void> {
 }
 
 export function preloadGlove(shape:GloveShape){
-  return preload(shape==='sport'?['glove']:['mechanical-hand']);
+  return preload([gloveModels[shape]]);
 }
 
-export function preloadModels(includeLegacyLake=true) {
-  const names:ModelName[]=['glove','mechanical-hand','deck'];
+/** Pass the hand in use so the others stay on the server until they are chosen. */
+export function preloadModels(includeLegacyLake=true,shape?:GloveShape) {
+  const names:ModelName[]=[...shape?[gloveModels[shape]]:['glove','mechanical-hand'] as const,'deck'];
   if(includeLegacyLake)names.push('lake-near','lake-isles');
   return preload(names);
 }

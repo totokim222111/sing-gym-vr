@@ -17,13 +17,18 @@ import {
 import { between, type SongPlan } from './songPlan';
 import { lowerBound } from './stemAnalysis';
 import { nudgeLimit, strongPeaks } from './rhythm';
+import { findReturns, type Likeness, type Return } from './musicEcho';
 import { families, type Family, type SwordBody } from './swordMotion';
 
 export const inSpan = (t: number, p: Span) => t >= p.start && t < p.end;
+/** Strikes this close to the same moment of the music are the same strike. An attack this early opens the bar. */
+export const sameStrike = 0.045;
 export interface SwordPhrase extends Span {
   family: Family;
   mirror: boolean;
   lead?: string;
+  /** The music of an earlier stretch returns here, and its moves with it. */
+  back?: Return;
 }
 export interface Slot {
   t: number;
@@ -49,7 +54,7 @@ export function swordTiming(a: Analysis) {
   };
 }
 
-export function phraseScore(c: GeneratedChart, a: Analysis, s: Settings, end: number, random: () => number) {
+export function phraseScore(c: GeneratedChart, a: Analysis, s: Settings, end: number, random: () => number, like?: Likeness) {
   const meter = c.editGrid?.meter ?? s.beatsPerBar ?? 4;
   const bar = (meter * 60) / s.bpm;
   const phrases = workPhrases(c, a, meter, end, c.musicalRests).flatMap((p) => {
@@ -63,8 +68,15 @@ export function phraseScore(c: GeneratedChart, a: Analysis, s: Settings, end: nu
     ];
   });
   const { patterns } = resolveSwordLimits(s, c.difficulty.id);
+  const returns = like && findReturns(phrases, like);
   const used: SwordPhrase[] = [];
   for (const [i, p] of phrases.entries()) {
+    const back = returns?.[i];
+    const source = back && used.find((q) => q.end > (p.start + p.end) / 2 - back.lag);
+    if (source) {
+      used.push({ start: p.start, end: p.end, family: source.family, mirror: source.mirror !== back!.flip, lead: p.lead, back });
+      continue;
+    }
     const pool = families.filter(
       (f) =>
         f !== 'rolls' &&
@@ -151,6 +163,17 @@ export function swordBodies(c: GeneratedChart, a: Analysis, s: Settings, end: nu
   return bodies.sort((x, y) => x.t - y.t);
 }
 
+/** Five strikes and more, at most 0.2 s apart. */
+const fastRuns = (slots: readonly Slot[]) => {
+  const runs: Slot[] = [];
+  for (let i = 0, from = 0; i < slots.length; i++) {
+    if (slots[i + 1]?.t - slots[i].t <= 0.2) continue;
+    if (i - from >= 4) runs.push(...slots.slice(from, i + 1));
+    from = i + 1;
+  }
+  return runs;
+};
+
 export function selectSlots(
   a: Analysis,
   s: Settings,
@@ -163,6 +186,7 @@ export function selectSlots(
   maxSlots: number,
   timing: ReturnType<typeof swordTiming>,
   foundation: readonly { t: number }[],
+  phrases: readonly SwordPhrase[] = [],
 ) {
   const d = c.difficulty.id,
     layer = plan.arrangement[d],
@@ -240,6 +264,38 @@ export function selectSlots(
     chosen.splice(i, 0, hit);
     occupied.splice(lowerBound(occupied, t), 0, hit);
     buckets.set(bucket, (buckets.get(bucket) ?? 0) + 1);
+  }
+  // A phrase that returns takes the rhythm of its first time, wherever its own music has something to strike.
+  // Fast runs stay whole, and a phrase that has grown much fuller since then keeps its own rhythm.
+  const returning = phrases.filter((p) => p.back);
+  const heard = returning.length ? candidates.slice().sort((x, y) => x.t - y.t) : [];
+  for (const p of returning) {
+    const { lag } = p.back!,
+      resting = (t: number) => rests.some((r) => inSpan(t, r)),
+      within = (from: number, to: number) => chosen.slice(lowerBound(chosen, from - sameStrike), lowerBound(chosen, to - sameStrike));
+    const all = within(p.start, p.end),
+      runs = fastRuns(all),
+      own = all.filter((h) => !h.roll && !runs.includes(h) && !resting(h.t - lag));
+    const back = within(p.start - lag, p.end - lag).flatMap((h) => {
+      const t = h.t + lag;
+      if (resting(h.t) || runs.some((r) => Math.abs(r.t - t) <= sameStrike)) return [];
+      let best: Slot | undefined;
+      for (let i = lowerBound(heard, t - sameStrike); heard[i]?.t <= t + sameStrike; i++)
+        if (heard[i].strength > (best?.strength ?? 1)) best = heard[i];
+      return best ? [{ ...best, high: h.high, roll: best.roll && h.roll }] : [];
+    });
+    if (back.length < 0.75 * own.length) continue;
+    for (const h of own) {
+      chosen.splice(chosen.indexOf(h), 1);
+      occupied.splice(occupied.indexOf(h), 1);
+    }
+    for (const h of back) {
+      const i = lowerBound(chosen, h.t);
+      if (h.t - (chosen[i - 1]?.t ?? -Infinity) < limits.gap - 1e-6 || (chosen[i]?.t ?? Infinity) - h.t < limits.gap - 1e-6) continue;
+      if (chosen.length >= maxSlots || (limits.notes15s && !fitsNoteWindow(occupied, h.t, limits.notes15s))) continue;
+      chosen.splice(i, 0, h);
+      occupied.splice(lowerBound(occupied, h.t), 0, h);
+    }
   }
   return { chosen, occupied };
 }

@@ -65,6 +65,8 @@ export const pairs: readonly Pair[] = [
 
 const mirrored: Record<CutDirection, CutDirection> =
   { U: 'U', D: 'D', L: 'R', R: 'L', UL: 'UR', UR: 'UL', DL: 'DR', DR: 'DL', any: 'any' };
+/** The same move made by the other hand. */
+export const mirrorMove = (m: Move): Move => ({ hand: opposite(m.hand), col: -m.col as Move['col'], row: m.row, dir: mirrored[m.dir], down: m.down });
 /** A swing as this hand's cut, and a cut in the hand's own frame. */
 export const cutFor = (hand: Hand, s: Pick<Swing, 'dir' | 'col' | 'row'>) => hand === 'R'
   ? { col: s.col as SlashNote['col'], row: s.row, dir: s.dir } : { col: -s.col as SlashNote['col'], row: s.row, dir: mirrored[s.dir] };
@@ -91,8 +93,14 @@ export interface FlowSlot {
   next?: number;
   /** An authored position and movement to stay close to (derived levels of imported maps). */
   hint?: { lane: number; row: number; move: CutDirection };
+  /** The cuts made here the last time this music played. */
+  echo?: readonly Move[];
 }
+/** A cut without its time, and which of the hand's two swings makes it. */
+export interface Move extends Pick<SlashNote, 'hand' | 'col' | 'row' | 'dir'> { down: boolean }
 interface HandState { note: SlashNote; down: boolean }
+/** Returning moves win over every preference, never over a rule. */
+const echoPull = 8;
 /** Below this a hand has no time to turn its wrist: it returns within 45° of the way it came. */
 const wristTurn = .42;
 /** One hand on its own needs this long from cut to cut. */
@@ -101,6 +109,8 @@ const flowLevels = { easy: 0, normal: 1, hard: 2 } as const;
 
 export class SwordFlow {
   readonly cuts: SlashNote[] = [];
+  /** The swing behind every cut. Towers add none. */
+  private readonly swings: { t: number; move: Move }[] = [];
   doubles = 0;
   stacks = 0;
   private readonly last: Partial<Record<Hand, HandState>> = {};
@@ -118,6 +128,26 @@ export class SwordFlow {
     this.dirs = new Set<CutDirection>(patterns === 'cardinal' ? ['U', 'D', 'L', 'R', 'any'] : [...compass, 'any']);
   }
 
+  /** The moves made from `start` up to `end`, in order. */
+  moves(start: number, end: number) {
+    let from = 0, to = this.swings.length;
+    while (from < to) {
+      const mid = (from + to) >> 1;
+      if (this.swings[mid].t < start) from = mid + 1;
+      else to = mid;
+    }
+    const found: { t: number; move: Move }[] = [];
+    for (let i = from; i < this.swings.length && this.swings[i].t < end; i++) found.push(this.swings[i]);
+    return found;
+  }
+  /** Whether this hand can make that swing next, going to and fro. */
+  inTurn(hand: Hand, t: number, down: boolean) {
+    return (this.expected(hand, t) ?? down) === down;
+  }
+  /** How long this hand has been free. */
+  idle(hand: Hand, t: number) {
+    return t - (this.last[hand]?.note.t ?? -Infinity);
+  }
   /** The way this hand has to swing now. A rested hand is free to start either way. */
   private expected(hand: Hand, t: number) {
     const last = this.last[hand];
@@ -174,6 +204,7 @@ export class SwordFlow {
       }
     }
     const { dir, col, row } = own, id = key(dir, col, row);
+    if (slot.echo?.some((m) => m.hand === n.hand && m.col === n.col && m.row === n.row && m.dir === n.dir)) cost -= echoPull;
     if (slot.hint) {
       const { lane, row: height, move } = slot.hint;
       const x = n.hand === 'R' ? lane : -lane;
@@ -206,7 +237,7 @@ export class SwordFlow {
   }
 
   private single(hand: Hand, slot: FlowSlot, bodies: readonly SwordBody[], relax: boolean) {
-    const down = this.expected(hand, slot.t) ?? this.start(hand, slot);
+    const down = this.expected(hand, slot.t) ?? slot.echo?.find((m) => m.hand === hand)?.down ?? this.start(hand, slot);
     const squat = bodies.some((b) => b.k === 'squat');
     let best: SlashNote | undefined, lowest = Infinity;
     for (const s of down ? forehand : backhand) {
@@ -240,6 +271,7 @@ export class SwordFlow {
 
   private record(note: SlashNote, down: boolean) {
     this.cuts.push(note);
+    this.swings.push({ t: note.t, move: { hand: note.hand, dir: note.dir, col: note.col, row: note.row, down } });
     const { dir, col, row } = ownFrame(note);
     this.history[note.hand].push(key(dir, col, row));
     this.last[note.hand] = { note, down };
@@ -260,7 +292,7 @@ export class SwordFlow {
         return [pair.l, pair.r];
       }
     }
-    const free = lead && slot.t - (this.last[lead]?.note.t ?? -Infinity) >= oneHandGap;
+    const free = lead && this.idle(lead, slot.t) >= oneHandGap;
     const first = free ? lead : this.next;
     const hands: Hand[] = [first, opposite(first)];
     for (const relax of [false, true]) for (const hand of hands) {

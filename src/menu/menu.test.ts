@@ -57,7 +57,7 @@ it('avoids isolating weight on a page when manual speed is enabled',()=>{
   }
 });
 
-it('cycles the two sword blade labels immediately before the bead row',()=>{
+it('cycles every sword blade label immediately before the bead row',()=>{
   const sword={...defaultSettings,mode:'sword' as const};
   const rows=settingRows('other',sword);
   const index=rows.findIndex(row=>row.key==='swordBlade');
@@ -66,11 +66,12 @@ it('cycles the two sword blade labels immediately before the bead row',()=>{
   expect(rows[index+1].key).toBe('swordBead');
   expect(settingRows('other',defaultSettings).some(option=>option.key==='swordBlade')).toBe(false);
   if(!('format' in row))throw Error('검 종류 값이 없습니다.');
-  expect(row.format(sword)).toBe(bladeLabels[bladeChoices[0]]);
-  const next={...sword,...stepSetting(sword,row.key,1)};
-  expect(next.swordBlade).toBe(bladeChoices[1]);
-  expect(row.format(next)).toBe(bladeLabels[bladeChoices[1]]);
-  expect(stepSetting(next,row.key,1)).toEqual({swordBlade:bladeChoices[0]});
+  let current:MenuSettings=sword;
+  for(const blade of [...bladeChoices,bladeChoices[0]]){
+    expect(current.swordBlade).toBe(blade);
+    expect(row.format(current)).toBe(bladeLabels[blade]);
+    current={...current,...stepSetting(current,row.key,1)};
+  }
 });
 import type { MenuSettings } from './types';
 

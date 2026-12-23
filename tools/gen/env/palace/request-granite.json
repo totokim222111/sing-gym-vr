@@ -1,0 +1,10 @@
+{
+ "prompt": "Flat orthographic top-down macro photograph of one continuous rough hand-dressed grey granite surface, as in old Korean palace courtyard flagstones. Even diffuse overcast light, no shadows, no perspective. Fine crystalline speckle of quartz, feldspar and black mica, shallow chisel dimples, faint weather stains, a few tiny lichen specks. The whole square is uniform stone from edge to edge with no joints, no cracks across the picture, no objects, no border, neutral grey colour, medium contrast.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "1024x1024",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

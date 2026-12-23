@@ -1,0 +1,10 @@
+{
+ "prompt": "Astronomical photograph of the full moon seen from Earth, exactly front-on, perfect circle centred in a square frame and filling 92 percent of the width, on pure black. Natural warm-white lunar surface with crisp grey maria, bright ray craters and fine highland texture, even full-moon illumination without a terminator. No glow, no stars, no text.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "1024x1024",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

@@ -31,6 +31,20 @@ describe('sword cut effects',()=>{
     expect(first.split).toBeGreaterThan(.015);expect(first.split).toBeLessThan(.05);
     expect(first.strokes).toBeGreaterThan(5);
   });
+  it('throws fibres and husk flakes from a bamboo cone, and only there, but still sparks on a clang',()=>{
+    const strokesOf=(shell:'steel'|'bamboo',clang=false)=>{
+      const finish=artFinish({shell}),notes=new SwordNotes(finish,16),fx=new SwordEffects(finish,6),strokes=new SwordStrokes(),note=low();
+      if(clang)fx.clang(note,note.position,1,.6,1);else fx.cut(note,new T.Vector3(1,0,0),DOWN,1,.4,1,note.position,1,12);
+      notes.begin(1.05,eye);strokes.begin(eye);fx.update(1.05,eye,notes,strokes);notes.end();strokes.end();
+      const n=strokes.mesh.geometry.drawRange.count/6,g=strokes.mesh.geometry;
+      const data=Object.keys(g.attributes).map(k=>Array.from(g.attributes[k].array).slice(0,n*4*g.attributes[k].itemSize).map(v=>+v.toFixed(5)));
+      notes.dispose();fx.dispose();strokes.dispose();finish.material.dispose();return {n,data};
+    };
+    const steel=strokesOf('steel'),bamboo=strokesOf('bamboo');
+    expect(bamboo.n).toBeGreaterThan(8);expect(bamboo.n).toBeLessThan(40);
+    expect(bamboo.data).not.toEqual(steel.data);
+    expect(strokesOf('bamboo',true)).toEqual(strokesOf('steel',true));
+  });
   it('carries the halves of a down cut below the lane before the next hand arrives',()=>{
     const s=cutAt(.88,12),from=low().position,at110=s.draw(1.110)!;
     expect(from.y-at110.at.y).toBeGreaterThan(.25);
