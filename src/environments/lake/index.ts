@@ -4,8 +4,9 @@ import * as T from 'three';
 import type { EnvironmentContext, EnvironmentSettings } from '../types';
 import { assemble, birds, motion, optional, panorama, reflection, skyDome, water } from '../kit';
 import {jetty,jettyFloor} from './jetty';
+import {island} from './island';
 import { paintedCard, paintedClouds } from './painted';
-import {goldenPath, lakeMist, waterfallSpray} from './atmosphere';
+import {goldenPath, lakeMist, softSun, waterfallSpray} from './atmosphere';
 import {lakeMoon,moonlitSky,moonlitWater} from './moonlight';
 import {imageAsset} from '../kit/assets';
 import {useZenithCap,skyProbe} from '../zenithAssets';
@@ -13,7 +14,7 @@ import {zenithProjection} from '../kit/zenith';
 
 const sun=[-.42,.44,-.71] as const;
 
-export const meta={id:'lake',thumb:'environments/lake/thumb.webp',title:'산정 호수',description:'설산과 붉은 돛이 비치는 호숫가의 나무 부두'};
+export const meta={id:'lake',thumb:'environments/lake/thumb.webp',title:'산정 호수',description:'설산과 붉은 돛이 비치는 호수, 산장이 있는 섬까지 이어지는 나무 부두'};
 export const settings={
   laneContrast:1,exposure:.96,probe:'environments/probes/lake.png',
   lighting:{direction:sun,key:'#fff0cc',sky:'#b9ddff',ground:'#8c9cbc',rim:'#ffd9a4',fog:'#c1e0eb',deck:{material:'timber',pigment:'#a5805d',ring:'#9d845f'}},
@@ -23,6 +24,7 @@ export const settings={
 } satisfies EnvironmentSettings;
 export function createEnvironment(context:EnvironmentContext){
   const clock=motion(),url=(name:string)=>new URL(`environments/lake/${name}.webp`,document.baseURI).href;
+  const workshop=imageAsset('environments/lake/workshop.webp');workshop.texture.colorSpace=T.NoColorSpace;
   const painting=panorama({url:url('daylight'),radius:300,height:230,centerY:55,top:'#62b5f5',bottom:'#73bfd7',horizon:settings.lighting.fog},clock);
   const horizon=(painting.object as T.Mesh<T.BufferGeometry,T.ShaderMaterial>).material;
   horizon.fragmentShader=horizon.fragmentShader.replace('gl_FragColor=vec4(c,alpha);',`
@@ -31,7 +33,8 @@ export function createEnvironment(context:EnvironmentContext){
     c=mix(c,vec3(.185,.400,.516),shore*.59);
     gl_FragColor=vec4(c,alpha);`);
   moonlitSky(horizon,lakeMoon,1.46);
-  const dome=skyDome({top:'#62b5f5',horizon:settings.lighting.fog,sunDirection:sun,sunRadius:5,sunColor:'#fff3ce'},clock);
+  const dome=skyDome({top:'#62b5f5',horizon:settings.lighting.fog,sunDirection:sun,raySize:270,sunColor:'#ffeec4'},clock);
+  softSun(dome);
   const sky=(dome.object.children[0] as T.Mesh<T.BufferGeometry,T.ShaderMaterial>).material;
   moonlitSky(sky,lakeMoon,1.46);
   if(useZenithCap()){
@@ -74,10 +77,8 @@ export function createEnvironment(context:EnvironmentContext){
     paintedCard({name:'forest-cliff',url:url('cliff'),yaw:-43,radius:108,width:67,height:48,waterfall:true},settings,clock),
     paintedCard({name:'left-pine-islet',url:url('islet'),yaw:-56,radius:49,width:17,height:13,haze:.02},settings,clock),
     lakeMist({x:0,y:1.5,z:-92,width:200,height:5,opacity:.37,color:settings.lighting.fog},clock),
-    optional(lakeMist({x:0,y:3.3,z:-144,width:325,height:6,opacity:.26,color:settings.lighting.fog},clock),'high'),
-    optional(lakeMist({x:0,y:2.8,z:175,width:350,height:4.5,opacity:.24,color:settings.lighting.fog},clock),'high'),
     optional(waterfallSpray(clock)),paintedClouds(url('cloud'),clock),
     birds({count:18,distance:115,altitude:37,spread:125,color:'#315d80',seed:31},clock),
-    ...jetty(settings),sailing('lake',clock),
+    island(settings,clock,workshop),...jetty(settings,workshop),sailing('lake',clock),
   ],{probe:skyProbe('lake',true)});
 }

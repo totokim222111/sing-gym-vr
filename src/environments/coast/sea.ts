@@ -1,108 +1,72 @@
 import * as T from 'three';
-import { finish, fogGLSL, fogUniforms, vertexWorld, water } from '../kit';
-import type { EnvironmentPart, Motion } from '../kit';
-import type { EnvironmentSettings } from '../types';
-import {moonlitWater} from '../lake/moonlight';
-import {coastMoon} from './breakwater';
+import {finish} from '../kit';
+import {lightGLSL,plateGLSL,seaUV,type Daylight} from './light';
+import {WATER} from './plan';
 
-const moorings=[[16.7,-21.4],[-17.2,-27.8],[-21.8,-9.9]] as const;
+/** Slopes of the long swell and two scales of wind sea. Shared by the water and by what floats on it. */
+export const swell=(x:number,z:number,time:number)=>
+  .055*Math.sin(x*.21+z*.09+time*.85)+.030*Math.sin(x*-.13+z*.31+time*1.17);
 
-/** Reuse kit water's lifecycle and geometry, with a coast-specific opaque surface. */
-export function sunsetSea(settings:EnvironmentSettings,clock:Motion):EnvironmentPart {
-  const part=water({y:-1.66,size:2200,sunDirection:settings.lights.direction,deep:'#3e5787',reflectedSky:'#858ac2',waveHeight:.06,flow:.28},settings,clock);
-  const group=part.object as T.Group,surface=group.children[0] as T.Mesh;
-  // The highlight is integrated into the opaque sea, avoiding a full ocean alpha pass.
-  const redundant=group.children[1] as T.Mesh;group.remove(redundant);redundant.geometry.dispose();(redundant.material as T.Material).dispose();
-  part.additiveMeshes=[];
-  const material=surface.material as T.ShaderMaterial;
-  const detail={value:1};material.uniforms.detail=detail;
-  part.quality=q=>{detail.value=q==='low'?0:1;};
-  material.fragmentShader=`${fogGLSL}uniform float time,pulse,detail;
-float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
-void main(){vec2 q=vWorld.xz;float d=length(q);float far=smoothstep(45.,950.,d);
-vec3 c=mix(vec3(.055,.185,.213),vec3(.35,.40,.42),pow(far,.78));
-float horizon=smoothstep(190.,940.,d);c=mix(c,haze,horizon*.96);
-float swell=sin(q.y*.14-time*.29+sin(q.x*.025)*1.4+n(q*.014)*2.8);
-float aa=1.-smoothstep(.16,1.4,fwidth(q.y)*.14);
-float crest=smoothstep(.76,.97,swell)*smoothstep(.20,.62,n(q*.050))*aa;
-vec3 crestColor=mix(vec3(.32,.47,.47),vec3(.62,.53,.39),far);
-c=mix(c,crestColor,crest*.45);
-float small=sin(q.y*.39-time*.24+sin(q.x*.09)*2.);c+=vec3(.005,.009,.016)*small*aa;
-vec2 heading=normalize(vec2(${settings.lights.direction[0]},${settings.lights.direction[2]}));
-float along=dot(q,heading),across=dot(q,vec2(heading.y,-heading.x));
-float pathWidth=3.+max(0.,along)*.082;
-float path=exp(-pow(abs(across)/pathWidth,1.6))*smoothstep(8.,44.,along);
-float broken=smoothstep(.19,.70,n(vec2(q.x*.15,q.y*.31+time*.20)));
-float ribbons=smoothstep(.0,.9,sin(q.y*.37-time*.45+sin(q.x*.25)*1.4));
-c=mix(c,vec3(.98,.43,.15),path*(.19+broken*ribbons*.68));
-float glints=smoothstep(.79,.94,n(vec2(q.x*.65,q.y*1.1+time*.24)))*path;
-c+=vec3(.32,.15,.045)*glints*pulse;
-// Shore wash follows each cape's curved foot. Ragged noise breaks the contours.
-float angle=atan(q.x,-q.y);float leftMask=smoothstep(-2.01,-1.90,angle)*(1.-smoothstep(-.29,-.20,angle));float rightMask=smoothstep(.23,.30,angle)*(1.-smoothstep(1.83,1.95,angle));
-float shoreRadius=leftMask>.1?129.:65.,shore=shoreRadius-d;
-if(detail>.5&&max(leftMask,rightMask)>.001&&shore>-2.&&shore<17.){
-float surge=4.1+sin(time*.48+angle*2.)*2.1;
-float ragged=n(q*.25+vec2(time*.08,0.));
-float wash=1.-smoothstep(.6,2.0,abs(shore-surge-ragged*2.8));
-float backwash=(1.-smoothstep(.4,1.25,abs(shore-surge-4.2-ragged*2.)))*.75;
-vec2 eddy=vec2(angle*shoreRadius*.10,shore*.13);vec2 cell=floor(eddy),p=fract(eddy)-.5;
-p+=vec2(hash(cell)-.5,hash(cell+9.)-.5)*.24;p.y*=.75+hash(cell+3.)*.7;
-float spiral=sin(length(p)*(22.+hash(cell)*15.)-atan(p.y,p.x)*(1.4+hash(cell+7.))-time*.48+hash(cell)*6.);
-float curl=smoothstep(.68,.95,spiral)*(1.-smoothstep(.24,.50,length(p)))*smoothstep(.18,.55,hash(cell+4.));
-float shoreMask=smoothstep(-1.5,1.,shore)*(1.-smoothstep(8.,16.,shore));
-float foam=max(wash,backwash)*(.65+.35*ragged);foam=max(foam,curl*shoreMask*.92);
-float coastMask=max(leftMask,rightMask)*shoreMask;
-c=mix(c,vec3(.90,.96,.94),foam*coastMask*.95);
-}
-// Incident swell curls outward after striking the vertical and armoured faces.
-if(q.y>-49.&&q.y<22.&&abs(q.x)<12.){
-  float quay=q.y>=-7.?5.85:(q.y< -34.?5.42:4.58);
-  float apron=quay+(q.x<0.?1.35+.62*n(vec2(q.y*.43,1.)):0.);
-  float washDistance=abs(q.x)-apron;
-  float rag=n(vec2(q.x*.89,q.y*.71+time*.18));
-  float wavefront=.75+.43*sin(q.y*.48-time*1.25)+.45*rag;
-  float lip=1.-smoothstep(.13,.45,abs(washDistance-wavefront));
-  float backwash=1.-smoothstep(.05,.22,abs(washDistance-wavefront-1.14));
-  float foam=(lip*.75+backwash*.34)*smoothstep(.28,.61,rag)*smoothstep(-.15,.23,washDistance);
-  float seam=1.-smoothstep(.19,.48,abs(washDistance-.24-.13*rag));
-  c=mix(c,vec3(.72,.78,.78),max(foam,seam*(.43+.38*rag)));
-}
-${moorings.map(([x,z])=>`{
-  vec2 wake=(q-vec2(${x},${z}))*vec2(1.,.75);
-  float ring=length(wake)-.68-.11*sin(time*1.55+wake.x*6.);
-  float wash=(1.-smoothstep(.09,.23,abs(ring)))*smoothstep(.20,.64,n(q*2.8+time*.18));
-  c=mix(c,vec3(.65,.73,.75),wash*.69);
-}`).join('\n')}
-if(landscapeAmount<.5){
-  float lane=(1.-smoothstep(radians(8.),radians(22.),abs(angle)))*smoothstep(75.,780.,d);
-  c=mix(c,vec3(.14,.133,.235),lane*.83);
-}
-if(landscapeAmount>.5)c*=vec3(.37,.53,.72);
-gl_FragColor=vec4(mix(c,heightFog(c,vWorld),.36),1.);${finish}}`;
-  moonlitWater(material,coastMoon,3.45,0);
-  surface.name='opaque-sunset-sea-waves-foam-glitter';surface.material=material;
-  return part;
-}
-
-export function mooringBuoys():EnvironmentPart {
-  const points=[[0,-.34],[.15,-.34],[.25,-.08],[.25,.09],[.15,.20],[.122,.20],
-    [.105,.55],[.104,.551],[.086,.85],[.085,.851],[.072,1.21],[0,1.21]]
-    .map(([r,y])=>new T.Vector2(r,y));
-  const geometry=new T.LatheGeometry(points,12);
-  const p=geometry.attributes.position,colors:number[]=[];
-  const navy=new T.Color('#192f4f'),white=new T.Color('#f2edf2');
-  for(let i=0;i<p.count;i++){
-    const y=p.getY(i),paint=y>.55&&y<.8505?white:navy;
-    colors.push(paint.r,paint.g,paint.b);
-  }
-  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.48,metalness:.18});
-  const buoys=new T.InstancedMesh(geometry,mat,moorings.length),pose=new T.Object3D();
-  for(const [i,[x,z]] of moorings.entries()){
-    pose.position.set(x,-1.64,z);pose.rotation.z=.11-i*.16;pose.scale.setScalar(1.16+i*.11);
-    pose.updateMatrix();buoys.setMatrixAt(i,pose.matrix);
-  }
-  buoys.name='harbour-spar-buoys';
-  return {object:buoys};
+/** Flat to the horizon: every wave is a slope. Real sky is folded back by the slope at each pixel,
+ * the low sun by the share of facets that face it, so glitter breaks near and merges far. */
+export function sea(light:Daylight){
+  const material=new T.ShaderMaterial({defines:{AUTHORED_NIGHT:1},
+    uniforms:{...light.uniforms,plate:{value:light.plate},waves:{value:light.water},surface:{value:light.surface},chart:{value:light.sea}},
+    vertexShader:`varying vec3 vWorld;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);}`,
+    fragmentShader:`varying vec3 vWorld;uniform sampler2D waves,surface,chart;${lightGLSL}${plateGLSL}
+      void main(){
+        vec2 p=vWorld.xz;vec3 to=vWorld-cameraPosition;float d=length(to);vec3 ray=to/d;
+        vec2 uv=${seaUV('p')};vec4 near=texture2D(chart,clamp(uv,.002,.998));
+        vec2 rim=abs(uv-.5);float inside=1.-smoothstep(.44,.5,max(rim.x,rim.y));
+        float open=mix(1.,near.r,inside),shore=mix(16.,near.g*near.g*16.,inside);
+        // The harbour lies in the lee of the mole.
+        float lee=(1.-smoothstep(-9.,4.,p.x+max(0.,-70.-p.y)*.9))*(1.-.75*smoothstep(60.,240.,d));
+        float rough=mix(1.,.27,lee);
+        vec2 a=mat2(.83,.56,-.56,.83)*p,b=mat2(.97,-.24,.24,.97)*p;
+        vec3 s1=texture2D(waves,a*.128+vec2(.010,.034)*time).rgb-.5;
+        vec3 s2=texture2D(waves,b*.0265+vec2(-.004,.0088)*time).rgb-.5;
+        vec3 s3=texture2D(waves,b*.0061+vec2(.0010,.0021)*time).rgb-.5;
+        vec2 slope=(s1.xy*.62+s2.xy*.74+s3.xy*.42)*rough;
+        float level=s2.z*1.1+s3.z*1.5;
+        // Slopes that no longer fit a pixel become roughness.
+        float foot=d*.0011/max(.02,-ray.y);
+        float lost=1.-1./(1.+foot*foot*.55);
+        float variance=(.0016+.0145*lost)*mix(1.,.30,lee);
+        vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
+        float facing=max(.02,dot(n,-ray));
+        float fresnel=.02+.98*pow(1.-facing,5.);fresnel=mix(fresnel,min(fresnel,.62),lost);
+        vec3 r=reflect(ray,n);r.y=abs(r.y)+.012+.085*lost*(1.-.7*lee);r=normalize(r);
+        vec3 seen=skyAt(r,1.+1.5*lost+1.6*lee);if(r.y>.66)seen=mix(vec3(.050,.098,.175),vec3(.001,.016,.056),night); // Read outside the branch: the plate measures its own footprint.
+        // Body colour: deep green blue, clear green over the foot stones, lit through the crests.
+        float shallow=exp(-shore*.55);
+        vec3 body=mix(vec3(.0085,.034,.043),vec3(.030,.105,.082),shallow);
+        body=mix(body,body*vec3(.34,.62,1.05),night);
+        body+=mix(vec3(.030,.052,.030),vec3(.003,.009,.013),night)*max(0.,level)*rough*(1.-lost);
+        vec3 c=mix(body*(.55+.45*open),seen*mix(1.18,1.,night),fresnel);
+        // Glitter: distance in slope space to the facet that mirrors the disk.
+        vec3 h=normalize(discDir-ray);vec2 miss=-h.xz/h.y-slope;
+        // A real sea this rough spreads the path sideways: the swell leans both ways across it.
+        vec2 lean=normalize(discDir.xz);miss=vec2(dot(miss,lean),dot(miss,vec2(-lean.y,lean.x))*mix(.34,.42,night));
+        float spread=variance*2.+mix(.0022,.0008,night);
+        float g=exp(-dot(miss,miss)/spread)/spread;
+        float f=.02+.98*pow(1.-max(0.,dot(h,discDir)),5.);
+        vec3 sparkle=mix(vec3(1.,.56,.215),vec3(.62,.76,.95)*.42,night)*min(3.2,g*f*.060*(1.+2.2*lost))*open;
+        c+=sparkle*mix(1.,.72,lee);
+        // Foam: a torn hem on the stones, lines of spent swell outside, a few whitecaps far out.
+        float lace=texture2D(surface,p*.115+slope*.05+vec2(.004,.002)*time).b,fine=texture2D(surface,p*.31-vec2(.006,.003)*time).b;
+        float beatline=sin(shore*1.15+time*.62+s3.z*5.),pulse=.5+.5*sin(time*.62+p.y*.11+s3.z*3.);
+        float hem=(1.-smoothstep(.10,mix(1.9,.35,lee)*(.55+.6*pulse),shore));
+        float lines=smoothstep(.55,1.,beatline)*exp(-shore*.21)*(1.-lee)*step(.3,shore)*inside;
+        float caps=smoothstep(.20,.42,level+s1.z*.22)*(1.-lee)*smoothstep(9.,26.,shore+d*.02)*(1.-lost*.65);
+        float cover=max(hem*1.05,max(lines*.74,caps*.44));
+        float foam=smoothstep(1.02-cover*.95,1.22-cover*.72,lace*.62+fine*.52)*smoothstep(.02,.2,cover);
+        vec3 white=vec3(.80,.79,.76)*(keyLight*.30*open+skyUp*.95+skySide*.62);
+        c=mix(c,white,foam*.88);
+        c=roll(c);
+        c=mix(c,farSea(ray)+sparkle*.55,smoothstep(120.,700.,d));
+        gl_FragColor=vec4(c,1.);${finish}}`});
+  const geometry=new T.CircleGeometry(838,64).rotateX(-Math.PI/2);
+  const object=new T.Mesh(geometry,material);
+  object.name='coast-sea';object.position.set(0,WATER,0);object.renderOrder=3;object.frustumCulled=false;
+  return {object};
 }

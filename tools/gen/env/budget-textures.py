@@ -17,12 +17,7 @@ LAYOUTS = json.loads((ROOT / 'src/environments/backgroundLayouts.json').read_tex
 WIDTH = 5504
 # Rows, front, horizon, span, width, peak rows per degree. The last two are optional.
 AMBIENT = (704, .5, .5, 180, 2880, 8)
-CARDS = {'coast/right-cape': (1940, 390), 'coast/rear-hills': (2520, 180), 'isles/cloud-bank-v2': (2048, 648)}
-DETAIL = {
-    'horizon/accretion': ('horizon/accretion.png', (1800, 600)),
-    'ringworld/planet-clouds': ('ringworld/clouds.png', (1536, 768)),
-}
-CAPS = {'clockwork': 1440, 'geode': 1440, 'inverted': 1536, 'lake': 1152, 'mirror': 1152}
+CAPS = {'lake': 1152, 'mirror': 768}
 
 
 def area(distance, inside, transition):
@@ -142,17 +137,6 @@ def main():
             continue
         print(source.relative_to(ENV), flush=True)
         bake_plate(source, source.with_stem(source.stem+'-hires'), layout)
-    for key, size in CARDS.items():
-        if selected and key.split('/')[0] not in selected:
-            continue
-        source = ENV / (key+'.webp')
-        image = Image.open(source).resize(size, Image.Resampling.BICUBIC)
-        image.save(source.with_stem(source.stem+'-hires'), quality=95, method=5)
-    for key, (original, size) in DETAIL.items():
-        if selected and key.split('/')[0] not in selected:
-            continue
-        detail = Image.open(HERE / original).convert('RGB').resize(size, Image.Resampling.LANCZOS)
-        detail.save(ENV / (key+'-hires.webp'), quality=94, method=6)
     for venue, size in CAPS.items():
         if selected and venue not in selected:
             continue

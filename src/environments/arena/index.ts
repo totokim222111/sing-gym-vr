@@ -8,7 +8,7 @@ import {roofVault} from './sky';
 import {walkway} from './stage';
 
 export const meta={id:'arena',fixedMood:'day' as const,title:'챔피언 아레나',
-  description:'만원 관중의 불빛이 물결치는 밤, 긴 런웨이 끝에서 조명 트러스 아래 타이틀 링이 기다립니다.',
+  description:'만원 관중의 불빛이 물결치는 밤, 긴 런웨이 끝에서 타이틀 링이 기다립니다.',
   thumb:'environments/arena/thumb.webp'};
 
 /** Where the modelled spectators stop and the drawn rows take over. */

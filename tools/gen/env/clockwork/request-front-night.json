@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic cinematic matte painting with a light painterly hand in the clouds, real camera optics, clean noise-free tones, shadows that still hold detail. Ultra-wide 3:1 far background plate covering a 190 degree view, camera level, from a terrace high above the clouds on a clear moonlit night. The cloud horizon is one perfectly level line at exactly 24 percent of the frame height from the bottom, from edge to edge, softened by blue haze.\nMoon: a full moon, small, cream-white with faint grey seas, at 35 percent of the frame width from the left and 62 percent of the frame height from the bottom, with a soft pale halo.\nBelow the horizon: a sea of clouds seen from above at a grazing angle, small rounded billows far away, crests in pale silver blue, hollows in deep navy. No large cloud in the foreground.\nLeft quarter: a tall majestic cumulus tower standing in the cloud sea, reaching 78 percent of the frame height, cauliflower detail, its right edge rimmed with silver by the moon, its body in deep slate blue.\nCentre of the frame, from 44 to 60 percent of the width: calm and plain: slightly darker blue haze above the horizon, no cloud shapes, no bright spots.\nRight quarter: a second, broader bank of cumulus in long receding terraces, reaching 58 percent of the frame height, silvered on its left side by the moon, navy in the folds. Very far away in front of it, small and half dissolved in haze, two floating fragments of a pale stone garden terrace with a few arches and dark cypresses, two or three tiny warm lights.\nSky: rich deep blue, clearly blue and readable, a little lighter towards the horizon and around the moon, plain and even at the very top edge, thin silver combed cirrus lines, a natural sprinkling of tiny stars of uneven brightness.\nNo purple, no magenta, no green glow, no machinery, no gears, no clocks, no railings, no foreground, no people, no birds, no text, no logos, no lens flare, no frame, no vignette.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

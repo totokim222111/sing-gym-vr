@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic photograph looking straight up at the vault of an enormous natural cavern, the inside of a gigantic amethyst geode, 70 metres overhead. The picture is filled edge to edge with the ceiling: sweeping folded scallops of cut banded agate, fine parallel stripes in smoky grey, taupe, ivory, slate and dusky violet, and between them deep recesses packed with thousands of small dark amethyst crystal points that hang towards the viewer. Soft dim light, a little warmer towards the top right corner, cooler and darker towards the bottom left. Even overall density, no single centre, no radial symmetry, no opening, no sky, no horizon, no water, no rays, no glow, no people, no text, no frame, no vignette.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "1024x1024",
+  "quality": "high",
+  "output_format": "png",
+  "n": 1
+ }
+}

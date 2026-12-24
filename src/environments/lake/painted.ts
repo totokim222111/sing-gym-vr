@@ -69,10 +69,10 @@ export function paintedClouds(url:string,clock:Motion):EnvironmentPart {
   const ready=new Promise<void>((a,b)=>{resolve=a;reject=b;});
   const map=new T.TextureLoader().load(url,resolve,undefined,reject);map.colorSpace=T.SRGBColorSpace;
   const geometry=new T.PlaneGeometry(1,1);
-  const material=new T.ShaderMaterial({side:T.DoubleSide,alphaToCoverage:true,depthWrite:false,
+  const material=new T.ShaderMaterial({side:T.DoubleSide,forceSinglePass:true,transparent:true,depthWrite:false,
     uniforms:{map:{value:map},time:clock.time},
     vertexShader:`uniform float time;varying vec2 vUv;void main(){vUv=uv;vec4 p=instanceMatrix*vec4(position,1.);p.x+=sin(time*.006+p.z)*2.8;gl_Position=projectionMatrix*modelViewMatrix*p;}`,
-    fragmentShader:`uniform sampler2D map;varying vec2 vUv;void main(){vec4 c=texture2D(map,vUv);if(c.a<.48)discard;gl_FragColor=vec4(c.rgb,1.);${finish}}`});
+    fragmentShader:`uniform sampler2D map;varying vec2 vUv;void main(){vec4 c=texture2D(map,vUv);if(c.a<.02)discard;gl_FragColor=vec4(c.rgb,smoothstep(.12,.86,c.a));${finish}}`});
   const object=new T.InstancedMesh(geometry,material,5),m=new T.Object3D();
   const patches=[[-104,92,-210,69,30],[126,95,-212,76,32],[-170,60,140,65,26],[155,73,180,77,30],[212,83,20,58,26]];
   for(let i=0;i<patches.length;i++){

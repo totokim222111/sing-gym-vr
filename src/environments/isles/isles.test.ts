@@ -1,44 +1,67 @@
-import {environmentTextureLimit} from '../textureBudget';
-import {localScenery} from '../kit/testSceneryLoader';
 import * as T from 'three';
 import {afterEach,expect,it,vi} from 'vitest';
-import {createEnvironment,meta} from './index';
 import {environmentId,environments} from '../registry';
-import {capeBoundary} from './meadow';
+import {environmentTextureLimit} from '../textureBudget';
+import {localScenery} from '../kit/testSceneryLoader';
+import {createEnvironment,meta} from './index';
+import {bridgeHalf,floorY,moon,settings,sun} from './light';
 
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
-function mockPaintings() {
+const SIZES:Record<string,number[]>={'panorama-hires':[4096,864],'clouds':[1024,1024],'detail':[1024,1024],'bridge-light':[320,1280],'cloud-shadow':[256,256]};
+function mockPaintings(){
   localScenery('isles');
   return vi.spyOn(T.TextureLoader.prototype,'load').mockImplementation((url,onLoad)=>{
-    const sizes:Record<string,number[]>={'daylight-hires':[3136,752],'cloud-bank-v2-hires':[2048,648],'tufts-v2-quest':[768,768],
-      'cloud-floor':[768,768],'meadow-v2':[768,768],'left':[1122,1402],'right':[1312,1199],'far':[1536,1024],'workshop':[512,512],'day-shadows':[224,896]};
-    const dims=sizes[new URL(url).pathname.split('/').pop()!.replace('.webp','')]??[256,512];
-    const map=new T.Texture<HTMLImageElement>({width:dims[0],height:dims[1]} as HTMLImageElement);
+    const [width,height]=SIZES[new URL(url).pathname.split('/').pop()!.replace('.webp','')]??[256,512];
+    const map=new T.Texture<HTMLImageElement>({width,height} as HTMLImageElement);
     queueMicrotask(()=>onLoad?.(map));return map;
   });
 }
-it('discovers 하늘섬 and resolves every painting before ready',async()=>{
+const meshes=(root:T.Object3D)=>{const out:T.Mesh[]=[];root.traverse(o=>{if(o instanceof T.Mesh)out.push(o);});return out;};
+
+it('discovers 하늘섬 and stays inside its texture budget',async()=>{
   mockPaintings();expect(environmentId('isles')).toBe('isles');expect(environments).toContainEqual(meta);
   const scene=new T.Scene(),env=createEnvironment({scene});await env.ready;
   expect(env.root.parent).toBe(scene);expect(env.stats.textureBytes).toBeLessThanOrEqual(environmentTextureLimit(meta.id));
   let lights=0;env.root.traverse(o=>{if(o instanceof T.Light)lights++;});expect(lights).toBe(2);
-  expect(env.root.getObjectByName('left-twin-waterfall-island')).toBeTruthy();env.dispose();
+  for(const m of meshes(env.root.getObjectByName('sky-islands')!)){expect(m.geometry.index!.count,m.name).toBeGreaterThan(0);expect(m.geometry.getAttribute('baked').count).toBe(m.geometry.getAttribute('position').count);}
+  env.dispose();
 });
-it('keeps the cape short ahead and beside the deck, with a rolled edge and no old props',async()=>{
-  mockPaintings();expect(-capeBoundary(Math.PI)[1]).toBeCloseTo(4.7);expect(capeBoundary(Math.PI/2)[0]).toBeLessThan(6);expect(capeBoundary(0)[1]).toBeGreaterThan(14);
-  for(let i=0;i<100;i++){const p=capeBoundary(i/100*Math.PI*2);expect(Math.hypot(...p)).toBeGreaterThan(4.3);}
-  const env=createEnvironment({scene:new T.Scene()});await env.ready;
-  const edge=env.root.getObjectByName('cape-rounded-edge') as T.Mesh;expect(edge).toBeTruthy();
-  const p=edge.geometry.getAttribute('position');let min=Infinity,max=-Infinity;for(let i=0;i<p.count;i++){min=Math.min(min,p.getY(i));max=Math.max(max,p.getY(i));}
-  expect(min).toBeLessThan(-2.5);expect(max).toBeLessThan(-.6);expect(env.root.getObjectByName('near-wind-tree')).toBeUndefined();expect(env.root.getObjectByName('opaque-dimensional-cumulus')).toBeUndefined();env.dispose();
+it('keeps solid scenery out of the lane and off the floor the player stands on',async()=>{
+  mockPaintings();const env=createEnvironment({scene:new T.Scene()});await env.ready;env.update(0,0,new T.PerspectiveCamera());env.root.updateMatrixWorld(true);
+  for(const m of meshes(env.root.getObjectByName('sky-islands')!)){
+    if(m.name==='bridge-paving')continue;
+    const p=m.geometry.getAttribute('position'),at=new T.Vector3();
+    for(let i=0;i<p.count;i++){
+      at.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);
+      if(Math.abs(at.x)<2.4&&at.z>-27&&at.z<4&&at.y>floorY+.02)expect(at.y,m.name).toBeGreaterThan(3.2);
+    }
+  }
+  for(let z=15;z>-78;z--){expect(bridgeHalf(z)).toBeGreaterThan(2.4);expect(settings.floor!(0,z)).toBe(floorY);}
+  expect(sun.y).toBeGreaterThan(0);expect(moon.y).toBeGreaterThan(0);env.dispose();
 });
-it('floats every island independently inside a 1.2m vertical envelope',async()=>{
+it('rocks the moored boat gently and leaves every other sector still',async()=>{
   mockPaintings();const env=createEnvironment({scene:new T.Scene()}),camera=new T.PerspectiveCamera();await env.ready;
-  const names=['left-twin-waterfall-island','right-mountain-waterfall-island','distant-five-island-archipelago','rear-west-floating-island','rear-east-floating-island'];
-  const objects=names.map(n=>env.root.getObjectByName(n)!),base=objects.map(o=>o.position.y),extents=objects.map(()=>[Infinity,-Infinity]);
-  for(let time=0;time<40;time+=.2){env.update(time,.25,camera);objects.forEach((o,i)=>{const d=o.position.y-base[i];expect(Math.abs(d)).toBeLessThanOrEqual(.600001);extents[i][0]=Math.min(extents[i][0],d);extents[i][1]=Math.max(extents[i][1],d);});}
-  extents.forEach(([lo,hi],i)=>expect(hi-lo).toBeGreaterThan(i===2?.39:1.19));
-  expect(new Set(objects.map(o=>o.position.y))).toHaveProperty('size',5);env.dispose();
+  const islands=meshes(env.root.getObjectByName('sky-islands')!),boat=islands.find(m=>m.name==='boat')!;
+  env.update(0,0,camera);const from=boat.position.clone();let travel=0,last=boat.position.clone();
+  for(let time=0;time<60;time+=.1){
+    env.update(time,.25,camera);travel=Math.max(travel,boat.position.distanceTo(from));
+    expect(boat.position.distanceTo(last)).toBeLessThan(.02);last=boat.position.clone();expect(Math.abs(boat.rotation.z)).toBeLessThan(.04);
+    for(const m of islands)if(m!==boat)expect(m.position.lengthSq()).toBe(0);
+  }
+  expect(travel).toBeGreaterThan(.1);expect(travel).toBeLessThan(.6);env.dispose();
+});
+it('draws only the sectors in view and keeps every view inside the triangle budget',async()=>{
+  mockPaintings();const env=createEnvironment({scene:new T.Scene()}),camera=new T.PerspectiveCamera(72,1.6,.05,900);await env.ready;
+  camera.position.set(0,1.6,0);const seen=(yaw:number)=>{camera.rotation.y=yaw;camera.updateMatrixWorld(true);env.update(0,0,camera);return meshes(env.root.getObjectByName('sky-islands')!).filter(m=>m.visible).map(m=>m.name);};
+  const front=seen(0),back=seen(Math.PI);
+  expect(front).toContain('crown');expect(front).not.toContain('gate');expect(back).toContain('gate');expect(back).not.toContain('crown');
+  // The budget is 68k with the platform (560). Kept well below it, so a new prop shows up here first.
+  const all=meshes(env.root).filter(m=>m.geometry.index);
+  for(const pitch of [-.5,0,.56])for(let yaw=0;yaw<360;yaw+=15){
+    camera.rotation.set(pitch,yaw*Math.PI/180,0,'YXZ');camera.updateMatrixWorld(true);env.update(0,0,camera);
+    expect(all.filter(m=>m.visible).reduce((n,m)=>n+m.geometry.index!.count/3,0),`yaw ${yaw} pitch ${pitch}`).toBeLessThan(60_000);
+  }
+  env.dispose();
 });
 it('releases every owned geometry, sampler and material once, including cancelled loads',async()=>{
   mockPaintings();

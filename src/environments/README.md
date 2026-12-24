@@ -22,9 +22,10 @@ export function createEnvironment(context) {
 
 `kit`에는 하늘 돔/해/빛무리, 파노라마 띠, 노이즈 능선(3단 명암·높이색·설선·림·
 공기 원근), 불투명 물(가까운 파도·흐름·해 반짝임), 뒤집은 실루엣 반사, 폭포 3겹/
-물보라/안개, 인스턴스 새·구름·풀·나무, 100점 빛 먼지가 있다. 노을 해안은
-`water.flow/waveHeight`, `ridge`, `birds`를, 하늘섬은 `ridge.base/depth`, `waterfall`,
-`clouds`를 조합한다. `panorama.drift`로 별도 먼 구름 띠를 느리게 움직일 수도 있다.
+물보라/안개, 인스턴스 새·구름·풀·나무, 100점 빛 먼지가 있다. `panorama.drift`로 별도
+먼 구름 띠를 느리게 움직일 수도 있다. 맵의 인상을 정하는 바닥·건물·물·하늘은 부품을
+그대로 쓰지 않고 맵 폴더 안에 따로 만든다. 가까운 구조물은 `art/env/<id>/build.mjs`가
+빛과 그늘을 미리 계산해 GLB에 담는다(본보기: `arena/`, `palace/`, `isles/`).
 중경 형상은 코드로 만들며 외부 에셋을 다운로드하지 않는다.
 
 `assemble`은 조명 2개와 안개를 적용하고, `ready`, 실제 렌더 `stats`, 중복 없는
@@ -68,14 +69,12 @@ y≈0에 맞추고 위/아래 색을 돔과 물에 맞춘다. 반사는 `reflect
 새 차트에서 읽고, 경도 이음매를 보정한 미분으로 밉을 고른다. 상단 덮개의 전환은 기존
 방향으로 계산한다. `?sky=old`로 기존 차트, 헤드셋 사본과 천장 전환을 비교할 수 있다.
 
-산정 호수의 정면은 보관된 원본 PNG에서 다시 읽는다. 하늘섬은 좌우·원경 섬의 원래
-WebP를 쓰고 구름 카드와 해안의 일부 원경은 오프라인에서 재표본화한다. 표본 수가 늘어도 2K 전후의 원화에 없는 세부 묘사는 생기지 않는다.
+산정 호수의 정면은 보관된 원본 PNG에서 다시 읽는다. 표본 수가 늘어도 2K 전후의 원화에 없는 세부 묘사는 생기지 않는다.
 원본이 낮은 로비 배경, 구름, 천장과 천체의 세부 묘사는 별도로 판단한다.
 
-기본 상한은 32 MB다. `textureBudget.ts`의 예외는 33–65 MB이며, 가장 큰
-거꾸로 선 도시는 64.38 MB다. 낮·밤을 한 장씩만 읽는 장소는 같은 GPU 할당을 공유한다.
-거꾸로 선 도시는 야간에도 낮 판을 유리에 쓰므로 두 판과 두 덮개를 유지한다.
-기존 오브젝트·UI 계측치의 최대 추정치를 더한 플레이 합계는 약 186 MB이며 XR 프레임버퍼,
+기본 상한은 32 MB다. `textureBudget.ts`의 예외는 33–45 MB이며, 가장 큰 곳은 거꾸로 선 도시(약 44 MB)다.
+낮·밤을 한 장씩만 읽는 장소는 같은 GPU 할당을 공유한다.
+기존 오브젝트·UI 계측치의 최대 추정치를 더한 플레이 합계는 약 166 MB이며 XR 프레임버퍼,
 디코드 메모리, 캐시 및 브라우저 비용은 이 합계 밖이다. Quest 2에서 확보되는 실제
 메모리 여유와 50 ms 이내 업로드는 헤드셋 계측으로 확인한다. 큰 이미지의
 디코드와 상하 반전을 업로드 전에 끝내고, 기존 로더가 여러 텍스처를 배치로 나눠 올린다.
@@ -96,7 +95,6 @@ WebP를 쓰고 구름 카드와 해안의 일부 원경은 오프라인에서 �
 `bake <id>`로 반사 지도를 갱신한다. 개발·공개 빌드에서 `?sky=old`로 원래 하늘과 반사를 확인한다.
 `node tools/env-review-sheets.mjs --views up90 --check-poles --port 5441`은 경도와 구면 UV를
 흔든 뒤 천정 중앙의 픽셀이 같은지 검사하고 장소별 렌더 예산도 확인한다.
-거꾸로 선 도시의 첨탑 경계는 `python src/environments/inverted/prepare-zenith.py`로 굽는다.
 `node src/environments/check-shaders.mjs`는 포트 5471에서 모든 장소를 두 분위기로 열어
 WebGL 셰이더 컴파일·링크 로그를 확인한다. Windows에서는 격리 Chromium을 사용한다.
 
@@ -104,7 +102,8 @@ WebGL 셰이더 컴파일·링크 로그를 확인한다. Windows에서는 격�
 
 기본 `day`는 환경 원색을 사용한다. 우주의 원색은 밤하늘이고, 숲은 늦은 오후다.
 `settings.lighting`에 주광·하늘·지면·림·안개색을, `exposure`에 배경의 선형 노출을 둔다.
-`lighting.deck`의 `material`, `pigment`, `ring`이 스킨 갑판의 금속판 또는 목재 표면을 정한다.
+`lighting.deck`의 `material`, `pigment`, `ring`이 플레이어 발판의 재질(`hull` 금속, `timber` 나무, `stone` 돌), 색, 테두리를 정한다.
+발판의 줄눈·모따기는 `src/objects/orbs/deckSurface.ts`가 미터 단위로 그려 화면의 픽셀 폭에 맞춰 거르고, 결은 `python tools/gen/deck/grain.py`로 만든 `public/assets/deck/*.webp`에서 읽는다.
 `?mood=night`는 야간 색보정을 강제한다. 유리 기물과 바닥 예고는 독립적으로 동일한 명암 체계를 쓴다.
 
 `pairedRow(5, 96, 6.5, (distance, side, index) => placements)`는 양옆의 미터 좌표를 만든다.
@@ -141,12 +140,6 @@ WebGL 셰이더 컴파일·링크 로그를 확인한다. Windows에서는 격�
    반투명 유리·안개 효과는 차폐 검사에서 제외한다. 환경은 40콜·70,000삼각형과 장소별 텍스처 상한을 유지한다.
    실시간 그림자·후처리·렌더 타깃을 만들지 않고, 매 프레임 할당 없이 uniform이나 행렬을 갱신한다.
 
-**horizon**은 `routeProps(id, settings, places, 27, undefined, {metal:true})`로 모델을
-그래파이트 합금으로 조명한다. `hullPlatesGLSL`을 갑판과 플레이어 발판에 공유하고,
-월드 좌표로 이음매·마모와 활주등을 그린다. 빛나는 부품은 모델의 발광 응답 값으로 처리한다.
-별은 크기·광량·색온도를 구워 돔에서 한 번에 읽고, 블랙홀은 17.3° 그림자, 광자 고리,
-위아래 렌즈 호, 흐르는 띠와 도플러 밝기차를 같은 셰이더에서 합성한다.
-
 **autumn**은 `canopyLight(path, sunDirection, period)`와 `canopyGLSL`을 바닥·돌·수관에
 공유한다. 같은 반환값을 `routeProps`의 마지막 인자 `{canopy: light}`로 넘기면 벤치와
 목재 다리에도 투영한다. `coverageAsset(path, width, height)`은 한 파일에 세로로 쌓아 둔
@@ -157,7 +150,7 @@ WebGL 셰이더 컴파일·링크 로그를 확인한다. Windows에서는 격�
 기존 네 환경의 반사 지도는 `python art/reflection_probes.py`로 굽는다.
 시범 세트의 반사 지도는 `node tools/gen/env/bake-env1.mjs .local/env2-probes`로 굽는다. 플레이어 눈높이에서
 여섯 방향을 촬영하고 기존 `art/reflection_probes.py`와 같은 4단 GGX·RGBM 규격으로 저장한다.
-결과 경로를 `settings.probe`에 넣는다. 별은 `python art/env/horizon/stars.py`, 숲 텍스처는
+결과 경로를 `settings.probe`에 넣는다. 숲 텍스처는
 `python tools/gen/env/autumn/prepare.py` 실행 뒤 `python tools/gen/env/autumn/prepare-env2.py`로 갱신한다.
 `node tools/check-environments-env2.mjs --thumbs`는 5205번에서 플레이와 로비를 캡처하고,
 512×288 `meta.thumb`, `tools/shots/env2/compare.webp`, 예산표를 만든다.
@@ -171,36 +164,51 @@ WebGL 셰이더 컴파일·링크 로그를 확인한다. Windows에서는 격�
 
 ### 하늘 거울 (`mirror`)
 
-소금호수는 같은 새벽 파노라마를 수평선에서 접어 비춘다. 석회암 문과 등잔은 같은 GLB 원형을 수면 아래로 뒤집으며, 떠 있는 문은 물과 반영 사이에 하늘이 보인다. 밤에는 은하수가 호수에 비친다.
+얕은 물이 고인 소금 호수 위로 석회암 문과 등불 길이 이어지고, 부서진 계단이 구름 틈의 마지막 문까지 오른다. 발판 둘레는 다각형으로 굳은 소금 바닥이고 멀어질수록 거울이 된다. 물에 비친 모습은 간략 모델을 뒤집어 수면 깊이에 그린다. 밤에는 물이 더 차올라 길 위를 가로지르는 은하수가 수면에 비친다.
+
+`python tools/gen/env/mirror/prepare.py` → `python tools/gen/env/budget-textures.py mirror` → `node art/env/mirror/build.mjs`(초안은 `--draft`) 순서로 다시 만든다. `budget-textures.py`가 `ambient-hires.webp`를 덮어쓰므로 `bake-venue.mjs`는 늘 마지막에 실행한다.
 
 ### 거꾸로 선 도시 (`inverted`)
 
-아침 운해 위로 유리 난간과 사장교 케이블이 이어진다. 하늘 쪽 시가지는 파노라마와 입체 첨탑으로 나누고, 두 세계 사이에 새 떼와 거슬러 오르는 폭포를 배치했다. 밤에는 천장의 창과 도로망, 난간 표지가 길을 밝힌다.
+구름바다 위 사장교다. 머리 위 185 m에 도시가 거꾸로 매달려 있고, 정면의 가장 긴 탑이 다리 끝 둥근 역에 닿는다. 가까운 탑 109채는 모델이고 그 뒤는 같은 도시 계획(`art/env/inverted/city.mjs`)을 광선 추적한 그림이다. 해와 달의 방향과 높이는 `src/environments/inverted/plan.json` 한 곳에서 정한다.
+
+`node art/env/inverted/city.mjs` → `python tools/gen/env/inverted/city.py`(약 3분) → `python tools/gen/env/inverted/prepare.py` → `node art/env/inverted/build.mjs`(1–8분, `--draft`는 시험용) 순서로 다시 만든다.
 
 ### 멈춘 시간의 정원 (`clockwork`)
 
-석재 난간과 회양목을 지나면 박자에 맞춰 조금씩 돌아가는 황동 기어, 바늘 없는 시계와 느린 추가 보인다. 기어마다 축과 회전 반경을 통로 밖에 두었다. 밤에는 구름과 기어 테두리에 달빛이 들고 가로등 아래에 호박색 빛이 고인다.
+구름 위 궁전 정원이다. 정면 산책로 끝에 바늘 없는 큰 시계의 시계관이 서고, 왼쪽은 멈춘 분수와 석조 구덩이의 황동 톱니 열, 오른쪽은 회양목 화단과 추·모래시계, 뒤는 정자와 구름 속 성이다. 정원은 멈춰 있고 톱니와 추만 박자를 따라 움직인다.
 
-세 곳의 ImageGen 원본과 프롬프트는 `tools/gen/env/<id>/`에 있다. `python tools/gen/env/mirror/prepare.py`로 이음매를 처리한 낮·밤 WebP를 만들고, `node art/env/<id>/build.mjs`로 각 GLB를 굽는다.
-`python tools/gen/env/inverted/deck-light.py`는 교각과 케이블의 햇빛 방향을 교량 상판에 굽는다.
-`node tools/gen/env/mirror/capture.mjs --full-song`은 눈높이 반사 프로브, 로비용 낮·밤 사진, 오브 비행 사진을 만들고 세 곳에서 곡 완주와 GPU 자원 회수를 검사한다.
-`node tools/env-review-sheets.mjs --ids mirror,inverted,clockwork --out .local/review/env-new`로 6시점 시트를, `node tools/gen/env/inverted/check-xr.mjs`로 XR 로비의 장소 선택을 확인한다. 세 브라우저 도구는 5321번 포트를 차례로 사용한다.
+`python tools/gen/env/clockwork/prepare.py`가 하늘 판과 표면을 만들고, `node art/env/clockwork/build.mjs`가 GLB와 바닥 빛 지도를 굽는다(`--draft`는 빠른 확인용, `--no-ground`는 바닥 생략).
+
+### 심해 관측 돔 (`abyss`)
+
+산호초 끝에 선 반지름 10.4 m 유리 돔이다. 앞쪽 유리 터널은 본 기지로 이어지고, 왼쪽은 산호 비탈, 오른쪽은 난파선이 걸린 절벽이다. 고래와 새끼가 192박에 한 바퀴씩 유리 밖을 돈다. 치수는 `src/environments/abyss/plan.json`에 모여 있다.
+
+`python tools/gen/env/abyss/prepare.py`로 그림을, `node art/env/abyss/build.mjs`(약 2분, 시험은 `--draft`)로 모형과 바닥 빛을 다시 만든다.
+
+### 미래 체육관 (`neogym`)
+
+항구 앞 목조 훈련 홀이다. 건물과 기구는 `art/env/neogym/build.mjs`가 배치하고, 햇빛·반사광·등불을 광선 추적으로 정점과 바닥 지도에 굽는다. 치수는 `src/environments/neogym/plan.ts` 한곳에서 고친다.
+
+`python tools/gen/env/neogym/prepare-hall.py` → `node art/env/neogym/build.mjs`(빠른 확인은 `--draft`, 바닥 지도를 건너뛰려면 `--no-map`) 순서로 다시 만든다.
 
 ### 고리 행성의 아침 (`ringworld`)
 
-얼음 능선의 관측로에서 왼쪽 25°, 위 30°를 바라보면 행성의 구름띠와 고리 그림자가 보인다. 측면에는 접시 안테나와 착륙선, 얼음 틈에서 솟는 세 간헐천이 있다. 밤에는 같은 빙벽 위로 초승달 모양의 행성과 별이 드러나고 고리의 얼음 알갱이가 박자에 맞춰 살짝 반짝인다. `python tools/gen/env/ringworld/prepare.py`로 빙원 사진 위에 행성과 고리의 가림·그림자를 굽는다.
+얼음 위성의 관측 기지다. 서리 앉은 관측로가 천문대로 이어지고, 정면 위로 지름 26°의 행성과 고리가 떠 있다. 왼쪽은 거주동과 설상차, 오른쪽은 시추탑, 뒤는 착륙선이다. 밤에는 초승달 모양의 행성과 밝은 고리 아래 기지의 창과 등불이 켜진다. 햇빛·행성빛·등불·그늘을 미리 계산해 정점과 극좌표 지도 두 장(`relief`, `glow`)에 담고, 플레이어 머리가 갈 수 있는 곳에서 보이지 않는 면은 버린다(좌우 3.5 m, 앞 6 m, 뒤 5 m, 눈높이 0.5–3 m).
+
+`python tools/gen/env/ringworld/prepare.py` → `python tools/gen/env/budget-textures.py ringworld` → `node art/env/ringworld/build.mjs`(약 5분, `--draft`는 저해상도) 순서로 다시 만든다.
 
 ### 수정 대공동 (`geode`)
 
-마노 단면 사이로 난 채광구에서 오른쪽 수면에 햇빛이 닿는다. 돌길 양옆의 자수정·연수정·황수정은 각 면의 굴절 방향으로 먼 암벽을 읽고, 천천히 회전하는 결정은 검은 호수에도 비친다. 빛줄기 속 먼지는 박자에 맞춰 미세하게 밝아진다. 낮 고정이며 `python tools/gen/env/geode/prepare.py`로 공동 파노라마를 굽는다.
+거대한 정동의 속이다. 검은 호수를 가로지르는 돌길이 마노 섬의 수정 기둥 무리로 이어지고, 천장 틈의 햇살이 그 뒤로 떨어진다. 왼쪽은 자수정 기슭과 옆 동굴, 오른쪽은 황수정 기슭과 마노 벽, 뒤는 갱도와 나루터다. 수정은 불투명하게 그리되 굴절한 시선이 뒷면에 닿는 곳까지 계산한다. 햇빛·그늘·등불은 정점과 `ground-light.webp`에, 물에 비친 모습은 `lake.webp`에 미리 굽는다. 낮 고정이다.
 
-두 곳의 GLB는 `node art/env/<id>/build.mjs`로 만든다. 5321번에서 `node tools/gen/env/ringworld/capture.mjs --full-song`, `node tools/env-review-sheets.mjs --ids ringworld,geode --out .local/review/env-new`, `node tools/gen/env/ringworld/check-xr.mjs`를 차례로 실행하면 프로브·로비 사진·플레이 사진·6시점 시트를 갱신하고 곡 완주, 자원 회수, XR 장소 선택을 확인한다.
+`python tools/gen/env/geode/prepare.py` → `python tools/gen/env/budget-textures.py geode` → `node art/env/geode/build.mjs --mirror`(약 100초, `--draft`는 저해상도) 순서로 만든다. 물에 비친 모습은 `node tools/gen/env/geode/lake.mjs --plain`을 먼저 실행하고, `.local/geode-mirror.glb`를 잠시 `scenery.glb` 자리에 놓은 채 발판 없이 (0, -3.7, 0)에서 `face0`–`face4`를 찍은 뒤 `lake.mjs <폴더>`로 굽고 모델을 되돌린다. 끝으로 `bake-venue.mjs`를 실행한다.
 
 ### 클래식 하늘 (`classic`)
 
-일사량과 달빛, 구름의 불투명도를 미리 계산해 한 장에 저장한다. 지평선은 경도 방향으로, 발아래는 극점이 없는 평면에 투영해 낮과 밤에 같은 텍스처 두 장을 공유한다. 시야에 보이는 열기구만 한 번에 그린다. 이음매와 바구니, 불꽃은 입체 모형이다.
+구름바다 위로 솟은 열기구 정거장이다. 난간을 두른 갑판이 90 m 앞 정류 탑까지 뻗고, 그 옆에 가장 큰 기구가 묶여 있다. 배치 수치는 `plan.ts`, 빛은 `light.ts`, 열기구 천은 `cloth.ts`, 구름은 `clouds.ts`에 있다.
 
-재생성에는 Python의 numpy와 numba, 프로젝트의 sharp가 필요하다. `node tools/gen/env/classic/sky.mjs`로 두 조명 텍스처를 만든 후 `node tools/gen/env/classic/capture.mjs`로 로비용 사진과 낮밤 반사 프로브를 굽는다. `--preview`를 붙이면 렌더링만 확인한다. `node tools/visual-review.mjs --shots play-classic,play-classic-night,sword-play-classic,sword-play-classic-night,sword-budget-classic`으로 두 모드의 시야와 고밀도 구간을 확인한다.
+`python tools/gen/env/classic/prepare.py` → `python tools/gen/env/budget-textures.py classic` → `node art/env/classic/build.mjs`(시험은 `--draft`) 순서로 다시 만든다.
 
 ### 일식 수상 무대 (`eclipse`)
 
@@ -212,24 +220,62 @@ WebGL 셰이더 컴파일·링크 로그를 확인한다. Windows에서는 격�
 
 보름달 아래 화강석 어도가 이층 정전까지 이어지는 궁궐 마당이다. 품계석 18쌍과 청사초롱 8쌍, 석등이 길 양쪽에 서고 좌우를 행각이 두른다. 뒤를 돌아보면 이층 문루가 있다. 문살·단청·기와는 텍스처 없이 셰이더가 거리에 맞춰 걸러 그린다. 청사초롱과 문살의 불빛은 박자를 약하게 따르고, 먼 하늘에는 풍등 열한 개가 떠오른다. 원래 모습으로 고정이다.
 
-`node art/env/palace/build.mjs`로 모델 묶음을, `python tools/gen/env/palace/prepare.py`와 `python tools/gen/env/budget-textures.py palace`로 하늘·달·돌 질감을 만든다. 반사 프로브와 로비 사진은 개발 서버에 연 페이지에서 `tools/gen/env/palace/stage.ts`의 `shoot`으로 여섯 면(`face0`–`face5`)과 `card`를 찍은 뒤 `node tools/gen/env/palace/bake.mjs <폴더>`로 굽는다. 확인 장면은 `play-venue-palace`와 `sword-play-venue-palace`다.
+`node art/env/palace/build.mjs`로 모델 묶음을, `python tools/gen/env/palace/prepare.py`와 `python tools/gen/env/budget-textures.py palace`로 하늘·달·돌 질감을 만든다. 반사 프로브와 로비 사진은 개발 서버에 연 페이지에서 `tools/gen/env/palace/stage.ts`의 `shoot`으로 찍어 [공용 도구](#프로브와-선택-사진-다시-굽기)로 굽는다. 확인 장면은 `play-venue-palace`와 `sword-play-venue-palace`다.
 
 ### 챔피언 아레나 (`arena`)
 
 타이틀전이 열리는 밤의 실내 경기장이다. 플레이어는 입장 무대에 서서 88 m 앞의 링을 바라본다. 하단 관중석 13줄, 유리 박스석, 상단 11줄은 셰이더가 줄마다 앉은 사람을 그리고, 무대 옆 앞 두 줄과 가까운 바닥석만 입체 인물이다. 조명 빔은 16박에 한 번 왕복하고, 관중의 불빛 물결은 16박, 흔들림은 8박 주기다. 번쩍이는 연출은 없고 빔은 레인 가운데를 지나지 않는다. 화면과 전광판에는 글자와 상표를 쓰지 않는다. 원래 모습으로 고정이다.
 
-`node art/env/arena/build.mjs`로 모델 묶음을, `python tools/gen/env/arena/prepare.py`와 `python tools/gen/env/budget-textures.py arena`로 먼 관중과 지붕 그림을 만든다. 프로브는 달빛 궁궐과 같은 방법으로 `tools/gen/env/arena/`에서 굽는다. 로비 사진은 링이 보이도록 런웨이 중간(`at:[0,1.9,-34]`, 시야각 52°, 위로 6°)에서 찍는다. 확인 장면은 `play-venue-arena`와 `sword-play-venue-arena`다.
+`node art/env/arena/build.mjs`로 모델 묶음을, `python tools/gen/env/arena/prepare.py`와 `python tools/gen/env/budget-textures.py arena`로 먼 관중과 지붕 그림을 만든다. 프로브는 달빛 궁궐과 같은 방법으로 굽는다. 로비 사진은 링이 보이도록 런웨이 중간(`at:[0,1.9,-34]`, 시야각 52°, 위로 6°)에서 찍는다. 확인 장면은 `play-venue-arena`와 `sword-play-venue-arena`다.
 
-## 호수와 해안의 범선
+### 사건의 지평선 (`horizon`)
 
-산정 호수와 노을 해안은 `kit/sailing.ts`의 선체와 돛 구조를 공유한다. 물에 비친 상은 배의 정점 버퍼를 함께 쓰며, 수면 아래에 뒤집은 돛과 한쪽 외판만 그린다. 양쪽 눈에서 카메라와 수면의 교점을 따로 계산한다. 두 수면의 깊이 기록을 켤 경우 반사도 함께 수정해야 한다.
+탐사선 갑판에서 바라보는 블랙홀이다. 원반은 그림이 아니라 계산이다. `art/env/horizon/lens.py`가 휘어진 빛길을 풀어 시선마다 원반과 만나는 두 자리를 `lens.json`에 남기고, `disc.ts`가 그 표로 만든 극좌표 판에 가스 무늬(`gas.py` → `gas.webp`)를 흘린다. 안쪽 가스가 바깥을 앞질러 돌고, 다가오는 왼쪽이 더 밝다. 점으로 찍는 별은 블랙홀 곁에서 휘어 보일 자리에 놓이고, 은하수는 그림 한 장을 하늘의 큰 원을 따라 두른 것이다. 원래 모습으로 고정이다.
 
-`node tools/gen/env/refresh-venue.mjs lake`와 `node tools/gen/env/refresh-venue.mjs coast`로 선택 화면과 낮밤 조명 프로브를 다시 만든다. `--preview`는 검토용 사진만 저장한다. 바뀐 선착장과 등대의 위치는 `play-lake`, `play-coast`, `play-coast-night`, `sword-play-lake`, `sword-play-coast`에서 확인할 수 있다.
+갑판 구조물은 `node art/env/horizon/build.mjs`(약 5분, `--quick`은 시험용)로 만든다. 원반이 드리우는 그림자와 등불 빛을 한 번에 추적해 정점과 `deck-light.webp`에 함께 담는다. 하늘은 `python tools/gen/env/horizon/prepare.py` 다음 `python tools/gen/env/budget-textures.py horizon`이다. 블랙홀의 높이와 크기(`disc.ts`의 `HOLE`)를 바꾸면 `build.mjs`의 `lift`·`lean`·`shadow`도 맞춘다. 확인 장면은 `play-venue-horizon`과 `sword-play-venue-horizon`이다.
 
-## 네온 옥상과 미래 체육관
+### 세 개의 달 (`threemoons`)
 
-옥상의 아치 조명은 하중을 받는 기둥, 확산판, 금속 테두리를 한 메시로 그린다. 바닥은 양쪽 눈마다 빗물 반사 방향과 가장 가까운 기둥 열의 교점을 구한다. 체육관은 천창과 매달린 조명 아래에서 레인과 장비를 구별할 수 있게 했고, 야간에는 장비의 원래 거칠기에 맞춰 가장 가까운 조명의 빛을 더한다.
+해가 막 진 현무암 고원이다. 배치와 해·달·등불의 위치는 `plan.json` 한 곳에 있고, 빌드가 빛과 그림자를 구운 뒤 플레이어 자리에서 보이는 면만 남긴다(가운데에서 약 1.7 m, 눈높이 1.05–2.1 m). `python tools/gen/env/threemoons/prepare.py` → `python tools/gen/env/budget-textures.py threemoons` → `node art/env/threemoons/build.mjs`(약 5분, 시험은 `--draft`) 순서로 다시 만든다.
+
+### 사막 유적의 황혼 (`ruins`)
+
+모래에 묻힌 행렬길을 사자 석상이 지키고, 큰 아치를 지나 절벽 아래 성문에 닿는다. 밤에는 화로가 석상과 아치를 비춘다. `python tools/gen/env/ruins/prepare.py` → `python tools/gen/env/budget-textures.py ruins` → `node art/env/ruins/build.mjs`(약 3분, `--draft`는 빠른 확인용) 순서로 다시 만든다. 해와 달의 방향은 `scene.mjs`와 `light.ts`를 함께 고친다. 빌드는 발판에서 보이지 않는 면을 버린다(좌우 약 3 m, 눈높이 0.35–2.6 m).
+
+### 하늘섬 (`isles`)
+
+구름바다 위 돌다리와 떠 있는 섬들이다. 정면 95 m에 달문이 서고 그 옆으로 큰 나무와 층층의 누각이, 왼쪽에는 하늘배가 닿은 선착장, 오른쪽에는 폭포가 있는 정원 섬, 뒤에는 이층 문루와 마을이 있다. 밤에는 보름달 아래 창과 석등이 켜진다. 형태와 정점 빛은 `node art/env/isles/build.mjs`(`--quick`은 빠른 확인용)가, 하늘·구름·붓결 그림은 `python tools/gen/env/isles/prepare.py` 다음 `python tools/gen/env/budget-textures.py isles`가 만든다. 보이지 않는 면은 빌드에서 빠지므로 플레이 위치를 옮기면 다시 빌드한다.
+
+### 오로라 빙원 (`aurora`)
+
+얼어붙은 강 끝에 얼음 아치가 서 있는 극지의 밤이다. 오른쪽은 관측 기지, 왼쪽은 얼음 절벽과 야영지, 뒤는 얼음에 갇힌 조사선이다. 오로라는 그림이 아니라 접힌 띠 모양의 메시이고 64–96박에 걸쳐 주름이 흐른다. 빛과 그림자는 정점과 `ground.webp`에 구워 둔다. 원래 모습으로 고정이다.
+
+`python tools/gen/env/aurora/prepare.py` → `python tools/gen/env/budget-textures.py aurora` → `node art/env/aurora/build.mjs`(약 13분, `--draft`는 시험용, `--no-map`은 바닥 지도를 뺀다) 순서로 다시 만든다. 강 얼음에 비치는 상(`mirror.webp`)은 미리 찍은 그림이므로, 모습을 크게 바꿨으면 여섯 면을 찍어 `node tools/gen/env/aurora/mirror.mjs <폴더>`로 먼저 굽고, 다시 찍어 프로브를 굽는다.
+
+### 노을 해안 (`coast`)
+
+해 질 녘과 밤의 화강암 방파제다. 정면 90 m쯤에 등대가 서고, 왼쪽은 고깃배가 묶인 내항과 곶, 오른쪽은 난간벽 너머 먼바다와 뭉게구름, 뒤는 언덕을 낀 항구 마을이다. 치수와 해·달의 방향은 `src/environments/coast/plan.ts` 한곳에 있고, 그림자와 물비늘과 눈부심이 모두 그 값을 따른다. 배는 너울에 흔들리고, 밤에는 등대 불빛이 32초에 한 바퀴 돌며 창과 가로등이 물에 비친다. 하늘섬처럼 `kit/boxView.ts`로 눈마다 화면 밖 조각을 상자째 거르는데, 머리가 도는 시간을 감안해 화면보다 5도쯤 넓게 본다.
+
+`python tools/gen/env/coast/prepare.py` → `python tools/gen/env/budget-textures.py coast` → `node art/env/coast/build.mjs`(약 2분, `--draft`는 시험용) 순서로 다시 만든다. 자세한 순서는 `tools/gen/env/coast/README.md`에 있다.
+
+### 프로브와 선택 사진 다시 굽기
+
+맵의 모습이 바뀌면 발판을 뺀 화면을 눈높이 1.6 m에서 여섯 방향(`face0`–`face5`, 1024px, 90°)과 16:9 사진(`card`)으로 찍은 뒤 `node tools/gen/env/bake-venue.mjs <id> <낮 폴더> [밤 폴더] --lobby <발판 폴더>`를 실행한다. 반사 프로브, 로비 배경, 선택 화면 사진이 한꺼번에 바뀐다. 길바닥은 발판 밑에서 끝나므로, 로비 배경에는 발판을 놓고 찍은 낮의 여섯 방향(`<발판 폴더>`)을 따로 쓴다. 로비만 고칠 때는 낮 폴더를 빼고 `--lobby`만 준다.
+
+## 산정 호수 (`lake`)
+
+나무 부두가 호수 한가운데 섬까지 이어지고, 섬에는 산장과 종탑, 배 창고가 있다. 밤에는 산장 창과 부두의 가로등이 켜진다. 부두 널판(`pier.ts`)은 한 줄이 사각형 하나이고 줄눈·못·결과 난간 기둥·밧줄·가로등의 그림자를 셰이더가 픽셀 폭에 맞춰 그린다. 섬(`island.ts`)은 한 번에 그리며, 간략 모델을 수면 아래로 뒤집어 물결에 깨진 상으로 한 번 더 그린다. 섬은 레인 끝에 있으므로 `OWN_LANE`으로 정면 대비 보정에서 빼고 재질이 직접 밝은 부분을 누른다.
+
+`node art/env/lake/build.mjs`로 부두 소품을, `node art/env/lake/island.mjs`로 섬을 굽는다.
+
+## 호수의 범선
+
+산정 호수의 범선은 `kit/sailing.ts`의 선체와 돛이다. 물에 비친 상은 배의 정점 버퍼를 함께 쓰며, 수면 아래에 뒤집은 돛과 한쪽 외판만 그린다. 양쪽 눈에서 카메라와 수면의 교점을 따로 계산한다. 수면의 깊이 기록을 켤 경우 반사도 함께 수정해야 한다. 노을 해안의 배들은 `art/env/coast/boats.mjs`에서 따로 만든다.
+
+## 네온 옥상
+
+옥상의 아치 조명은 하중을 받는 기둥, 확산판, 금속 테두리를 한 메시로 그린다. 바닥은 양쪽 눈마다 빗물 반사 방향과 가장 가까운 기둥 열의 교점을 구한다. 밤으로 연출된 단일 시각만 쓴다.
 
 `new Architecture(true)`는 플레이 영역에서 가장 가까운 모서리까지의 수평 거리를 기준으로 먼 건축물의 작은 모따기를 생략한다. 난간처럼 긴 부품은 한쪽 끝이라도 가까우면 원래 단면을 유지한다.
 
-`node tools/gen/env/refresh-venue.mjs rooftop`과 `node tools/gen/env/refresh-venue.mjs neogym`을 실행하면 선택 화면, 로비 원경, 조명 프로브를 갱신한다. 옥상은 밤으로 연출된 단일 시각만 쓴다. `node tools/visual-review.mjs --shots play-dark,play-neogym,play-neogym-night,sword-play-dark,sword-play-neogym,sword-budget-rooftop,sword-budget-neogym`으로 배경과 노트를 함께 확인한다.
+`node tools/gen/env/refresh-venue.mjs rooftop`을 실행하면 선택 화면, 로비 원경, 조명 프로브를 갱신한다. `node tools/visual-review.mjs --shots play-dark,sword-play-dark,sword-budget-rooftop`으로 배경과 노트를 함께 확인한다.

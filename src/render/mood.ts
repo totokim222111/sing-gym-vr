@@ -9,10 +9,10 @@ const defaultNight={gain:1,tint:'#587fc8',horizon:'#4a9bff',fog:'#192b48'};
 const palettes={
   autumn:{gain:1.7,tint:'#a1aab7',horizon:'#9daebe',fog:'#374252'},
   horizon:{gain:1,tint:'#7f8a9a',horizon:'#c6b899',fog:'#0a101a'},
-  lake: {gain:1.28,tint:'#7791bc',horizon:defaultNight.horizon,fog:'#263650'},
+  lake: {gain:1.28,tint:'#7791bc',horizon:'#86a3cc',fog:'#263650'},
   coast:{gain:1.28,tint:'#8197bc',horizon:'#f3e3c3',fog:'#293950'},
   isles:{gain:1.32,tint:'#7d96bc',horizon:'#cfe3ff',fog:'#2b3b54'},
-  neogym:{gain:1.22,tint:'#6984b2',horizon:'#809ac3',fog:'#111b33'},
+  neogym:{gain:1.3,tint:'#9c8d7b',horizon:'#c9b393',fog:'#111b33'},
   ruins:{gain:1.8,tint:'#879ab6',horizon:'#9cacc5',fog:'#354356'},
 };
 export function nightPalette(id:string){return palettes[id as keyof typeof palettes]??defaultNight;}
@@ -73,7 +73,9 @@ export function gradeScenery(material:T.Material,u:ReturnType<typeof moodUniform
       }`;
     // The bright lake reflection and cloud shelf sit directly behind the blade edge.
     // Roll off only distant highlights in that sightline; zenith and side views keep their sun.
-    const lane=laneContrast?`
+    // A landmark that stands at the end of the lane keeps its own highlights in check (OWN_LANE).
+    const own=material instanceof T.ShaderMaterial&&material.defines.OWN_LANE===1;
+    const lane=laneContrast&&!own?`
       if(landscapeAmount<.5){
         vec3 ray=normalize(nightRay);
         float lane=smoothstep(.921,.986,-ray.z)*(1.-smoothstep(.045,.235,abs(ray.y+.034)));

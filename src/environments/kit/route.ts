@@ -38,7 +38,7 @@ export function surfaceAtlas(){
   const surface=imageAsset('environments/kit/surface-atlas.webp');surface.texture.colorSpace=T.NoColorSpace;
   return surface;
 }
-type RouteFinish = {metal:true;alloyShader?:string} | {canopy:ReturnType<typeof canopyLight>}
+type RouteFinish = {metal:true} | {canopy:ReturnType<typeof canopyLight>}
   | {nightFinish:string; nightHaze:string};
 export function routeProps(id:string,settings:EnvironmentSettings,places:Placement[],detailDistance=27,surface=surfaceAtlas(),style?:RouteFinish):EnvironmentPart{
   const object=new T.Group(),pose=new T.Object3D(),groups=new Map<string,Placement[]>();
@@ -50,7 +50,7 @@ export function routeProps(id:string,settings:EnvironmentSettings,places:Placeme
   const canopy=style&&'canopy' in style?style.canopy:undefined;
   const metal=style&&'metal' in style;
   const night=style&&'nightFinish' in style?style:undefined;
-  const alloy=style&&'metal' in style?(style.alloyShader??alloyGLSL):'';
+  const alloy=style&&'metal' in style?alloyGLSL:'';
   const mat=new T.ShaderMaterial({vertexColors:true,uniforms:{surfaceAtlas:{value:surface.texture},...lightingUniforms(settings.lighting),...fogUniforms(settings),...canopy?.uniforms},
     vertexShader:`${lookNormalGLSL}
     varying vec3 vWorld,vNormal,base,local;varying vec2 response;

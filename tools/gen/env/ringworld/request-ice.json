@@ -1,0 +1,10 @@
+{
+ "prompt": "Flat orthographic macro photograph looking straight into one continuous sheet of very clear old glacier ice, uniformly backlit by soft even daylight. Deep transparent blue ice with natural internal detail at several depths: thin white healed fracture planes crossing at irregular angles, feathery hairline cracks, scattered strings and clusters of tiny white trapped air bubbles, a few cloudy milky zones and some darker clear zones. The whole square is ice from edge to edge, evenly lit, no perspective, no vignette, no surface snow, no water, no objects, no border, no text. Sharp fine detail, medium contrast, blue-teal monochrome.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "1024x1024",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

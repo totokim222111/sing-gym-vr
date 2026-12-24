@@ -1,0 +1,10 @@
+{
+ "prompt": "One image made of exactly three equal square material swatches side by side, filling the frame edge to edge, separated by hard straight vertical cuts at exactly one third and two thirds of the width, no gaps, no borders, no labels. Every swatch is a flat, orthographic, perfectly frontal texture photograph, evenly and diffusely lit, uniform from edge to edge, no perspective, no vignette, no objects.\nLEFT SWATCH: clear black lake ice seen straight from above, an area about three metres wide: very dark blue-black transparent ice with depth; a sparse branching network of thin, sharp, white and pale-blue fracture lines of different widths, some of them showing as translucent vertical fracture planes going down into the dark; clusters and vertical strings of small frozen white methane bubbles suspended at different depths; a few faint skate-like scratches and a thin patch of frost dust.\nMIDDLE SWATCH: wind-packed arctic snow seen straight from above, an area about four metres wide: fine sastrugi, small overlapping wind ridges and scalloped steps all running diagonally the same way, crisp little edges with soft lee sides, fine grain, low contrast, neutral pale grey, no footprints.\nRIGHT SWATCH: a glacier ice cliff face seen straight on, an area about six metres wide: dense old glacier ice, vivid deep blue in the clear parts and milky pale blue where it is bubbly, with gently wavy horizontal strata, conchoidal chipped facets, thin white fracture seams, a few darker cracks, small melt flutes; medium contrast, no snow, no sky.\nPhotorealistic, sharp, no text, no people.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

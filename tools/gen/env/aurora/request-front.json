@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic cinematic matte painting, real telephoto landscape photograph quality, noise-free, natural. Ultra-wide 3:1 panoramic plate covering a 180 degree view of a high-arctic mountain range in the deep polar night, camera level. Along the bottom 14 percent of the frame: a flat, dark, wind-packed snow plain, plain and simple. Behind it the mountain range, with these heights measured from the bottom of the frame: at the far left edge the crests reach 30 percent; a great jagged massif at 20 percent of the width reaches 40 percent; then the ridges step down to a broad, low, very dark and calm saddle in the middle of the frame between 42 and 58 percent of the width, only 24 percent high; then they rise again to a sharp pyramid peak at 77 percent of the width reaching 42 percent; at the far right edge the crests come down to 30 percent. Mood: black-blue night. The range is mostly dark blue-black silhouettes of steep, sharp, glaciated alpine peaks with real rock ribs, couloirs, hanging glaciers and snowfields, softly picked out by faint cold steel-blue skylight from the upper right, so snow faces are muted dusky blue (never white, never bright) and rock is almost black. Several overlapping ridges recede with thin cold blue haze in the valleys, the farther ridges slightly paler and bluer. The land is dark, rich in fine crisp detail, low key. The ENTIRE sky above the mountains, from the ridge line to the top of the frame, is one perfectly flat, uniform, pure chroma-key green (#00FF00) with no gradient, no clouds, no stars, no haze and no glow in it, so the crisp ridge line can be cut out; no green light or green reflection anywhere on the land. No people, no buildings, no lights, no ships, no trees, no water, no text, no logos, no frame, no vignette, no foreground objects.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

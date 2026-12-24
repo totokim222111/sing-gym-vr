@@ -14,8 +14,8 @@ import { picture } from '../env1-browser.mjs';
 import { bakeProbe } from '../mirror/probe.mjs';
 
 const out = '.local/review/zenith/reflections';
-const framing = {lake:[-6,0],mirror:[5,5],inverted:[17,-8],clockwork:[6,-7],geode:[10,-26],
-  ringworld:[16,18],abyss:[-4,0],aurora:[4,0],classic:[0,0],ruins:[0,0],coast:[-6,0],horizon:[0,0],threemoons:[33,0]};
+const framing = {lake:[-6,0],mirror:[5,5],inverted:[17,-8],
+  abyss:[-4,0],classic:[0,0]};
 const moods=JSON.parse(await readFile('src/environments/zenithProbes.json','utf8'));
 const ids=process.argv.slice(3);
 for(const id of ids)assert(Object.hasOwn(moods,id),'Unknown place '+id);

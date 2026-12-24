@@ -37,20 +37,3 @@ vec3 alloyLight(vec3 base,vec3 n,vec3 v,float rough){
     +lookRim*rim*(.025+.10*facing));
 }`;
 
-/** World-scale joints and wear shared between the ship's floor and player inset. */
-export const hullPlatesGLSL=`
-float plateHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-vec2 hullPanels(vec2 metres){return metres*vec2(.66,.40)+vec2(0.,.5*mod(floor(metres.x*.66),2.));}
-vec3 hullPlating(vec2 metres,vec3 pigment){
-  vec2 cell=hullPanels(metres),tile=fract(cell),edge=min(tile,1.-tile);
-  float seam=min(edge.x,edge.y),aa=max(.001,length(fwidth(metres*vec2(.66,.4))));
-  float panel=smoothstep(.004,.009+aa,seam);
-  float wear=exp(-120.*abs(seam-.015))*(1.-smoothstep(.006,.055,aa));
-  vec2 bolt=min(abs(tile-.048),abs(tile-.952));
-  float collar=1.-smoothstep(.008,.013+aa,length(bolt));
-  float pin=1.-smoothstep(.002,.005+aa,length(bolt));
-  float brush=sin(metres.x*156.+metres.y*3.)*sin(metres.y*41.+metres.x*203.);
-  return pigment*((.65+.24*plateHash(floor(cell)))*(.24+.76*panel)
-    +wear*(.24+.45*plateHash(floor(metres*9.)))+.18*collar-.49*pin
-    +brush*.07*(1.-smoothstep(.005,.03,aa)));
-}`;

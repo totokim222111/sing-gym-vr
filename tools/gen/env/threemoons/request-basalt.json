@@ -1,0 +1,10 @@
+{
+ "prompt": "Seamless square texture photograph of a weathered basalt rock face, flat even shadowless light, camera exactly perpendicular, covers about 1.6 metres. Dark neutral grey fine-grained volcanic stone with small vesicles and pits, thin irregular cooling cracks, shallow conchoidal chips, faint horizontal chisel-like striations, pale mineral dust caught in the hollows and a few lichen-free worn patches. Uniform density over the whole picture, no large single feature, no strong light side, no perspective, tileable in both directions, neutral grey colours only, no plants, no letters.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "1024x1024",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

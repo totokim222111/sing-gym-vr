@@ -6,8 +6,9 @@ import {vi} from 'vitest';
 export function localScenery(id:string){
   vi.stubGlobal('document',{baseURI:'http://localhost/play.html'});
   vi.spyOn(GLTFLoader.prototype,'loadAsync').mockImplementation(async function(this:GLTFLoader,url:string){
-    if(new URL(url).pathname!=='/models/env/'+id+'/scenery.glb')throw Error('Unexpected scenery '+url);
-    const bytes=await readFile('public/models/env/'+id+'/scenery.glb');
+    const path=new URL(url).pathname;
+    if(!path.startsWith('/models/env/'+id+'/'))throw Error('Unexpected scenery '+url);
+    const bytes=await readFile('public'+path);
     return this.parseAsync(Uint8Array.from(bytes).buffer,'');
   });
 }

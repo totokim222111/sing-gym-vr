@@ -1,0 +1,10 @@
+{
+ "prompt": "Seamless flat texture photograph of an ancient dressed sandstone wall surface seen exactly straight on, one single huge block face without any joint or edge, overcast even lighting without shadows direction. Fine sedimentary layering running horizontally: many thin uneven beds a few centimetres apart in ochre, tan, rust and pale cream, some beds eaten back by wind into shallow horizontal grooves, honeycomb weathering with small pits and holes in irregular clusters, fine sand grain, a few hairline cracks, shallow old tool marks and a few pale fresh chips. High detail everywhere, even distribution, no large feature, no focal point, no vignette, no text, no carving, no plants. Square.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "1024x1024",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

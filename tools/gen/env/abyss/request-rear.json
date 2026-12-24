@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic underwater matte painting, real camera optics, soft and clean tones, no grain. Ultra-wide 3:1 background plate covering a 180 degree view deep under a clear tropical ocean, about thirty metres down, camera level. Only the FAR background is shown, everything is at least sixty metres away and softened by blue water. Composition: a great reef wall runs across the whole picture in broken terraces and buttresses with dark gaps and one natural rock arch, crest line uneven between 35 and 62 percent of the frame height, higher towards the right, and behind it a second paler wall. A distant kelp forest stands as tall soft vertical strands on the terraces in the left half, reaching up out of the ridge. Colour: only water blues, from luminous teal-blue at the top to deep ultramarine-navy near the bottom. Light falls evenly from the unseen surface above, slightly brighter towards the upper left. The layers separate only by value: nearest ridge darkest and most defined, each further one paler and bluer, the last almost dissolved in the water. Natural irregular rock and coral outlines with fine detail along their edges, no repeated shapes. No light shafts, no sun disc, no fish, no whale, no diver, no ship, no building, no plants in the foreground, no bubbles, no text, no logo, no frame, no vignette.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

@@ -1,0 +1,8 @@
+{
+  "sun": {"azimuth": -72, "elevation": 13},
+  "planet": {"azimuth": 10.5, "elevation": 22.4, "radius": 13},
+  "ground": {"near": 3.2, "far": 190},
+  "walk": {"y": -0.27, "wide": 6.3, "narrow": 3.2, "front": -88, "back": 27.5, "taper": [-9.6, -4.6, 8.2, 12.6]},
+  "dish": {"pivot": [-27, 7.6, -20.5], "axis": 0.35},
+  "sectors": 8
+}

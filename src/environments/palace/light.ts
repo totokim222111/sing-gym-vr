@@ -12,7 +12,7 @@ export const court=-.42;
 export const settings:EnvironmentSettings={
   lights:{direction:key,ambient:'#93a6ca',tint:'#dfe5f0'},
   lighting:{direction:key,key:'#ccd8ea',sky:'#8094bb',ground:'#5c5a62',rim:'#cdb68e',fog:haze,
-    deck:{material:'hull',pigment:'#434c5e',ring:'#a2855a'}},
+    deck:{material:'stone',pigment:'#5b6273',ring:'#a2855a'}},
   fog:{color:haze,near:42,far:270},laneContrast:.9,probe:skyProbe('palace'),
   floor:(x,z)=>z<-72||z>34?undefined:Math.abs(x)<2.82?-.18:Math.abs(x)<4.62?-.28:court,
 };

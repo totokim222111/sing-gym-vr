@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic cinematic matte painting, real camera optics, clean noise-free tones, natural colour, crisp cloud detail. Ultra-wide 3:1 far background plate covering a 180 degree view, camera level, eye height of a standing person on an endless salt lake flooded with a finger of perfectly still water. The horizon is a perfectly level, perfectly straight line at exactly 10 percent of the frame height from the bottom, from edge to edge. Below the horizon only calm empty mirror water. Moment: sunrise, but this is the view away from the sun, soft and quiet. Far right edge of the picture: the last apricot and rose light of the sunrise that lies outside the picture on the right, never burnt out. Going left the sky turns to pale lilac grey, then to clear cool blue-grey, and the left third is the coolest: a band of dusky slate-blue Earth shadow above the horizon with a faint muted rose belt over it, and on the horizon a distant chain of snow-capped mountains, small, 5 percent of the frame height, blue in the haze. In the middle of the picture, behind a low pale shore line, gentle low bare hills in several receding layers, 4 to 6 percent of the frame height, blue-violet in the morning mist, with a thin line of ground fog at their feet. Sky: a few long thin feathered cirrus streaks and small altocumulus patches high up, lit softly rose-gold from the right, wide calm areas between them. Top edge of the picture: smooth deep dusk blue, almost cloudless. Nothing else stands on the lake: no sun disc, no moon, no stars, no light rays, no lens flare, no buildings, no gates, no arches, no rocks, no boats, no people, no animals, no birds, no letters, no logos, no frame, no vignette, no dark border.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "output_format": "png",
+  "n": 1
+ }
+}

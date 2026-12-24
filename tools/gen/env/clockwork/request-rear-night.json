@@ -1,0 +1,10 @@
+{
+ "prompt": "Repaint this exact view as a clear moonlit night. Keep the composition pixel for pixel: the same straight cloud horizon at the same height, the same palace on its cloud mountain with every dome, arcade, tower, cypress and waterfall in the same place and shape, the same cumulus tower on the right and the same floating garden on the left. Photorealistic cinematic matte painting with a light painterly hand in the clouds, clean noise-free tones, shadows that still hold detail.\nThe moon is behind the camera, outside the picture, and lights everything frontally with cool silver light. The palace is pale blue-grey limestone with dusky green copper domes; many of its small windows and arcades glow warm amber.\nSky: rich deep blue, clearly blue and readable, a little lighter towards the horizon, plain and even at the very top edge, thin silver cirrus lines, a natural sprinkling of tiny stars of uneven brightness.\nBelow the horizon: the same sea of clouds, crests in pale silver blue, hollows in deep navy.\nNo purple, no magenta, no green glow, no gears, no railings, no foreground, no people, no birds, no text, no logos, no lens flare, no frame, no vignette.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

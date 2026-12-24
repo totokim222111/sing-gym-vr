@@ -1,0 +1,10 @@
+{
+ "prompt": "Asset sheet for a film compositor: five separate cumulus clouds cut out on a perfectly flat, even, pure chroma green background (#00FF00), wide green gaps between them, nothing touches another cloud or the frame edge. Photographic realism, extremely crisp cauliflower edges, rich fine detail, no blur, no haze, no grain. All clouds are lit from the upper left by warm morning sun: brilliant cream-white domes on the left and top, cool blue-grey shade on the right side and in the folds, bluish darker belly. From left to right: first a tall slender towering cumulus with several stacked heads, nearly the full frame height; second a wide low bank with five uneven domes; third a massive broad cumulus congestus with a heavy round crown; fourth a small compact puffy cumulus; fifth a long low ragged bank with a higher head at its right end. Each cloud has a softer, slightly wispy, almost flat base. The clouds themselves contain no green. No ground, no shadow on the background, no sun, no text, no logos, no grid, no labels.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic cinematic matte painting, real camera optics, clean noise-free tones, rich detail in the shadows. Ultra-wide 3:1 panoramic background plate covering a 180 degree view of a desert canyon country a few minutes before the sun is gone, camera level at eye height, standing in a wide sandy valley and looking away from the sun, which stands low behind the photographer's right shoulder. Only natural landscape.\nHorizon line: exactly at 22 percent of the frame height from the bottom, the same height across the whole frame. Below it plain smooth sand dunes with soft crests, warm copper on the crests and blue-violet in the hollows.\nLeft half: a long canyon wall of layered red sandstone about 200 metres away, fully lit by the last orange sunlight, glowing copper and rose-brown, with strata, vertical cracks, alcoves with dark blue shade, slim detached rock towers and a talus slope at the foot. Its rim is at 46 percent of the frame height at the left edge, 55 percent at 22 percent of the width, then it steps down unevenly and ends in broken towers at 46 percent of the width.\nCentre: a wide opening where tall sand dunes lead away to low, very distant mesas in dusty blue-violet haze.\nRight half: low distant mesas and buttes in layers of mauve and slate, one flat-topped butte at 78 percent of the width up to 36 percent of the frame height with a thin warm rim, the land staying dark and simple towards the right edge at 34 percent of the frame height.\nSky: the calm side opposite the sunset, a smooth clear gradient from dusty mauve-grey just above the land through slate teal to deep petrol blue at the top, slightly warmer near the right edge, one or two very thin faint cirrus streaks. The top edge of the picture is plain even deep petrol blue.\nNo buildings, no ruins, no road, no people, no animals, no plants, no sun disc, no moon, no stars, no letters, no frame, no vignette, no pink neon.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

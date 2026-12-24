@@ -15,10 +15,18 @@ function catenary(m,start,end,radius,slack){
 }
 function ropeBay(m){pile(m);catenary(m,[0,.69,0],[0,.69,-4.6],.032,.26);}
 function light(m){
-  m.turn([[.18,0],[.18,.04],[.12,.075],[.092,.42],[.15,.46]],[0,0,0],iron,10);
-  m.turn([[.125,.45],[.125,.64]],[0,0,0],['#c9ab72',.43,.72],8);
-  for(let i=0;i<4;i++){let a=i*Math.PI/2;m.rod([.128*Math.sin(a),.44,.128*Math.cos(a)],[.128*Math.sin(a),.65,.128*Math.cos(a)],.015,.015,iron,5);}
-  m.turn([[.173,.64],[.17,.67],[.05,.732],[0,.74]],[0,0,0],iron,10);
+  // An iron standard with a crook: the lantern hangs over the boards, clear of the ropes.
+  m.turn([[.17,0],[.17,.05],[.12,.09],[.105,.30],[.070,.36],[.052,.44],[.040,2.06],[.058,2.10],[.040,2.15]],[0,0,0],iron,10);
+  m.turn([[.066,.98],[.074,1.01],[.066,1.04]],[0,0,0],iron,10);
+  const crook=Array.from({length:m.far?5:9},(_,i,a)=>{const t=Math.PI*i/(m.far?4:8);return [.17-.17*Math.cos(t),2.14+.19*Math.sin(t),0];});
+  for(let i=0;i+1<crook.length;i++)m.rod(crook[i],crook[i+1],.024,.022,iron,6);
+  if(!m.far)m.rod([.04,1.74,0],[.27,2.29,0],.013,.013,iron,5);
+  const x=.34,y=1.74;
+  m.rod([x,2.10,0],[x,2.16,0],.014,.014,brass,5);
+  m.turn([[0,.41],[.050,.385],[.155,.315],[.170,.285],[.150,.278]],[x,y,0],iron,m.far?6:4,[0,Math.PI/4,0]);
+  m.turn([[.118,.015],[.128,.28]],[x,y,0],['#c9ab72',.43,.72],4,[0,Math.PI/4,0]);
+  m.turn([[0,-.045],[.06,-.03],[.140,-.012],[.140,.018],[0,.018]],[x,y,0],iron,4,[0,Math.PI/4,0]);
+  if(!m.far)for(const a of [-1,1])for(const b of [-1,1])m.rod([x+a*.094,y+.01,b*.094],[x+a*.101,y+.29,b*.101],.010,.010,iron,4);
 }
 function boat(m){
   const width=[.045,.48,.77,.85,.80,.62,.39],zs=[-2.65,-2.05,-1.13,0,.92,1.8,2.22];
@@ -50,10 +58,36 @@ function boat(m){
   m.plate(.23,.06,.70,[.96,.83,.68],inside,.052,[0,.87,.04]);
   m.turn([[.032,.79],[.047,.84],[0,.86]],[0,0,-2.57],brass,8);
 }
-function buoy(m){
-  m.turn([[.18,-.15],[.27,.08],[.29,.18],[.22,.28],[.12,.4]],[0,0,0],['#a47c36',.64],12);
-  m.turn([[.225,.275],[.12,.395],[.065,.44],[.058,.74],[0,.76]],[0,0,0],white,10);
-  m.turn([[.063,.52],[.066,.61]],[0,0,0],iron,8);
+const dice=seed=>()=>{seed=(Math.imul(1664525,seed)+1013904223)|0;return (seed>>>0)/4294967296;};
+/** Half a barrel planted with daisies and lavender. */
+function tub(m){
+  const rnd=dice(37),leaf=['#6d8a45','#577a3f','#83994e'];
+  m.turn([[.235,0],[.292,.15],[.310,.31],[.300,.44],[.272,.445],[.268,.40]],[0,0,0],oak,14);
+  for(const [y,r] of [[.075,.268],[.335,.310]])m.turn([[r-.006,y],[r+.010,y+.008],[r+.010,y+.050],[r-.004,y+.058]],[0,0,0],iron,14);
+  m.turn([[.272,.395],[0,.425]],[0,0,0],['#46382a',.94],10);
+  for(let i=0;i<(m.far?14:34);i++){
+    const a=i*2.39996,r=.25*Math.sqrt((i+.5)/(m.far?14:34)),x=r*Math.sin(a),z=r*Math.cos(a),h=.60+.20*(1-r/.25)+.10*rnd(),lean=1.35+.35*rnd();
+    m.rod([x,.40,z],[x*lean,h-.05,z*lean],m.far?.030:.022,.004,[leaf[i%3],.92],3);
+    if(i%3===1)m.turn([[0,h-.10],[.021,h-.07],[.016,h+.05],[0,h+.085]],[x*lean,0,z*lean],[['#8f86cc','#a79bdc'][i%2],.93],4);
+    else if(i%3===2||i%6===0){
+      m.turn([[0,h-.012],[.050,h+.010],[.018,h+.016]],[x*lean,0,z*lean],['#eee8d8',.93],6,[.35*z,0,-.35*x]);
+      if(!m.far)m.turn([[.019,h+.012],[0,h+.030]],[x*lean,0,z*lean],['#dcb24b',.93],5,[.35*z,0,-.35*x]);
+    }
+  }
+}
+/** Freight waiting for the rowing boat: two crates, a cask and a coil of rope. */
+function cargo(m){
+  const crate=(w,h,d,[x,y,z],turn)=>{
+    const s=Math.sin(turn),c=Math.cos(turn),at=(a,b,e)=>[x+a*c+e*s,y+b,z-a*s+e*c],boards=m.far?1:3;
+    for(let i=0;i<boards;i++){const b=h/boards;m.plate(w,b-.012,d,at(0,b*(i+.5),0),i%2?oak:inside,.012,[0,turn,0]);}
+    if(m.far)return;
+    for(const a of [-1,1])for(const e of [-1,1])m.plate(.075,h+.012,.075,at(a*(w/2-.015),h/2,e*(d/2-.015)),end,.010,[0,turn,0]);
+    for(const e of [-1,1])m.plate(w+.02,.07,.03,at(0,h-.04,e*(d/2+.012)),end,.008,[0,turn,0]);
+  };
+  crate(.72,.50,.56,[-.18,0,.10],.14);crate(.50,.38,.44,[-.24,.505,.08],-.22);
+  m.turn([[.205,0],[.250,.16],[.268,.36],[.250,.56],[.205,.71],[.180,.71],[.175,.685],[0,.685]],[.52,0,.02],oak,14);
+  for(const [y,r] of [[.10,.236],[.25,.266],[.45,.266],[.60,.240]])m.turn([[r-.010,y],[r+.006,y+.006],[r+.006,y+.036],[r-.008,y+.044]],[.52,0,.02],iron,14);
+  for(let i=0;i<3;i++){const r=.215-.018*i,y=.035+.058*i;m.turn([[r-.036,y],[r-.018,y-.026],[r+.018,y-.026],[r+.036,y],[r+.018,y+.028],[r-.018,y+.028],[r-.036,y]],[.28,0,.58],rope,14);}
 }
 function bench(m){
   for(const z of [-.78,.78]){for(const x of [-.24,.24])m.plate(.10,.42,.13,[x,.21,z],oak);m.plate(.70,.09,.16,[0,.40,z],iron);}
@@ -81,5 +115,5 @@ function shelter(m){
   }
 }
 const edgeMetal=['#88948b',.40];
-await writeLibrary('lake',{shelter,ropeBay,pile,light,boat,buoy,bench,mooring:m=>catenary(m,[0,.69,0],[1.71,.464,1.48],.022,.18)});
+await writeLibrary('lake',{shelter,ropeBay,pile,light,boat,bench,tub,cargo,mooring:m=>catenary(m,[0,.69,0],[1.71,.464,1.48],.022,.18)});
 

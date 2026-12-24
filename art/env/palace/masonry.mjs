@@ -154,7 +154,7 @@ export class Kit {
 }
 
 // Median-split hierarchy, enough for a few tens of thousands of triangles.
-class Hierarchy {
+export class Hierarchy {
   constructor(pos){
     this.pos=pos;const n=pos.length/9;this.order=Uint32Array.from({length:n},(_,i)=>i);
     this.centre=new Float32Array(n*3);
@@ -217,28 +217,71 @@ function occlusion(kit,reach,floor,depth){
   }
 }
 
+// One node per kit. Unit normals and pigments need far fewer bits than positions and surface metres.
+/** A kit whose light is already traced, in 24 bytes a vertex:
+ * POSITION = 16-bit steps of `kit.unit` metres (the node carries the scale), COLOR_0 = square root
+ * of the pigment and of the lamp light, TEXCOORD_0 = (kind, light * 255), TEXCOORD_1 = surface
+ * centimetres for the kinds in `kit.charted`. */
+function addBakedKit(doc,buffer,scene,label,kit){
+  const unit=kit.unit??.003,rows=new Map(),index=[],columns={p:[],n:[],c:[],m:[],u:[]};
+  const byte=v=>Math.round(Math.sqrt(Math.max(0,Math.min(1,v)))*255);
+  for(let i=0;i<kit.pos.length/3;i++){
+    const kind=kit.mat[i*2],chart=!kit.charted||kit.charted.includes(kind);
+    const p=[0,1,2].map(k=>Math.round(kit.pos[i*3+k]/unit)),n=[0,1,2].map(k=>Math.round(kit.nor[i*3+k]*127));
+    const c=[...[0,1,2].map(k=>byte(kit.col[i*3+k])),byte(kit.lamp[i])],m=[kind,Math.round(Math.max(0,Math.min(1,kit.mat[i*2+1]))*255)];
+    const u=chart?[0,1].map(k=>Math.round(Math.max(-327,Math.min(327,kit.uv[i*2+k]))*100)):[0,0],key=[...p,...n,...c,...m,...u].join();
+    let at=rows.get(key);
+    if(at===undefined){at=rows.size;rows.set(key,at);columns.p.push(...p,0);columns.n.push(...n,0);columns.c.push(...c);columns.m.push(...m,0,0);columns.u.push(...u);}
+    index.push(at);
+  }
+  // Slivers that fell onto one point carry nothing.
+  const kept=[];for(let i=0;i<index.length;i+=3)if(index[i]!==index[i+1]&&index[i+1]!==index[i+2]&&index[i]!==index[i+2])kept.push(index[i],index[i+1],index[i+2]);
+  const strip=(list,size,stride)=>list.filter((_,i)=>i%stride<size),primitive=doc.createPrimitive(),count=rows.size;
+  for(const [semantic,type,array,normalized] of [['POSITION','VEC3',Int16Array.from(strip(columns.p,3,4))],['NORMAL','VEC3',Int8Array.from(strip(columns.n,3,4)),true],
+    ['COLOR_0','VEC4',Uint8Array.from(columns.c),true],['TEXCOORD_0','VEC2',Uint8Array.from(strip(columns.m,2,4))],['TEXCOORD_1','VEC2',Int16Array.from(columns.u)]])
+    primitive.setAttribute(semantic,doc.createAccessor().setBuffer(buffer).setType(type).setArray(array).setNormalized(!!normalized));
+  primitive.setIndices(doc.createAccessor().setBuffer(buffer).setType('SCALAR').setArray(count<65536?new Uint16Array(kept):new Uint32Array(kept)));
+  scene.addChild(doc.createNode(label).setScale([unit,unit,unit]).setMesh(doc.createMesh(label).addPrimitive(primitive)));
+  console.log(label.padEnd(18),String(kept.length/3).padStart(6),'triangles',count,'vertices');
+}
+function addKit(doc,buffer,scene,label,kit){
+  if(kit.lamp){addBakedKit(doc,buffer,scene,label,kit);return;}
+  let g=new T.BufferGeometry();
+  for(const [key,data,size] of [['position',kit.pos,3],['normal',kit.nor,3],['color',kit.col,3],['uv',kit.mat,2],['uv1',kit.uv,2]])
+    g.setAttribute(key,new T.Float32BufferAttribute(data,size));
+  g=mergeVertices(g,1e-4);
+  const primitive=doc.createPrimitive();
+  for(const [key,semantic,type] of [['position','POSITION','VEC3'],['normal','NORMAL','VEC3'],['color','COLOR_0','VEC3'],['uv','TEXCOORD_0','VEC2'],['uv1','TEXCOORD_1','VEC2']]){
+    const data=g.attributes[key].array;let packed=data,unit=false;
+    if(key==='normal'){packed=Int8Array.from(data,v=>Math.round(v*127));unit=true;}
+    else if(key==='color'){packed=Uint16Array.from(data,v=>Math.round(Math.max(0,Math.min(1,v))*65535));unit=true;}
+    primitive.setAttribute(semantic,doc.createAccessor().setBuffer(buffer).setType(type).setArray(packed).setNormalized(unit));
+  }
+  const index=g.attributes.position.count<65536?new Uint16Array(g.index.array):g.index.array;
+  primitive.setIndices(doc.createAccessor().setBuffer(buffer).setType('SCALAR').setArray(index));
+  scene.addChild(doc.createNode(label).setMesh(doc.createMesh(label).addPrimitive(primitive)));
+  console.log(label.padEnd(18),String(g.index.count/3).padStart(6),'triangles',g.attributes.position.count,'vertices');
+}
+async function save(doc,id,file){
+  const dir='public/models/env/'+id;await mkdir(dir,{recursive:true});
+  await new NodeIO().registerExtensions([KHRMeshQuantization]).write(dir+'/'+file+'.glb',doc);
+}
+/** Kits that already carry their light, written as they are. */
+export async function writeKits(id,kits,file='scenery'){
+  const doc=new Document();doc.createExtension(KHRMeshQuantization).setRequired(true);
+  const buffer=doc.createBuffer(),scene=doc.createScene(id);
+  for(const [name,kit] of Object.entries(kits))addKit(doc,buffer,scene,name,kit);
+  await save(doc,id,file);
+}
+
 /** Each recipe is {make, reach, floor, only}. `only:'far'` keeps a single distant copy. */
-export async function writeLibrary(id,recipes){
+export async function writeLibrary(id,recipes,file='scenery'){
   const doc=new Document();doc.createExtension(KHRMeshQuantization).setRequired(true);
   const buffer=doc.createBuffer(),scene=doc.createScene(id);
   for(const [name,{make,reach=1.2,floor=0,depth=.85,only}] of Object.entries(recipes))for(const far of [false,true]){
     if(only&&only!==(far?'far':'near'))continue;
     const kit=new Kit(far);make(kit);occlusion(kit,reach,floor,depth);
-    let g=new T.BufferGeometry();
-    for(const [key,data,size] of [['position',kit.pos,3],['normal',kit.nor,3],['color',kit.col,3],['uv',kit.mat,2],['uv1',kit.uv,2]])
-      g.setAttribute(key,new T.Float32BufferAttribute(data,size));
-    g=mergeVertices(g,1e-4);
-    const label=name+(far?'_far':''),primitive=doc.createPrimitive();
-    for(const [key,semantic,type] of [['position','POSITION','VEC3'],['normal','NORMAL','VEC3'],['color','COLOR_0','VEC3'],['uv','TEXCOORD_0','VEC2'],['uv1','TEXCOORD_1','VEC2']])
-      {
-      // Unit normals and pigments need far fewer bits than positions and surface metres.
-      const data=g.attributes[key].array,packed=key==='normal'?Int8Array.from(data,v=>Math.round(v*127)):key==='color'?Uint16Array.from(data,v=>Math.round(Math.min(1,v)*65535)):data;
-      primitive.setAttribute(semantic,doc.createAccessor().setBuffer(buffer).setType(type).setArray(packed).setNormalized(packed!==data));
-    }
-    const index=g.attributes.position.count<65536?new Uint16Array(g.index.array):g.index.array;
-    primitive.setIndices(doc.createAccessor().setBuffer(buffer).setType('SCALAR').setArray(index));
-    scene.addChild(doc.createNode(label).setMesh(doc.createMesh(label).addPrimitive(primitive)));
-    console.log(label.padEnd(18),String(g.index.count/3).padStart(6),'triangles',g.attributes.position.count,'vertices');
+    addKit(doc,buffer,scene,name+(far?'_far':''),kit);
   }
-  const dir='public/models/env/'+id;await mkdir(dir,{recursive:true});await new NodeIO().registerExtensions([KHRMeshQuantization]).write(dir+'/scenery.glb',doc);
+  await save(doc,id,file);
 }

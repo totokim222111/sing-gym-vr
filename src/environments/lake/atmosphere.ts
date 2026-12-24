@@ -30,6 +30,19 @@ export function warmPanorama(mesh:T.Mesh):void {
     gl_FragColor=vec4(c,alpha);`);
 }
 
+/** A veiled summer sun: a soft-edged disk melting into its own glow, in one additive card. */
+export function softSun(dome:EnvironmentPart):void {
+  const [,disk,halo]=dome.object.children as T.Mesh<T.BufferGeometry,T.ShaderMaterial>[];
+  disk.removeFromParent();disk.geometry.dispose();(disk.material as T.Material).dispose();
+  dome.daylightObjects=[halo];
+  halo.material.fragmentShader=`uniform vec3 tint;uniform float pulse;varying vec2 vUv;
+    void main(){
+      vec2 p=vUv*2.-1.;float r=length(p);if(r>1.)discard;
+      float rim=1.-r;rim*=rim;
+      float core=1.-smoothstep(.040,.066,r),bloom=exp(-r*21.),veil=exp(-r*5.2)*rim;
+      gl_FragColor=vec4(mix(tint*vec3(1.,.93,.78),vec3(1.,.985,.94),core),clamp(core+bloom*.62+veil*.30*pulse,0.,1.));${finish}}`;
+}
+
 /** Broken golden wavelets over the reflection. Physical water stays kit-owned. */
 export function goldenPath(waterPart:EnvironmentPart,sun:readonly [number,number,number]=SUN):void {
   const surface=(waterPart.object as T.Group).children[0] as T.Mesh;

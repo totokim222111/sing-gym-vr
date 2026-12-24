@@ -1,0 +1,10 @@
+{
+ "prompt": "Four separate low fog banks on a pure black background, photographed as isolated elements for film compositing, arranged as a clean two by two grid with wide pure black gaps between them and pure black along all edges of the picture. Each one is a long flat bank of morning mist and small cumulus lying on still water: about four times as wide as high, a perfectly straight level flat bottom edge, a softly billowing irregular top with delicate cauliflower detail and wisps, dissolving into thin veils at both ends. All four have clearly different shapes: one with a tall hump on the left, one very low and long, one with two humps, one ragged and torn into pieces. Soft dawn light from the left: left sides warm pale cream, right sides and undersides soft grey-blue. Photorealistic, soft, translucent edges, no hard outline. Nothing else: no water, no horizon, no reflections, no sky, no sun, no letters, no logos, no frame.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "output_format": "png",
+  "n": 1
+ }
+}

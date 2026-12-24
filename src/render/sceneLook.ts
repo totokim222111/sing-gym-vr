@@ -2,7 +2,7 @@ import {copyMood,moodUniforms,nightPalette} from './mood';
 import * as T from 'three';
 
 export interface LightingPalette {
-  deck?: {material:'hull'|'timber'; pigment:string; ring:string};
+  deck?: {material:'hull'|'timber'|'stone'; pigment:string; ring:string};
   direction: readonly [number, number, number];
   key: string;
   sky: string;

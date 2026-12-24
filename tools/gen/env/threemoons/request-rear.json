@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic cinematic matte painting for a science-fiction film, real camera optics, clean noise-free tones. Ultra-wide 3:1 background plate covering a 180 degree view from the broken rim of a basalt plateau on another world, looking across an enormous canyon, at dusk. The sunset is behind the camera. Camera level.\nThe far canyon wall runs unbroken from the left edge to the right edge, several kilometres away. Its top edge is an uneven flat-topped plateau rim at about 58 percent of the frame height from the bottom, with side canyons, buttresses, promontories and a few detached buttes standing in front of it. The wall is built of thick horizontal bands of columnar basalt, tiers of vertical organ-pipe columns separated by sloping ledges of rust and ochre scree.\nLight: the last low copper light of the sunset strikes only the upper tiers of the far wall, in warm horizontal bands of burnt orange and rust, with soft slanting shadows of buttresses; the lower half of the wall and the canyon floor lie in blue-violet slate shadow, filled with layered dust haze that gets denser and paler with depth. In the bottom fifth of the frame the canyon floor is far below, only haze, faint scree fans and a dry winding channel.\nSky above the rim: clean smooth gradient from dusty mauve rose at the rim through muted teal to deep blue teal at the top edge, darker than the lit rock. No clouds.\nNo sun, no moon, no planet, no stars, no buildings, no vehicles, no people, no foreground rocks, no plants, no waterfalls, no letters, no logos, no frame, no vignette, no neon colours.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

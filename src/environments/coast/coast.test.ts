@@ -15,7 +15,7 @@ function mockTextures(){
 it('registers the coast and completes its texture-ready contract',async()=>{
   mockTextures();expect(environments.find(e=>e.id==='coast')?.title).toBe('노을 해안');
   const scene=new T.Scene(),env=loadEnvironment('coast',{scene});await env.ready;
-  expect(env.stats.textureBytes).toBeCloseTo(7*64*32*4*4/3+64*32*4);
+  expect(env.stats.textureBytes).toBeCloseTo(5*64*32*4*4/3+64*32*4); // Plate, ground, sea, surface, water; the probe has no mips.
   const lights:T.Light[]=[];env.root.traverse(o=>{if(o instanceof T.Light)lights.push(o);});expect(lights).toHaveLength(2);
   env.update(60,.5,new T.PerspectiveCamera());env.dispose();expect(scene.children).toHaveLength(0);expect(scene.fog).toBeNull();
 });
@@ -27,6 +27,26 @@ it('releases every owned geometry, shader texture, and material exactly once',as
   env.root.traverse(o=>{if(o instanceof T.InstancedMesh)release.push(vi.spyOn(o,'dispose'));});
   env.dispose();env.dispose();for(const spy of release)expect(spy).toHaveBeenCalledOnce();expect(scene.children).toHaveLength(0);
 });
-it('safely cancels while its paintings are loading',async()=>{
+it('safely cancels while its plates are loading',async()=>{
   mockTextures();const scene=new T.Scene(),env=createEnvironment({scene});env.dispose();await env.ready;expect(scene.children).toHaveLength(0);expect(scene.fog).toBeNull();
+});
+it('culls by box, for one camera and for a headset',async()=>{
+  mockTextures();const scene=new T.Scene(),env=createEnvironment({scene});await env.ready;env.root.updateMatrixWorld(true);
+  const eyes=[-.032,.032].map(x=>{const c=new T.PerspectiveCamera(96,.95,.05,900);c.position.set(x,1.6,0);c.rotation.order='YXZ';return c;}),head=new T.ArrayCamera(eyes);
+  const seen=(camera:T.Camera,pitch:number,yaw:number)=>{for(const c of eyes){c.rotation.set(pitch*Math.PI/180,yaw*Math.PI/180,0);c.updateMatrixWorld(true);}env.update(1,.3,camera);
+    return ['town','head','mirror-front'].map(name=>env.root.getObjectByName(name)!.visible);};
+  for(const camera of [eyes[0],head]){
+    expect(seen(camera,0,0)).toEqual([false,true,true]);expect(seen(camera,0,180)[0]).toBe(true);
+    for(const yaw of [0,135,180])expect(seen(camera,-75,yaw).slice(0,2)).toEqual([false,false]);expect(seen(camera,-40,180)[0]).toBe(true);expect(seen(camera,85,0)).toEqual([false,false,false]);
+  }
+  env.dispose();
+});
+it('keeps every flag of the walk below the platform and off the open lane',async()=>{
+  mockTextures();const scene=new T.Scene(),env=createEnvironment({scene});await env.ready;env.root.updateMatrixWorld(true);
+  const p=new T.Vector3();let flags=0;
+  for(const name of ['mole-paving','rear-mole-paving']){
+    const mesh=env.root.getObjectByName(name) as T.Mesh,at=mesh.geometry.getAttribute('position');
+    for(let i=0;i<at.count;i++){p.fromBufferAttribute(at,i).applyMatrix4(mesh.matrixWorld);flags++;expect(p.y).toBeLessThan(-.02);}
+  }
+  expect(flags).toBeGreaterThan(1000);env.dispose();
 });

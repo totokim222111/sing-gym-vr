@@ -6,15 +6,13 @@ import {useZenithCap} from '../zenithAssets';
  * fall below the authored chart, or stars and spires smear into vertical streaks. */
 const plates:Readonly<Record<string,number[]>>=layouts;
 const ambient={height:704,u:.5,v:.5,span:180,peak:8};
-const sizedCards=new Set(['coast/right-cape','coast/rear-hills','isles/cloud-bank-v2','ringworld/planet-clouds','horizon/accretion']);
 
 export function backgroundPath(path:string){
   const key=path.match(/environments\/(.+)\.webp$/)?.[1];
   if(!key||!useZenithCap())return path;
   // The shader undoes this exact grid, so a cached picture from an older bake must not be reused.
   const plate=key.endsWith('/ambient')?[ambient.height,,,,2880]:plates[key];
-  if(plate)return path.replace(/\.webp$/,`-hires.webp?grid=${plate[4]??5504}x${plate[0]}`);
-  return sizedCards.has(key)?path.replace(/\.webp$/,'-hires.webp'):path;
+  return plate?path.replace(/\.webp$/,`-hires.webp?grid=${plate[4]??5504}x${plate[0]}`):path;
 }
 
 export function backgroundCapPath(path:string){

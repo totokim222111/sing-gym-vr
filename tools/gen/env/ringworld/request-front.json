@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic cinematic matte painting, real telephoto-lens optics, clean noise-free tones, crisp detail from edge to edge. Ultra-wide 3:1 background plate: a distant panorama of an ice moon at early morning, covering a 190 degree view. Camera level, looking out over a frozen plain.\nThe horizon line is perfectly level at 30 percent of the frame height from the bottom. Below it a flat frozen plain of snow with low pressure ridges. Above it, chains of ice mountains: in the middle quarter of the picture they are low, calm and far away, only 4 percent of the frame height; towards the left and right edges they grow into large rugged massifs with sharp peaks, up to 24 percent of the frame height above the horizon.\nEverything is water ice and snow: pale blue-white snowfields, wind-cut ridges, faceted glacier-blue ice cliffs, dark blue crevasses, sheer broken faces with fine strata. No rock-brown, no vegetation, no water.\nOne low warm early sun, just outside the picture on the far LEFT, 12 degrees high: every slope facing left is lit warm cream-white, every slope facing right lies in clear cool blue shade, long blue shadows run to the right.\nThe layers separate by air: nearer ridges crisp and contrasted, further ones paler and tinted pale teal.\nThe sky above the skyline is completely empty, one perfectly smooth flat even pale teal tone from left to right, no gradient, no clouds, no sun, no planet, no moon, no stars, no haze banks above the peaks, so that the skyline is a clean crisp cut-out edge.\nNo foreground objects, no buildings, no people, no tracks, no text, no logo, no frame, no vignette, no lens flare, no pink, no purple.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

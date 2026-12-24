@@ -1,0 +1,10 @@
+{
+ "prompt": "Hand-painted anime fantasy film background art, gouache and digital paint, clean confident shapes, soft painterly light, vivid but natural colour, crisp detail, no outlines, no grain. Ultra-wide 3:1 far background plate covering a 180 degree view, camera level, high above the weather on a fresh bright early morning. The horizon is a perfectly level line at exactly 24 percent of the frame height from the bottom, from edge to edge, softened by pale blue haze. Below the horizon: a sea of clouds seen from above at a grazing angle, small rounded billowing cloud tops far away, sunlit cream white on their upper left sides, soft blue and periwinkle on their shaded right sides, with some gaps of deeper blue between them, no large cloud in the foreground. Sky: rich clear cerulean blue at the top edge, smooth and empty, turning to lighter turquoise blue and then to a pale hazy blue at the horizon. This is the view with the sun behind the camera's right shoulder side: softer and quieter than a front view. A long broken row of cumulus towers of varied height and shape stands far away along the horizon, the tallest a little left of the centre reaching 65 percent of the frame height, lower banks to the right, with open blue sky between them. Three far floating islands with green tops, round trees and faceted grey violet rock tapering underneath float at different distances in blue haze: a large one in the left third at 45 percent of the frame height, a small one near the centre right, a medium one with two thin waterfalls close to the right edge. A few thin streaks of high cloud. The sun is outside the picture on the upper right; clouds and islands are lit from the upper right with warm cream light and have cool blue violet shadow on the left. No sun disc, no light rays, no lens flare, no bridge, no buildings in the foreground, no people, no animals, no birds, no ships, no letters, no logos, no frame, no vignette, no dark border.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

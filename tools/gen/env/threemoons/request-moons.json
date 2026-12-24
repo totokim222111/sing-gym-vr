@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic spacecraft photograph sheet, three different airless moons side by side on a pure black background, all fully inside the frame with clear black space around each, none touching. Each moon is a perfect circle of the same size, about 1080 pixels in diameter, their centres at one sixth, one half and five sixths of the frame width and at the middle of the frame height.\nAll three are lit by the same distant sun from the lower left, so the lit limb is at the lower left and the terminator runs from the upper left to the lower right. The left moon is lit a little more than half, the middle moon a little more than half, the right moon about two thirds. Extremely crisp surface relief: thousands of craters of all sizes with raised rims, central peaks, crater chains, ray systems, ridges and rilles; along the terminator the crater rims catch the light and throw long black shadows. The night side is not black: a very faint cool earthshine still shows the largest craters.\nLeft moon: pale bone and warm ivory highlands with broad, slightly darker grey-tan plains and one huge bright rayed crater.\nMiddle moon: rust brown and iron red, darker, with long tectonic cracks and ochre dust basins.\nRight moon: cold blue grey ice and slate, smoother, with bright fractures and a few fresh white craters.\nNo stars, no glow, no atmosphere, no planet, no rings, no letters, no numbers, no labels, no frame.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic cinematic matte painting, real camera optics, clean noise-free tones. The reference picture shows the place: keep its materials, colours and mood exactly, but paint a new view of it looking the other way. Ultra-wide 3:1 background plate covering a 190 degree view, camera level at eye height, inside a natural cavern as large as a cathedral: the hollow inside of one gigantic amethyst geode, walls 50 to 90 metres away.\nThe straight, level waterline of a black underground lake lies at exactly 6 percent of the frame height from the bottom; below it only still black water. Above it the walls rise and curve over into a vault that fills the whole frame to the top edge: huge concentric scallops of cut banded agate, fine parallel stripes in smoky grey, warm taupe, ivory, slate and dusky violet, and between the bands deep recesses packed with thousands of small amethyst crystal teeth, and here and there tall leaning clusters of smoky and violet quartz columns that catch soft light. At this distance the crystals are small, dense and sharp: the hall must read as enormous. Along the waterline a broken shore of dark rock, tumbled blocks and crystal spires.\nLight: the daylight comes from far behind the camera, so the wall is lit softly from the front. The left third of the frame is the warm side: honey calcite, citrine and pale quartz terraces in soft warm light. Towards the right third it turns into the dark side: cool blue violet shadow and deep saturated amethyst with faint gleams. The middle is a calm, darker mass of plain grey brown rock with agate bands above it. No opening to the outside, no sky. Light haze separates the depth layers. No water ripples in the foreground, no foreground objects, no path, no bridge, no boats, no people, no lamps, no text, no logos, no frame, no vignette, no lens flare, no drawn light rays or god rays, no bloom, no neon pink, no fantasy glow.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "output_format": "png",
+  "n": 1
+ }
+}

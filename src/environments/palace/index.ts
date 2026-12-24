@@ -9,7 +9,7 @@ import {court,LAMP,RANK,settings} from './light';
 import {moonlitSky} from './sky';
 
 export const meta={id:'palace',fixedMood:'day' as const,title:'달빛 궁궐',
-  description:'청사초롱이 밝힌 어도를 따라 품계석이 늘어서고, 보름달 아래 이층 정전의 문살에 불빛이 번집니다.',
+  description:'청사초롱이 밝힌 어도 끝, 보름달 아래 이층 정전의 문살에 불빛이 번집니다.',
   thumb:'environments/palace/thumb.webp'};
 
 const HALF=Math.PI/2,BAY=4.2;

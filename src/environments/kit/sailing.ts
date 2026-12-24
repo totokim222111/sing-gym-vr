@@ -137,7 +137,8 @@ void main(){
     light=(.63+.32*sin(st.x*2.89+.4)+.022*cos(st.y*56.55)-.085*seam);
   }
   color=mix(color*light*key,air,.095);
-  color=mix(color,color*vec3(.124,.154,.24),nightAmount);
+  // After dark the cloth is one more moonlit shape: little pigment, no glow of its own.
+  color=mix(color,mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,.42)*vec3(.066,.086,.138),nightAmount);
   if(dye.w>2.5)color=dye.rgb*(1.+nightAmount);
   #ifdef MIRROR
     vec3 ray=p-cameraPosition;

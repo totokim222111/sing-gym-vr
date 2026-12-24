@@ -1,0 +1,10 @@
+{
+ "prompt": "Seamless square texture photograph of an amethyst druse seen exactly from above, flat even shadowless light, no perspective, covers about one metre. Hundreds of tightly packed short six-sided quartz crystal points of mixed sizes, from pea to fist size, all growing towards the camera with slight random tilts, sharp facets with clearly different tones on each facet, thin bright edges, dark gaps between them. Neutral grey tones only, no colour. Uniform density over the whole picture, no large single feature, no light side, tileable in both directions, no text, no frame.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "1024x1024",
+  "quality": "high",
+  "output_format": "png",
+  "n": 1
+ }
+}

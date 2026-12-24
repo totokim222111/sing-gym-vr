@@ -1,0 +1,10 @@
+{
+ "prompt": "Photorealistic cinematic matte painting for a science-fiction film, real camera optics, clean noise-free tones. Ultra-wide 3:1 background plate covering a 180 degree view from the edge of a high basalt plateau on another world, at dusk, a few minutes after sunset. Camera level.\nThe horizon line sits at exactly 26 percent of the frame height from the bottom and is perfectly level.\nBelow and around the horizon: a vast flat desert basin far below the viewer, filled with layered dust haze, with many table mountains and mesas in several depth layers, each layer paler and hazier than the one in front, with flat tops, vertical columnar cliffs and long scree skirts. The largest mesas rise to 36 percent of the frame height near the left edge and the right edge; towards the middle of the frame they become low, small and very distant, and the exact middle is the emptiest, calmest part with only faint low mesas in haze. Dry braided river channels faintly catch the sky on the basin floor.\nLight: the sun has already set behind the horizon at one third of the frame width from the left. The horizon there burns deep orange, low and wide; the glow fades sideways to dusty rose and mauve at the right edge. The mesas on the left are dark plum silhouettes with thin orange rims; those on the right catch a last faint copper light on the sides that face left.\nSky: above the horizon a smooth gradient, orange to salmon to dusty rose to muted teal to deep blue teal at the top edge, clean and simple, with only two or three thin, long, horizontal veils of high dust lit from below near the sunset. No cumulus clouds.\nNo sun disk, no moon, no planet, no stars, no buildings, no vehicles, no people, no foreground rocks, no arch, no plants, no water, no letters, no logos, no frame, no vignette, no lens flare, no neon pink, no purple glow.",
+ "options": {
+  "model": "gpt-image-2.6-sunburst",
+  "size": "3840x1280",
+  "quality": "high",
+  "n": 1,
+  "output_format": "png"
+ }
+}
