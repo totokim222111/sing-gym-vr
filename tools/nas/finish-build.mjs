@@ -17,6 +17,7 @@ if (!nas) {
       songs.join('\n'));
   }
 }
+// Both editions ship the same workout. The chart studio stays on the private server.
 for (const path of ['assets/coach-vector', 'environments-vector'])
   await rm(join(root, path), { recursive: true, force: true });
 // The sample portrait viewer owns the illustration and expression sheets. The HUD reads eight tiles.
@@ -52,7 +53,7 @@ const pages = files
   )
   .sort();
 const studio = files.filter((f) => /chartmaker/i.test(f.name) && f.name.endsWith('.js'));
-if (pages.join(',') !== (nas ? 'index.html,note/index.html' : 'index.html') || (!nas && studio.length))
+if (pages.join(',') !== (nas ? 'hiit/index.html,index.html,note/index.html' : 'hiit/index.html,index.html') || (!nas && studio.length))
   throw Error('배포 페이지 또는 채보 청크 검사 실패');
 const sizes = await Promise.all(files.map((f) => stat(join(f.parentPath, f.name))));
 if (!nas) {

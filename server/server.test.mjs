@@ -33,6 +33,8 @@ beforeAll(async () => {
   original = [{ ...meta, id, audio: id + '/audio.mp3', charts: { normal: id + '/chart.normal.json' },
     stats: { normal: noteStats(charts.normal) } }];
   await writeFile(join(dist, 'songs', 'index.json'), JSON.stringify(original));
+  await mkdir(join(dist, 'hiit'));
+  await writeFile(join(dist, 'hiit', 'index.html'), '<title>HIIT</title>');
   server = await createServer({
     root, dist, start: Date.now() - 3600000,
     codex: { autoInstall: false, request: async () => ({ ok: false }) },
@@ -49,6 +51,8 @@ it('기본 목록 호환, 비공개 API와 폴더 경계', async () => {
   expect(await (await call('/songs/index.json')).json()).toEqual(original);
   expect((await call('/api/note/inbox')).status).toBe(401);
   expect((await call('/chart-maker.html')).status).toBe(404);
+  // The HIIT trial is a plain page next to the game: no sign-in, with or without a trailing slash.
+  for (const path of ['/hiit', '/hiit/']) expect(await (await call(path)).text()).toContain('HIIT');
   await expect(checked(root, '..')).rejects.toMatchObject({ status: 403 });
   expect(() => component('..')).toThrow();
   expect(() => component('a/b')).toThrow();

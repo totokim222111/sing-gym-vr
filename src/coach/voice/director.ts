@@ -6,7 +6,7 @@ import type { GameMode } from '../../game/types';
 
 export const voiceInterval = 6;
 export { readVoiceSettings, voiceDefaults, type VoiceSettings } from './settings';
-import type { VoiceSettings } from './settings';
+import { voiceGain, type VoiceSettings } from './settings';
 
 export type VoiceCaption = {
   line: VoiceLine;
@@ -148,7 +148,7 @@ export class CoachVoice {
   private play(buffer: AudioBuffer | undefined, at: number, limit: number, strict: boolean) {
     if (!this.ctx || this.ctx.state !== 'running' || !buffer || !this.audible || limit <= .02) return;
     if (strict && buffer.duration > limit) return;
-    return new VoicePlayback(this.ctx, buffer, this.settings.voiceVolume / 100, at, Math.min(buffer.duration, limit));
+    return new VoicePlayback(this.ctx, buffer, voiceGain(this.settings), at, Math.min(buffer.duration, limit));
   }
 
   private present(line: VoiceLine, rank: number, now: number, duration: number, cue: Cue, audio?: VoicePlayback, planned?: number) {

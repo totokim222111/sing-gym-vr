@@ -15,3 +15,6 @@ export function readVoiceSettings(value: Partial<VoiceSettings>): VoiceSettings 
 
 const duckDb = {light: -4, normal: -8, deep: -12} as const;
 export const voiceDuckGain = (duck: VoiceDuck = voiceDefaults.voiceDuck) => 10 ** (duckDb[duck] / 20);
+/** The guide fader is linear in every mode, including the shared countdown. */
+export const voiceGain = (settings: Pick<VoiceSettings,'voiceEnabled'|'voiceVolume'>) =>
+  settings.voiceEnabled ? settings.voiceVolume / 100 : 0;

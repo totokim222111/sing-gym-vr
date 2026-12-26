@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {ease,type PartnerTrack,type ArmMotion} from './track';
+import type {Figure} from './figure';
 
 const both=(a:number,b:number)=>T.MathUtils.clamp(a+b,-1.2,1.2);
 const vec=()=>new T.Vector3();
@@ -84,7 +85,8 @@ class Limb {
   }
 }
 
-export class PartnerRig {
+export class PartnerRig implements Figure {
+  readonly lane=true;
   heightOffset=0;
   private readonly mixer:T.AnimationMixer;
   private readonly loop:number;

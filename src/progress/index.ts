@@ -1,9 +1,9 @@
 export {
-  createProgress, startSession, endSession, getSessionSummary, recordRun,
+  createProgress, startSession, endSession, getSessionSummary, recordRun, recordTraining,
   getDifficultyRecord, getSongBest, getTotalScore, workoutDay, dailyCalories, getWorkoutDays, getMilestoneValues, swordTotalsFromHistory, RECENT_LIMIT,
 } from './progress';
 export type {
-  Progress, Session, SessionSummary, WorkoutTotals, SongRecord, BestPlay, ProgressUpdate, NewBest,
+  Progress, Session, SessionSummary, WorkoutTotals, SongRecord, BestPlay, ProgressUpdate, NewBest, Training,
 } from './progress';
 export { milestones, milestoneIds, swordMilestoneIds, swordArtFallback, milestoneArt, evaluate } from './milestones';
 export type { MilestoneId, SwordMilestoneId, MilestoneStage, MilestoneValues, UnlockedLevels } from './milestones';

@@ -201,6 +201,7 @@ export async function createServer({
         if (len === 1) paths.push('index.html');
       }
       if (!len) paths = ['index.html'];
+      if (first === 'hiit' && len === 1) paths.push('index.html');
       if (first && ['songs', 'api'].includes(first.toLowerCase())) fail(404, '주소를 확인해 주세요.');
       const name = paths.at(-1);
       const site = await current();

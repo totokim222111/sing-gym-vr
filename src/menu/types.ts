@@ -12,7 +12,7 @@ import type { AudioVolumes } from '../game/audioVolume';
 import type { PartnerSettings } from '../partner/settings';
 
 export type MenuHand = 'left' | 'right';
-export type MenuView = 'select' | 'settings' | 'results' | 'pause' | 'prompt' | 'unlock' | 'choices' | 'summary' | 'records' | 'milestones' | 'medal';
+export type MenuView = 'select' | 'settings' | 'results' | 'pause' | 'prompt' | 'unlock' | 'choices' | 'summary' | 'records' | 'milestones' | 'medal' | 'hiit';
 export type Selection = { songId: string; difficulty: Difficulty };
 
 export interface SongEntry {
@@ -89,7 +89,24 @@ export interface MenuInput {
   showBeam?: boolean;
 }
 
+/** The page of the mode with a partner. Its own module draws it, so a build without that mode carries nothing of it. */
+export interface PartnerPage {
+  readonly title:string;
+  readonly size:{w:number;h:number;bounds:import('./graphics').Rect};
+  /** False while there is nothing to start. */
+  readonly startable:boolean;
+  /** The player chose this mode; it is where the lobby begins. */
+  readonly opened:boolean;
+  draw(board:import('./boards').Board):void;
+  choose(id:string):void;
+  /** Called when the player comes to the page or leaves it for a song mode. */
+  open(shown:boolean):void;
+  /** Calls back when the page has to be drawn again. */
+  changed?:()=>void;
+}
+
 export interface MenuHost {
+  hiit?:PartnerPage;
   scene: Object3D;
   eyeHeight(): number;
   songs: readonly SongEntry[];
@@ -135,6 +152,7 @@ export interface MenuEvents {
   postgame:'unlock'|'choices'|'summary';
   awardShown:MilestoneStage;
   start: Selection;
+  hiit: undefined;
   retry: Selection;
   next: Selection;
   random: Selection;
@@ -170,7 +188,8 @@ export interface MenuController {
   readonly view: MenuView | null;
   readonly selected: Readonly<Selection>;
   showSelect(initial?: Partial<Selection>): void;
-  primeLobby(initial: Selection):void;
+  showHiit(): void;
+  primeLobby(initial: Selection,hiit?:boolean):void;
   revealLobby():void;
   backToSongs():boolean;
   showSettings(page?:import('./settings').SettingPage): void;

@@ -1,4 +1,4 @@
-import { createProgress,createProgressStore,startSession,endSession,getDifficultyRecord,getSessionSummary,dailyCalories,workoutDay,type Progress } from '../progress';
+import { createProgress,createProgressStore,startSession,endSession,getDifficultyRecord,getSessionSummary,dailyCalories,workoutDay,type Progress,type Training } from '../progress';
 import { runFromResult,type BestRecord,type Difficulty,type RunReceipt,type RunRecord } from '../records';
 import type { LastResult } from '../game/results';
 
@@ -9,7 +9,8 @@ async function restoreInterrupted(){
     const keys=Object.keys(localStorage).filter(key=>key.startsWith(interruptedPrefix));
     for(const key of keys){
       const raw=localStorage.getItem(key);if(!raw)continue;
-      await storage.addRun(JSON.parse(raw));
+      const left=JSON.parse(raw);
+      if('songId' in left)await storage.addRun(left);else await storage.addTraining(left);
       if(localStorage.getItem(key)===raw)localStorage.removeItem(key);
     }
   }catch{/* IndexedDB can still hold the archive when local storage is unavailable. */}
@@ -17,7 +18,7 @@ async function restoreInterrupted(){
 export const archive={...storage,async load(){await restoreInterrupted();return storage.load();}};
 let progress=createProgress(), session=startSession(), pending:Promise<unknown>=Promise.resolve();
 let store=archive;
-const writing=new Map<string,RunRecord>();
+const writing=new Map<string,RunRecord>(),training=new Map<string,Training>();
 export function periods(p:Progress,now=new Date()){
   const today=workoutDay(now), week=today-(now.getDay()+6)%7;
   const calories=dailyCalories(p),seconds=p.workoutSecondsByDay;
@@ -57,6 +58,17 @@ export const workout={
     };
     const saved=pending.then(job);pending=saved.catch(()=>{});return saved;
   },
+  saveTraining(run:Training){
+    const target=store,active=session,key='training.'+run.createdAt;
+    if(target===archive)training.set(key,run);
+    const job=async()=>{
+      const unlocked=await target.addTraining(run,active);
+      // The page may have been about to close when this began. It is written now, so nothing is left to restore.
+      if(training.delete(key))try{localStorage.removeItem(interruptedPrefix+key);}catch{/* Storage may be disabled. */}
+      progress=await target.load();return unlocked;
+    };
+    const saved=pending.then(job);pending=saved.catch(()=>{});return saved;
+  },
   preserveOnClose(result:LastResult|undefined,coach:string){
     if(store!==archive)return;
     if(result){
@@ -65,6 +77,7 @@ export const workout={
     }
     try{
       for(const run of writing.values())localStorage.setItem(interruptedPrefix+run.id,JSON.stringify(run));
+      for(const [key,run] of training)localStorage.setItem(interruptedPrefix+key,JSON.stringify(run));
     }catch{/* Storage may be disabled. */}
   },
   summary(){return getSessionSummary(session);},

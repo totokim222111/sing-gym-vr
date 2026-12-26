@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,8 +27,12 @@ it('공개 빌드는 가져온 곡의 이름을 알려 주고 실패한다', () 
   try {
     mkdirSync(join(build, 'assets', 'coach'), { recursive: true });
     mkdirSync(songs);
+    mkdirSync(join(build,'hiit'));
+    writeFileSync(join(build,'hiit','index.html'),'<title>HIIT</title>');
     writeFileSync(join(build, 'index.html'), '<title>VR Gym</title>');
+    for (const folder of ['models/hiit', 'voice-hiit']) mkdirSync(join(build, folder), { recursive: true });
     expect(finish().status).toBe(0);
+    for (const folder of ['models/hiit', 'voice-hiit']) expect(existsSync(join(build, folder))).toBe(true);
     writeFileSync(join(songs, 'index.json'), JSON.stringify(originals));
     expect(finish().status).toBe(0);
     writeFileSync(join(songs, 'index.json'), JSON.stringify([...originals, ...imported]));

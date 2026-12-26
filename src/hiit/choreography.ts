@@ -1,0 +1,123 @@
+import type {Pose} from './rig';
+import {posture,type ExerciseId,type Step} from './routine';
+
+/** Size of the coach's body, taken from her own skeleton. */
+export interface Body {eye:number;shoulder:number;arm:number}
+const clamp=(v:number,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=(t:number)=>{t=clamp(t);return t*t*(3-2*t);};
+
+/** Where the coach reaches for a block. She mirrors the player: a block on the player's left is on the same side for her,
+ * so her right hand (index 0) copies the player's left hand. x keeps its world sign, z turns around to face the player. */
+export function blockFor(step:{x:number;y:number;z:number},body:Body,out={x:0,y:0,z:0}){
+  const scale=body.eye/1.6;out.x=step.x*scale;out.y=step.y*body.eye;out.z=-step.z*scale;return out;
+}
+/** The hand of the coach that answers this touch. */
+export const handFor=(step:Step,hit:number)=>step.hand==='L'?0:step.hand==='R'?1:hit%2;
+
+/** Signs, seen on the coach: `side` and `hipTilt` above 0 lean the trunk and raise the pelvis towards her right and left,
+ * `twist` above 0 turns her to her left. Everything here is a goal; `Momentum` gives it weight. */
+export function guard(pose:Pose,body:Body,time:number,energy=1){
+  const step=Math.sin(time*2.6),bounce=Math.sin(time*5.2)*.012*energy;
+  pose.shift=step*.028*energy;pose.drop=.05+bounce;pose.forward=-.01;pose.lean=.13;pose.side=step*.035*energy;pose.twist=Math.sin(time*2.6-.7)*.07*energy;pose.lookYaw=0;pose.lookPitch=.02;
+  pose.hipLean=.05;pose.hipTurn=Math.sin(time*2.6)*.05*energy;pose.hipTilt=step*.05*energy;
+  for(let i=0;i<2;i++){
+    const out=i===0?-1:1;pose.hands[i].set(out*(.125+.01*i),body.shoulder-.085-.03*i+bounce*.6,.225+.035*i);pose.feet[i].set(out*.075,0,i===0?.03:-.05);
+    // The foot without weight comes up on its toes.
+    pose.curl[i]=1;pose.heel[i]=Math.max(0,-out*step)*.30*energy;pose.footTurn[i]=0;pose.palm[i]=0;pose.shrug[i]=.03;pose.snap[i]=0;
+  }
+}
+/** Talking, before and between the exercises: the weight on one leg, relaxed arms, a hand that explains now and then. */
+export function talk(pose:Pose,body:Body,time:number,amount:number){
+  guard(pose,body,time*.45,.35);
+  const beat=Math.sin(time*2.1),sway=Math.sin(time*.62);
+  pose.shift=.032*sway;pose.drop=.018+.006*(1-Math.abs(sway));pose.lean=.02;pose.forward=0;pose.hipLean=0;
+  pose.hipTilt=.085*sway;pose.hipTurn=-.05*sway;pose.side=-.055*sway+.012*beat*amount;pose.twist=.05*sway+.05*beat*amount;
+  pose.hands[0].set(-.235-.035*beat*amount,body.shoulder-.32+amount*(.07+.05*beat),.16+.08*amount);pose.hands[1].set(.262,body.shoulder-.485+.010*beat,.035);
+  pose.curl[0]=.22;pose.curl[1]=.38;pose.palm[0]=-.35*amount;pose.shrug[0]=.03+.04*amount*Math.max(0,beat);pose.shrug[1]=0;
+  pose.heel[0]=Math.max(0,sway)*.22;pose.heel[1]=Math.max(0,-sway)*.22;pose.feet[0].z=.02+.03*Math.max(0,sway);pose.feet[1].z=.02+.03*Math.max(0,-sway);
+  pose.lookYaw=.05*beat*amount;pose.lookPitch=.02+.03*Math.max(0,-beat)*amount;
+}
+
+/** One touch: `t` runs 0..1, and the fist meets the block at `REACH`. Both the demo and the work phase use it. */
+export const REACH=.52;
+/** How hard the block pushes back in each exercise. */
+export const PUSH:Record<ExerciseId,number>={squat:.4,side:.45,punch:.8,twist:.55,react:.45};
+/** Out to the block and back again. The legs and the pelvis read it a moment ahead of the hand. */
+const out=(t:number,sharp:boolean)=>{const u=clamp((t-.10)/(REACH-.10)),go=sharp?u*u*(1.7-.7*u):smooth(u);return go*(1-smooth((t-REACH-.10)/(1-REACH-.10)));};
+export function reach(pose:Pose,body:Body,step:Step,exercise:ExerciseId,t:number,time:number,hit:number){
+  guard(pose,body,time,.4);
+  exercise=step.move??exercise;
+  const punch=exercise==='punch',at=blockFor(step,body),k=out(t,punch),early=out(t+.10,punch),wind=smooth(t/.10)*(1-smooth((t-.10)/.14));
+  const own=handFor(step,hit),far=1-own,scale=body.eye/1.6,dirOwn=own===0?-1:1,turn=own===0?1:-1;
+  const free=pose.hands[far],high=smooth((at.y-body.shoulder*1.02)/(.20*scale));
+  pose.snap[own]=1;pose.palm[own]=1;pose.shrug[own]=.05+.16*high*k;
+  if(step.z===0){
+    // Pivot from a planted lead foot. The rear heel releases before the shoulder.
+    const dir=Math.sign(step.x),rear=1-own;
+    pose.shift=dir*.155*scale;pose.drop=.105*scale;pose.forward=.015*scale;
+    pose.twist=dir*(1.07*early-.07*wind);pose.hipTurn=dir*.28*out(t+.16,false);
+    pose.lean=.13;pose.side=-dir*.11*early;pose.hipTilt=-dir*.055*early;
+    pose.footTurn[own]=dir*.47*early;pose.footTurn[rear]=dir*.65*early;
+    pose.heel[rear]=.59*early;pose.heel[own]=.035;
+    free.set(-dirOwn*.08+dir*.20*early,body.shoulder-.11,.20);
+  }else if(exercise==='squat'){
+    const low=posture(step.need).drop>0;
+    if(low){
+      // The hips go back first, the back stays long and the free arm balances in front.
+      pose.drop=.40*scale;pose.forward=-.17*scale;pose.lean=.45;pose.hipLean=.17;pose.twist=turn*.20*early;pose.side=-dirOwn*.09*early;pose.hipTilt=0;pose.hipTurn=0;
+      if(step.need==='deep'||step.need==='low'||step.need==='sink'){
+        pose.drop=(step.need==='sink'?.54:step.need==='low'?.51:.45)*scale;pose.lean=step.need==='deep'?.53:.68;
+        pose.forward=-.12*scale;pose.hipLean=.26;pose.shift=at.x*.18;pose.twist+=at.x*.38;
+      }
+      free.set(-dirOwn*.15,body.shoulder-.15,.36);pose.palm[far]=.6;for(let i=0;i<2;i++)pose.heel[i]=0;
+    }else{
+      // Up through the toes; the side that reaches grows long.
+      pose.drop=.035-.045*early;pose.forward=.015;pose.lean=.03;pose.hipLean=0;pose.shift=at.x*.16*early;pose.side=dirOwn*.10*early;pose.hipTilt=dirOwn*.07*early;pose.twist=turn*.18*early;
+      pose.heel[own]=.24*early;pose.heel[far]=.42*early;free.set(-dirOwn*.17,body.shoulder-.27,.13);
+    }
+    for(let i=0;i<2;i++)pose.feet[i].set((i===0?-1:1)*.13,0,0);
+  }else if(exercise==='side'&&posture(step.need).drop){
+    const dir=Math.sign(step.x),lead=dir<0?0:1,other=1-lead,front=posture(step.need).forward>0;
+    pose.shift=dir*Math.max(Math.abs(posture(step.need).shift)*1.25,front?.105:.26)*scale;pose.forward=(front?posture(step.need).forward+.035:-.045)*scale;
+    pose.drop=Math.max(.27,posture(step.need).drop+.06)*scale;pose.lean=.31;pose.hipLean=.14;pose.hipTilt=-dir*.09;
+    pose.twist=dir*(.14+.16*early);pose.side=-dir*.08;
+    pose.feet[lead].set(dir*(front?.15:.43)*scale,0,(front?.34:.08)*scale);
+    pose.feet[other].set(-dir*.13*scale,0,-.12*scale);pose.heel[other]=front?.68:.25;pose.heel[lead]=0;
+    free.set(-dirOwn*.19,body.shoulder-.14,.17);
+  }else if(exercise==='side'&&step.need!=='stand'&&step.need!=='center'){
+    const dir=Math.sign(step.x),lead=dir<0?0:1,other=1-lead;
+    pose.shift=dir*Math.max(.275,Math.abs(posture(step.need).shift)*1.3)*scale;pose.drop=.155*scale;pose.forward=-.04;pose.lean=.17;pose.hipLean=.06;pose.side=-dir*(.05+.10*early);pose.hipTilt=-dir*.09;pose.twist=-dir*.10+turn*.16*early;pose.hipTurn=dir*.08;
+    pose.feet[lead].set(dir*.40*scale,0,.02);pose.feet[other].set(-dir*.10*scale,0,-.02);pose.heel[lead]=0;pose.heel[other]=.32;pose.footTurn[other]=dir*.22;
+    pose.twist+=dir*(.64+step.z)*1.28*early;pose.hipTurn+=pose.twist*.43;
+    // The other arm swings the opposite way, as in skating.
+    free.set(-dirOwn*.30,body.shoulder-.34,.02);pose.curl[far]=.55;
+  }else if(exercise==='twist'&&dirOwn*step.x<0){
+    const back=own===0?0:1;
+    pose.twist=turn*(.16+.70*early)-turn*.14*wind;pose.hipTurn=turn*(.08+.26*out(t+.18,false));pose.drop=.085+.045*Math.sin(Math.PI*clamp(t/REACH));pose.lean=.11;pose.shift=turn*.055*early;pose.hipTilt=turn*.05*early;pose.side=-turn*.05*early;
+    pose.feet[0].set(-.13,0,.01);pose.feet[1].set(.13,0,.01);pose.heel[back]=.62*early;pose.footTurn[back]=turn*.62*early;pose.heel[1-back]=0;
+    free.set(-dirOwn*.20,body.shoulder-.15,.07);
+  }else if(punch){
+    // Left foot back: her right hand is the short jab, her left the cross that comes from the rear heel.
+    const cross=own===1,power=cross?1:.74;
+    const drive=out(t+.155,true);
+    pose.twist=turn*(.70*power*early-.16*wind)-.06;pose.hipTurn=turn*(.32*power*drive-.06*early);
+    pose.drop=.082+.025*wind-.025*drive;pose.lean=.13+.07*early;pose.forward=.055*drive*power;
+    pose.shift=turn*-.02+(cross?-.057:.032)*drive;pose.side=turn*.065*early;pose.hipTilt=turn*-.055*drive;
+    pose.feet[0].set(-.085,0,.10);pose.feet[1].set(.095,0,-.13);pose.heel[0]=0;pose.heel[1]=cross?.24+.52*early:.24;pose.footTurn[1]=cross?-.55*early:0;
+    free.set(-dirOwn*.095,body.shoulder-.02,.20);pose.shrug[own]=.07+.10*k;
+  }else{
+    const across=Math.sign(step.x)!==dirOwn,low=Math.max(0,.86-step.y);
+    pose.twist=(Math.sign(step.x)*.12+(across?turn*.46:0))*early;pose.hipTurn=pose.twist*.35;pose.shift=step.x*.20*early;pose.drop=.065+low*.75*scale*early;pose.lean=.12+low*.8*early;pose.hipLean=.05+low*.5*early;
+    pose.side=(high>.5?dirOwn*.08:-dirOwn*.07)*early;pose.hipTilt=step.x*.16*early;pose.heel[far]=.34*early;pose.heel[own]=.10*high*early;free.set(-dirOwn*.17,body.shoulder-.16,.16);
+  }
+  // The wrist stops short of the block; the knuckles touch it.
+  const wrist={x:at.x-Math.sign(at.x)*(step.z===0?.08:.03)+(step.hand==='B'?dirOwn*.067:0),y:at.y,z:at.z-(step.z===0?0:step.hand==='B'?.11:.085)};
+  // What the arm alone cannot reach, the body does: weight and hips go along towards the block.
+  const sx=pose.shift+dirOwn*.15*scale,sy=body.shoulder-pose.drop,sz=pose.forward+pose.lean*.32+Math.sin(pose.twist*turn)*.15*scale,far3=Math.hypot(wrist.x-sx,wrist.y-sy,wrist.z-sz),lack=Math.min(.14,Math.max(0,far3-body.arm*.93))*early/far3;
+  pose.shift+=lack*(wrist.x-sx);pose.forward+=lack*(wrist.z-sz);pose.drop-=lack*(wrist.y-sy)*.5;
+  // Hands live in the room: a guard hand moves with the goal of the body.
+  for(let i=0;i<2;i++){pose.hands[i].x+=pose.shift;pose.hands[i].y-=pose.drop-.045;pose.hands[i].z+=pose.forward+pose.lean*.12;}
+  const hand=pose.hands[own],from={x:hand.x,y:hand.y,z:hand.z-.06*wind};
+  const arc=Math.sin(Math.PI*clamp((t-.10)/(REACH-.10)))*(punch?.012:.05);
+  hand.set(from.x+(wrist.x-from.x)*k,from.y+(wrist.y-from.y)*k+arc,from.z+(wrist.z-from.z)*k);
+  pose.lookYaw=Math.max(-.35,Math.min(.35,at.x*.55))*early;pose.lookPitch=at.y<body.eye*.75?.18*early:.02;
+}

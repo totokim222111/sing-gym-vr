@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HIIT 동작 시범 · 코치 운동복</title>
+<style>
+:root{--ink:#10222b;--soft:#33505a;--paper:rgba(244,248,247,.86);--line:rgba(16,34,43,.16);--on:#10222b;--mint:#0c7f69}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#9fb3b6;color:var(--ink);font:500 15px/1.4 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;opacity:0;transition:opacity .5s}.ready #stage{opacity:1}#stage:active{cursor:grabbing}
+header{position:fixed;left:max(24px,env(safe-area-inset-left));top:max(20px,env(safe-area-inset-top));right:max(24px,env(safe-area-inset-right));pointer-events:none;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px 24px}
+h1{margin:0;font:400 clamp(26px,3.4vw,40px)/1.15 HiitTitle,"Malgun Gothic",sans-serif;letter-spacing:-.01em}
+#hint{margin:6px 0 0;color:var(--soft);font-size:clamp(14px,1.3vw,17px)}
+footer{position:fixed;left:0;right:0;bottom:0;padding:0 max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-bottom));display:grid;gap:10px;justify-items:center;pointer-events:none}
+nav,.tools{pointer-events:auto;max-width:100%}
+nav{display:flex;gap:4px;padding:5px;background:var(--paper);border-radius:16px;overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;align-items:center;padding:8px 14px;background:var(--paper);border-radius:14px}
+.group{display:flex;gap:2px;align-items:center}.group>span{color:var(--soft);font-size:13px;margin-right:6px}
+button{font:inherit;color:var(--ink);background:none;border:0;border-radius:11px;padding:10px 14px;min-height:44px;white-space:nowrap;cursor:pointer}
+.tools button{padding:6px 10px;min-height:36px;font-size:14px;border-radius:9px}
+button:hover{background:rgba(16,34,43,.08)}button[aria-pressed=true]{background:var(--on);color:#f6faf9}button:focus-visible{outline:3px solid var(--mint);outline-offset:1px}
+#blocks[aria-pressed=true]{background:none;color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px;text-decoration-color:var(--mint)}
+@media(max-width:700px){header{left:16px;right:16px}#people{max-width:100%;width:auto}#people button{padding:8px 11px}nav{justify-content:flex-start;width:100%}.tools{gap:4px 10px;padding:6px 8px}.group>span{display:none}.tools button{padding:6px 9px;min-height:40px}}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="코치가 HIIT 동작을 보여 주는 3D 화면. 끌어서 돌려 볼 수 있습니다."></canvas>
+<header><div><h1 id="title">불러오는 중</h1><p id="hint">끌면 돌아가고, 두 손가락이나 휠로 가까이 볼 수 있어요</p></div><nav id="people" aria-label="코치 고르기"></nav></header>
+<footer>
+  <nav id="moves" aria-label="동작 고르기"><button data-move="all">이어 보기</button><button data-move="squat">스쿼트</button><button data-move="side">옆 스텝</button><button data-move="punch">펀치</button><button data-move="twist">몸통 돌리기</button><button data-move="react">반응 터치</button><button data-move="guard">준비 자세</button><button data-move="talk">설명할 때</button></nav>
+  <div class="tools">
+    <div class="group" id="speed"><span>속도</span><button data-speed=".25">0.25배</button><button data-speed=".5">0.5배</button><button data-speed="1" aria-pressed="true">보통</button></div>
+    <div class="group" id="view"><span>보는 곳</span><button data-angle="0">앞</button><button data-angle="0.8">비스듬히</button><button data-angle="1.5708">옆</button><button data-angle="3.1416">뒤</button></div>
+    <div class="group" id="outfit"><span>옷</span><button data-outfit="gym" aria-pressed="true">운동복</button><button data-outfit="casual">평상복</button></div>
+    <div class="group"><button id="blocks" aria-pressed="true">블록</button><button id="play">멈춤</button></div>
+  </div>
+</footer>
+<script>/*DATA*/</script>
+<script type="module">/*CODE*/</script>
+</body>
+</html>

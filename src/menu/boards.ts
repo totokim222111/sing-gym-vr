@@ -342,7 +342,7 @@ function settingTabs(board:Board,c:Ink,page:SettingsTab,x:number,y:number,w:numb
   });
 }
 
-export function drawSettings(board:Board,profile:MenuSettings,page:SettingsTab,environmentTitle:string,lobby=false,hand=0,rowPage=0){
+export function drawSettings(board:Board,profile:MenuSettings,page:SettingsTab,environmentTitle:string,lobby=false,hand=0,rowPage=0,back='곡 선택'){
   board.paint(c=>{
     write(c,'설정',48,55,43,C.cream,'left',undefined,'',750);
     modeIcon(c,profile.mode,profile.mode==='sword'?583:640,55,33,C.mint);
@@ -352,8 +352,8 @@ export function drawSettings(board:Board,profile:MenuSettings,page:SettingsTab,e
     settingsGrid(board,c,profile,rows.rows,false,environmentTitle);
     settingsPager(board,c,rows,48,653,false);
     button(board,c,'practice','연습',{x:400,y:647,w:154,h:58},false,true,30);
-    button(board,c,'back','곡 선택',{x:568,y:647,w:182,h:58},false,true,30,true);
-  },JSON.stringify(['settings',page,profile,environmentTitle,lobby,hand,rowPage]));
+    button(board,c,'back',back,{x:568,y:647,w:182,h:58},false,true,30,true);
+  },JSON.stringify(['settings',page,profile,environmentTitle,lobby,hand,rowPage,back]));
 }
 
 function settingsPager(board:Board,c:Ink,{count,index,other}:ReturnType<typeof settingRowsPage>,x:number,y:number,paused:boolean){

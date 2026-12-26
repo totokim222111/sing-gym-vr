@@ -1,5 +1,6 @@
 import {scoreText} from '../records/scoreText';
 import type { SessionSummary,Progress } from '../progress';
+import { sessionCount } from '../progress/sessionCount';
 import {modes} from '../game/modes';
 import type { GameMode } from '../game/types';
 import { archive,periods,playerSummary,workoutTime } from './workout';
@@ -10,10 +11,13 @@ import './landing.css';
 import './title.css';
 
 const el=(id:string)=>document.getElementById(id)!;
-const modeCards={
-  boxing:{line:'치고, 막고, 피해요',start:'복싱으로 시작'},
-  sword:{line:'양손 검으로 베어요',start:'듀얼 소드로 시작'},
-} as const;
+/** The song modes, and the workout with a partner in builds that have it. */
+export type Entry=GameMode|'hiit';
+const entries:Partial<Record<Entry,{title:string;line:string;start:string;picture?:string}>>={
+  boxing:{title:modes.boxing.title,line:'치고, 막고, 피해요',start:'복싱으로 시작'},
+  sword:{title:modes.sword.title,line:'양손 검으로 베어요',start:'듀얼 소드로 시작'},
+  ...(__HIIT__?{hiit:{title:'HIIT',line:'파트너와 8~15분 전신 운동',start:'HIIT로 시작',picture:'models/hiit/card.webp'}}:{}),
+};
 export function mountLanding(){
   const root=document.createElement('main');root.id='landing';
   root.innerHTML=`<section class="title-art"><div class="title-hero"><div class="title-stage"><div class="title-scene">
@@ -37,11 +41,13 @@ export function mountLanding(){
       </article>
     </section>`;
   // The cards stand from the first paint, so the picture above never jumps when loading ends.
-  root.querySelector('.entry-modes')!.append(...(['boxing','sword'] as const).map(mode=>{
+  const cards=root.querySelector<HTMLElement>('.entry-modes')!;cards.classList.toggle('three',Object.keys(entries).length>2);
+  cards.append(...Object.entries(entries).map(([mode,{title,line,picture}])=>{
     const button=make('button'),text=make('span','','mode-text');
-    text.append(make('b',modes[mode].title),make('small',modeCards[mode].line));
+    text.append(make('b',title),make('small',line));
     button.type='button';button.value=mode;button.disabled=true;
-    button.append(make('span','','mode-picture mode-'+mode),text);
+    const art=make('span','','mode-picture mode-'+mode);if(picture)art.style.backgroundImage=`url("${new URL(picture,document.baseURI).href}")`;
+    button.append(art,text);
     return button;
   }));
   document.body.append(root);setupArchive(root);
@@ -66,14 +72,14 @@ export function refreshLanding(session:SessionSummary,p:Progress){
   const home=document.querySelector('#landing');if(!home)return;
   showPlayer(p);
   const recap=home.querySelector<HTMLElement>('.web-recap')!;
-  recap.hidden=!session.results.length;
+  recap.hidden=!session.results.length&&!session.trainings.length;
   home.classList.toggle('home-result',!recap.hidden);
   home.querySelector(recap.hidden?'.gate':'.recap-enter')?.append(el('landing-status'),home.querySelector('.launch-actions')!);
   if(recap.hidden)return;
 
   const completed=session.results.filter(run=>!run.partial);
   const rank=['S','A','B','C','D'].find(grade=>completed.some(run=>run.rank===grade));
-  recap.querySelector('.recap-count')!.textContent=session.results.length+'곡';
+  recap.querySelector('.recap-count')!.textContent=sessionCount(session);
   const {kcal,seconds,hits,hitRate}=session.totals;
   recap.querySelector('.recap-metrics')!.replaceChildren(...[
     ['칼로리',kcal.toFixed(1),'kcal'],['운동 시간',workoutTime(seconds),''],
@@ -102,6 +108,11 @@ export function refreshLanding(session:SessionSummary,p:Progress){
     row.append(title,make('span',run.partial?'중단':run.rank,run.partial?'':'grade grade-'+run.rank),
       make('span',scoreText(run.score)+'점','recap-points'));
     return row;
+  }),...session.trainings.map(run=>{
+    const row=make('li'),title=make('div','','recap-song-title');
+    title.append(make('b',run.title),make('span',run.detail));
+    row.append(title,make('span',run.partial?'중단':'완주'),make('span',scoreText(run.score)+'점','recap-points'));
+    return row;
   }));
 
   const totals=periods(p);
@@ -117,19 +128,19 @@ export function refreshLanding(session:SessionSummary,p:Progress){
   }));
   window.scrollTo(0,0);
 }
-export function syncLandingMode(mode:GameMode){
-  document.getElementById('launch')?.setAttribute('data-line',modeCards[mode].start);
+export function syncLandingMode(mode:Entry){
+  document.getElementById('launch')?.setAttribute('data-line',entries[mode]!.start);
   for(const button of document.querySelectorAll<HTMLButtonElement>('.entry-modes button')){
     button.setAttribute('aria-pressed',String(button.value===mode));
   }
 }
 
-export async function enableLanding(count:number,start:(vr:boolean)=>void,current:GameMode,select:(mode:GameMode)=>void){
+export async function enableLanding(count:number,start:(vr:boolean)=>void,current:Entry,select:(mode:Entry)=>void){
   if(!document.querySelector('#landing'))return;
   songCount=count;
   const xr=!!await navigator.xr?.isSessionSupported('immersive-vr').catch(()=>false);
   for(const button of document.querySelectorAll<HTMLButtonElement>('.entry-modes button')){
-    button.disabled=!count;button.onclick=()=>select(button.value as GameMode);
+    button.disabled=!count;button.onclick=()=>select(button.value as Entry);
   }
   syncLandingMode(current);
   el('landing-status').textContent=!count?'등록된 곡이 없어요.':xr?'':'VR로 운동하려면 퀘스트 브라우저에서 열어 주세요';

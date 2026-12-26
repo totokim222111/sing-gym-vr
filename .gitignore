@@ -47,6 +47,9 @@ tools/shots/
 !/public/audio/**/*.ogg
 !/public/audio/**/*.mp3
 
+# The packaged HIIT cast and local coach voices ship with both editions.
+!/public/voice-hiit/**/*.opus
+
 # Local credentials, deployment state, and private keys.
 .dev.vars*
 .npmrc

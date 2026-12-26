@@ -35,6 +35,12 @@ function validRecord(value: unknown): value is SongRecord {
 }
 
 function validArchive(value: unknown): value is Progress {
+  if(object(value)&&value.hiit!==undefined){
+    const h=value.hiit;
+    if(!object(h)||!integer(h.sessions)||!integer(h.hits)||!numeric(h.seconds)||!numeric(h.kcal)||
+      !numeric(h.workSeconds)||h.workSeconds>h.seconds+1e-6||!Array.isArray(h.ids)||h.ids.length!==h.sessions||
+      h.ids.some(id=>!string(id,27)||!Number.isFinite(Date.parse(id)))||new Set(h.ids).size!==h.ids.length)return false;
+  }
   if (!object(value) || value.version !== 1 || !integer(value.updatedAt) || !validTotals(value.lifetime) ||
     (value.swordLifetime !== undefined && !validTotals(value.swordLifetime)) ||
     !Array.isArray(value.records) || !value.records.every(validRecord) ||

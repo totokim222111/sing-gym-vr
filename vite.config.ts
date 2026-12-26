@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
@@ -28,10 +28,22 @@ function loadingPictures():Plugin {
 
 export default defineConfig(({ mode }) => {
   const studioBuild = randomUUID();
+  // Changed models, portraits and song companions get new URLs on the next private build.
+  const coachDir=fileURLToPath(new URL('./public/models/hiit/',import.meta.url));
+  const coachRevisions:Record<string,string>={};
+  if(mode!=='send'&&mode!=='test'&&existsSync(coachDir)){
+    for(const name of readdirSync(coachDir,{recursive:true,encoding:'utf8'})){
+      if(!/\.(glb|webp)$/.test(name))continue;
+      coachRevisions[name.replaceAll('\\','/')]=createHash('sha256').update(readFileSync(join(coachDir,name))).digest('hex').slice(0,16);
+    }
+  }
   const versionFile = JSON.stringify({ id: studioBuild });
   return {
     appType: 'mpa',
     define: {
+      // The workout is bundled with the game, never the uploader.
+      __COACH_REVISIONS__:JSON.stringify(coachRevisions),
+      __HIIT__: JSON.stringify(mode !== 'send'),
       __GYM_AWARD_FILES__: JSON.stringify(readdirSync(new URL('./public/assets/milestones/',import.meta.url))
         .filter(name=>name.endsWith('.webp')).sort().map(name=>'assets/milestones/'+name)),
     },
@@ -49,13 +61,14 @@ export default defineConfig(({ mode }) => {
     }] : [{
       name: 'note-address',
       generateBundle(_options,bundle) {
+        this.emitFile({ type: 'asset', fileName: 'hiit/index.html', source: '<!doctype html><html lang="ko"><meta charset="utf-8"><title>HIIT</title><meta http-equiv="refresh" content="0;url=/?mode=hiit"><a href="/?mode=hiit">HIIT 열기</a></html>\n' });
         if (mode === 'nas') {
           this.emitFile({ type: 'asset', fileName: 'note/build-id.json', source: versionFile });
           return;
         }
         for(const item of Object.values(bundle)) if(item.type==='chunk' &&
           Object.keys(item.modules).some(id=>/\/src\/(lab|chartgen|send)\//.test(id.replaceAll('\\','/'))))
-          this.error('공개판에 스튜디오 또는 실험실 코드가 들어갔어요. '+item.fileName);
+          this.error('공개판에 스튜디오 코드가 들어갔어요. '+item.fileName);
       },
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
@@ -66,6 +79,12 @@ export default defineConfig(({ mode }) => {
             return;
           }
           if (/^\/note\/?(?:\?|$)/.test(req.url ?? '')) req.url = '/chart-maker.html';
+          if (/^\/hiit\/?$/.test(req.url ?? '')) {
+            res.statusCode = 302;
+            res.setHeader('Location', '/?mode=hiit');
+            res.end();
+            return;
+          }
           next();
         });
       },

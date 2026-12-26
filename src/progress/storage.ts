@@ -1,8 +1,9 @@
 import { RECORDS_KEY } from '../records/store';
 import type { RunRecord } from '../records/run';
 import { migrateRecords, readProgressJSON } from './archive';
-import { createProgress, recordRun } from './progress';
-import type { Progress, ProgressUpdate, Session } from './progress';
+import type { MilestoneStage } from './milestones';
+import { createProgress, recordRun, recordTraining } from './progress';
+import type { Progress, ProgressUpdate, Session, Training } from './progress';
 
 export const PROGRESS_KEY = 'vrgym.progress.v1';
 const DB_NAME = 'vrgym.progress';
@@ -30,6 +31,7 @@ export interface ProgressStoreOptions {
 export interface ProgressStore {
   load(): Promise<Progress>;
   addRun(run: RunRecord, session?: Session): Promise<ProgressUpdate>;
+  addTraining(training: Training, session?: Session): Promise<MilestoneStage[]>;
   exportJSON(): Promise<string>;
   /** Replaces the current progress with a validated export. A bad import returns false. */
   importJSON(raw: string): Promise<boolean>;
@@ -209,6 +211,12 @@ export function createProgressStore(options: ProgressStoreOptions = {}): Progres
         return update;
       });
     },
+    addTraining: (training, session) => exclusive(async () => {
+      const { progress, copies } = await loadLatest();
+      const unlocked = recordTraining(progress, training, session);
+      await save(progress, copies);
+      return unlocked;
+    }),
     exportJSON: () => exclusive(async () => JSON.stringify((await loadLatest()).progress)),
     importJSON: raw => exclusive(async () => {
       const progress = readProgressJSON(raw);

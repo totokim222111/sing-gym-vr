@@ -2,7 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {HAND_COLORS,instances} from '../render/instances';
 import {BURST,LEAD,ease,type Cue,type PartnerTrack} from './track';
-import type {PartnerRig} from './rig';
+import type {Figure} from './figure';
 
 const ink=new T.Color('#192940'),trim=new T.Color('#82a8c1'),white=new T.Color('#f2fcff');
 const mint=new T.Color(HAND_COLORS[0]),coral=new T.Color(HAND_COLORS[1]),gold=new T.Color('#ffcf68');
@@ -31,6 +31,8 @@ function ring(inner:number,outer:number,y:number,color:T.Color,start=0,arc=TAU){
 // Each miniature travels in +Z from the rounded lip of the same little stage.
 // The motion stays in its own lane, clear of the player's approach.
 const stageEnd=.716;
+/** Seconds a marker is in view on a stage without a lane. */
+const NEAR=.42;
 function lane(){
   const shape=new T.Shape();
   shape.moveTo(-.205,-.18);
@@ -49,9 +51,9 @@ function lane(){
   parts.push(lit(new T.CircleGeometry(.032,10).rotateX(-Math.PI/2).translate(0,-.010,.67),gilt,0));
   return parts;
 }
-function podium(){
+function podium(withLane:boolean){
   return mergeGeometries([
-    ...lane(),
+    ...(withLane?lane():[]),
     disc(.325,.056,-.034,ink),disc(.314,.008,-.004,new T.Color('#34435e')),
     lit(new T.CylinderGeometry(.323,.323,.009,32,1,true).translate(0,-.023,0),trim,.16),
     ring(.285,.304,.0006,new T.Color('#c6aaff'),.035,Math.PI-.07),ring(.285,.304,.0006,gold,Math.PI+.035,Math.PI-.07),
@@ -123,8 +125,10 @@ export class PartnerKit {
   private readonly delta=new T.Vector3();
   private readonly side=new T.Vector3();
   private readonly color=new T.Color();
-  constructor(stage:T.Group){
-    const deck=new T.Mesh(podium(),this.instanceMaterial);deck.name='partner-podium';stage.add(deck);
+  private readonly point=new T.Vector3();
+  private readonly deck:T.Mesh;
+  constructor(stage:T.Group,private readonly figure:Figure){
+    const deck=this.deck=new T.Mesh(podium(!!figure.lane),this.instanceMaterial);deck.name='partner-podium';stage.add(deck);
     const batch=(name:string,g:T.BufferGeometry,n:number)=>{
       const b=instances(g,this.instanceMaterial,n,stage);b.name='partner-'+name;
       b.setColorAt(0,white);b.instanceColor!.setUsage(T.DynamicDrawUsage);return b;
@@ -137,33 +141,44 @@ export class PartnerKit {
     this.bars=batch('movement',lit(new T.BoxGeometry()),8);
     this.groups=[this.gloves,this.blades,this.beads,this.tips,this.bits,this.bars];
   }
+  dispose(){
+    this.deck.removeFromParent();this.deck.geometry.dispose();
+    for(const g of this.groups){g.removeFromParent();g.geometry.dispose();g.dispose();}
+    this.instanceMaterial.dispose();
+  }
   private add(mesh:T.InstancedMesh,color:T.Color){
     const i=mesh.count;
     if(i>=mesh.instanceMatrix.count)return;
     this.pose.updateMatrix();mesh.setMatrixAt(i,this.pose.matrix);mesh.setColorAt(i,color);mesh.count++;
   }
-  private hand(track:PartnerTrack,rig:PartnerRig,s:1|-1,sword:boolean){
+  private hand(track:PartnerTrack,s:1|-1,sword:boolean){
+    const rig=this.figure;
     const arm=s===1?track.left:track.right,pose=this.pose;
     const color=this.color.copy(s===1?mint:coral).lerp(white,track.impact*arm.force*.37);
     pose.position.copy(rig.wrist(s));
     const p=arm.drive;
     if(sword)pose.rotation.set(0,s*.14,s<0?Math.PI:0,'XYZ');
     else pose.rotation.set(p.pitch,p.yaw-.20*s*(1-p.reach),p.roll+(s<0?Math.PI:0),'YXZ');
-    pose.scale.setScalar(sword?.84:1);
-    this.add(this.gloves,color);
+    pose.scale.setScalar(sword?.84:rig.fist?.86:1);
+    // A figure with real fingers wears the mitt along her own fist, and holds the lightstick in it.
+    if(rig.fist)rig.fist(s,pose.quaternion,pose.position,sword);
+    if(!sword||!rig.fist)this.add(this.gloves,color);
     if(sword){
-      pose.position.z+=.045;pose.position.x+=s*.007;
-      this.delta.copy(arm.tip);this.delta.y+=rig.heightOffset;
+      if(!rig.fist){pose.position.z+=.045;pose.position.x+=s*.007;}
+      this.fitted(arm.tip,true);this.delta.copy(this.point);this.delta.y+=rig.heightOffset;
       this.delta.sub(pose.position).normalize();
       pose.quaternion.setFromUnitVectors(yAxis,this.delta);pose.scale.setScalar(1);
       this.add(this.blades,color);
     }
   }
-  private streak(track:PartnerTrack,rig:PartnerRig,s:1|-1){
+  /** A point of the track on the body of this figure. */
+  private fitted(p:T.Vector3,sword:boolean){this.point.copy(p);this.figure.fit?.(this.point,sword);return this.point;}
+  private streak(track:PartnerTrack,s:1|-1){
+    const rig=this.figure;
     const arm=s===1?track.left:track.right;
     if(!arm.trail)return;
     const {pose,delta,side}=this;
-    const start=arm.trailStart;
+    const start=this.fitted(arm.trailStart,false);
     delta.subVectors(rig.wrist(s),start);
     delta.y-=rig.heightOffset;delta.x-=.067*track.shift;
     const length=delta.length();
@@ -182,14 +197,17 @@ export class PartnerKit {
       this.add(this.bits,color);
     }
   }
-  private cue(c:Cue,time:number,rig:PartnerRig){
-    const n=c.note,until=c.t-time,progress=until/LEAD;
+  private cue(c:Cue,time:number,sword:boolean){
+    // Without a lane the marker shows up where the fist will be, just before it arrives.
+    const rig=this.figure,lead=rig.lane?LEAD:NEAR,n=c.note,until=c.t-time,progress=until/lead;
+    if(progress>1)return;
     const {pose}=this;
-    pose.position.copy(c.point);
+    const point=this.fitted(c.point,sword);
+    pose.position.copy(point);
     const hand=n.k==='punch'||n.k==='slash';
     if(hand)pose.position.y+=rig.heightOffset;
     const color=hand?n.hand==='L'?mint:coral:gold;
-    pose.position.z+=Math.max(0,progress)*(stageEnd-c.point.z);
+    pose.position.z+=Math.max(0,progress)*(rig.lane?stageEnd-c.point.z:.26);
     pose.quaternion.identity();
     if(until>=0){
       const show=ease((1-progress)/.20);
@@ -201,7 +219,7 @@ export class PartnerKit {
           pose.rotation.z=Math.atan2(-c.axis.x,c.axis.y);
           this.add(this.tips,color);
         }
-      }else{
+      }else if(rig.lane){
         const wall=n.k==='step';
         if(wall)pose.position.x=n.side==='L'?-.238:.238;
         pose.scale.set(wall?.04:.57,wall?.68:.03,.026).multiplyScalar(show);
@@ -215,7 +233,7 @@ export class PartnerKit {
     const w=this.color.copy(color).lerp(white,.88-.53*t);
     for(let i=0;i<6;i++){
       const a=TAU*i/6+c.index*1.81,dist=reach*(i%2?.90:1.12);
-      pose.position.copy(c.point);
+      pose.position.copy(point);
       if(hand)pose.position.y+=rig.heightOffset;
       pose.position.x+=dist*Math.sin(a);
       pose.position.y+=dist*Math.cos(a)-.04*t*t;
@@ -225,12 +243,12 @@ export class PartnerKit {
       this.add(this.bits,w);
     }
   }
-  update(track:PartnerTrack,rig:PartnerRig,time:number){
+  update(track:PartnerTrack,time:number){
     for(const g of this.groups)g.count=0;
     const sword=track.chart.mode==='sword';
-    this.hand(track,rig,1,sword);this.hand(track,rig,-1,sword);
-    for(let i=track.first;i<track.end;i++)this.cue(track.cues[i],time,rig);
-    if(!sword){this.streak(track,rig,1);this.streak(track,rig,-1);}
+    this.hand(track,1,sword);this.hand(track,-1,sword);
+    for(let i=track.first;i<track.end;i++)this.cue(track.cues[i],time,sword);
+    if(!sword){this.streak(track,1);this.streak(track,-1);}
     for(const g of this.groups){
       g.visible=g.count>0;
       if(g.visible){g.instanceMatrix.needsUpdate=true;g.instanceColor!.needsUpdate=true;}

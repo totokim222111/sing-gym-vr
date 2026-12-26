@@ -95,6 +95,10 @@ class VRMenu implements MenuController {
   private lobbyListDirty = true;
   private lobbyDrag?: { hand: MenuHand; grab: number };
   private modePanel=new Board(306,614,'mode-selection',{x:6,y:6,w:294,h:602},2);
+  private hiitBoard?:Board;
+  /** Where the back button of the records, medals and settings leads. */
+  private home:'select'|'hiit'='select';
+  private get backLabel(){return this.home==='hiit'?'돌아가기':'곡 선택';}
   private modeVeil?: Surface;
   private modeChanging = false;
   private modePanels = new LobbyPanelPreparation();
@@ -230,7 +234,7 @@ class VRMenu implements MenuController {
   private turnPage(by:number){
     const w=this.host.workout;if(!w)return;
     const pages=this.view==='milestones'?Math.ceil(milestoneIds.length/categoriesSize):
-      this.view==='summary'?Math.ceil(w.session.results.length/summarySize):Math.ceil(w.progress.records.length/recordsSize);
+      this.view==='summary'?Math.ceil((w.session.results.length+w.session.trainings.length)/summarySize):Math.ceil(w.progress.records.length/recordsSize);
     const page=Math.max(0,Math.min(pages-1,this.page+by));
     if(this.page===page)return;
     this.page=page;
@@ -286,6 +290,11 @@ class VRMenu implements MenuController {
 
     this.shade.visible=false;this.shade.renderOrder=1;this.shade.position.z=-5;
     this.shade.onBeforeRender=(_renderer,scene)=>{this.shade.material.opacity=scene.userData.flowDay?.76:.84;};
+    if(host.hiit){
+      const {w,h,bounds}=host.hiit.size;
+      this.hiitBoard=new Board(w,h,'partner-page',bounds,2);this.fullBoards.push(this.hiitBoard);
+      host.hiit.changed=()=>{if(this.view==='hiit'){this.centerDirty=true;this.setTargets();}};
+    }
     this.root.add(...this.fullBoards.map(board=>board.root),this.pause.root,this.shade,this.coach.root);
     this.root.visible = false;
     host.scene.add(this.root);
@@ -340,7 +349,7 @@ class VRMenu implements MenuController {
     const age=this.age;
     this.lobbyFocus=this.lobbyDrag=undefined;
     this.chartTicket++;this.charts.clear();this.chart=undefined;
-    this.showSelect({songId:this.selection.songId},false);
+    this.showSelect({songId:this.selection.songId},false);if(this.host.hiit?.opened)this.showHiit();
     this.age=age;
   }
 
@@ -395,6 +404,7 @@ class VRMenu implements MenuController {
   }
   setCoach(id?:RigCoachId,random=false,warm=true){return this.coach.setCoach(id,random,warm);}
   private get quickLobby(){return !!this.host.lobbyChoices&&this.view==='select';}
+  private get inLobby(){return this.quickLobby||this.view==='hiit';}
   private setLobbyOffset(offset:number){
     const next=clampLobbyScroll(offset,this.lobbySongs.visible.length);
     if(next===this.lobbyOffset)return;
@@ -448,13 +458,19 @@ class VRMenu implements MenuController {
     this.host.lobbySelection?.(this.selection);
     this.setTargets();
   }
-  primeLobby(initial:Selection){
+  primeLobby(initial:Selection,hiit=false){
     this.preference.preferred=initial.difficulty;
-    this.showSelect(initial,false);
+    this.showSelect(initial,false);if(hiit)this.showHiit();
     this.age=timing.unfold+timing.stagger;
     this.paint();this.layout();
   }
-  revealLobby(){this.age=0;this.requestPreview();}
+  revealLobby(){this.age=0;if(this.view==='select')this.requestPreview();}
+  /** The lobby page of the mode with a partner. It takes the place of the song boards. */
+  showHiit(){
+    if(this.disposed||!this.host.hiit)return;
+    this.profile={...this.host.profile(this.selection.difficulty)};
+    this.home='hiit';this.enter('hiit');this.hiitBoard!.root.visible=true;
+  }
 
   showSelect(initial?: Partial<Selection>, preview = true) {
     if (this.disposed) return;
@@ -466,7 +482,7 @@ class VRMenu implements MenuController {
       this.selection=this.selectionIn(this.lobbySongs,this.host.songs,this.selection);
       this.profile = { ...this.host.profile(this.selection.difficulty) };
     }
-    this.enter('select');
+    this.home='select';this.enter('select');
     this.idleCue=0;
     this.nextLine = 32;
     if(this.quickLobby){
@@ -515,7 +531,7 @@ class VRMenu implements MenuController {
       this.offers=undefined;
       this.paintNext(choice);
       await upload(this.nextBoard.surface.texture);
-      const songPages=Math.min(2,Math.ceil(summary.results.length/summarySize));
+      const songPages=Math.min(2,Math.ceil((summary.results.length+summary.trainings.length)/summarySize));
       const awardPages=Math.min(2,Math.ceil(latestArtwork(summary.unlocked).length/awardsSize));
       this.sessionBoard.reservePages(songPages);
       this.sessionAwards.reservePages(awardPages);
@@ -749,13 +765,13 @@ class VRMenu implements MenuController {
     this.shade.visible=false;
     this.fold(1);this.activeView = view;
     this.root.visible = true;
-    this.center.root.visible = this.left.root.visible = view !== 'pause'&&!this.quickLobby;
+    this.center.root.visible = this.left.root.visible = view !== 'pause'&&!this.inLobby;
     if(view==='settings'){
       this.center.root.visible=false;
       this.settingsPanel.root.visible=true;
     }
     this.coach.root.visible = view !== 'pause';
-    this.coach.setLobby(this.quickLobby);
+    this.coach.setLobby(this.inLobby);
     this.lobby.root.visible=this.lobbyList.root.visible=this.quickLobby;
     if(view==='settings'&&this.host.lobbyChoices)this.left.root.visible=false;
     this.coach.showVoice();
@@ -780,7 +796,8 @@ class VRMenu implements MenuController {
     this.center.root.position.set(0, y, -2.3);
     this.settingsPanel.root.position.copy(this.center.root.position);
     this.lobby.root.position.set(0,eye-.028,-2.24);
-    this.modePanel.root.visible=this.view==='select'&&!this.quickList&&!!this.host.selectMode;
+    this.modePanel.root.visible=(this.view==='select'||this.view==='hiit')&&!this.quickList&&!!this.host.selectMode;
+    this.hiitBoard?.root.position.copy(this.lobby.root.position);
     this.modePanel.root.position.set(-1.327,eye+.145,-2.115);
     this.modePanel.root.rotation.y=.30;
     this.lobbyList.root.position.copy(this.lobby.root.position);
@@ -800,7 +817,7 @@ class VRMenu implements MenuController {
     this.categories.root.rotation.y=records?-.24:LEFT_ANGLE;
     const settings=this.view==='settings';
     const coachX=this.partnerPreview&&this.profile.partnerSide==='right'?-1.36:1.36;
-    this.coach.layout(summary?1.76:settings?coachX:this.quickLobby?1.635:next?1.56:1.54,summary?-2.78:settings?-2.47:this.quickLobby?-2.22:next?-2.12:-2.15,summary?.74:settings?.92:this.quickLobby||next?.85:1);
+    this.coach.layout(summary?1.76:settings?coachX:this.inLobby?1.635:next?1.56:1.54,summary?-2.78:settings?-2.47:this.inLobby?-2.22:next?-2.12:-2.15,summary?.74:settings?.92:this.inLobby||next?.85:1);
     for(const board of [...this.fullBoards,this.pause]){
       const delayed=board===this.left||board===this.quick.strip||board===this.sessionAwards||board===this.categories&&!records;
       const reveal=glassReveal(this.age-(delayed?timing.stagger:0))*this.foldValue;
@@ -813,8 +830,8 @@ class VRMenu implements MenuController {
     this.root.updateWorldMatrix(true, false);
   }
 
-  private drawModePanel(current:GameMode,activeFocus?:LobbyFocus,prepare=false){
-    return drawLobbyNav(this.modePanel,current,activeFocus,prepare);
+  private drawModePanel(current:GameMode|'hiit',activeFocus?:LobbyFocus,prepare=false){
+    return drawLobbyNav(this.modePanel,current,activeFocus,prepare,this.host.hiit?.title);
   }
 
   private paint(force=false) {
@@ -834,18 +851,21 @@ class VRMenu implements MenuController {
       }
       case 'records':{
         const p=this.host.workout!.progress;
-        if(this.centerDirty)drawRecords(this.gallery,p,this.page);
+        if(this.centerDirty)drawRecords(this.gallery,p,this.page,this.backLabel);
         if(this.leftDirty)drawLifetime(this.categories,p);break;
       }
       case 'milestones':{
         const p=this.host.workout!.progress;
         if(this.centerDirty)drawMilestones(this.gallery,p,this.category);
-        if(this.leftDirty)drawMilestoneCategories(this.categories,p,this.page,this.category);
+        if(this.leftDirty)drawMilestoneCategories(this.categories,p,this.page,this.category,this.backLabel);
         break;
       }
       case 'medal':case 'unlock':
         if(this.centerDirty&&this.award)drawAward(this.awardBoard,this.host.workout!.progress,this.award,
           this.view==='unlock'?this.awardIndex:0,this.view==='unlock'?this.pendingAwards.length:1,this.view==='unlock',this.awardArt.mesh.visible);
+        break;
+      case 'hiit':
+        if(this.centerDirty){if(this.host.selectMode)this.drawModePanel('hiit');this.host.hiit!.draw(this.hiitBoard!);}
         break;
       case 'prompt':
         if(this.prompt&&this.centerDirty)drawPrompt(this.center,this.prompt);
@@ -869,7 +889,7 @@ class VRMenu implements MenuController {
           this.center.root.visible=this.environmentPage!==null;
           this.settingsPanel.root.visible=!this.center.root.visible;
           if(this.environmentPage!==null)this.environmentCards.draw(this.center,this.profile,this.environmentPage);
-          else drawSettings(this.settingsPanel,this.profile,this.settingPage,this.environmentTitle(),!!this.host.lobbyChoices,this.settingHand,this.settingsRowPage);
+          else drawSettings(this.settingsPanel,this.profile,this.settingPage,this.environmentTitle(),!!this.host.lobbyChoices,this.settingHand,this.settingsRowPage,this.backLabel);
         }
         break;
       case 'results':
@@ -1005,6 +1025,7 @@ class VRMenu implements MenuController {
       ({ id, label, position: new T.Vector3(x, id==='start'?y-.025:y, id==='start'?-.81:-.78), color, hand,scale:id==='start'?1.08:id==='retry'?.82:1 });
     switch (this.view) {
       case 'select': this.targets = canStart(this.host.songs,this.selection)&&(this.quickLobby?!!this.selection.songId&&!this.quickList:this.chartState.status === 'ready'&&this.environmentPage===null) ? [target('start', startLabel(this.profile.mode==='sword'), C.yellow, .02)] : EMPTY; break;
+      case 'hiit': this.targets = this.host.hiit!.startable?[target('start', startLabel(this.profile.mode==='sword'), C.yellow, .02)]:EMPTY; break;
       case 'settings': this.targets = EMPTY; break;
       case 'results': this.targets = this.host.workout?EMPTY:this.nextSelection()?[target('retry','다시',C.edge,-.28,'left'),target('next','다음 곡',C.yellow,.28,'right')]:[target('retry','다시',C.yellow)]; break;
       default: this.targets = EMPTY;
@@ -1285,6 +1306,7 @@ class VRMenu implements MenuController {
 
   lobbyKey(code:string,repeat=false){
     if(this.quickList||this.modeChanging||this.switching||this.pressed||!this.isUnfolded)return false;
+    if(this.view==='hiit'){if(repeat||code!=='Enter')return false;this.unlockAudio();this.activate('start');return true;}
     if(!this.quickLobby){
       if(!this.host.workout||repeat)return false;
       const click=(board:Board,id:string)=>{
@@ -1353,8 +1375,17 @@ class VRMenu implements MenuController {
     if(this.view==='select')this.nextLine=this.age+32;
     switch (type) {
       case 'mode':
-        if(this.view==='select'&&this.host.selectMode&&(parameter==='sword'||parameter==='boxing')){
-          if(parameter===this.profile.mode)break;
+        if(parameter==='hiit'){
+          const page=this.host.hiit;if(this.view!=='select'||!page)break;
+          // It is done with gloves on. From dual sword, the hands change first and showMode() comes back to this page.
+          if(this.profile.mode==='sword'&&this.host.selectMode){
+            page.open(true);if(this.host.selectMode('boxing')!==true)this.showMode();
+          }else this.switchPanels(()=>{this.showHiit();page.open(true);});
+          break;
+        }
+        if(this.inLobby&&this.host.selectMode&&(parameter==='sword'||parameter==='boxing')){
+          if(this.view==='hiit')this.host.hiit!.open(false);
+          if(parameter===this.profile.mode){if(this.view==='hiit')this.switchPanels(()=>this.showSelect());break;}
           if(this.host.selectMode(parameter)!==true){
             this.chartTicket++;this.charts.clear();this.chart=undefined;this.stopAudioPreview();
             this.showSelect({songId:this.selection.songId});
@@ -1508,7 +1539,8 @@ class VRMenu implements MenuController {
         break;
       case 'scroll': this.scroll(parameter === 'up' ? -1 : 1); break;
       case 'settings': this.switchPanels(()=>this.showSettings()); break;
-      case 'back': this.switchPanels(()=>this.showSelect()); break;
+      case 'back': this.switchPanels(()=>{if(this.home==='hiit')this.showHiit();else this.showSelect();}); break;
+      case 'partner': if(this.view==='hiit')this.host.hiit!.choose(parameter); break;
       case 'environments':{
         const index=this.environmentCards.options.findIndex(entry=>entry.id===this.profile.environment);
         this.environmentPage=this.view==='select'?0:Math.floor(Math.max(0,index)/environmentPageSize);
@@ -1556,6 +1588,7 @@ class VRMenu implements MenuController {
       case 'triggerAlign': if(this.settingsOpen)this.emit('triggerAlign',undefined);break;
       case 'practice': this.emit('practice', { hand }); break;
       case 'start':
+        if(this.view==='hiit'){if(this.host.hiit!.startable)this.emit('hiit',undefined);break;}
         if(this.view==='select'&&this.chartState.status==='error'&&canStart(this.host.songs,this.selection)){this.emit('start',{...this.selection});break;}
         if (this.view !== 'select' || (this.quickLobby?this.quickList||!this.selection.songId:this.chartState.status !== 'ready')) break;
         // A level the song lacks in this mode never starts.

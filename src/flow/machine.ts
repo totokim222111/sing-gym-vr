@@ -1,11 +1,13 @@
-export type FlowState = 'landing'|'entering'|'opening'|'setup'|'lobby'|'songIntro'|'loadError'|'countdown'|'playing'|'paused'|'finish'|'results'|'unlock'|'choices'|'summary'|'exit';
+export type FlowState = 'landing'|'entering'|'opening'|'setup'|'lobby'|'songIntro'|'loadError'|'countdown'|'playing'|'paused'|'finish'|'results'|'unlock'|'choices'|'summary'|'hiit'|'exit';
 export type SetupStep = 'height'|'reach'|'ready'|'choice';
 const edges:Record<FlowState,readonly FlowState[]> = {
   landing:['entering'], entering:['opening','lobby'], opening:['setup','lobby'],
-  setup:['lobby','countdown'], lobby:['songIntro','setup'], songIntro:['setup','countdown','loadError','lobby'],
+  setup:['lobby','countdown'], lobby:['songIntro','setup','hiit'], songIntro:['setup','countdown','loadError','lobby'],
   loadError:['songIntro','lobby'], countdown:['playing','paused','lobby'], playing:['paused','finish','lobby'],
   paused:['playing','countdown','songIntro','lobby'], finish:['results','lobby'], results:['songIntro','lobby','unlock','choices'],
   unlock:['choices','lobby'], choices:['songIntro','summary','lobby'],summary:['lobby'],
+  // The partner workout keeps its own clock. For everything else the game is busy.
+  hiit:['lobby'],
   exit:['landing'],
 };
 export class FlowMachine {
@@ -18,7 +20,7 @@ export class FlowMachine {
   get phase(){
     switch(this.state){
       case 'setup': return this.setup==='choice'?'select':this.setup;
-      case 'songIntro':case 'loadError':case 'opening':case 'entering':case 'exit':case 'finish':return 'loading';
+      case 'hiit':case 'songIntro':case 'loadError':case 'opening':case 'entering':case 'exit':case 'finish':return 'loading';
       case 'unlock':case 'choices':case 'summary':return 'results';
       case 'lobby':case 'landing':return 'select';
       default:return this.state;

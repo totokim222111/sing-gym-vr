@@ -133,7 +133,7 @@ it('celebrates without interrupting rapid punches, held notes or the next cue',(
   held.sample(2,4);expect(held.duck).toBe(1);expect(held.glance).toBe(0);
 });
 it('keeps miniatures in the parallel right-side lane and brings them to their chart points on time',async()=>{
-  const {rig}=await fixture(),stage=new T.Group(),kit=new PartnerKit(stage);
+  const {rig}=await fixture(),stage=new T.Group(),kit=new PartnerKit(stage,rig);
   placePartner(stage,1.59,undefined,{...partnerDefaults,partnerAngle:0});stage.updateMatrixWorld(true);
   const forward=new T.Vector3(0,0,1).transformDirection(stage.matrixWorld);
   expect(forward.distanceTo(new T.Vector3(0,0,-1))).toBeLessThan(1e-7);
@@ -147,7 +147,7 @@ it('keeps miniatures in the parallel right-side lane and brings them to their ch
     const tr=new PartnerTrack(song([note]));
     let previous:T.Vector3|undefined;
     for(const t of [1.25,1.35,1.7,1.99,2,2.02]){
-      tr.sample(t,0);rig.update(t,0,tr);kit.update(tr,rig,t);
+      tr.sample(t,0);rig.update(t,0,tr);kit.update(tr,t);
       if(t>2){expect(tokens.count).toBe(0);continue;}
       expect(tokens.count).toBe(1);tokens.getMatrixAt(0,key);pos.setFromMatrixPosition(key);
       if(t===2)expect(pos.distanceTo(tr.cues[0].point.clone().add(new T.Vector3(0,rig.heightOffset,0)))).toBeLessThan(1e-6);
@@ -242,13 +242,13 @@ it('covers all 270 hand, lane, row and direction combinations with the miniature
   }
 });
 it('renders a spark at every token in a dense burst without losing the last notes',async()=>{
-  const {rig}=await fixture(),stage=new T.Group(),kit=new PartnerKit(stage);
+  const {rig}=await fixture(),stage=new T.Group(),kit=new PartnerKit(stage,rig);
   const notes:PlayNote[]=Array.from({length:12},(_,i)=>({
     t:2+.012*i,b:4+.024*i,k:'slash',hand:i%2?'R':'L',row:1,col:i%2?1:-1,dir:'any',
   }));
   const tr=new PartnerTrack({...song(notes),mode:'sword'});
   const count=(name:string)=>(stage.getObjectByName('partner-'+name) as T.InstancedMesh).count;
-  const sample=(t:number)=>{tr.sample(t,0);rig.update(t,0,tr);kit.update(tr,rig,t);};
+  const sample=(t:number)=>{tr.sample(t,0);rig.update(t,0,tr);kit.update(tr,t);};
   sample(1.97);
   expect(count('notes')).toBe(12);
   sample(2.14);
@@ -404,7 +404,7 @@ it('keeps shoulder and sleeve seams attached through full turns and folded elbow
 });
 
 it('keeps the real glove at each strike through slips, low hooks and rapid alternating notes',async()=>{
-  const {rig}=await fixture(),root=new T.Group(),kit=new PartnerKit(root);
+  const {rig}=await fixture(),root=new T.Group(),kit=new PartnerKit(root,rig);
   const notes:PlayNote[]=[
     {k:'weave',t:1,b:2,dir:'LR'},
     {k:'punch',t:1.258621,b:2.5,hand:'L',dir:'R',row:'low',col:-1},
@@ -419,7 +419,7 @@ it('keeps the real glove at each strike through slips, low hooks and rapid alter
   const gloves=root.getObjectByName('partner-gloves') as T.InstancedMesh;
   const matrix=new T.Matrix4(),glove=new T.Vector3(),target=new T.Vector3();
   const sample=(t:number)=>{
-    tr.sample(t,t*185/60);rig.update(t,t*185/60,tr);kit.update(tr,rig,t);
+    tr.sample(t,t*185/60);rig.update(t,t*185/60,tr);kit.update(tr,t);
   };
   for(const c of tr.cues){
     const n=c.note;if(n.k!=='punch')continue;

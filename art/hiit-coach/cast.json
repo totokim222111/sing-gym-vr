@@ -1,0 +1,66 @@
+{
+  "commit": "f6d3bab1bc7ab03166281545c6efaa075e1dc5ed",
+  "tag": "cast-3d-20261226.2",
+  "models": {
+    "chatjip": {
+      "file": "chatjip/game/chatjip-game-no-jacket-high.glb",
+      "sha256": "5daaf005d84af054da3a1970bd2f7446b1b7c1da400911c067286df0cf34115b",
+      "rig": "jipi",
+      "triangles": 74145
+    },
+    "gemhwang": {
+      "file": "gemhwang/game/gemhwang-game-high_v5.glb",
+      "sha256": "12aebcdf3e001d43f4a507c8ac1f4168772b191afdee70286e60bf39859e8c75",
+      "rig": "gem",
+      "triangles": 74016
+    },
+    "claude": {
+      "file": "claude/game/claude-game-high_v9.glb",
+      "sha256": "328dcd4881949f69a31d0d6cf562c119dc2af328ffeec9e373ad83deea7dc314",
+      "rig": "claude",
+      "triangles": 147534
+    },
+    "deepseek": {
+      "file": "deepseek/deepseek-game-high.glb",
+      "sha256": "24c78342d470a9be4c227336c5bc5b1d4fd8ca132e4241d28b739341c724b381",
+      "rig": "deepseek",
+      "triangles": 268579
+    },
+    "grok": {
+      "file": "grok/grok-game-high.glb",
+      "sha256": "f9fba7805550ce21558dbbdab51e8d593a6981b715e5cf7acbad19184cf49067",
+      "rig": "grok",
+      "triangles": 630714
+    },
+    "chatjip-gym": {
+      "file": "chatjip/workout/chatjip-workout-game-high.glb",
+      "sha256": "d3b7919d363c327e16083f4ae88e185398d3164d7231bca560cb60193104b232",
+      "rig": "jipi",
+      "triangles": 229567
+    },
+    "gemhwang-gym": {
+      "file": "gemhwang/workout/gemhwang-workout-game-mid.glb",
+      "sha256": "f148030304c764a11fa002c694608f84911a2333df42ff702094eaeb066e9fbf",
+      "rig": "gem",
+      "triangles": 181521
+    },
+    "claude-gym": {
+      "file": "claude/workout/claude-workout-short-game-mid.glb",
+      "sha256": "a7c382a290b94251dcd4425328d9e8438a9173db5c7d485b8fc233f8a4fffc0b",
+      "rig": "claude",
+      "triangles": 237425
+    },
+    "deepseek-gym": {
+      "file": "deepseek/workout/deepseek-workout-game-mid.glb",
+      "sha256": "41b8f4d2a96797386b7d7b9957c42ff1653c077cf40602d22072f12fc240c983",
+      "rig": "deepseek",
+      "triangles": 276622
+    },
+    "grok-gym": {
+      "file": "grok/workout/grok-workout-game-mid.glb",
+      "sha256": "d2497429932ddfcd9b62f897faaaadd7636e6c024c533e54c1f95f2d7cfbb1f3",
+      "rig": "grok",
+      "triangles": 466384
+    }
+  }
+}

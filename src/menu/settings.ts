@@ -18,7 +18,7 @@ import {beadChoices,beadLabels,DEFAULT_BEAD,shellChoices,shellLabels} from '../o
 import {bladeChoices,bladeLabels,DEFAULT_BLADE_STYLE} from '../objects/swords/blades';
 import {gloveLabels,gloveShapes} from '../render/models';
 import type {GameMode,Profile} from '../game/types';
-import {partnerDefaults} from '../partner/settings';
+import {changesClothes,partnerDefaults,partnerPeople} from '../partner/settings';
 
 declare module './types' {
   interface MenuSettings { powerSpeed:number }
@@ -31,6 +31,8 @@ type Row=(Setting|Action)&{
   hide?:'paused'|'lobby'|'pausedOrLobby';
   manualOnly?:boolean;
   partnerOnly?:boolean;
+  /** Only for a partner with a second outfit. */
+  partnerDressed?:boolean;
   nextSong?:boolean;
 };
 export const settingPages=['play','hands','voice','coach','other'] as const;
@@ -160,11 +162,16 @@ const voice:readonly Row[]=[
 ];
 const coach:readonly Row[]=[
   ...(rigs.length?[{...cycle('coach','코치',rigs,rigs.map(id=>coachNames[id])),hide:'pausedOrLobby' as const}]:[]),
-  cycle('partnerEnabled','치비 파트너',[true,false],['켬','끔']),
+  cycle('partnerEnabled','운동 파트너',[true,false],['켬','끔']),
+  // The coaches at full height come with the HIIT. Without it the chibi is the only partner.
+  ...(__HIIT__?[
+    {...cycle('partnerWho','파트너',[...partnerPeople,'random'],[...partnerPeople.map(id=>id==='chibi'?'치비 지피짱':coachNames[id]),'무작위']),partnerOnly:true},
+    {...cycle('partnerOutfit','파트너 옷',['gym','casual'],['운동복','평상복']),partnerOnly:true,partnerDressed:true},
+  ]:[]),
   {key:'partnerPresets',label:'방향 선택',partnerOnly:true},
-  {...range('partnerAngle','치비 각도',0,140,5,n=>n+'°'),partnerOnly:true},
-  {...cycle('partnerSide','치비 위치',['left','right'],['왼쪽','오른쪽']),partnerOnly:true},
-  {...range('partnerSize','치비 크기',80,130,5,n=>n+'%'),partnerOnly:true},
+  {...range('partnerAngle','파트너 각도',0,140,5,n=>n+'°'),partnerOnly:true},
+  {...cycle('partnerSide','파트너 위치',['left','right'],['왼쪽','오른쪽']),partnerOnly:true},
+  {...range('partnerSize','파트너 크기',80,130,5,n=>n+'%'),partnerOnly:true},
   cycle('voiceEnabled','음성',[true,false],['켬','끔']),
   range('voiceVolume','코치 음량',0,100,10,n=>n+'%'),
   cycle('voiceDuck','말할 때 음악',['light','normal','deep'],['조금 줄임','보통','많이 줄임']),
@@ -189,6 +196,7 @@ export function settingRows(page:SettingsTab,profile:MenuSettings,paused=false,l
     (!row.mode||row.mode===profile.mode)&&
     (!row.manualOnly||profile.orbSpeedMode==='manual')&&
     (!row.partnerOnly||profile.partnerEnabled)&&
+    (!row.partnerDressed||changesClothes(profile.partnerWho))&&
     (!paused||row.hide!=='paused'&&row.hide!=='pausedOrLobby')&&
     (!lobby||row.hide!=='lobby'&&row.hide!=='pausedOrLobby')
   ).map(row=>paused&&row.nextSong?{...row,label:row.label+' (다음 곡)'}:row);
@@ -205,7 +213,7 @@ export function settingRowsPage(rows:readonly Row[],page:number){
       ['bladeOffsetX','길이와 각도','위치 조정'],
       ['powerSpeed','속도와 크기','판정과 싱크'],
       ['cutJudge','속도와 크기','판정과 싱크'],
-      ['voiceEnabled','치비 파트너','코치 음성'],
+      ['voiceEnabled','운동 파트너','코치 음성'],
     ] as const){
       const split=rows.findIndex(row=>row.key===key);
       if(split<=0||Math.max(split,rows.length-split)>settingsRowsPerPage)continue;

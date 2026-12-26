@@ -5,6 +5,7 @@ import { Board,button,durationText,labels,rankColors } from './boards';
 import { C,rule,controlCell,ellipsis,type Ink } from './graphics';
 import {modes} from '../game/modes';
 import {modeIcon} from './modeIcon';
+import {sessionCount} from '../progress/sessionCount';
 
 export const summarySize=5, recordsSize=7, categoriesSize=5, awardsSize=4;
 const totalScore=(p:Progress)=>scoreText(getTotalScore(p))+'점';
@@ -52,11 +53,15 @@ export function drawLifetime(b:Board,p:Progress){
     rule(c,left,top+91,right-left);
     const rows=[['운동 시간',durationText(p.lifetime.seconds)],['칼로리',p.lifetime.kcal.toFixed(1)+' kcal'],['타격 수',p.lifetime.hits.toLocaleString()+'회'],['완주한 곡',p.lifetime.songs.toLocaleString()+'곡']];
     rows.forEach(([label,value],i)=>{
-      const y=top+141+i*54;
+      const y=top+141+i*(p.hiit?43:54);
       text(c,label,left,y,28,C.edge);
       text(c,value,right,y,33,C.cream,'right');
-      if(i<rows.length-1)rule(c,left,y+16,right-left);
+      if(i<rows.length-1||p.hiit)rule(c,left,y+12,right-left);
     });
+    if(p.hiit){
+      text(c,'HIIT '+p.hiit.sessions+'판',left,top+313,26,C.mint);
+      text(c,durationText(p.hiit.seconds)+' · '+p.hiit.kcal.toFixed(1)+' kcal',right,top+313,26,C.cream,'right',right-left-165);
+    }
   },'lifetime/'+p.updatedAt,{x:left-31,y:top,w:right-left+62,h:331});
 }
 function rank(c:Ink,value:string,x:number,y:number){
@@ -65,10 +70,11 @@ function rank(c:Ink,value:string,x:number,y:number){
   text(c,value,x,y,27,color,'center',54);
 }
 export function drawSummary(b:Board,p:Progress,s:SessionSummary,page:number){
-  const runs=s.results.slice(page*summarySize,(page+1)*summarySize);
+  const sessions=[...s.results,...s.trainings].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
+  const runs=sessions.slice(page*summarySize,(page+1)*summarySize);
   const height=475+55*runs.length,top=Math.round((b.surface.h-height)/2);
   b.paint(c=>{
-    heading(c,'이번 운동',960,s.results.length+'곡',top);
+    heading(c,'이번 운동',960,sessionCount(s),top);
     const t=s.totals;
     text(c,'추정 칼로리',49,top+149,28,C.edge);
     text(c,'운동 시간',355,top+149,27,C.edge);
@@ -81,12 +87,19 @@ export function drawSummary(b:Board,p:Progress,s:SessionSummary,page:number){
     text(c,'명중률',660,top+207,27,C.edge);
     text(c,t.hitRate===null?'—':t.hitRate.toFixed(1)+'%',911,top+207,34,C.cream,'right');
     rule(c,48,top+253,864);
-    text(c,'곡',48,top+291,28,C.edge);
-    text(c,'모드 · 난이도',480,top+291,28,C.edge,'center');
-    text(c,'등급',646,top+291,28,C.edge,'center');
+    text(c,s.trainings.length?'운동':'곡',48,top+291,28,C.edge);
+    text(c,s.trainings.length?'운동 정보':'모드 · 난이도',480,top+291,28,C.edge,'center');
+    text(c,s.trainings.length?'결과':'등급',646,top+291,28,C.edge,'center');
     text(c,'점수',912,top+291,28,C.edge,'right');
     runs.forEach((r,i)=>{
       const y=top+337+i*55;
+      if(!('songId' in r)){
+        text(c,'HIIT · '+r.detail,49,y,27,C.mint,'left',302);
+        text(c,durationText(r.seconds)+' · '+r.kcal.toFixed(1)+' kcal',480,y,25,C.edge,'center',226);
+        rank(c,r.partial?'중단':'완료',646,y);
+        text(c,scoreText(r.score),912,y,33,C.cream,'right',138);
+        rule(c,48,y+15,864);return;
+      }
       const sword=r.mode==='sword';
       text(c,ellipsis(c,r.title,296,27,650),49,y,32,C.cream,'left',296);
       modeIcon(c,sword?'sword':'boxing',370,y-10,31,C.mint);
@@ -98,12 +111,12 @@ export function drawSummary(b:Board,p:Progress,s:SessionSummary,page:number){
     });
     const bottom=top+height;
     text(c,'곡별 최고 합계   '+totalScore(p),49,bottom-123,30,C.edge,'left',566);
-    pageButtons(b,c,page,Math.ceil(s.results.length/summarySize),bottom-154);
+    pageButtons(b,c,page,Math.ceil(sessions.length/summarySize),bottom-154);
     button(b,c,'toSelect','계속 운동',{x:48,y:bottom-88,w:476,h:71},true,true,36,true);
     button(b,c,'exit','마치기',{x:540,y:bottom-88,w:372,h:71},false,true,34);
   },JSON.stringify(['session',s.startedAt,s.results.length,p.updatedAt,page]),{x:12,y:top,w:936,h:height});
 }
-export function drawRecords(b:Board,p:Progress,page:number){
+export function drawRecords(b:Board,p:Progress,page:number,back='곡 선택'){
   const rows=p.records,entries=rows.slice(page*recordsSize,(page+1)*recordsSize);
   const height=265+52*Math.max(1,entries.length),top=28;
   b.paint(c=>{
@@ -127,11 +140,11 @@ export function drawRecords(b:Board,p:Progress,page:number){
     });
     if(!rows.length)text(c,'첫 곡을 마치면 기록이 쌓여요.',480,top+220,37,C.edge,'center');
     const y=top+height-80;
-    button(b,c,'back','곡 선택',{x:48,y,w:266,h:64},true,true,33,true);
+    button(b,c,'back',back,{x:48,y,w:266,h:64},true,true,33,true);
     pageButtons(b,c,page,Math.ceil(rows.length/recordsSize),y+2);
-  },'records/'+p.updatedAt+'/'+page,{x:12,y:top,w:936,h:height});
+  },'records/'+p.updatedAt+'/'+page+'/'+back,{x:12,y:top,w:936,h:height});
 }
-export function drawMilestoneCategories(b:Board,p:Progress,page:number,selected:number){
+export function drawMilestoneCategories(b:Board,p:Progress,page:number,selected:number,back='곡 선택'){
   b.paint(c=>{
     heading(c,'마일스톤',b.surface.w);
     milestoneIds.slice(page*categoriesSize,(page+1)*categoriesSize).forEach((id,i)=>{
@@ -145,9 +158,9 @@ export function drawMilestoneCategories(b:Board,p:Progress,page:number,selected:
       c.fillStyle=selected===index?'#123a50':C.mint;c.fillRect(60,y+48,(b.surface.w-125)*row.fraction,4);
       b.mark('category/'+index,area);
     });
-    button(b,c,'back','곡 선택',{x:43,y:568,w:170,h:52},false,true,31);
+    button(b,c,'back',back,{x:43,y:568,w:170,h:52},false,true,31);
     pageButtons(b,c,page,Math.ceil(milestoneIds.length/categoriesSize),570);
-  },JSON.stringify(['categories',p.updatedAt,page,selected]));
+  },JSON.stringify(['categories',p.updatedAt,page,selected,back]));
 }
 export function drawMilestones(b:Board,p:Progress,selected:number){
   const id=milestoneIds[selected],row=ladder(p,id);

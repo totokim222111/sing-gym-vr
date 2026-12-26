@@ -41,6 +41,8 @@ export interface SongRecord {
 }
 
 export interface Progress {
+  /** Dedicated totals keep partner workouts out of song rankings. */
+  hiit?: {sessions:number;seconds:number;workSeconds:number;kcal:number;hits:number;ids:string[]};
   readonly version: 1;
   updatedAt: number;
   lifetime: WorkoutTotals;
@@ -62,10 +64,26 @@ export interface NewBest {
   isNewSongBest: boolean;
 }
 
+/** A workout that is not one song, such as the HIIT with a partner. It adds time, energy and touches, never a song record. */
+export interface Training {
+  workSeconds?:number;
+  weight?:number;
+  title: string;
+  detail: string;
+  createdAt: string;
+  seconds: number;
+  kcal: number;
+  hits: number;
+  misses: number;
+  score: number;
+  partial: boolean;
+}
+
 export interface Session {
   startedAt: string;
   endedAt: string | null;
   results: RunRecord[];
+  trainings: Training[];
   newBests: NewBest[];
   unlocked: MilestoneStage[];
   totals: WorkoutTotals;
@@ -99,7 +117,7 @@ export function createProgress(): Progress {
 }
 
 export function startSession(now = new Date()): Session {
-  return { startedAt: now.toISOString(), endedAt: null, results: [], newBests: [], unlocked: [], totals: emptyTotals() };
+  return { startedAt: now.toISOString(), endedAt: null, results: [], trainings: [], newBests: [], unlocked: [], totals: emptyTotals() };
 }
 
 export function getSessionSummary(session: Session): SessionSummary {
@@ -230,6 +248,46 @@ export function getMilestoneValues(progress: Progress): MilestoneValues {
   };
 }
 
+/** Its id is not kept: a save counts one song record for every kept id. */
+export function recordTraining(progress: Progress, training: Training, session?: Session): MilestoneStage[] {
+  const { seconds, kcal, hits, misses } = training, end = Date.parse(training.createdAt);
+  const work=training.workSeconds??seconds;
+  if (![end, seconds, kcal, work].every(Number.isFinite) || work<0 || work>seconds || seconds < 0 || kcal < 0 || ![hits, misses].every(n => Number.isSafeInteger(n) && n >= 0))
+    throw new Error('운동 기록 값이 올바르지 않습니다.');
+  if (session && session.endedAt !== null) throw new Error('이미 종료된 세션입니다.');
+  const add = (totals: WorkoutTotals) => {
+    totals.seconds += seconds;
+    totals.kcal += kcal;
+    totals.hits += hits;
+    totals.misses += misses;
+    totals.judgments += hits + misses;
+  };
+  // An interrupted write may be replayed from localStorage after the IndexedDB commit.
+  const hiit=progress.hiit??={sessions:0,seconds:0,workSeconds:0,kcal:0,hits:0,ids:[]};
+  if(hiit.ids.includes(training.createdAt))return [];
+  hiit.ids.push(training.createdAt);hiit.sessions++;hiit.seconds+=seconds;hiit.workSeconds+=work;hiit.kcal+=kcal;hiit.hits+=hits;
+  progress.workoutKcalByDay ??= dailyCalories(progress);
+  add(progress.lifetime);
+  addWorkoutAmount(progress.workoutKcalByDay, end, seconds, kcal);
+  addWorkoutAmount(progress.workoutSecondsByDay, end, seconds, seconds);
+  const unlocked = unlock(progress, training.createdAt);
+  if (session) {
+    session.trainings.push({ ...training });
+    add(session.totals);
+    session.unlocked.push(...unlocked);
+  }
+  return unlocked;
+}
+
+function unlock(progress: Progress, at: string): MilestoneStage[] {
+  const unlocked = evaluate(getMilestoneValues(progress), progress.unlocked);
+  for (const stage of unlocked) {
+    progress.unlocked[stage.id] = stage.level;
+    (progress.unlockedAt ??= {})[`${stage.id}/${stage.level}`] = at;
+  }
+  return unlocked;
+}
+
 export function recordRun(progress: Progress, input: RunRecord, session?: Session): ProgressUpdate {
   if (!validRun(input)) throw new Error('판 기록 값이 올바르지 않습니다.');
   if (session && session.endedAt !== null) throw new Error('이미 종료된 세션입니다.');
@@ -262,11 +320,7 @@ export function recordRun(progress: Progress, input: RunRecord, session?: Sessio
   addTotals(progress.lifetime, run);
   if (run.mode === 'sword') addTotals(progress.swordLifetime, run);
   addWorkoutAmount(progress.workoutSecondsByDay, end, run.duration, run.duration);
-  const unlocked = evaluate(getMilestoneValues(progress), progress.unlocked);
-  for (const stage of unlocked) {
-    progress.unlocked[stage.id] = stage.level;
-    (progress.unlockedAt ??= {})[`${stage.id}/${stage.level}`] = run.createdAt;
-  }
+  const unlocked = unlock(progress, run.createdAt);
 
   if (session) {
     const result = structuredClone(run);

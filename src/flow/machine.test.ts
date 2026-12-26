@@ -11,6 +11,10 @@ describe('immersive session',()=>{
     visit(f,'entering','opening','setup','lobby','songIntro','countdown','playing','paused','playing','finish','results','exit','landing');
     expect(f.active).toBe(false);
   });
+  it('파트너 운동은 로비에서만 시작하고 로비로 돌아온다',()=>{
+    const f=new FlowMachine();visit(f,'entering','lobby','hiit','lobby','hiit','lobby','songIntro');
+    expect(()=>visit(f,'hiit')).toThrow();
+  });
   it('shows the award and next choice before the session summary',()=>{
     const f=new FlowMachine();
     visit(f,'entering','opening','lobby','songIntro','countdown','playing','finish','results','unlock','choices');

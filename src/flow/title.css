@@ -76,6 +76,7 @@
 .launch-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; justify-content: center; }
 .title-footer .launch-actions { display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 23vw, 270px); gap: 10px 12px; align-items: stretch; }
 .entry-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.entry-modes.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #landing .entry-modes button {
   position: relative;
   display: grid;
@@ -88,6 +89,8 @@
   background: #102a3e;
   text-align: left;
 }
+#landing .entry-modes.three button { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); }
+.three .mode-text { padding-inline: 14px 10px; }
 .mode-picture { background: center / cover; transition: filter .18s; }
 .mode-boxing { background-image: url('/assets/title/mode-boxing.webp'); }
 .mode-sword { background-image: url('/assets/title/mode-sword.webp'); }

@@ -64,7 +64,7 @@ import { createFavorites } from '../songs/favorites';
 import { FlowMachine,type FlowState } from '../flow/machine';
 import { FlightLoader } from '../flow/flightLoader';
 import { TrainingPartner } from '../partner';
-import {partnerDefaults,readPartnerSettings,type PartnerSettings} from '../partner/settings';
+import {drawPartner,partnerDefaults,readPartnerSettings,type PartnerPerson,type PartnerSettings} from '../partner/settings';
 import { warmScene } from '../flow/warm';
 import { preparationFrame,prepareInFrames } from '../flow/modePreparation';
 import { warmModeMeshes } from '../render/modeWarm';
@@ -81,7 +81,7 @@ import { TransitionSound } from '../flow/sound';
 import { workout } from '../flow/workout';
 import { prepareArtwork } from '../flow/achievements';
 import { randomNext,recommendNext,recommendSet,WIND_DOWN_SECONDS,workoutDay,type MilestoneStage } from '../progress';
-import { enableLanding,refreshLanding,entryProgress,syncLandingMode } from '../flow/landing';
+import { enableLanding,refreshLanding,entryProgress,syncLandingMode,type Entry } from '../flow/landing';
 import { labels } from '../menu/boards';
 import { nearestLevel } from '../menu/levelChoice';
 import { orbSpeedLabel } from '../menu/settings';
@@ -165,7 +165,7 @@ try{const stored=localStorage.getItem('vrgym.profile'),p=JSON.parse(stored||'{}'
     try{localStorage.setItem('vrgym.profile',JSON.stringify({...p,...profile,environment:savedEnvironment,ui:savedUI,objects:savedObjects,housing:savedChoices.housing,fx:savedFx,art:savedArt,venue:savedChoices.venue,mood:savedChoices.mood,coach:savedChoices.coach}));}catch{/* storage unavailable */}
   }
 }catch{/* fresh profile */}
-profile.mode=readMode(params.get('mode')??profile.mode);
+profile.mode=readMode(__HIIT__&&params.get('mode')==='hiit'?'boxing':params.get('mode')??profile.mode);
 profile.swordShell=readShellChoice(params.get('shell')??profile.swordShell);
 profile.swordBead=readBeadStyle(params.get('bead')??profile.swordBead);
 profile.cutSfx=readCutSfx(profile.cutSfx);
@@ -210,7 +210,17 @@ stage.append(renderer.domElement);labelCourse();renderer.domElement.tabIndex=0;
 const camera=new T.PerspectiveCamera(72,1,.03,1000);
 const events=new GameEvents(),uiRoot=new T.Group();let objectRoot=new T.Group();world.add(uiRoot);scene.add(objectRoot);
 const partner=new TrainingPartner();world.add(partner.root);
-function loadPartner(){return profile.partnerEnabled?partner.load():Promise.resolve();}
+// With a random partner the next one is drawn early, so that the lobby can fetch her before the song.
+let drawnPartner:PartnerPerson|undefined,partnerDanced=false;
+function choosePartner(next=false){
+  if(!drawnPartner||next&&partnerDanced){drawnPartner=drawPartner(drawnPartner);partnerDanced=false;}
+  partner.choose({who:profile.partnerWho==='random'?drawnPartner:profile.partnerWho,outfit:profile.partnerOutfit});
+}
+function prefetchPartner(){if(profile.partnerEnabled){choosePartner(true);partner.prefetch();}}
+function loadPartner(){
+  if(!profile.partnerEnabled)return Promise.resolve();
+  choosePartner();return partner.load();
+}
 const debugRoot=new T.Group();world.add(debugRoot);
 const hitDebug=params.get('hitdebug')==='1'?(await import('./hitDebug')).startHitDebug(debugRoot,events):undefined;
 let fx:FxLevel=['high','mid','low'].includes(params.get('fx')||'')?params.get('fx') as FxLevel:savedFx;
@@ -303,6 +313,85 @@ function selectObjects(id:string){
   objectSelect.value=objects.id;
 }
 uiSelect.addEventListener('change',()=>{selectUI(uiSelect.value);const url=new URL(location.href);url.searchParams.set('ui',selectedUIId);history.replaceState(null,'',url);});objectSelect.addEventListener('change',()=>{if(flow.active&&flow.state!=='lobby'){objectSelect.value=objects.id;return;}const id=objectSelect.value,mode=id==='swords'?'sword':'boxing';if(mode!==profile.mode){if(renderer.xr.isPresenting)selectMenuMode(mode);else{selectMode(mode);menu?.showSelect();}}const url=new URL(location.href);url.searchParams.set('objects',id);history.replaceState(null,'',url);});fxSelect.addEventListener('change',()=>selectFx(fxSelect.value as FxLevel));
+// ---- HIIT with a partner ----
+/** Null in builds without that mode. Everything of it is behind these imports. */
+const hiitLobby=__HIIT__&&cinematic?new (await import('../hiit/lobby')).HiitLobby():null;
+let hiitStock:Promise<import('../hiit/supplies').Supplies>|undefined,hiitRoom:import('../hiit/run').Room|undefined;
+/** The room draws itself. Until it stands, the lobby and its cards stay on. */
+let hiitShown=false,hiitLeaving=false;
+if(hiitLobby){
+  if(params.has('mode'))hiitLobby.store.open=params.get('mode')==='hiit';
+  hiitLobby.chosen=()=>{if(!flow.active)return;markMode();refreshLobbyCoach();void gatherHiit();};
+}
+function selectEntry(entry:Entry){
+  if(flow.active)return;
+  hiitLobby?.open(entry==='hiit');
+  if(entry!=='hiit'&&entry!==profile.mode){selectMode(entry);return;}
+  // Blocks are touched with gloves on, so the lobby shows gloves too.
+  if(entry==='hiit')selectMode('boxing');
+  syncLandingMode(entry);markMode();
+}
+async function stockHiit(){
+  const {Supplies}=await import('../hiit/supplies');
+  return new Supplies(prepareAudio().ctx,new URL('./',document.baseURI).href,()=>hiitLobby!.store.heard);
+}
+/** Fetches the partner's model, voice and songs while the player still looks at the page. */
+async function gatherHiit(){
+  if(!__HIIT__||!hiitLobby?.opened||flow.state!=='lobby'||!audio)return;
+  const {partner,outfit}=hiitLobby;
+  try{await (await (hiitStock??=stockHiit())).gather(partner,outfit,hiitRoom?.lab.looks());}
+  catch{if(hiitLobby.partner===partner&&hiitLobby.outfit===outfit)hiitLobby.say('파트너를 부르지 못했어요. 시작하면 다시 불러 볼게요.',true);}
+}
+async function startHiit(){
+  if(!__HIIT__||!hiitLobby||busy||flow.state!=='lobby')return;
+  busy=true;menu?.stopAudioPreview();lobbyPrefetch.cancel();voice?.clear();voice?.stopWarm();
+  const {partner,outfit,card}=hiitLobby;hiitLobby.say('');
+  move('hiit');const signal=flow.signal;
+  try{
+    flowStage.holdLobby();anchorFlow();
+    await director.closeMenu(value=>menu?.fold(value));signal.throwIfAborted();menu?.hide();
+    flowStage.showSong(flowStage.songCard(card.title,'HIIT',card.detail));flowStage.progress(0);
+    await director.timeline.step(.22,p=>flowStage.cardFade(p));
+    if(!hiitRoom){
+      const [{createRoom},stock]=await Promise.all([import('../hiit/run'),hiitStock??=stockHiit()]);signal.throwIfAborted();
+      await stock.gather(partner,outfit);signal.throwIfAborted();
+      hiitRoom=await createRoom({renderer,quality:()=>pacing.detail,rumble,nextFrame:nextModeFrame,leave:()=>void leaveHiit(),
+        grip(hand){const i=gripIndexFor(hand);return i<0?undefined:{object:grips[i],profiles:(controllers[i].userData.source as XRInputSource).profiles};},
+        hit(power,x){audio?.hit(power>.8?'PERFECT':power>.6?'GREAT':'GOOD',power,x);},
+        miss(x,level){if(profile.missCueEnabled)audio?.missCue('boxing',x,level);},
+        ended(training){void workout.saveTraining(training).catch(error=>{status.textContent=String(error);});},
+      },stock,hiitLobby);
+      resize();signal.throwIfAborted();
+    }
+    await hiitRoom.prepare(partner,outfit,value=>flowStage.progress(value),signal);signal.throwIfAborted();
+    await director.timeline.step(.2,p=>flowStage.cardFade(1-p));
+    flowStage.line(0);flowStage.progress(-1);flowStage.fade(1);
+    hiitShown=true;busy=false;pacing.interrupt();hiitRoom.begin();
+    accents?.play('rise');await director.fade(0,timing.reveal);flowStage.clear();
+  }catch(error){
+    if(signal.aborted)return;
+    hiitRoom?.stop();hiitShown=busy=false;hiitLobby.say('시작하지 못했어요. 잠시 뒤에 다시 눌러 주세요.',true);
+    status.textContent=String(error);await nextModeFrame();void showSelect();
+  }finally{if(!signal.aborted)busy=false;controlsState();}
+}
+async function leaveHiit(){
+  if(!hiitRoom||!hiitShown||hiitLeaving)return;
+  hiitLeaving=true;const signal=flow.signal;
+  try{
+    await director.fade(1);signal.throwIfAborted();closeHiit();
+    // The headset's own floor space is back. Its poses come with the next frame.
+    if(renderer.xr.isPresenting)await nextModeFrame();signal.throwIfAborted();
+    await showSelect();
+  }catch{/* The player left the game. */}
+  finally{hiitLeaving=false;}
+}
+/** Ends the workout and gives the picture back to the game. */
+function closeHiit(){hiitRoom?.stop();hiitShown=false;}
+/** Five coaches and their voices are large. A song needs the memory for itself. */
+function releaseHiit(){
+  closeHiit();hiitRoom?.dispose();hiitRoom=undefined;
+  void hiitStock?.then(stock=>stock.dispose(),noop);hiitStock=undefined;
+}
 function selectMode(mode:GameMode){
   if(profile.mode===mode || (flow.active&&flow.state!=='lobby'))return;
   profile.mode=mode;
@@ -319,8 +408,12 @@ function selectMode(mode:GameMode){
     grips[i].add(objects.gloves.roots[h]);objects.gloves.roots[h].visible=!modeChanging;
   }
   objects.stage.showDeck?.(!lobbyBackdrop);glovePoseChanged();saveProfile();
-  const url=new URL(location.href);if(url.searchParams.has('mode'))url.searchParams.set('mode',mode);
-  history.replaceState(null,'',url);
+  markMode();
+}
+/** Keeps the address in step, so a reload opens the same mode. */
+function markMode(){
+  const url=new URL(location.href);if(!url.searchParams.has('mode'))return;
+  url.searchParams.set('mode',hiitLobby?.opened?'hiit':profile.mode!);history.replaceState(null,'',url);
 }
 const uploadModePanel=(texture:T.Texture)=>renderer.initTexture(texture);
 /** The lobby menu's mode switch; only a change to dual sword is announced. */
@@ -426,6 +519,7 @@ function refreshPrefetch(){
   lobbyPrefetch.select(songs.find(song=>song.id===lobbySelected?.songId),lobbySelected.difficulty,choices);
 }
 function refreshLobbyCoach(){
+  if(hiitLobby?.opened){void menu?.setCoach(hiitLobby.face);return;}
   const id=choices.coach==='random'?undefined:choices.coach;
   void menu?.setCoach(id,choices.coach==='random');
   if(id){coach=id;voice?.configure(coach,voiceSettings);if(renderer.xr.isPresenting)void preloadModeVoice(modeLifetime.signal);}
@@ -679,6 +773,7 @@ function sampleHeightAlignment(ms:number){
   finishHeightAlignment(eyeSamples.median(profileEye()),alignmentOrigin.x,alignmentOrigin.z,alignmentNotice);
 }
 function handleReferenceReset(){
+  if(hiitShown){hiitRoom?.recentre();return;}
   cancelTriggerHold();
   standingSamples.clear();
   engine?.motionCalories?.interrupt(audio?.time(0)??0);
@@ -703,7 +798,7 @@ function controlsState(){const running=flow.active||flow.phase!=='select';docume
   background.disabled=uiSelect.disabled=objectSelect.disabled=fxSelect.disabled=scaleSelect.disabled=soundSelect.disabled=speedModeSelect.disabled=running;
   for(const node of controls.querySelectorAll<HTMLInputElement>('#songs input,#profile input,input[name=difficulty]'))node.disabled=running;
   speedInput.disabled=running||profile.orbSpeedMode==='auto';
-  $('exit').hidden=!running;$('exit').textContent=menu?.view==='select'?'나가기':'곡 선택';
+  $('exit').hidden=!running;$('exit').textContent=menu?.view==='select'||menu?.view==='hiit'?'나가기':flow.state==='hiit'?'그만하기':'곡 선택';
 }
 function move(next:FlowState){
   flow.move(next);
@@ -986,14 +1081,14 @@ function resetGlove(){
   glovePoseChanged();saveProfile();
 }
 function menuSettings(patch:Partial<MenuSettings>){
-  if(patch.partnerAngle!==undefined||patch.partnerSize!==undefined||patch.partnerSide!==undefined||patch.partnerEnabled!==undefined){
+  if((Object.keys(partnerDefaults) as (keyof PartnerSettings)[]).some(key=>patch[key]!==undefined)){
     Object.assign(profile,readPartnerSettings({...profile,...patch}));
   }
-  if(patch.partnerEnabled!==undefined){
+  if(patch.partnerEnabled!==undefined||patch.partnerWho!==undefined||patch.partnerOutfit!==undefined){
     warmedArena=undefined;
     if(!profile.partnerEnabled)partner.stop();
-    else if(flow.phase==='paused')void loadPartner();
-    else partner.prefetch();
+    else if(flow.phase==='paused'||menu?.partnerPreview)void loadPartner();
+    else prefetchPartner();
   }
   if(patch.voiceEnabled!==undefined||patch.voiceLanguage!==undefined||patch.voiceVolume!==undefined||patch.voiceDuck!==undefined){
     voiceSettings=readVoiceSettings({...voiceSettings,...patch});
@@ -1074,7 +1169,7 @@ let songPreviewEngaged=false,revealingLobby=false;
 function ensureMenu(){
   if(menu)return menu;
   const favorites=cinematic?createFavorites():undefined;
-  const instance=createMenu({scene:menuAnchor,eyeHeight:currentEye,get songs(){return menuSongs;},selectMode:selectMenuMode,loadChart:loadMenuChart,
+  const instance=createMenu({scene:menuAnchor,eyeHeight:currentEye,get songs(){return menuSongs;},selectMode:selectMenuMode,loadChart:loadMenuChart,...(hiitLobby?{hiit:hiitLobby}:{}),
     lobbyHitsBlocked:()=>renderer.xr.isPresenting&&flow.state==='lobby'&&lobbyHitGuard.blocked,
     lobbyFrameGap:()=>renderer.xr.isPresenting&&flow.state==='lobby'&&lobbyHitGuard.gap,
     previewAvailable:()=>(flow.state==='lobby'||flow.state==='choices')&&isVisible()&&(!session||renderer.xr.isPresenting)
@@ -1118,6 +1213,7 @@ function ensureMenu(){
   });
   menu=instance;metrics.track(menu.root,'menu');
   menu.on('start',selected=>void startSelection(selected));
+  menu.on('hiit',()=>void startHiit());
   menu.on('retry',selected=>void startSelection(selected,false,'loading_tip',true));
   menu.on('next',selected=>void startSelection(selected));
   menu.on('random',selected=>void startSelection(selected,false,'next_random'));
@@ -1204,6 +1300,7 @@ async function showSelect(selected=selection,primed=false){
   revealingLobby=true;
   try{
     if(primed){menu?.revealLobby();refreshPrefetch();}
+    else if(hiitLobby?.opened)menu?.showHiit();
     else menu?.showSelect(selected);
   }finally{revealingLobby=false;}
   anchorMenu=true;
@@ -1231,13 +1328,14 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
   if(busy||flow.state==='exit')return;
   const song=songs.find(s=>s.id===selected.songId);
   if(!song?.chartUrl[selected.difficulty])return;
-  timingMark('song/start',{song:song.id});
+  timingMark('song/start',{song:song.id});releaseHiit();
   menu?.stopAudioPreview();
   const quit=stopRun();
   busy=true;selection=selected;mirrorSelection(selected);setPhase('loading');
   lobbyPrefetch.cancel();
   const request=new AbortController();preparation=request;
   const signal=request.signal,check=()=>signal.throwIfAborted();
+  if(!retry&&!resolved)choosePartner(true);
   const selectedChoices=lobbyChoices();
   const developerChoices=cinematic?selectedChoices:{...selectedChoices,venue:choices.venue==='random'?choices.venue:song.environment??preferredEnvironment};
   const conditions=resolved??resolveSongConditions(developerChoices,environments,availableCoaches,lastConditions[profile.mode!],retry);
@@ -1381,6 +1479,7 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
     ]);
     check();
     if(profile.partnerEnabled&&!partner.ready){await partner.loadBuffered();check();}
+    partnerDanced=true;
     chart=loaded;engine=new GameEngine(loaded,profile,events,layout);
     if(profile.partnerEnabled)partner.bind(loaded);
     if(hitDebug)engine.trace=hitDebug.trace;
@@ -1516,7 +1615,7 @@ async function begin(useVR:boolean){
     if(cinematic){
       const needsSetup=useVR&&(!sessionSeen('setup')||!profile.height||recalibrate);
       if(!needsSetup){
-        instance.primeLobby(initial);
+        instance.primeLobby(initial,hiitLobby?.opened);
         if(!entryLobbyWarmed){
           const firstDraw=performance.now();
           await drawBehindFade(entrySignal,true);
@@ -1564,6 +1663,7 @@ async function begin(useVR:boolean){
 function resetEntry(){
   if(!flow.active)return;
   if(flow.state!=='exit')move('exit');
+  closeHiit();syncLandingMode(hiitLobby?.opened?'hiit':profile.mode!);
   stopRun();busy=false;menu?.hide();flowStage.clear();
   world.position.set(0,0,0);objectRoot.position.set(0,0,0);originX=originZ=0;
   if(cinematic)setLobbyBackdrop(true);else selectEnvironment(preferredEnvironment,false);move('landing');place();setPhase('select','곡을 고르고 시작하세요.');
@@ -1572,7 +1672,7 @@ function resetEntry(){
 async function exit(){
   if(!flow.active||flow.state==='exit')return;
   menu?.stopAudioPreview();
-  preparation?.abort();move('exit');voice?.clear();
+  preparation?.abort();move('exit');closeHiit();voice?.clear();
   if(isVisible()){
     let duration=0;
     voice?.say('goodbye',{priority:'transition',show:caption=>{
@@ -1592,7 +1692,7 @@ async function exit(){
 }
 vr.addEventListener('click',()=>void begin(true));desktop.addEventListener('click',()=>void begin(false));
 $('recalibrate').addEventListener('click',()=>{recalibrate=true;status.textContent='다음 VR 시작에서 키와 리치를 다시 잽니다.';});
-$('exit').addEventListener('click',()=>{if(menu?.view==='select'||!menu||['exit','entering','opening','setup'].includes(flow.state))void exit();else showSelect();});
+$('exit').addEventListener('click',()=>{if(flow.state==='hiit'){if(hiitShown)void leaveHiit();}else if(menu?.view==='select'||menu?.view==='hiit'||!menu||['exit','entering','opening','setup'].includes(flow.state))void exit();else showSelect();});
 renderer.xr.addEventListener('sessionend',()=>{
   resetReference?.removeEventListener('reset',handleReferenceReset);resetReference=null;
   session?.removeEventListener('visibilitychange',visibilityChanged);
@@ -1680,6 +1780,8 @@ window.addEventListener('keydown',e=>{
     if(menu?.view==='pause')void resumeGame();
     else if(menu?.view==='settings')showSelect(menu.selected);
     else if(menu?.view==='select'){if(!menu.backToSongs())void exit();}
+    else if(menu?.view==='hiit')void exit();
+    else if(flow.state==='hiit')void leaveHiit();
     else if(menu?.view==='results')showSelect();
     else if(flow.phase==='playing'||flow.phase==='countdown')pauseGame();
     else if(flow.state==='opening'){skipScene();}
@@ -1774,6 +1876,7 @@ function visibilityChanged(){
   pacing.interrupt();
   const visible=isVisible();
   audio?.lobbyMusic.setVisible(visible);
+  if(hiitShown)hiitRoom?.visible(visible);
   if(visible)return;
   cancelTriggerHold();
   menu?.stopAudioPreview(true);
@@ -2328,7 +2431,7 @@ function warmOtherModeStereo(){
     updateGloves();
   }
 }
-function arenaVariant(){return [art,housing,pacing.detail,coach,mood,profile.partnerEnabled&&partner.ready].join('/');}
+function arenaVariant(){return [art,housing,pacing.detail,coach,mood,profile.partnerEnabled&&partner.ready&&partner.key].join('/');}
 function needsArenaWarm(){
   return !ui||ui===failedUI||warmedArena?.world!==environment||warmedArena.skin!==objects||warmedArena.hud!==ui||warmedArena.variant!==arenaVariant();
 }
@@ -2389,7 +2492,7 @@ async function prepareEntry(signal:AbortSignal){
   signal.throwIfAborted();
   entryWarmed=true;
 }
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;if(!renderer.xr.isPresenting)renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}const observer=new ResizeObserver(resize);observer.observe(stage);resize();
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;if(!renderer.xr.isPresenting)renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();hiitRoom?.resize(w,h);}const observer=new ResizeObserver(resize);observer.observe(stage);resize();
 const skipFists=[new FistHistory(),new FistHistory()];
 let lastFlow:FlowState='landing',buttonDown=false,previousMs=0,gestureReadyMs=0,previousBlack=false,lobbyReady=false;
 function renderFrame(drawFlow:()=>void){
@@ -2409,7 +2512,7 @@ function animate(ms:number){
   if(modeFrameWaiters.length)for(const ready of modeFrameWaiters.splice(0))ready();
   if(cinematic&&!flow.active){previousMs=0;lastFrame=0;return;}
   const cpuStart=performance.now(),measured=flow.state;
-  if(session)pacing.observe(ms,measured==='playing'&&renderer.xr.isPresenting&&isVisible());
+  if(session)pacing.observe(ms,(measured==='playing'||hiitShown)&&renderer.xr.isPresenting&&isVisible());
   const stat=frameMetrics[measured]??={worstMs:0,visibleMs:0,blackMs:0,cpuMs:0,frames:0,extraDraws:0};
   if(previousMs&&isVisible()){
     const delta=ms-previousMs;
@@ -2450,6 +2553,13 @@ function animate(ms:number){
     if(measured==='opening'){readHead();flowStage.render(renderer,camera,head);}
     lastFrame=ms;stat.cpuMs=Math.max(stat.cpuMs,performance.now()-cpuStart);
     return;
+  }
+  if(hiitRoom&&measured==='hiit'){
+    if(hiitShown){
+      hiitRoom.frame(ms);readHead();if(flowStage.opacity>0)flowStage.render(renderer,camera,head);
+      lastFrame=ms;stat.cpuMs=Math.max(stat.cpuMs,performance.now()-cpuStart);return;
+    }
+    hiitRoom.warm(ms);
   }
   const lastElapsed=lastFrame?Math.max(0,(ms-lastFrame)/1000):0;
   const time=demo?demo.time:now(),dt=lastFrame?Math.max(0,Math.min(.05,(ms-lastFrame)/1000)):0;lastFrame=ms;
@@ -2605,9 +2715,10 @@ function animate(ms:number){
   }
   if(cinematic&&measured==='lobby'&&!lobbyReady&&menu?.punchTargets().length&&menu.isUnfolded){
     lobbyReady=true;timingMark('entry/interactive');flowStage.showLobby(choices.venue);
-    if(profile.partnerEnabled)partner.prefetch();
+    prefetchPartner();
     const signal=flow.signal;
     window.setTimeout(()=>{if(!signal.aborted)refreshLobbyCoach();},180);
+    void gatherHiit();
   }
   if(flow.phase==='playing'){peakEnvironmentCalls=Math.max(peakEnvironmentCalls,environment.stats.calls);peakEnvironmentTriangles=Math.max(peakEnvironmentTriangles,environment.stats.triangles);peakCalls=Math.max(peakCalls,renderer.info.render.calls);peakTriangles=Math.max(peakTriangles,renderer.info.render.triangles);let additiveCount=0;for(let group=0;group<2;group++)for(const mesh of group===0?objects.additiveMeshes:environment.additiveMeshes){if(!mesh.visible||(mesh instanceof T.InstancedMesh&&mesh.count===0))continue;if(mesh instanceof T.Mesh&&(mesh.geometry.drawRange.count===0||(!Array.isArray(mesh.material)&&mesh.material.opacity<=0)))continue;additiveCount++;}peakAdditive=Math.max(peakAdditive,additiveCount);}
   stat.cpuMs=Math.max(stat.cpuMs,performance.now()-cpuStart);
@@ -2669,7 +2780,7 @@ const libraryReady=loadLibrary().then(async library=>{
       await Promise.all([instance.ready,flowStage.ready]);
     }
   }
-  await enableLanding(catalog.length,useVR=>void begin(useVR),profile.mode!,selectMode);
+  await enableLanding(catalog.length,useVR=>void begin(useVR),hiitLobby?.opened?'hiit':profile.mode!,selectEntry);
 });
 void libraryReady.catch(error=>{
   status.textContent=String(error);const hint=document.querySelector('#landing-status');if(hint)hint.textContent=String(error);
@@ -2693,8 +2804,9 @@ if(visualQA)void import('./visualQAShots').then(({installVisualQAShots})=>{
     draw(){renderFrame(()=>{readHead();flowStage.render(renderer,camera,head);});},
   });
 });
-if(import.meta.env.DEV)Object.assign(window,{vrgym:{lobbyLab:{stage:flowStage},flowMetrics,voice:()=>({...voice?.diagnostics(),trace:[...voiceTrace]}),loadingProgress:()=>flowStage.loadingCard.root.visible?flowStage.loadingCard.displayed:null,card:()=>flowStage.currentTitle,snapshot:()=>({menuView:menu?.view??null,selected:menu?.view?menu.selected:selection,pausedAt:pauseAt,bodyPose:{...bodyPose},bodySuccess:{...engine?.stats.bodySuccess},phase:flow.phase,flow:flow.state,songTime,first:engine?.first,counts:{...engine?.stats.counts},score:engine?.stats.score,combo:engine?.stats.combo,deflects:engine?.deflects,result:lastResult,peakCalls,peakTriangles,peakAdditive,ui:selectedUIId,objects:objects.id,housing:housing,art,fx,mood,displayedScore:ui?.displayedScore,layerMetrics:metrics.snapshot(),environment:environment.id,environmentStats:{...environment.stats},peakEnvironmentCalls,peakEnvironmentTriangles,additiveMeshes:objects.additiveMeshes.length+environment.additiveMeshes.length,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,next:chart?.notes.filter((_,i)=>!engine?.states[i]).slice(0,6),origin:[originX,originZ],approach:engine?.approach,speed:engine?.speed,offsetMs:profile.offsetMs,fists:fists.map((f,i)=>({position:f.toArray(),velocity:[trackedHands[i].pose.vx,trackedHands[i].pose.vy,trackedHands[i].pose.vz],tracked:tracking[i]}))}),selectMood,selectHousing,selectArt,get artReady(){return warmArt();},selectEnvironment,environment:()=>environment,keyboard,trigger,scene,camera,renderer,engine:()=>engine,get objects(){return objects;},ui:ensureHUD,events,selectFx,metrics,menu:()=>menu,menuAnchor,records,demo:()=>demo,audio:()=>audio}});
+if(import.meta.env.DEV)Object.assign(window,{vrgym:{hiit:()=>({lobby:hiitLobby,room:hiitRoom?.lab,start:startHiit,leave:leaveHiit,flow:flow.state,shown:hiitShown,menu}),lobbyLab:{stage:flowStage},flowMetrics,voice:()=>({...voice?.diagnostics(),trace:[...voiceTrace]}),loadingProgress:()=>flowStage.loadingCard.root.visible?flowStage.loadingCard.displayed:null,card:()=>flowStage.currentTitle,snapshot:()=>({menuView:menu?.view??null,selected:menu?.view?menu.selected:selection,pausedAt:pauseAt,bodyPose:{...bodyPose},bodySuccess:{...engine?.stats.bodySuccess},phase:flow.phase,flow:flow.state,songTime,first:engine?.first,counts:{...engine?.stats.counts},score:engine?.stats.score,combo:engine?.stats.combo,deflects:engine?.deflects,result:lastResult,peakCalls,peakTriangles,peakAdditive,ui:selectedUIId,objects:objects.id,housing:housing,art,fx,mood,displayedScore:ui?.displayedScore,layerMetrics:metrics.snapshot(),environment:environment.id,environmentStats:{...environment.stats},peakEnvironmentCalls,peakEnvironmentTriangles,additiveMeshes:objects.additiveMeshes.length+environment.additiveMeshes.length,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,next:chart?.notes.filter((_,i)=>!engine?.states[i]).slice(0,6),origin:[originX,originZ],approach:engine?.approach,speed:engine?.speed,offsetMs:profile.offsetMs,fists:fists.map((f,i)=>({position:f.toArray(),velocity:[trackedHands[i].pose.vx,trackedHands[i].pose.vy,trackedHands[i].pose.vz],tracked:tracking[i]}))}),selectMood,selectHousing,selectArt,get artReady(){return warmArt();},selectEnvironment,environment:()=>environment,keyboard,trigger,scene,camera,renderer,engine:()=>engine,get objects(){return objects;},ui:ensureHUD,events,selectFx,metrics,menu:()=>menu,menuAnchor,records,demo:()=>demo,audio:()=>audio}});
 function cleanup(){
+  closeHiit();
   modeLifetime.abort();
   for(const ready of modeFrameWaiters.splice(0))ready();
   for(const skin of residentObjects.values())if(skin!==objects)skin.dispose();

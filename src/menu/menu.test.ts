@@ -4,12 +4,14 @@ import { previewStart } from './preview';
 import { speechLines } from './speech';
 import { defaultSettings, readSettingsVolumes, resetBladeSettings, settingPages, settingRows, settingRowsPage, stepSetting } from './settings';
 import {bladeChoices,bladeLabels} from '../objects/swords/blades';
-import {partnerDefaults,partnerPresets,readPartnerSettings} from '../partner/settings';
+import {drawPartner,partnerDefaults,partnerPeople,partnerPresets,readPartnerSettings,type PartnerPerson} from '../partner/settings';
 
 it('restores old partner profiles, including a disabled or parallel companion',()=>{
   expect(readPartnerSettings({})).toEqual(partnerDefaults);
   expect(readPartnerSettings({partnerSide:'left',partnerEnabled:false,partnerAngle:0,partnerSize:127}))
-    .toEqual({partnerSide:'left',partnerEnabled:false,partnerAngle:0,partnerSize:125});
+    .toEqual({...partnerDefaults,partnerSide:'left',partnerEnabled:false,partnerAngle:0,partnerSize:125});
+  expect(readPartnerSettings({partnerWho:'nobody',partnerOutfit:'swim'} as never)).toEqual(partnerDefaults);
+  expect(readPartnerSettings({partnerWho:'random',partnerOutfit:'casual'})).toMatchObject({partnerWho:'random',partnerOutfit:'casual'});
   expect(readPartnerSettings({partnerSize:NaN,partnerAngle:Infinity})).toEqual(partnerDefaults);
   expect(readPartnerSettings({partnerSize:14,partnerAngle:200})).toMatchObject({partnerSize:80,partnerAngle:140});
 });
@@ -26,6 +28,25 @@ it('supports both presets and bounded fine adjustment on either coach panel',()=
   expect(stepSetting(defaultSettings,'partnerSide',-1)).toEqual({partnerSide:'left'});
   expect(stepSetting({...defaultSettings,partnerSize:130},'partnerSize',1)).toEqual({});
   expect(stepSetting({...defaultSettings,partnerAngle:0},'partnerAngle',-1)).toEqual({});
+});
+
+it('lets the player pick the partner and her clothes, or leave it to chance',()=>{
+  const keys=(partnerWho:typeof defaultSettings.partnerWho)=>settingRows('coach',{...defaultSettings,partnerWho},false,true).map(r=>r.key);
+  let profile=defaultSettings;const met=[profile.partnerWho];
+  while(met.length<=partnerPeople.length){profile={...profile,...stepSetting(profile,'partnerWho',1)};met.push(profile.partnerWho);}
+  expect(met).toEqual([...partnerPeople,'random']);
+  expect(stepSetting(profile,'partnerWho',1)).toEqual({partnerWho:'chibi'});
+  expect(keys('chibi')).not.toContain('partnerOutfit');
+  for(const who of ['chatjip','claude','random'] as const){
+    expect(keys(who).slice(0,3)).toEqual(['partnerEnabled','partnerWho','partnerOutfit']);
+    for(const lobby of [true,false])expect(settingRowsPage(settingRows('coach',{...defaultSettings,partnerWho:who},!lobby,lobby),0)).toMatchObject({count:2,other:'코치 음성'});
+  }
+});
+it('draws every coach by chance, never the same one twice in a row',()=>{
+  let last:PartnerPerson|undefined;const met=new Set<string>();
+  for(let i=0;i<200;i++){const next=drawPartner(last);expect(next).not.toBe(last);met.add(last=next);}
+  expect([...met].sort()).toEqual(partnerPeople.filter(id=>id!=='chibi').sort());
+  expect(drawPartner(undefined,()=>1)).toBe('grok');
 });
 
 it('keeps axis groups and the active hand together in both settings panels',()=>{
@@ -204,7 +225,7 @@ const boxingAxes=[
 const swordAxes=[
   'bladeLength','bladeAngleX','bladeAngleY','bladeAngleZ','bladeOffsetX','bladeOffsetY','bladeOffsetZ',
 ];
-const coachControls=['partnerEnabled','partnerPresets','partnerAngle','partnerSide','partnerSize','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage'];
+const coachControls=['partnerEnabled','partnerWho','partnerPresets','partnerAngle','partnerSide','partnerSize','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage'];
 const boxingSound=['musicVolume','lobbyMusicEnabled','hitVolume','hitSound','missCueEnabled'];
 const swordSound=['musicVolume','lobbyMusicEnabled','swordHitVolume','cutSfx','missCueEnabled'];
 const boxingHands=['triggerAlign','recalibrate','gloveShape','gloveSize','separateHands','editGloveHand',...boxingAxes,'resetGlove'];
@@ -263,7 +284,7 @@ it.each([
 it('retains the prior setting keys once, including the separately adjustable right hand',()=>{
   const shared=[
     'triggerAlign','orbSpeedMode','orbSpeed','flightLead','duckDepth','objectScale','musicVolume','lobbyMusicEnabled','missCueEnabled',
-    'coach','partnerEnabled','partnerPresets','partnerAngle','partnerSide','partnerSize','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage','environments','mood','fx','art','offsetMs','weight',
+    'coach','partnerEnabled','partnerWho','partnerPresets','partnerAngle','partnerSide','partnerSize','voiceEnabled','voiceVolume','voiceDuck','voiceLanguage','environments','mood','fx','art','offsetMs','weight',
   ];
   // The old hands page exposed these keys in both modes. They tune the boxing glove and remain
   // available in sword's calibration guide wherever they affect the blade pose.
