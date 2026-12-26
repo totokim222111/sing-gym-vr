@@ -17,13 +17,18 @@ const lunge=(d:Side,front=false)=>front
 const upright=(d:Side)=>station('side',d,.15,.95,.45,'center');
 const turn=(d:Side,h=.86)=>station('twist',d,.635,h,0,d<0?'pivotL':'pivotR');
 const front=(d:Side,h=.86)=>station('twist',d,.23,h,.53,'center');
-const burst=(hits:number):Step=>({...step('B',0,.88,-.53,'center',hits),move:'punch'});
+const burst=(hits:number):Step=>({...step('B',0,.88,-.53,undefined,hits),move:'punch'});
 
 /** A lap has a fixed order and a recovery stroke. The same sequence repeats to the bell.
  * Positions are relative to the standing origin, so changing one's gaze cannot move a station. */
 export function circuits(){
   const out:Route[]=[];
   function add(id:Move,family:string,title:string,hint:string,steps:Step[]){
+    // A turn inside a squat circuit keeps its stance check. Continuous alternating
+    // turns, including the four after a gold burst, advance on hand contact alone.
+    if(family==='pivot'||family==='combo'&&steps[1].z===0){
+      steps=steps.map(s=>s.hand==='B'?s:{...s,flow:true,need:undefined});
+    }
     out.push({id,family,title,hint,steps,pace:1.08,turn:family==='pivot'?-.32:0});
   }
   for(const d of [-1,1] as const){

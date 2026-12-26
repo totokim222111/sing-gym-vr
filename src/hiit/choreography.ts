@@ -50,7 +50,25 @@ export function reach(pose:Pose,body:Body,step:Step,exercise:ExerciseId,t:number
   const own=handFor(step,hit),far=1-own,scale=body.eye/1.6,dirOwn=own===0?-1:1,turn=own===0?1:-1;
   const free=pose.hands[far],high=smooth((at.y-body.shoulder*1.02)/(.20*scale));
   pose.snap[own]=1;pose.palm[own]=1;pose.shrug[own]=.05+.16*high*k;
-  if(step.z===0){
+  if(step.flow){
+    // Carry the stance through adjacent hits. Lower the centre of mass and step
+    // under a wide reach before extending the arm across the torso.
+    const dir=step.x<0?-1:1,across=dir*dirOwn<0,side=clamp(Math.abs(step.x)/.72);
+    const low=smooth((.87-step.y)/.75),pivot=clamp((.38+step.z)/.38);
+    const lead=dir<0?0:1,rear=1-lead;
+    pose.shift=step.x*(.46+(across?.18:0))*(1-.5*pivot)*scale;
+    pose.drop=(.035+.50*low+.020*wind-.03*high)*scale;
+    pose.forward=(-.085*low+.055*early)*scale;
+    pose.lean=.1+.72*low;pose.hipLean=.04+.16*low;
+    pose.twist=dir*side*(.13+(across?.76:.17)*early+.68*pivot*early);
+    pose.hipTurn=pose.twist*.24;pose.hipTilt=-dir*side*.065;pose.side=-dir*side*(.10+.14*low);
+    const stride=pose.shift*(.88-.33*low-.55*pivot);
+    pose.feet[lead].set(stride+dir*(.04+.08*low)*scale,0,.075*scale);
+    pose.feet[rear].set(stride-dir*(.045+.09*low)*scale,0,-.055*scale);
+    pose.footTurn[lead]=dir*(.14+.44*pivot);pose.footTurn[rear]=dir*side*.52*early;
+    pose.heel[rear]=side*(across?.52:.26)*early;pose.heel[lead]=0;
+    free.set(-dirOwn*.115,body.shoulder-.08,.23);
+  }else if(step.z===0){
     // Pivot from a planted lead foot. The rear heel releases before the shoulder.
     const dir=Math.sign(step.x),rear=1-own;
     pose.shift=dir*.155*scale;pose.drop=.105*scale;pose.forward=.015*scale;

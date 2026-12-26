@@ -14,6 +14,8 @@ import type {LookQuality} from '../render/sceneLook';
 import type {Coach} from './coach';
 import {coaches,lookOf,type CoachId,type Outfit} from './names';
 import {REACH,PUSH,blockFor,guard,handFor,reach,talk,type Body} from './choreography';
+import {bestKey,levelOf} from './intensity';
+import {LOOK_AHEAD} from './trails';
 import {Leader,stepTime} from './pace';
 import {posture,type Step} from './routine';
 import {padsOf} from './patterns';
@@ -119,7 +121,7 @@ let arrival={at:0,done:false,change:false,lines:[] as string[]};
 let ducked=false;
 function startWork(){
   leader=undefined;round=new Round(plan[at].exercise,plan[at].seconds,eye,seed+at);praised=remarks=0;coachT=0;coachHit=0;lastTouch=0;pops=[];
-  rememberPattern(round.exercise.key);
+  rememberPattern(round.exercise.key,workout!.level);
   const slot=workout?.slots.find(s=>s.from===at+1);if(slot)music.cue(slot.song);
   hands.fit(eye);ducked=saved.voice>0;voice.say(plan[at].coach,'count_go');enter('work');
 }
@@ -129,10 +131,10 @@ function endWork(){
   voice.say(plan.at(-1)!.coach,workout!.closing);music.duck(saved.voice?saved.duck:1);enter('cooldown');
 }
 function finish(){
-  const key=workout!.partner,best=store.best[key]??0,record=total>best;if(!automatic&&record){store.best[key]=total;lobby.keep();}
+  const {partner,level}=workout!,key=bestKey(partner,level),best=store.best[key]??0,record=total>best;if(!automatic&&record){store.best[key]=total;lobby.keep();}
   const caption=worked();report(false);
   board.results(combine(results),total,automatic?0:Math.max(best,total),!automatic&&record,caption);music.duck(.3,1.5);
-  offer('again');enter('results');void supplies.renew(key).catch(()=>{/* The same workout can be done again. */});
+  offer('again');enter('results');void supplies.renew(partner,level).catch(()=>{/* The same workout can be done again. */});
 }
 /** Shows the two pads in front of the player, or takes them away. */
 function offer(kind?:'again'|'resume'){
@@ -142,13 +144,13 @@ function offer(kind?:'again'|'resume'){
 function report(partial:boolean){
   if(automatic||!workout||!energy||energy.work<=0||energy.elapsed<1)return;
   const hits=results.reduce((n,r)=>n+r.touches,0)+(round?.touches??0);
-  host.ended({title:'HIIT',detail:`${partners.find(p=>p.id===workout!.partner)!.name} · ${results.length}라운드`,createdAt:new Date().toISOString(),
+  host.ended({title:'HIIT',detail:`${partners.find(p=>p.id===workout!.partner)!.name} · ${levelOf(workout!.level).name} · ${results.length}라운드`,createdAt:new Date().toISOString(),
     seconds:energy.elapsed,workSeconds:energy.work,weight:energy.kg,kcal:energy.kcal,hits,misses,score:total+(round?.score??0),partial});energy=undefined;
 }
 const worked=()=>{
   const s=Math.round(energy?.work??plan.reduce((t,r)=>t+r.seconds,0));
   const time=Math.floor(s/60)+'분 '+s%60+'초';
-  return automatic||!energy?time+' · 미리 보기':time+' 실전 · 추정 '+energy.kcal.toFixed(1)+' kcal';
+  return automatic||!energy?time+' · 미리 보기':levelOf(workout!.level).name+' · '+time+' 실전 · 추정 '+energy.kcal.toFixed(1)+' kcal';
 };
 function react(list:RoundEvent[]){
   const id=plan[at].coach;
@@ -181,9 +183,10 @@ function autoPlayer(dt:number){
   if(round&&!round.done){
     const s=round.step,p=round.place(s),need=posture(s.need);
     goalHead.set(need.shift?need.shift*1.5:p.x*.12,eye-(need.drop?need.drop+.105:0),-need.forward*1.4);
+    if(s.flow)goalHead.set(p.x*.52,eye-Math.max(0,.84-s.y)*eye*.55,0);
     demoT+=dt/(s.hand==='B'?.35:round.exercise.pace*.92);const h=s.hand==='L'?0:s.hand==='R'?1:round.touches%2,k=Math.sin(Math.min(1,demoT)*Math.PI/2);
     if(demoT>.35){const q=(k-.52)/.48,g=home[h];g.x+=(p.x-g.x)*q;g.y+=(p.y-g.y)*q;g.z+=(p.z+.02-g.z)*q;}
-    for(const g of home){g.x+=demoHead.x*.8*(1-(g===home[h]&&demoT>.35?(k-.52)/.48:0));if(g!==home[h])g.y-=need.drop;}
+    for(const g of home){g.x+=demoHead.x*.8*(1-(g===home[h]&&demoT>.35?(k-.52)/.48:0));if(g!==home[h])g.y-=s.flow?eye-demoHead.y:need.drop;}
   }else demoT=0;
   demoHead.lerp(goalHead,1-Math.exp(-dt*11));for(const h of [0,1]){const a=1-Math.exp(-dt*26);demoHands[h].x+=(home[h].x-demoHands[h].x)*a;demoHands[h].y+=(home[h].y-demoHands[h].y)*a;demoHands[h].z+=(home[h].z-demoHands[h].z)*a;}
 }
@@ -234,7 +237,7 @@ function drawBlocks(dt:number){
     const now=round.step,next=round.upcoming,steps=e.steps;
     const ready=round.formOk(now,head);
     put(now,label(now,round.hitsLeft),ready?1:.69,.10+.08*Math.sin(clock*6)+(now.hits>1?pulse*.5:0),now.hits>1?1+.05*pulse:1);
-    preview(steps,round.index,s=>put(s,s===next?label(s):undefined,s===next?.42:.06,0,s===next?.90:.70));
+    preview(steps,round.index,s=>put(s,s===next?label(s):undefined,s===next?.45:s.flow?.20:.06,0,s===next?(s.flow?.75:.90):s.flow?.50:.70));
   }else if(e){
     const first=e.steps[0];put(first,label(first),.9,0,1);
     preview(e.steps,0,s=>put(s,undefined,.15,0,.78));
@@ -244,7 +247,8 @@ function drawBlocks(dt:number){
 }
 /** Visit each physical target once in priority order, even if a triangle comes back with the other hand. */
 function preview(steps:readonly Step[],index:number,put:(s:Step)=>void){
-  for(let i=1;i<steps.length;i++){
+  const end=steps[index].flow?Math.min(steps.length,LOOK_AHEAD+1):steps.length;
+  for(let i=1;i<end;i++){
     const p=steps[(index+i)%steps.length];let clear=true;
     for(let k=0;k<i;k++){
       const q=steps[(index+k)%steps.length];
@@ -335,15 +339,15 @@ function frame(ms:number){
   choreograph(dt);
   blocks.begin();if(!paused){drawBlocks(dt);drawCoachBlocks(dt);}blocks.end();sparks.update(dt);beam.update(dt);haptics.update(clock);
   const view=presenting?renderer.xr.getCamera():camera;
-  if(!paused&&round&&round.step.need){
+  if(!paused&&round&&round.step.need&&!round.step.flow){
     round.formOk(round.step,head);
     arrows.update(view,dt,round.correction,round.step);
   }else arrows.update(view,dt);
-  if(!paused&&presenting&&round&&round.waited>.12){
+  if(!paused&&presenting&&round&&(round.step.flow||round.waited>.12)){
     round.place(round.step,cueAt);cue.update(renderer.xr.getCamera(),cueAt,round.step.hand);
   }else cue.update(camera);
-  if(phase==='demo')board.numbers(demoLength-since(),results.reduce((s,r)=>s+r.sets,0),total,at&&since()<showFrom?'rest':'demo');
-  else if(phase==='work'&&round)board.numbers(round.left,round.sets,total+round.score,'work',energy?.kcal);
+  if(phase==='demo')board.numbers(demoLength-since(),plan[at].exercise.grid?0:results.reduce((s,r)=>s+r.sets,0),total,at&&since()<showFrom?'rest':'demo');
+  else if(phase==='work'&&round)board.numbers(round.left,round.exercise.grid?round.touches:round.sets,total+round.score,'work',energy?.kcal);
   else if(phase==='welcome')board.numbers(plan[0].length,0,0,'demo');
   draw(ms);peakMs=Math.max(peakMs*.995,performance.now()-started);
 }
@@ -363,7 +367,7 @@ function strip(o:T.Object3D){
 }
 async function prepare(partner:Partner,outfit:Outfit,progress:(done:number)=>void,signal:AbortSignal){
   const wanted=membersOf(partner),here=looks();let done=0;const all=wanted.length*2+3,tick=()=>{signal.throwIfAborted();progress(++done/all);};
-  saved=savedProfile();supplies.gather(partner,outfit,here).catch(()=>{/* Reported below. */});
+  saved=savedProfile();supplies.gather(partner,outfit,here,store.level).catch(()=>{/* Reported below. */});
   await Promise.all([hands.wear(saved),loadRoom()]);tick();
   for(const id of wanted){
     let c=cast.get(id);
@@ -377,7 +381,7 @@ async function prepare(partner:Partner,outfit:Outfit,progress:(done:number)=>voi
     }else tick();
     tick();
   }
-  await supplies.gather(partner,outfit,looks());tick();
+  await supplies.gather(partner,outfit,looks(),store.level);tick();
   for(const c of cast.values())c.root.visible=true;offer('again');choices.resume.panel.mesh.visible=true;board.upload(renderer);beam.mesh.visible=true;
   // Prime the shared target shader and atlas before the first demonstration.
   blocks.begin();blocks.add(0,1.4,-1,0,{hand:'L',skin:store.skin,glyph:targetLabel(store.skin,{hand:'L',hits:1}),bright:1,pulse:0,size:1});blocks.end();

@@ -44,6 +44,12 @@ export class DirectionCue {
     this.rotation.setFromRotationMatrix(view.matrixWorld);
     mesh.position.setFromMatrixPosition(view.matrixWorld);
     const d=this.local.copy(target).sub(mesh.position).applyQuaternion(this.rotation.invert());
+    // Opposite side pads can lie exactly behind the headset. Guide the turn
+    // back through the front of the mat even when their screen projection is zero.
+    if(d.z>0&&Math.abs(d.x)<.28*d.z){
+      const side=Math.sign(target.x)||Math.sign(view.matrixWorld.elements[8])||1;
+      d.x=side*Math.max(.25,d.z,Math.abs(d.y)*1.45);
+    }
     const z=Math.max(.03,-d.z),offset=Math.max(Math.abs(d.x)/.62,Math.abs(d.y)/.50);
     if(offset<=z*1.20)return;
     const alpha=T.MathUtils.smoothstep(offset/z,1.2,1.65);

@@ -31,7 +31,8 @@ describe('파트너마다 정해진 한 판',()=>{
       const v=speaker(),speech=r.lines.reduce((s,l)=>s+v.duration(r.coach,l)+.16,0);
       expect(r.at+speech,p+i).toBeLessThanOrEqual(r.length-3.4);expect(r.length-r.show,p+i).toBeGreaterThan(6);
       const cycle=r.exercise.steps.reduce((n,s)=>n+s.hits*stepTime(r.exercise.id,s),0);
-      expect(r.length-r.show-2.6).toBeGreaterThanOrEqual(cycle-1e-6);
+      const required=r.exercise.grid?Math.min(7,cycle):cycle;
+      expect(r.length-r.show-2.6).toBeGreaterThanOrEqual(required-1e-6);
       if(r.mark==='half')expect(r.length).toBeGreaterThanOrEqual(24);
     });
   });

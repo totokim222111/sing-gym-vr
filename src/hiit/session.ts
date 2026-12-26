@@ -58,7 +58,7 @@ export class Round {
   place(step:Step,out:Point={x:0,y:0,z:0}){out.x=step.x*this.scale;out.y=step.y*this.eye;out.z=step.z*this.scale;return out;}
   /** Whether the body is where this step wants it. */
   readonly correction:Movement={x:0,y:0,z:0};
-  formOk(step:Step,head:Point){return remaining(step.need,head,this.eye,this.correction);}
+  formOk(step:Step,head:Point){return remaining(step.flow?undefined:step.need,head,this.eye,this.correction);}
   private collider?:Step;private centre={x:0,y:0,z:0};
   private cy=1;private sy=0;private cp=1;private sp=0;
   /** Invert Y then X, as in Blocks.add. Reuse this transform across both fists and sweep samples. */
@@ -71,9 +71,36 @@ export class Round {
     const u=x*this.cy-z*this.sy,d=x*this.sy+z*this.cy,v=y*this.cp+d*this.sp,w=d*this.cp-y*this.sp;
     return Math.hypot(Math.max(0,Math.abs(u)-h),Math.max(0,Math.abs(v)-h),Math.max(0,Math.abs(w)-BLOCK.depth*scale));
   }
+  private hitAt=[{x:0,y:0,z:0},{x:0,y:0,z:0}];
+  private probe={x:0,y:0,z:0};
+  /** Follow the next hand in route order, even if two strikes arrive in one XR frame.
+   * A new station needs travel, not a return to guard or a particular head pose. */
+  private trace(fists:readonly [Fist,Fist],before:readonly [Point,Point],radius:number,events:RoundEvent[]){
+    for(const h of [0,1] as const){
+      const f=fists[h],p=this.hitAt[h];
+      if(!this.armed[h]&&f.tracked&&Math.hypot(f.x-p.x,f.y-p.y,f.z-p.z)>.065*this.scale)this.armed[h]=true;
+    }
+    for(let strike=0;strike<2&&this.current.flow;strike++){
+      const step=this.current,h=step.hand==='L'?0:1,f=fists[h],b=before[h];
+      if(!f.tracked||!this.armed[h])return;
+      const dx=f.x-b.x,dy=f.y-b.y,dz=f.z-b.z;
+      // A gap between samples stays below half a glove radius even on a fast sweep.
+      const count=Math.max(1,Math.min(32,Math.ceil(Math.hypot(dx,dy,dz)/Math.max(.02,radius*.5))));
+      let contact=false;
+      for(let i=1;i<=count;i++){
+        const t=i/count,q=this.probe;
+        q.x=b.x+dx*t;q.y=b.y+dy*t;q.z=b.z+dz*t;
+        if(this.distance(step,q)<=radius){contact=true;break;}
+      }
+      if(!contact)return;
+      const at=this.hitAt[h];at.x=f.x;at.y=f.y;at.z=f.z;
+      this.armed[h]=false;this.touch(h,f.speed,events);
+    }
+  }
   update(dt:number,head:Point,fists:readonly [Fist,Fist],before:readonly [Point,Point],radius:number,events:RoundEvent[]){
     if(this.done)return;
     this.time+=dt;
+    if(this.current.flow){this.trace(fists,before,radius,events);return;}
     if(this.exercise.id==='react'&&this.waited>REACT_LIMIT){this.late++;this.clean=false;this.streak=0;events.push({type:'late'});this.advance(events);return;}
     for(const h of [0,1] as const){
       const fist=fists[h];if(!fist.tracked){this.armed[h]=false;continue;}
@@ -90,7 +117,7 @@ export class Round {
       if(!this.formOk(step,head)){if(!recovering)this.warn('form',{type:'form',need:step.need!},events);continue;}
       if(step.hand==='B'&&fist.speed<PUNCH_SPEED){this.warn('weak',{type:'weak',hand:h},events);continue;}
       this.armed[h]=false;this.touch(h,fist.speed,events);
-      if(this.done)return;
+      if(this.done||this.current.flow)return;
     }
   }
   private warn(kind:'wrong'|'weak'|'form',event:RoundEvent,events:RoundEvent[]){

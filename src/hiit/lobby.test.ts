@@ -32,7 +32,7 @@ it('remembers independent room and pad options and cycles back to random',()=>{
 
 it('저장된 값이 없거나 깨져 있으면 이어달리기로 시작한다',async()=>{
   for(const raw of [null,'','{','{"coach":"nobody","best":3,"heard":[1,"a"]}'])expect(readStore(raw).coach).toBe('relay');
-  expect(readStore('{"coach":"grok","best":{"grok":120},"heard":["a"],"open":true}')).toEqual({coach:'grok',outfit:'gym',skin:'latin',shell:'random',venue:'random',best:{grok:120},heard:['a'],open:true});
+  expect(readStore('{"coach":"grok","best":{"grok":120},"heard":["a"],"open":true}')).toEqual({level:'normal',coach:'grok',outfit:'gym',skin:'latin',shell:'random',venue:'random',best:{grok:120},heard:['a'],open:true});
   expect(readStore('{"skin":"unknown"}').skin).toBe('latin');expect(readStore('null').skin).toBe('latin');
   expect(readStore('{"outfit":"casual"}').outfit).toBe('casual');expect(readStore('{"outfit":"swim"}').outfit).toBe('gym');
 });
@@ -94,4 +94,17 @@ it('듀얼 소드에서 HIIT를 고르면 글러브로 바뀌고 HIIT 화면에 
   menu.primeLobby({songId:'one',difficulty:'normal'});menu.update(1,2);
   (menu as unknown as {activate(id:string):void}).activate('mode/hiit');
   expect(selectMode).toHaveBeenCalledExactlyOnceWith('boxing');expect(menu.view).toBe('hiit');expect(page.opened).toBe(true);
+});
+
+it('saves exercise intensity, changes the loading card and refreshes only a new selection',()=>{
+  const page=new HiitLobby(),chosen=vi.fn();page.chosen=chosen;
+  expect(page.level).toBe('normal');
+  expect(page.card.detail).toContain('보통');
+  page.choose('intensity-hard');page.choose('intensity-hard');
+  expect(chosen).toHaveBeenCalledOnce();
+  expect(page.card.detail).toContain('어려움');
+  expect(new HiitLobby().level).toBe('hard');
+  page.choose('intensity-easy');
+  expect(new HiitLobby().card.detail).toContain('쉬움');
+  expect(readStore('{"level":"broken"}').level).toBe('normal');
 });

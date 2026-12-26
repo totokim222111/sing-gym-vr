@@ -338,14 +338,14 @@ async function stockHiit(){
 /** Fetches the partner's model, voice and songs while the player still looks at the page. */
 async function gatherHiit(){
   if(!__HIIT__||!hiitLobby?.opened||flow.state!=='lobby'||!audio)return;
-  const {partner,outfit}=hiitLobby;
-  try{await (await (hiitStock??=stockHiit())).gather(partner,outfit,hiitRoom?.lab.looks());}
-  catch{if(hiitLobby.partner===partner&&hiitLobby.outfit===outfit)hiitLobby.say('파트너를 부르지 못했어요. 시작하면 다시 불러 볼게요.',true);}
+  const {partner,outfit,level}=hiitLobby;
+  try{await (await (hiitStock??=stockHiit())).gather(partner,outfit,hiitRoom?.lab.looks(),level);}
+  catch{if(hiitLobby.partner===partner&&hiitLobby.outfit===outfit&&hiitLobby.level===level)hiitLobby.say('파트너를 부르지 못했어요. 시작하면 다시 불러 볼게요.',true);}
 }
 async function startHiit(){
   if(!__HIIT__||!hiitLobby||busy||flow.state!=='lobby')return;
   busy=true;menu?.stopAudioPreview();lobbyPrefetch.cancel();voice?.clear();voice?.stopWarm();
-  const {partner,outfit,card}=hiitLobby;hiitLobby.say('');
+  const {partner,outfit,card,level}=hiitLobby;hiitLobby.say('');
   move('hiit');const signal=flow.signal;
   try{
     flowStage.holdLobby();anchorFlow();
@@ -354,7 +354,7 @@ async function startHiit(){
     await director.timeline.step(.22,p=>flowStage.cardFade(p));
     if(!hiitRoom){
       const [{createRoom},stock]=await Promise.all([import('../hiit/run'),hiitStock??=stockHiit()]);signal.throwIfAborted();
-      await stock.gather(partner,outfit);signal.throwIfAborted();
+      await stock.gather(partner,outfit,undefined,level);signal.throwIfAborted();
       hiitRoom=await createRoom({renderer,quality:()=>pacing.detail,rumble,nextFrame:nextModeFrame,leave:()=>void leaveHiit(),
         grip(hand){const i=gripIndexFor(hand);return i<0?undefined:{object:grips[i],profiles:(controllers[i].userData.source as XRInputSource).profiles};},
         hit(power,x){audio?.hit(power>.8?'PERFECT':power>.6?'GREAT':'GOOD',power,x);},

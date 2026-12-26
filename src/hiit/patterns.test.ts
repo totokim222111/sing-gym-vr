@@ -3,6 +3,7 @@ import {Euler,Group,PerspectiveCamera,Vector3} from 'three';
 import {courses,roundsOf,type Partner} from './course';
 import {Leader} from './pace';
 import {catalog,padsOf} from './patterns';
+import {trails} from './trails';
 import {posture,random} from './routine';
 import {BLOCK,Round,facing,tilt,type Fist,type RoundEvent} from './session';
 import {housing} from './housing';
@@ -30,7 +31,8 @@ describe('파트너 코스의 동작 카드',()=>{
     }
     const used=new Set<string>();
     for(let seed=1;seed<=32;seed++)for(const r of roundsOf('relay',random(seed),[...used]))used.add(r.exercise.key!);
-    expect(used.size).toBe(catalog.length);
+    const normal=trails.filter(p=>p.grid===6||p.grid===8);
+    expect(used).toEqual(new Set([...catalog,...normal].map(p=>p.key)));
   });
   it('좌우 도형은 세트 경계에서도 손을 바꾸고 낮은 자세 뒤에는 일어선다',()=>{
     for(const p of catalog){
@@ -79,7 +81,8 @@ describe('파트너 코스의 동작 카드',()=>{
         const edge=new Vector3(.062,-.048,BLOCK.depth).multiplyScalar(round.scale).applyEuler(rot).add(pos);
         expect(round.distance(step,edge)).toBeLessThan(1e-6);
         expect(Math.atan2(Math.abs(step.x),-step.z),p.key).toBeLessThanOrEqual(step.z===0?Math.PI/2:Math.PI*.36);
-        if(step.z===0)expect(step.need).toMatch(/^pivot[LR]$/);
+        if(step.flow)expect(step.need).toBeUndefined();
+        else if(step.z===0)expect(step.need).toMatch(/^pivot[LR]$/);
         const goal=posture(step.need),body=goal.shift*1.5,down=goal.drop?goal.drop+.09:0;
         const shoulder=(step.hand==='L'?-.176:step.hand==='R'?.176:Math.sign(step.x)*.176);
         const across=shoulder*step.x<0?.16:0;
@@ -108,5 +111,16 @@ describe('파트너 코스의 동작 카드',()=>{
     expect(mark.position.x).toBeLessThan(0);
     view.lookAt(low);view.updateMatrixWorld();pointer.update(view,low,'L');
     expect(mark.visible).toBe(false);
+  });
+  it('한쪽 끝을 보고 있을 때 반대편 90도 표적까지 정면을 거쳐 안내한다',()=>{
+    const room=new Group(),cue=new DirectionCue(room),view=new PerspectiveCamera();
+    view.position.y=1.6;
+    for(const dir of [-1,1]){
+      view.lookAt(dir,1.6,0);view.updateMatrixWorld();
+      cue.update(view,new Vector3(-dir*.635,1.6,0));
+      const mark=room.children[0];
+      expect(mark.visible).toBe(true);
+      expect(mark.position.z).toBeLessThan(0);
+    }
   });
 });

@@ -1,3 +1,4 @@
+import {levels,levelOf,bestKey,type Intensity} from './intensity';
 import {shells,venues,type Shell} from './choices';
 import type {Board} from '../menu/boards';
 import {C,baseURL,ellipsis,rule,write} from '../menu/graphics';
@@ -7,20 +8,20 @@ import {courses,minutesOf,relayOrder,type Partner} from './course';
 import {BLOCK_COLORS,drawMark,skinOf,skins,type Skin} from './skins';
 
 /** What stays between visits. `heard` keeps the last songs, so the next set brings others. */
-export interface Store {coach:Partner;outfit:Outfit;skin:Skin;shell:Shell;venue:string;best:Record<string,number>;heard:string[];
+export interface Store {level:Intensity;coach:Partner;outfit:Outfit;skin:Skin;shell:Shell;venue:string;best:Record<string,number>;heard:string[];
   /** The player was here last, so the title opens on this mode again. */
   open?:boolean}
 const KEY='vrgym.hiit';
 export function readStore(raw:string|null):Store{
   let s:Partial<Store>={};try{s=JSON.parse(raw||'{}')??{};}catch{/* first visit */}
-  return {coach:partners.some(p=>p.id===s.coach)?s.coach!:'relay',outfit:s.outfit==='casual'?'casual':'gym',skin:skinOf(s.skin).id,shell:shells.find(t=>t.id===s.shell)?.id??'random',venue:venues.find(t=>t.id===s.venue)?.id??'random',best:s.best&&typeof s.best==='object'?s.best:{},heard:Array.isArray(s.heard)?s.heard.filter(id=>typeof id==='string'):[],open:s.open===true};
+  return {level:levelOf(s.level).id,coach:partners.some(p=>p.id===s.coach)?s.coach!:'relay',outfit:s.outfit==='casual'?'casual':'gym',skin:skinOf(s.skin).id,shell:shells.find(t=>t.id===s.shell)?.id??'random',venue:venues.find(t=>t.id===s.venue)?.id??'random',best:s.best&&typeof s.best==='object'?s.best:{},heard:Array.isArray(s.heard)?s.heard.filter(id=>typeof id==='string'):[],open:s.open===true};
 }
 export const partners:readonly {id:Partner;name:string;color:string}[]=[...coaches,{id:'relay',name:'이어달리기',color:'#5fe3c0'}];
 const load=():Store=>{let raw:string|null=null;try{raw=localStorage.getItem(KEY);}catch{/* private window */}return readStore(raw);};
 
-const W=958,H=794,CARD={w:293,h:226},FACE=132;
+const W=958,H=794,CARD={w:293,h:194},FACE=119;
 const WEAR={x:646,y:603,w:137,h:62};
-const cell=(i:number)=>({x:28+i%3*304.5,y:112+Math.floor(i/3)*239,...CARD});
+const cell=(i:number)=>({x:28+i%3*304.5,y:177+Math.floor(i/3)*207,...CARD});
 function skinPicker(c:CanvasRenderingContext2D,board:Board,selected:Skin){
   write(c,'표적 스킨',332,54,26,C.edge,'right',120,'',700);
   skins.forEach((skin,i)=>{
@@ -52,17 +53,23 @@ export class HiitLobby implements PartnerPage {
   chosen?:()=>void;
   private faces=new Map<string,HTMLImageElement>();private notice='';private bad=false;private asked=new Set<string>();
   readonly startable=true;
+  get level(){return this.store.level;}
   get partner(){return this.store.coach;}
   get outfit(){return this.store.outfit;}
   /** The player chose this mode, on the title or in the lobby. */
   get opened(){return this.store.open===true;}
   /** What the loading card says. */
-  get card(){const id=this.partner;return {title:partners.find(p=>p.id===id)!.name,detail:`${courses[id].order.length}라운드  ·  약 ${minutesOf(id)}분`};}
+  get card(){const id=this.partner;return {title:partners.find(p=>p.id===id)!.name,detail:`${levelOf(this.level).name} · ${courses[id].order.length}라운드 · 약 ${minutesOf(id,this.level)}분`};}
   keep(){try{localStorage.setItem(KEY,JSON.stringify(this.store));}catch{/* private window */}}
   say(text:string,bad=false){if(this.notice===text&&this.bad===bad)return;this.notice=text;this.bad=bad;this.changed?.();}
   open(shown:boolean){this.store.open=shown;this.keep();this.chosen?.();}
   /** Changing the targets never reloads the coach or restarts the voice sample. */
   choose(id:string){
+    const level=levels.find(l=>id==='intensity-'+l.id);
+    if(level){
+      if(this.level===level.id)return;
+      this.store.level=level.id;this.notice='';this.keep();this.changed?.();this.chosen?.();return;
+    }
     const change=/^(shell|venue)-(prev|next)$/.exec(id);
     if(change){
       const key=change[1] as 'shell'|'venue',items=key==='shell'?shells:venues;
@@ -91,20 +98,31 @@ export class HiitLobby implements PartnerPage {
     board.paint(c=>{
       write(c,'HIIT',36,53,48,C.cream,'left',undefined,'',750);
       skinPicker(c,board,this.store.skin);
-      rule(c,28,99,902);
+      rule(c,28,94,902);
+      write(c,'운동 강도',32,135,27,C.edge,'left',121,'',700);
+      levels.forEach((level,i)=>{
+        const x=164+i*139,y=104,w=132,h=61,on=level.id===this.level;
+        c.fillStyle=on?'#78E5D2':'#153747';c.fillRect(x,y,w,h);
+        write(c,level.name,x+w/2,y+h/2+1,29,on?'#072330':C.cream,'center',w-8,'',on?800:650);
+        board.mark('partner/intensity-'+level.id,{x,y,w,h});
+      });
+      write(c,levelOf(this.level).note,926,135,25,C.edge,'right',340);
       partners.forEach((p,i)=>{
         const {x,y,w,h}=cell(i),on=p.id===coach,face=this.faces.get(this.look(p.id)),left=x+FACE+18,room=w-FACE-28;
         c.fillStyle=on?'#1D5B66':'#123447C0';c.fillRect(x,y,w,h);
         c.fillStyle=p.color+(on?'59':'2E');c.fillRect(x,y,FACE,h);
         if(face){const k=Math.max(FACE/face.width,h/face.height),dw=face.width*k,dh=face.height*k;c.save();c.beginPath();c.rect(x,y,FACE,h);c.clip();c.drawImage(face,x+(FACE-dw)/2,y+(h-dh)/2,dw,dh);c.restore();}
-        write(c,p.name,left,y+45,32,C.cream,'left',room,'',750);
-        write(c,`약 ${minutesOf(p.id)}분`,left,y+95,36,on?C.mint:C.cream,'left',room,'',700);
-        write(c,`${courses[p.id].order.length}라운드`,left,y+138,26,C.lavender,'left',room);
-        if(best[p.id]){write(c,'최고',left,y+173,20,C.edge);write(c,best[p.id].toLocaleString('en-US'),left,y+199,26,C.cream,'left',room,'',700);}
+        write(c,p.name,left,y+36,32,C.cream,'left',room,'',750);
+        write(c,`약 ${minutesOf(p.id,this.level)}분`,left,y+82,34,on?C.mint:C.cream,'left',room,'',700);
+        write(c,`${courses[p.id].order.length}라운드`,left,y+121,25,C.lavender,'left',room);
+        const record=best[bestKey(p.id,this.level)];
+        if(record){
+          write(c,'최고',left,y+162,21,C.edge);
+          write(c,record.toLocaleString('en-US'),left+room,y+162,24,C.cream,'right',room-46,'',700);
+        }
         c.strokeStyle=on?'#78E5D2':'#80C4D85A';c.lineWidth=on?6:1.5;c.strokeRect(x+(on?3:1),y+(on?3:1),w-(on?6:2),h-(on?6:2));
         board.mark('partner/'+p.id,{x,y,w,h});
       });
-      const name=partners.find(p=>p.id===coach)!.name;
       write(c,this.notice||ellipsis(c,courses[coach].note,590,30,650),36,634,30,this.bad?C.coral:C.cream,'left',590,'',650);
       for(const key of ['shell','venue'] as const){
         const isShape=key==='shell',x=isShape?28:446,w=isShape?402:484,y=680,h=65;
@@ -127,6 +145,6 @@ export class HiitLobby implements PartnerPage {
         write(c,o.name,r.x+r.w/2,r.y+r.h/2+1,28,fixed?C.lavender:C.cream,'center',r.w-12,'',on?750:600);
         if(!fixed)board.mark('partner/'+o.id,r);
       });
-    },['partner-page',coach,outfit,this.store.skin,this.store.shell,this.store.venue,this.notice,this.faces.size,best[coach]??0].join('/'));
+    },['partner-page',coach,outfit,this.level,this.store.skin,this.store.shell,this.store.venue,this.notice,this.faces.size,best[bestKey(coach,this.level)]??0].join('/'));
   }
 }

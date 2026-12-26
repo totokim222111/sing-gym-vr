@@ -52,7 +52,7 @@ export class Board {
       // Two short lines read faster than one long one.
       const [a,b='']=e.hint.split(/, |\. /);fitted(c,a,.10*u,.535*u,.078*u,.98*u,SOFT);fitted(c,b,.10*u,.645*u,.078*u,.98*u,SOFT);
       c.fillStyle='rgba(160,185,220,.20)';c.fillRect(1.16*u,.12*u,2,.54*u);c.fillRect(1.84*u,.12*u,2,.54*u);
-      text(c,'세트',2.02*u,.255*u,.090*u,SOFT);text(c,'점수',2.02*u,.555*u,.090*u,SOFT);
+      text(c,e.grid?'타격':'세트',2.02*u,.255*u,.090*u,SOFT);text(c,'점수',2.02*u,.555*u,.090*u,SOFT);
       const wide=2.80/total,now=Math.min(at,total-1);for(let i=0;i<total;i++)plate(c,(.10+wide*i)*u,.735*u,(wide-.016)*u,.022*u,.010*u,i<now||more.extra?color:i===now?GOLD:'rgba(160,185,220,.26)');
       if(more.title)fitted(c,'♪ '+more.title,.10*u,.835*u,.068*u,1.85*u,SOFT);
       if(more.left!==undefined)text(c,more.left<75?'이제 1분 남짓':`약 ${Math.round(more.left/60)}분 남음`,2.90*u,.835*u,.068*u,SOFT,'right');

@@ -23,5 +23,6 @@ export const demoPace:Record<ExerciseId,number>={squat:1.0,side:1.1,punch:.36,tw
 
 /** Mixed sets change tempo within the lap. The clock and the demo always use the same duration. */
 export function stepTime(id:ExerciseId,step:Step){
+  if(step.flow)return step.z===0?.52:.38;
   return step.z===0?1.18:demoPace[step.move??id];
 }

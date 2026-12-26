@@ -84,6 +84,9 @@ for(const [i,layout] of ['acgi','bdfh','abcfihgd','bgi','ach','jklm','adgfic','a
   book.push({...exercise('react'),key:'lights-'+i,family:'lights',pads,cross:.42});
 }
 for(const route of circuits())add(route.id,route.family,route.title,route.hint,route.steps,route.pace,route.turn);
+for(const p of book)if(['zigzag','triangle','square'].includes(p.family)){
+  p.steps=p.steps.map(s=>({...s,flow:true}));
+}
 export const catalog:readonly Pattern[]=book;
 export const padsOf=(e:Exercise)=>e.pads??reactPads;
 
@@ -91,8 +94,8 @@ export const padsOf=(e:Exercise)=>e.pads??reactPads;
  * History is committed only when the player actually enters a round. */
 export function deal(next:()=>number,recent:readonly string[]=[]){
   const history=[...recent],seen=new Set<string>(),families=new Set<string>(),started=new Set<ExerciseId>();
-  return (id:ExerciseId,preferred?:string)=>{
-    let options=catalog.filter(e=>e.id===id&&!seen.has(e.key));
+  return (id:ExerciseId,preferred?:string,source:readonly Pattern[]=catalog)=>{
+    let options=source.filter(e=>e.id===id&&!seen.has(e.key));
     if(!started.has(id)&&id!=='react')options=options.filter(e=>e.key!==id+'-again');
     started.add(id);
     const unused=options.filter(e=>!history.includes(e.key));

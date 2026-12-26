@@ -1,6 +1,6 @@
 import type {CoachId} from './names';
 import {random,type Exercise,type ExerciseId} from './routine';
-import {deal} from './patterns';
+import {workoutDeck,type Intensity} from './intensity';
 import {stepTime} from './pace';
 
 /** The player only chooses a partner. The partner decides the rounds, their length and the breaks, so records stay comparable. */
@@ -27,14 +27,14 @@ export type Mark='half'|'last'|'more';
 export interface CourseRound {exercise:Exercise;coach:CoachId;seconds:number;
   /** How often this movement group came up before. */
   seen:number;mark?:Mark}
-export function roundsOf(partner:Partner,next=Math.random,recent:readonly string[]=[]):CourseRound[]{
-  const draw=deal(next,recent);
+export function roundsOf(partner:Partner,next=Math.random,recent:readonly string[]=[],level:Intensity='normal'):CourseRound[]{
+  const draw=workoutDeck(level,next,recent);
   const {order,work,encore}=courses[partner],seen=new Map<ExerciseId,number>(),half=Math.ceil(order.length/2);
   const make=(id:ExerciseId,i:number,seconds:number,mark?:Mark):CourseRound=>{
     const n=seen.get(id)??0;seen.set(id,n+1);
     // In the relay everyone leads once per lap, each time with another exercise and never twice in a row.
-    const focus=id===T&&n===0?'pivot':id===P&&n===1?'combo':id===I&&n===0?'travel':id===S&&n===1?'rise':undefined;
-    return {exercise:draw(id,focus),coach:partner==='relay'?relayOrder[(i+Math.floor(i/5))%5]:partner,seconds,seen:n,...(mark?{mark}:{})};
+    return {exercise:draw(id,n),coach:partner==='relay'?relayOrder[(i+Math.floor(i/5))%5]:partner,
+      seconds:level==='easy'?seconds-5:seconds,seen:n,...(mark?{mark}:{})};
   };
   const out=order.map((id,i)=>make(id,i,work,i===order.length-1?'last':i===half?'half':undefined));
   if(encore)out.push(make(encore.id,out.length,encore.work,'more'));
@@ -49,32 +49,36 @@ export interface Script extends CourseRound {
   at:number;show:number;length:number;change:boolean;ten:string}
 export interface Speaker {draw(coach:CoachId,situation:string):string;duration(coach:CoachId,id:string):number}
 const FIRST=15,HALF=24,CATCH=.35,GAP=.16,COUNT=3.5;
-export function script(partner:Partner,voice:Speaker,next=Math.random,recent:readonly string[]=[]):Script[]{
-  const rounds=roundsOf(partner,next,recent),{rest}=courses[partner];
+export function script(partner:Partner,voice:Speaker,next=Math.random,recent:readonly string[]=[],level:Intensity='normal'):Script[]{
+  const rounds=roundsOf(partner,next,recent,level),{rest}=courses[partner];
+  const hard=level==='hard',easy=level==='easy';
   return rounds.map((r,i)=>{
     const before=rounds[i-1]?.coach,change=before!==undefined&&before!==r.coach,id=r.exercise.id,say=(s:string)=>voice.draw(r.coach,s);
     // The last round and the extra one are announced by whoever leads them, at once. Otherwise the player is told to breathe first.
     const straight=!change&&(r.mark==='last'||r.mark==='more');
-    const ending=before&&!straight?voice.draw(before,r.mark==='half'?'half':'rest'):'';
-    const opener=r.mark==='last'||r.mark==='more'?say(r.mark):change?say('relay'):'';
+    const ending=before&&!straight&&(!hard||r.mark==='half')?voice.draw(before,r.mark==='half'?'half':'rest'):'';
+    const opener=r.mark==='last'||r.mark==='more'?say(r.mark):change&&!hard?say('relay'):'';
     // Recorded counts and directions belong only to the drill they describe.
     const {family,key}=r.exercise;
     const precise=key===id+'-first'||id==='react'||id==='punch'&&family!=='combo';
-    const cues=family==='combo'?['intro-punch']:family==='pivot'?['intro-twist']:key===id+'-again'&&id!=='react'?['again-'+id]:family==='forward'?['how-react']:
+    const cues=r.exercise.grid?['how-react']:hard?['intro-'+id]:family==='combo'?['intro-punch']:family==='pivot'?['intro-twist']:key===id+'-again'&&id!=='react'?['again-'+id]:family==='forward'?['how-react']:
       ['intro-'+id,...(r.seen===0?[precise?'how-'+id:'how-react']:[])];
     const lines=[...(opener?[opener]:[]),...cues.map(say)];
-    const told=ending?voice.duration(before!,ending)+CATCH:0,at=r.mark==='half'?Math.max(10,told):told,swap=change?CATCH:0;
+    const told=ending?voice.duration(before!,ending)+CATCH:0,at=r.mark==='half'?Math.max(hard?4:10,told):told,swap=change?CATCH:0;
     const speech=lines.reduce((s,l)=>s+voice.duration(r.coach,l)+GAP,0);
     const show=at+swap+(opener?voice.duration(r.coach,opener):0);
-    // Show a complete route before the player's preview pads rise. Reaction targets are random.
+    // Long continuous drills show a sample, then resume from the first pad on "go".
     const cycle=r.exercise.steps.reduce((n,s)=>n+s.hits*stepTime(id,s),0);
+    const demo=r.exercise.grid?Math.min(cycle,hard?5.4:7):cycle;
+    const minimum=hard?(i===0?11:r.mark==='half'?14:8):
+      (r.mark==='half'?HALF:r.seen===0?FIRST:rest)+(easy?5:0);
     return {...r,ending,lines,at,show,change,ten:say('ten'),
-      length:Math.max(r.seen===0?FIRST:r.mark==='half'?HALF:rest,at+swap+speech+COUNT,show+cycle+2.6)};
+      length:Math.max(minimum,at+swap+speech+COUNT,show+demo+2.6)};
   });
 }
 export const secondsOf=(rounds:readonly {length:number;seconds:number}[],from=0)=>rounds.slice(from).reduce((s,r)=>s+r.length+r.seconds,0);
 /** For the menu, before anything is recorded or drawn: usual lengths of the spoken lines. */
-export function minutesOf(partner:Partner){
+export function minutesOf(partner:Partner,level:Intensity='normal'){
   const usual:Speaker={draw:(_c,s)=>s,duration:(_c,s)=>/^how/.test(s)?4.4:/^again|^more/.test(s)?3.6:2.8};
-  return Math.round((8+secondsOf(script(partner,usual,random(7))))/60);
+  return Math.round((8+secondsOf(script(partner,usual,random(7),[],level)))/60);
 }
