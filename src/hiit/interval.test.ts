@@ -51,14 +51,16 @@ it('prescribes a full repeated lap including returns and 90 degree turns',()=>{
 it('gives signed distances to exactly the same gate that accepts a strike',()=>{
   const delta={x:0,y:0,z:0},head={x:0,y:1.6,z:0};
   expect(remaining('strideL',head,1.6,delta)).toBe(false);
-  expect(delta).toEqual({x:-.10,y:-.25,z:-.20});
-  head.x=-.1;head.y-=.25;head.z=-.19;
-  expect(remaining('strideL',head,1.6,delta)).toBe(false);
-  expect(delta.z).toBeCloseTo(-.01);
-  head.z=-.20;
+  expect(delta).toEqual({x:0,y:-.25,z:0});
+  head.x=.65;head.y-=.25;head.z=-.52;
   expect(remaining('strideL',head,1.6,delta)).toBe(true);
   expect(remaining('center',head,1.6,delta)).toBe(false);
-  expect(delta.y).toBeCloseTo(.12);expect(delta.z).toBeCloseTo(.095);
+  expect(delta.y).toBeCloseTo(.09);expect(delta.z).toBe(0);
+  head.y=1.6;
+  for(const need of ['left','right','wideL','wideR','pivotL','pivotR','center'] as const){
+    expect(remaining(need,head,1.6,delta)).toBe(true);
+    expect(delta).toEqual({x:0,y:0,z:0});
+  }
   expect(remaining('sink',{x:0,y:1.12,z:0},1.6,delta)).toBe(true);
 });
 

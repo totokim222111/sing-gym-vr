@@ -3,10 +3,11 @@ import {createHash,randomUUID} from 'node:crypto';
 import {mkdir,readFile,rename,writeFile,lstat} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import sharp from 'sharp';
+import {Matrix4,Vector3} from 'three';
 import {Coach} from '../../src/hiit/coach';
 import {coaches,lookOf,outfits,type CoachId} from '../../src/hiit/names';
-import {reach,REACH} from '../../src/hiit/choreography';
-import {catalog} from '../../src/hiit/patterns';
+import {reach,REACH,blockFor,handFor} from '../../src/hiit/choreography';
+import {routes} from '../../src/hiit/intensity';
 import {Leader} from '../../src/hiit/pace';
 
 const live=resolve('public/models/hiit'),argv=process.argv.slice(2),apply=argv.includes('--apply');
@@ -34,7 +35,9 @@ async function check(data:Buffer,name:string,id:CoachId,song:boolean){
   const tris=primitives.reduce((n,p)=>n+g.accessors[p.indices].count/3,0);
   if(primitives.length>2||!Number.isInteger(tris)||tris<1||tris>=(song?33000:46000))throw Error('메시 또는 삼각형 예산 초과 '+tris);
   if(!song&&tris>42000)console.warn(name,'HIIT 권장 42,000개 초과',tris);
-  const coach=await Coach.parse(id,Uint8Array.from(data).buffer,'');
+  const coach=await Coach.parse(id,Uint8Array.from(data).buffer,'',!song);
+  const steel=coach.gloves?.mesh;
+  if(!!steel===song||steel&&(steel.count!==2||tris+steel.geometry.index!.count/3*steel.count>=46000))throw Error('글러브 설정 또는 삼각형 예산 초과 '+name);
   if(coach.look!==name||coach.meshes.length!==primitives.length||coach.meshes.some(m=>!m.material.map?.image?.width))throw Error('의상·스킨·텍스처 확인 실패');
   const shapes=id==='deepseek'?['blinkL','blinkR','smile','aa']:['blink','joy','fun','aa'];
   shapes.push('ArmPress_L','ArmPress_R','ArmSweep_L','ArmSweep_R');
@@ -43,11 +46,27 @@ async function check(data:Buffer,name:string,id:CoachId,song:boolean){
   const {eye,shoulder,arm}=coach.rig;
   if(!(eye>1&&eye<2.1&&shoulder<eye&&arm>.3&&arm<1))throw Error('미터 단위와 기본 자세를 확인하세요.');
   const pose=coach.goal;
-  for(const p of catalog){
+  for(const p of routes){
     const demo=new Leader(p);
     reach(pose,{eye,shoulder,arm},demo.step,p.id,REACH,1,0);coach.hold(pose,1/72);
     coach.root.updateMatrixWorld(true);
+    if(steel&&!steel.instanceMatrix.array.every(Number.isFinite))throw Error('글러브 변환 오류 '+p.key);
     for(const m of coach.meshes)if(m.skeleton.bones.some(b=>!b.matrixWorld.elements.every(Number.isFinite)))throw Error('관절 오류 '+p.key);
+  }
+  // Validate the strike point in model space, before animation smoothing.
+  if(coach.gloves){
+    const frame=new Matrix4(),knuckles=new Vector3();
+    let worst=0;
+    for(const p of routes)for(const step of p.steps)for(let hit=0;hit<(step.hand==='B'?2:1);hit++){
+      reach(pose,coach.rig,step,p.id,REACH,1,hit);
+      coach.rig.apply(pose);
+      coach.gloves.update();
+      coach.gloves.mesh.getMatrixAt(handFor(step,hit),frame);
+      const gap=knuckles.set(0,0,.12).applyMatrix4(frame).distanceTo(blockFor(step,coach.rig));
+      if(!(gap<.055))throw Error(name+' 글러브 타점 확인 '+p.key+' '+gap);
+      worst=Math.max(worst,gap);
+    }
+    console.log(name,'글러브 최대 중심 거리 (m)',worst);
   }
   return tris;
 }

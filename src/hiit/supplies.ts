@@ -52,9 +52,9 @@ export class Supplies {
     need(own[0].coach,opening);need(own.at(-1)!.coach,closing);
     own.forEach((r,i)=>{
       if(r.ending)need(own[i-1].coach,r.ending);need(r.coach,...r.lines,r.ten,'count_3','count_2','count_1','count_go',...voice.ids(r.coach,'fix-hand'),...voice.ids(r.coach,'faster'));
-      if(r.exercise.id!=='react')need(r.coach,...voice.ids(r.coach,`fix-${r.exercise.id}`));
-      if(r.exercise.id==='side'||r.exercise.family==='combo')need(r.coach,...voice.ids(r.coach,'fix-squat'));
-      if(r.exercise.family==='combo'||r.exercise.family==='rise')need(r.coach,...voice.ids(r.coach,'fix-side'));
+      if(r.exercise.id==='punch')need(r.coach,...voice.ids(r.coach,'fix-punch'));
+      if(r.exercise.id==='twist')need(r.coach,...voice.ids(r.coach,'fix-twist'));
+      if(r.exercise.steps.some(s=>s.need))need(r.coach,...voice.ids(r.coach,'fix-squat'));
     });
     // One coach brings all her shouts. In the relay each has three rounds, so a hand of them is enough.
     for(const c of new Set(own.map(r=>r.coach)))for(const s of ['push','set'] as const){const all=voice.ids(c,s);need(c,...(partner==='relay'?Array.from({length:Math.min(7,all.length)},()=>voice.draw(c,s)):all));}

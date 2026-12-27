@@ -62,7 +62,7 @@ export class Momentum {
       const cut=h.goal.distanceTo(h.last)>6.5*dt;
       const goal=[h.goal.x,h.goal.y,h.goal.z],old=[h.last.x,h.last.y,h.last.z],push=[jx,jy,jz];
       h.s.forEach((f,k)=>{if(fresh){f.x=goal[k];f.v=0;return;}f.v-=push[k]*loose;follow(f,goal[k],hz,damp,dt,cut?0:(goal[k]-old[k])*lead,STRONG);});
-      h.last.copy(h.goal);p.hands[i].set(h.s[0].x+this.at.x,h.s[1].x+this.at.y,h.s[2].x+this.at.z);p.snap[i]=h.snap;
+      h.last.copy(h.goal);p.hands[i].set(h.s[0].x+this.at.x,h.s[1].x+this.at.y,h.s[2].x+this.at.z);p.snap[i]=h.snap;p.extension[i]=g.extension[i];
     }
     // Breath grows with the work and calms down again slowly.
     const now=Math.min(1,Math.abs(b.drop.v)*.9+Math.abs(b.twist.v)*.25+Math.abs(b.shift.v)*.8);this.effort+=(now-this.effort)*(1-Math.exp(-(now>this.effort?.55:.16)*dt));

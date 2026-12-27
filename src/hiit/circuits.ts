@@ -8,16 +8,16 @@ const flip=(d:Side):Side=>d<0?1:-1;
 function station(move:Move,d:Side,x:number,y:number,z:number,need?:Need){
   return {...step(hand(d),x*d,y,-z,need),move};
 }
-const high=(d:Side)=>station('squat',d,.24,1.075,.44,'stand');
-const squat=(d:Side,low=false)=>station('squat',d,.26,low?.39:.50,.44,low?'sink':'deep');
-const wide=(d:Side,h=.85)=>station('side',d,.76,h,.40,d<0?'wideL':'wideR');
+const high=(d:Side)=>station('squat',d,.24,1.075,.555,'stand');
+const squat=(d:Side,low=false)=>station('squat',d,.26,low?.39:.50,.51,low?'sink':'deep');
+const wide=(d:Side,h=.85)=>station('side',d,1.04,h,.545,d<0?'wideL':'wideR');
 const lunge=(d:Side,front=false)=>front
-  ?station('side',d,.32,.63,.76,d<0?'strideL':'strideR')
-  :station('side',d,.68,.59,.38,d<0?'reachL':'reachR');
-const upright=(d:Side)=>station('side',d,.15,.95,.45,'center');
-const turn=(d:Side,h=.86)=>station('twist',d,.635,h,0,d<0?'pivotL':'pivotR');
-const front=(d:Side,h=.86)=>station('twist',d,.23,h,.53,'center');
-const burst=(hits:number):Step=>({...step('B',0,.88,-.53,undefined,hits),move:'punch'});
+  ?station('side',d,.32,.63,.965,d<0?'strideL':'strideR')
+  :station('side',d,1,.59,.485,d<0?'reachL':'reachR');
+const upright=(d:Side)=>station('side',d,.2,.95,.62,'center');
+const turn=(d:Side,h=.86)=>station('twist',d,.755,h,0,d<0?'pivotL':'pivotR');
+const front=(d:Side,h=.86)=>station('twist',d,.23,h,.645,'center');
+const burst=(hits:number):Step=>({...step('B',0,.88,-.68,undefined,hits),move:'punch'});
 
 /** A lap has a fixed order and a recovery stroke. The same sequence repeats to the bell.
  * Positions are relative to the standing origin, so changing one's gaze cannot move a station. */

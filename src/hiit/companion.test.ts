@@ -2,6 +2,9 @@ import {readFileSync} from 'node:fs';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import * as T from 'three';
 import {Companion,companionFile} from './companion';
+import {Coach} from './coach';
+import {reach,REACH,blockFor,handFor} from './choreography';
+import {exercise} from './routine';
 import {coaches,outfits} from './names';
 import {placeCompanion,TrainingPartner} from '../partner/index';
 import {PartnerTrack} from '../partner/track';
@@ -28,6 +31,7 @@ it.each(looks)('$file hits on time, keeps her feet on the stage and stays below 
   const {file:bytes,json}=model(file),triangles=json.meshes.flatMap((m:{primitives:{indices:number}[]})=>m.primitives).reduce((n:number,p:{indices:number})=>n+json.accessors[p.indices].count/3,0);
   expect(triangles).toBeLessThan(33_000);
   const her=await Companion.parse(id,bytes,''),{coach,unit}=her,point=new T.Vector3();
+  expect(coach.gloves).toBeUndefined();
   for(const chart of [boxing,sword]){
     const track=new PartnerTrack(chart);
     for(let frame=0;frame<=12*36;frame++){
@@ -73,5 +77,29 @@ it('stands beside the lane on either side, never taller than the player sees',()
     expect(Math.sign(stage.position.x)).toBe(side==='left'?-1:1);expect(Math.abs(stage.position.x)).toBeGreaterThanOrEqual(1.5);
     expect(stage.position.z).toBeLessThan(-2.4);
     if(size<=100)expect(stage.position.y+stage.scale.x*.98).toBeLessThan(eye+.02);
+  }
+});
+
+it('HIIT 강철 글러브 한 쌍은 손목 위치와 팔뚝 방향을 따라간다',async()=>{
+  const {file}=model('models/hiit/chatjip-gym.glb');
+  const c=await Coach.parse('chatjip',file,''),mesh=c.gloves!.mesh;
+  expect(mesh.count).toBe(2);
+  expect(mesh.geometry.index!.count/3*mesh.count).toBeLessThan(4000);
+  for(const key of ['punch','side','squat','twist'] as const)for(const step of exercise(key).steps){
+    reach(c.goal,c.rig,step,key,REACH,1,0);
+    c.hold(c.goal,1/72);
+    for(const i of [0,1]){
+      const m=new T.Matrix4(),axis=new T.Vector3();
+      mesh.getMatrixAt(i,m);
+      expect(m.determinant()).toBeCloseTo((c.rig.eye/1.6)**3);
+      const wrist=c.rig.joint(i===0?'R_Hand':'L_Hand').at;
+      expect(new T.Vector3().setFromMatrixPosition(m).distanceTo(wrist)).toBeLessThan(1e-5);
+      c.rig.fist(i,axis,new T.Vector3());
+      expect(new T.Vector3(0,0,1).transformDirection(m).dot(axis)).toBeCloseTo(1);
+      if(i===handFor(step,0)){
+        const target=blockFor(step,c.rig);
+        expect(new T.Vector3(0,0,.12).applyMatrix4(m).distanceTo(target)).toBeLessThan(.055);
+      }
+    }
   }
 });

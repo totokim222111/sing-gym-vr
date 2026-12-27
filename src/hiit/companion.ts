@@ -24,7 +24,7 @@ export class Companion implements Figure {
     this.level={fists:shoulder-.022,blades:shoulder-.13};
     this.root.name='partner-coach';this.root.scale.setScalar(1/this.unit);this.root.add(coach.root);
   }
-  static async parse(id:CoachId,file:ArrayBuffer,folder:string){return new Companion(await Coach.parse(id,file,folder));}
+  static async parse(id:CoachId,file:ArrayBuffer,folder:string){return new Companion(await Coach.parse(id,file,folder,false));}
   fit(p:T.Vector3,sword:boolean){
     const k=sword?BLADES:FISTS;p.set(p.x*k.x,(sword?this.level.blades:this.level.fists)+(p.y-MIDDLE)*k.y,k.out+p.z*k.z);
   }

@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {exercise,exercises,pattern,reactPads,reactStep,random,REACT_SET} from './routine';
+import {exercise,exercises,pattern} from './routine';
 import {Round,combine,resultOf,type Fist,type Point,type RoundEvent} from './session';
 
 const EYE=1.6,rest:Point={x:0,y:EYE,z:0};
@@ -19,11 +19,11 @@ const handFor=(round:Round):0|1=>round.step.hand==='R'?1:0;
 describe('HIIT 라운드',()=>{
   it('한 패턴을 끝까지 돌면 세트가 늘고 처음으로 돌아온다',()=>{
     for(const e of exercises.flatMap(x=>[x,pattern(x.id,true)])){
-      const round=new Round(e,45,EYE,3),events:RoundEvent[]=[];
+      const round=new Round(e,45,EYE),events:RoundEvent[]=[];
       let guard=0;while(round.sets<2&&guard++<80)events.push(...touch(round,handFor(round),headFor(round)));
       expect(round.sets,e.id).toBe(2);
       const sets=events.filter(x=>x.type==='set');expect(sets).toHaveLength(2);expect(sets.every(x=>x.type==='set'&&x.clean)).toBe(true);
-      if(e.id!=='react')expect(round.step).toBe(e.steps[0]);
+      expect(round.step).toBe(e.steps[0]);
     }
   });
   it('앉지 않으면 낮은 블록을 세지 않고 자세를 알려 준다',()=>{
@@ -58,32 +58,43 @@ describe('HIIT 라운드',()=>{
     const round=new Round(exercise('twist'),1,EYE);for(let i=0;i<20;i++)touch(round,handFor(round));
     const score=round.score;touch(round,handFor(round));expect(round.done).toBe(true);expect(round.score).toBe(score);
   });
-  it('반응 라운드는 같은 자리를 이어 켜지 않고, 늦으면 넘어간다',()=>{
-    const next=random(9);let last=-1;
-    for(let i=0;i<200;i++){const {pad,step}=reactStep(next,last);expect(pad).not.toBe(last);expect(step.x).toBe(reactPads[pad].x);last=pad;}
-    const round=new Round(exercise('react'),30,EYE,5),events:RoundEvent[]=[],first=round.activePad;
+  it('8타 순서는 기다려도 그대로고, 두 바퀴 모두 같은 손으로 시작한다',()=>{
+    const round=new Round(exercise('react'),30,EYE),events:RoundEvent[]=[],first=round.step;
     for(let i=0;i<30;i++)round.update(.1,rest,[away(),away()],[away(),away()],.06,events);
-    expect(events[0]).toEqual({type:'late'});expect(round.activePad).not.toBe(first);expect(round.setSize).toBe(REACT_SET);
-    touch(round,handFor(round));expect(resultOf(round).reaction).toBeGreaterThan(0);
+    expect(events).toEqual([]);expect(round.step).toBe(first);expect(round.setSize).toBe(8);
+    for(let i=0;i<16;i++){
+      expect(round.step).toBe(round.exercise.steps[i%8]);
+      touch(round,handFor(round));
+    }
+    expect(round.sets).toBe(2);expect(resultOf(round).reaction).toBeGreaterThan(0);
+  });
+  it('옆 스텝은 제자리, 지나친 위치, 반대쪽 어느 쪽에서도 닿으면 바로 센다',()=>{
+    for(const eye of [1.35,1.6,1.8]){
+      const r=new Round(exercise('side'),30,eye);
+      for(const x of [0,.76,.69,-.66]){
+        const at=r.place(r.step);
+        expect(Math.hypot(Math.abs(at.x)-.11*eye,at.z)-.10*r.scale-.06).toBeGreaterThan(.43*eye);
+        touch(r,handFor(r),{x,y:eye,z:.23},3,1/72);
+      }
+      expect(r.sets).toBe(1);
+    }
   });
   it('모든 블록이 키에 맞는 팔 길이 안에 있다',()=>{
     for(const eye of [1.35,1.6,1.8]){
       const shoulder=eye*.875,reach=.43*eye,half=.11*eye;
       const check=(x:number,y:number,z:number,hand:string,need?:string)=>{
-        const side=hand==='L'?-half:hand==='R'?half:Math.sign(x)*half,body=need==='left'?-.26*eye/1.6:need==='right'?.26*eye/1.6:0,down=need==='squat'?.30*eye/1.6:0;
+        const side=hand==='L'?-half:hand==='R'?half:Math.sign(x)*half,body=need==='left'?-.40*eye/1.6:need==='right'?.40*eye/1.6:0,down=need==='squat'?.30*eye/1.6:0;
         const across=hand!=='B'&&Math.sign(x)!==Math.sign(side)?.16*eye/1.6:0; // Turning brings the shoulder forward.
-        expect(Math.hypot(Math.abs(x-side-body)-across,y-shoulder+down,z)).toBeLessThan(reach+.06);
+        expect(Math.hypot(Math.abs(x-side-body)-across,y-shoulder+down,z+across*.9)).toBeLessThan(reach+.06);
       };
       for(const e of exercises)for(const s of [...e.steps,...pattern(e.id,true).steps])check(s.x*eye/1.6,s.y*eye,s.z*eye/1.6,s.hand,s.need);
-      for(const p of reactPads)check(p.x*eye/1.6,p.y*eye,p.z*eye/1.6,p.x<0?'L':'R');
     }
   });
-  it('두 번째 순서는 같은 자리의 블록을 다르게 돌고, 반응 라운드는 반대 손이 늘어난다',()=>{
+  it('두 번째 순서는 같은 자리의 블록을 다르게 돌고, 8타 반복도 별도 순서가 있다',()=>{
     const squats=(steps:readonly {need?:string}[])=>steps.filter((s,i)=>s.need==='squat'&&steps[(i+steps.length-1)%steps.length].need!=='squat').length;
     expect(squats(pattern('squat').steps)).toBe(1);expect(squats(pattern('squat',true).steps)).toBe(2);
     for(const id of ['side','twist'] as const)expect(pattern(id,true).steps.map(s=>s.hand).join('')).toMatch(/^(LLRR|RRLL)$/);
-    const crossed=(share?:number)=>{const next=random(4);let last=-1,n=0;for(let i=0;i<400;i++){const r=reactStep(next,last,share);last=r.pad;if((r.step.x<0)!==(r.step.hand==='L'))n++;}return n/400;};
-    expect(crossed(pattern('react',true).cross)).toBeGreaterThan(crossed()+.15);
+    expect(pattern('react',true).steps).not.toEqual(pattern('react').steps);
   });
   it('여러 번 한 운동을 한 줄로 모은다',()=>{
     const a={id:'react' as const,title:'반응 터치',score:100,sets:2,touches:16,streak:2,reaction:.6},b={...a,score:50,sets:1,touches:8,streak:1,reaction:.8},c={...a,id:'squat' as const,reaction:undefined};

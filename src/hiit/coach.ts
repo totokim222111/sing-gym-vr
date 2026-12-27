@@ -1,3 +1,4 @@
+import {Gauntlets} from './gauntlets';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -45,7 +46,8 @@ export class Coach {
   private physics:ReturnType<typeof createMotion>;
   /** The model's name: `<id>`, or `<id>-gym` in workout clothes. */
   readonly look:string;
-  private constructor(readonly id:CoachId,model:T.Object3D){
+  readonly gloves?:Gauntlets;
+  private constructor(readonly id:CoachId,model:T.Object3D,equip:boolean){
     this.root.name='hiit-coach-'+id;this.root.add(model);
     model.traverse(o=>{
       if(!(o instanceof T.SkinnedMesh))return;
@@ -58,10 +60,11 @@ export class Coach {
     const rig=id==='chatjip'?'jipi':id==='gemhwang'?'gem':id;
     // The sheet driver owns contact, hair, torso and clothing. Only run it once, after IK.
     this.physics=createMotion(T,model,rig,{external:true});
+    if(equip){this.gloves=new Gauntlets(this.rig);this.root.add(this.gloves.mesh);}
   }
-  static async parse(id:CoachId,file:ArrayBuffer,folder:string){
+  static async parse(id:CoachId,file:ArrayBuffer,folder:string,equip=true){
     const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
-    return new Coach(id,(await loader.parseAsync(file,folder)).scene);
+    return new Coach(id,(await loader.parseAsync(file,folder)).scene,equip);
   }
   get talking(){return this.speaking>.02;}
   cheer(seconds=1.4){this.cheerUntil=this.time+seconds;}
@@ -76,6 +79,7 @@ export class Coach {
     this.physics.restore();
     this.rig.apply(pose);
     this.physics.update(Math.min(dt,.05));
+    this.gloves?.update();
     this.face(dt);
   }
   private set(name:string,value:number){for(const m of this.meshes){const i=m.morphTargetDictionary?.[name];if(i!==undefined)m.morphTargetInfluences![i]=value;}}

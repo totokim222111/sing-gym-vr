@@ -18,7 +18,6 @@ import {bestKey,levelOf} from './intensity';
 import {LOOK_AHEAD} from './trails';
 import {Leader,stepTime} from './pace';
 import {posture,type Step} from './routine';
-import {padsOf} from './patterns';
 import {secondsOf,type Partner,type Script} from './course';
 import {Round,combine,resultOf,facing,tilt,targetScale,type Point,type RoundEvent,type RoundResult} from './session';
 import {Blocks,Sparks,DirectionCue} from './blocks';
@@ -83,7 +82,7 @@ function chime(notes:readonly number[],level=.16,gap=.085){
 type Phase='idle'|'welcome'|'demo'|'work'|'cooldown'|'results';
 const eyes=new EyeSamples(),events:RoundEvent[]=[];
 let phase:Phase='idle',clock=0,phaseAt=0,plan:Script[]=[],at=0,workout:Workout|undefined,round:Round|undefined,leader:Leader|undefined,results:RoundResult[]=[],total=0,eye=1.6,coach:Coach|undefined,incoming:Coach|undefined;
-let demoLength=15,showFrom=0,mix:{slot:Slot;at:number}|undefined,counted=4,praised=0,remarks=0,coachT=0,coachHit=0,lastTouch=0,pops:{x:number;y:number;z:number;yaw:number;pitch:number;hand:'L'|'R'|'B';t:number}[]=[],pulse=0,automatic=false,seed=1;
+let demoLength=15,showFrom=0,mix:{slot:Slot;at:number}|undefined,counted=4,praised=0,remarks=0,coachT=0,coachHit=0,lastTouch=0,pops:{x:number;y:number;z:number;yaw:number;pitch:number;hand:'L'|'R'|'B';t:number}[]=[],pulse=0,automatic=false;
 const since=()=>clock-phaseAt,body=(c:Coach):Body=>({eye:c.rig.eye,shoulder:c.rig.shoulder,arm:c.rig.arm});
 const enter=(p:Phase)=>{phase=p;phaseAt=clock;};
 let paused=false,ran=0,misses=0,energy:IntervalEnergy|undefined;
@@ -95,7 +94,7 @@ function show(next:Coach){for(const c of cast.values())c.root.visible=c===next;i
 function begin(){
   workout=supplies.take();if(!workout)return;automatic=!renderer.xr.isPresenting;
   voice.output.gain.value=saved.voice;music.volume=volumeGain(saved.music)*.42;
-  plan=workout.plan;at=0;results=[];total=0;round=undefined;leader=undefined;mix=undefined;seed=(Date.now()&0xffff)+1;eyes.clear();eye=saved.height&&!automatic?fallbackEye(saved.height):1.6;ran=misses=0;energy=undefined;offer();
+  plan=workout.plan;at=0;results=[];total=0;round=undefined;leader=undefined;mix=undefined;eyes.clear();eye=saved.height&&!automatic?fallbackEye(saved.height):1.6;ran=misses=0;energy=undefined;offer();
   show(cast.get(plan[0].coach)!);sign();
   const first=workout.slots[0];if(first)music.play(first.song);music.duck(saved.voice?saved.duck:1);
   store.heard=[...store.heard,...workout.slots.map(s=>s.song.id)].slice(-24);lobby.keep();
@@ -109,7 +108,7 @@ function sign(){
   board.round(r.exercise,at,count,nameOf(r.coach),colorOf(r.coach),{extra:r.mark==='more',title:songAt(at)?.song.title,left:secondsOf(plan,at)+CLOSING});
 }
 function startDemo(){
-  const r=plan[at];round=undefined;leader=new Leader(r.exercise,seed+at);counted=4;coachPop=undefined;pops=[];
+  const r=plan[at];round=undefined;leader=new Leader(r.exercise);counted=4;coachPop=undefined;pops=[];
   // The coach who led the round ends it. The next one arrives while the player catches a breath.
   showFrom=r.show;demoLength=r.length;arrival={at:r.at,done:false,change:r.change,lines:r.lines};incoming=r.change?cast.get(r.coach):undefined;
   if(r.ending)voice.say(plan[at-1].coach,r.ending);
@@ -120,7 +119,7 @@ function startDemo(){
 let arrival={at:0,done:false,change:false,lines:[] as string[]};
 let ducked=false;
 function startWork(){
-  leader=undefined;round=new Round(plan[at].exercise,plan[at].seconds,eye,seed+at);praised=remarks=0;coachT=0;coachHit=0;lastTouch=0;pops=[];
+  leader=undefined;round=new Round(plan[at].exercise,plan[at].seconds,eye);praised=remarks=0;coachT=0;coachHit=0;lastTouch=0;pops=[];
   rememberPattern(round.exercise.key,workout!.level);
   const slot=workout?.slots.find(s=>s.from===at+1);if(slot)music.cue(slot.song);
   hands.fit(eye);ducked=saved.voice>0;voice.say(plan[at].coach,'count_go');enter('work');
@@ -156,7 +155,7 @@ function react(list:RoundEvent[]){
   const id=plan[at].coach;
   for(const e of list){
     if(e.type==='touch'){
-      demoT=0;const p=round!.place(e.step),yaw=facing(p.x,p.z),power=.45+.55*Math.max(e.power,e.fast);
+      demoT=0;const p=round!.place(e.step),yaw=facing(p.x,p.z,e.step.need,round!.scale),power=.45+.55*Math.max(e.power,e.fast);
       host.hit(power,p.x);hands.gloves.hit(e.hand===0?'L':'R',clock);pulse=1;lastTouch=clock;
       haptics.hit(e.hand,punchPulse(power*.6,power>.7?'PERFECT':'GREAT'),clock);
       sparks.burst(p.x,p.y,p.z+.05,e.step.hand,e.last?12:5,e.last?1:.6+e.power*.4);
@@ -170,9 +169,7 @@ function react(list:RoundEvent[]){
       host.miss(0,-6);
       const goal=posture(e.need);
       if(goal.drop&&head.y>eye-goal.drop*round!.scale)voice.cue(id,'fix-squat',4);
-      else if(goal.shift&&!goal.forward)voice.cue(id,'fix-side',4);
     }
-    else if(e.type==='late'){misses++;host.miss(0,-5);}
   }
 }
 
@@ -221,7 +218,7 @@ function drawCoachBlocks(dt:number){
   if(phase!=='demo'||!leader||!coach||since()<showFrom)return;
   const b=body(coach),yaw=coach.root.rotation.y;
   const age=(leader.t+leader.hit)*stepTime(leader.exercise.id,leader.step);
-  const put=(s:{x:number;y:number;z:number;hand:'L'|'R'|'B'},glyph:string|undefined,bright:number,glow:number,size:number)=>{const p=blockFor(s,b);cv.set(p.x,p.y,p.z).applyAxisAngle(T.Object3D.DEFAULT_UP,yaw).add(coach!.root.position);blocks.add(cv.x,cv.y,cv.z,yaw,{hand:s.hand,skin:store.skin,age:bright===1?age:undefined,glyph,bright,pulse:glow,size:size*targetScale(s.hand)});};
+  const put=(s:Step,glyph:string|undefined,bright:number,glow:number,size:number)=>{const p=blockFor(s,b);cv.set(p.x,p.y,p.z).applyAxisAngle(T.Object3D.DEFAULT_UP,yaw).add(coach!.root.position);blocks.add(cv.x,cv.y,cv.z,yaw,{hand:s.hand,skin:store.skin,age:bright===1?age:undefined,glyph,bright,pulse:glow,size:size*targetScale(s.hand)});};
   const now=leader.step,next=leader.upcoming;
   put(now,targetLabel(store.skin,now,leader.left),1,.12+.10*Math.sin(clock*7),.62);if(next!==now)put(next,undefined,.25,0,.5);
   if(coachPop){coachPop.t+=dt/.22;if(coachPop.t<1){cv.set(coachPop.x,coachPop.y,coachPop.z).applyAxisAngle(T.Object3D.DEFAULT_UP,yaw).add(coach.root.position);blocks.add(cv.x,cv.y,cv.z,yaw,{hand:coachPop.hand,skin:store.skin,bright:1,pulse:1-coachPop.t,size:.62*targetScale(coachPop.hand)*(1+.35*coachPop.t)*(1-coachPop.t*coachPop.t)});}else coachPop=undefined;}
@@ -230,10 +227,9 @@ function drawBlocks(dt:number){
   pulse=Math.max(0,pulse-dt/.12);const scale=eye/1.6,soon=phase==='demo'&&demoLength-since()<2.6;
   const e=round?.exercise??(soon?plan[at].exercise:undefined);
   const grow=round?Math.min(1,since()/.25):soon?Math.min(1,(2.6-(demoLength-since()))/.4)*.9:0;
-  const put=(s:{x:number;y:number;z:number;hand:'L'|'R'|'B'},glyph:string|undefined,bright:number,glow:number,size:number)=>{const x=s.x*scale,y=s.y*eye,z=s.z*scale;blocks.add(x,y,z,facing(x,z),{hand:s.hand,pitch:tilt(s),skin:store.skin,age:bright===1?round?.waited:undefined,glyph,bright,pulse:glow,size:size*scale*grow*targetScale(s.hand)});};
+  const put=(s:Step,glyph:string|undefined,bright:number,glow:number,size:number)=>{const x=s.x*scale,y=s.y*eye,z=s.z*scale;blocks.add(x,y,z,facing(x,z,s.need,scale),{hand:s.hand,pitch:tilt(s),skin:store.skin,age:bright===1?round?.waited:undefined,glyph,bright,pulse:glow,size:size*scale*grow*targetScale(s.hand)});};
   const label=(s:{hand:'L'|'R'|'B';hits:number},left=s.hits)=>targetLabel(store.skin,s,left);
-  if(e&&e.id==='react')padsOf(e).forEach((p,i)=>{const lit=round&&round.activePad===i;put({...p,hand:lit?round!.step.hand:p.x<0?'L':'R'},lit?label(round!.step):undefined,lit?1:.0,lit?.12+.12*Math.sin(clock*9):0,lit?1.06:.86);});
-  else if(e&&round){
+  if(e&&round){
     const now=round.step,next=round.upcoming,steps=e.steps;
     const ready=round.formOk(now,head);
     put(now,label(now,round.hitsLeft),ready?1:.69,.10+.08*Math.sin(clock*6)+(now.hits>1?pulse*.5:0),now.hits>1?1+.05*pulse:1);
@@ -364,7 +360,7 @@ function warm(ms:number){if(warming){warming--;draw(ms);renderer.clear();}}
 /** The models that stand in the room. */
 const looks=()=>new Set([...cast.values()].map(c=>c.look));
 function strip(o:T.Object3D){
-  o.traverse(o=>{if(!(o instanceof T.Mesh))return;o.geometry.dispose();if(o instanceof T.SkinnedMesh)o.skeleton.dispose();for(const m of [o.material].flat() as T.Material[]){(m as T.MeshBasicMaterial).map?.dispose();m.dispose();}});
+  o.traverse(o=>{if(!(o instanceof T.Mesh))return;o.geometry.dispose();if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.SkinnedMesh)o.skeleton.dispose();for(const m of [o.material].flat() as T.Material[]){(m as T.MeshBasicMaterial).map?.dispose();m.dispose();}});
 }
 async function prepare(partner:Partner,outfit:Outfit,progress:(done:number)=>void,signal:AbortSignal){
   const wanted=membersOf(partner),here=looks();let done=0;const all=wanted.length*2+3,tick=()=>{signal.throwIfAborted();progress(++done/all);};

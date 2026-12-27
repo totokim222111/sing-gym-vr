@@ -1,5 +1,5 @@
 import {circuits} from './circuits';
-import {exercise,pattern,reactPads,step,type Exercise,type ExerciseId,type Need,type Pad,type Step} from './routine';
+import {pattern,sequence,step,type Exercise,type ExerciseId,type Need,type Step} from './routine';
 
 /** A route names real stations, in order. Repeated visits to one station share its position, never a hit counter.
  * Depth is positive here for readability. The player looks towards -Z. */
@@ -46,12 +46,12 @@ routes('squat',levels,'diagonal','대각선 리치','깊이 앉고 일어나며,
 
 // Side arcs use two different depths and heights. Near-side stations stay in front of the shoulders.
 const wings:Stations={
-  a:[-.39,.71,.35,'left'],b:[.39,.71,.35,'right'],c:[-.55,.95,.66,'left'],d:[.55,.95,.66,'right'],
-  e:[-.42,1.04,.39,'left'],f:[.42,1.04,.39,'right'],g:[-.54,.72,.62,'left'],h:[.54,.72,.62,'right'],
-  i:[-.62,.87,.54,'left'],j:[.62,.87,.54,'right'],
-  L:[-.58,.58,.52,'lungeL'],R:[.58,.58,.52,'lungeR'],l:[-.40,.64,.39,'lungeL'],r:[.40,.64,.39,'lungeR'],
-  A:[-.27,.62,.70,'forwardL'],B:[.27,.62,.70,'forwardR'],m:[-.16,.82,.49,'stand'],n:[.16,.82,.49,'stand'],
-  U:[-.23,1.04,.47,'stand'],V:[.23,1.04,.47,'stand'],
+  a:[-.88,.71,.4,'left'],b:[.88,.71,.4,'right'],c:[-.90,.95,.64,'left'],d:[.90,.95,.64,'right'],
+  e:[-.92,1.04,.4,'left'],f:[.92,1.04,.4,'right'],g:[-.90,.72,.61,'left'],h:[.90,.72,.61,'right'],
+  i:[-.98,.87,.505,'left'],j:[.98,.87,.505,'right'],
+  L:[-.98,.58,.54,'lungeL'],R:[.98,.58,.54,'lungeR'],l:[-.89,.64,.46,'lungeL'],r:[.89,.64,.46,'lungeR'],
+  A:[-.27,.62,.91,'forwardL'],B:[.27,.62,.91,'forwardR'],m:[-.16,.82,.64,'stand'],n:[.16,.82,.64,'stand'],
+  U:[-.23,1.04,.57,'stand'],V:[.23,1.04,.57,'stand'],
 };
 routes('side',wings,'orbit','사이드 회전','옆으로 돌며, 가까이부터 앞쪽까지',.96,0,
   ['acdb','egfh','aicbjd','ecgafdhb','agcebhdf','acfdbe','eicajdhb','cgbfheda']);
@@ -62,8 +62,8 @@ routes('side',wings,'forward','전진 런지','한 발 앞에 낮게, 제자리�
 
 // Each gold pad counts real punches. On a fixed pad the numeric counter wraps without removing the target.
 const bag:Stations={
-  a:[-.22,.89,.52],b:[.22,.89,.52],c:[0,.87,.56],d:[0,.70,.49],e:[0,1.02,.47],
-  f:[-.21,.72,.48],g:[.21,.72,.48],h:[-.22,1.01,.47],i:[.22,1.01,.47],
+  a:[-.28,.89,.665],b:[.28,.89,.665],c:[0,.87,.68],d:[0,.70,.625],e:[0,1.02,.61],
+  f:[-.30,.72,.61],g:[.30,.72,.61],h:[-.315,1.01,.59],i:[.315,1.01,.59],
 };
 for(const [family,title,hint,paths] of [
   ['fixed','한 점 연타','같은 자리를 연속으로, 치고 주먹을 회수',['c16','d12','e12','a14','b14']],
@@ -92,14 +92,14 @@ routes('twist',grid,'square','사각형','양손을 번갈아, 네 모서리를 
 routes('twist',grid,'triangle','삼각형','한 바퀴마다 첫 손 교대, 꼭짓점 세 곳을 따라',.84,0,
   ['bgi','ach','agf','cid','bdf','dfh','aec','gei'].map(s=>s+s),true);
 
-// Reaction boards are different physical layouts. The next live station is drawn without replacement of the last.
-for(const [i,layout] of ['acgi','bdfh','abcfihgd','bgi','ach','jklm','adgfic','acgei'].entries()){
-  const pads:Pad[]=[...layout].map(k=>{const [x,y,z]=grid[k];return {x,y,z:-z};});
-  book.push({...exercise('react'),key:'lights-'+i,family:'lights',pads,cross:.42});
+// Keep existing keys for recent history. Each drill teaches a repeatable eight-count.
+for(const [i,order] of ['abcfihgd','dhfbdhfb','aigcdfac','bgfcadih','acigacig','defighea','agcidfhb','icgaefbd'].entries()){
+  const right=i%2===1;
+  book.push({id:'react',key:'lights-'+i,family:'lights',title:'8타 반복',
+    hint:(right?'오른손':'왼손')+'부터 번갈아, 같은 순서로 여덟 번씩',steps:sequence(order,right),pace:.5,turn:0});
 }
 for(const route of circuits())add(route.id,route.family,route.title,route.hint,route.steps,route.pace,route.turn);
 for(const p of book)if(['zigzag','triangle','square'].includes(p.family)){
   p.steps=p.steps.map(s=>({...s,flow:true}));
 }
 export const catalog:readonly Pattern[]=book;
-export const padsOf=(e:Exercise)=>e.pads??reactPads;

@@ -1,30 +1,30 @@
 {
-  "commit": "f6d3bab1bc7ab03166281545c6efaa075e1dc5ed",
-  "tag": "cast-3d-20261226.2",
+  "commit": "c415bb12c1a4bfbdc16365cffc7690f87b664782",
+  "tag": "cast-3d-20261227.2",
   "models": {
     "chatjip": {
       "file": "chatjip/game/chatjip-game-no-jacket-high.glb",
-      "sha256": "5daaf005d84af054da3a1970bd2f7446b1b7c1da400911c067286df0cf34115b",
+      "sha256": "d08a11c060ec900a955e681c0bdcc739ee183e1e33d468f19a730f72a41a8557",
       "rig": "jipi",
-      "triangles": 74145
+      "triangles": 76436
     },
     "gemhwang": {
       "file": "gemhwang/game/gemhwang-game-high_v5.glb",
-      "sha256": "12aebcdf3e001d43f4a507c8ac1f4168772b191afdee70286e60bf39859e8c75",
+      "sha256": "da6f76491b2817150f76af78ebf74ba093088b933ca43c7e0c7b97127afd4ebf",
       "rig": "gem",
-      "triangles": 74016
+      "triangles": 81891
     },
     "claude": {
       "file": "claude/game/claude-game-high_v9.glb",
-      "sha256": "328dcd4881949f69a31d0d6cf562c119dc2af328ffeec9e373ad83deea7dc314",
+      "sha256": "5a81ac09bb3ae564964c7f4abcd538d600438c7b6a4b7720bb123e9ec04df781",
       "rig": "claude",
-      "triangles": 147534
+      "triangles": 155338
     },
     "deepseek": {
       "file": "deepseek/deepseek-game-high.glb",
-      "sha256": "24c78342d470a9be4c227336c5bc5b1d4fd8ca132e4241d28b739341c724b381",
+      "sha256": "93122338b8c83616cdd879c6bac22671d62a1f649fd9fd40c1830fe4bbdfd4e9",
       "rig": "deepseek",
-      "triangles": 268579
+      "triangles": 269509
     },
     "grok": {
       "file": "grok/grok-game-high.glb",
@@ -34,15 +34,15 @@
     },
     "chatjip-gym": {
       "file": "chatjip/workout/chatjip-workout-game-high.glb",
-      "sha256": "d3b7919d363c327e16083f4ae88e185398d3164d7231bca560cb60193104b232",
+      "sha256": "7052ba7a59200bf7d59b8cc97733d0943927a426985895747fcb6e35f9de4f1c",
       "rig": "jipi",
-      "triangles": 229567
+      "triangles": 173378
     },
     "gemhwang-gym": {
       "file": "gemhwang/workout/gemhwang-workout-game-mid.glb",
-      "sha256": "f148030304c764a11fa002c694608f84911a2333df42ff702094eaeb066e9fbf",
+      "sha256": "4dd17610d71963f4839783fc0250ebf5953778d326dfa403200d70ac3b347cca",
       "rig": "gem",
-      "triangles": 181521
+      "triangles": 113629
     },
     "claude-gym": {
       "file": "claude/workout/claude-workout-short-game-mid.glb",

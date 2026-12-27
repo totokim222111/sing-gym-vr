@@ -1,4 +1,4 @@
-import {catalog,padsOf,type Pattern} from './patterns';
+import {catalog,type Pattern} from './patterns';
 import {stepTime} from './pace';
 import {trails} from './trails';
 import {posture,type ExerciseId,type Step} from './routine';
@@ -27,10 +27,6 @@ function stance(s:Step){
  * calories. Include the return to the first pad. One long set with the same
  * cadence and position costs the same per minute as two shorter ones. */
 export function effort(p:Pattern){
-  if(p.id==='react'){
-    const pads=padsOf(p);
-    return 1+(p.cross??.28)+pads.reduce((sum,s)=>sum+Math.hypot(s.x,(s.y-.85)*1.6),0)/pads.length;
-  }
   let before=stance(p.steps.at(-1)!),work=0,seconds=0;
   for(const s of p.steps){
     const now=stance(s),beat=stepTime(p.id,s),time=beat*s.hits;

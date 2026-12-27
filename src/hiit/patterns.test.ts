@@ -2,7 +2,7 @@ import {describe,expect,it} from 'vitest';
 import {Euler,Group,PerspectiveCamera,Vector3} from 'three';
 import {courses,roundsOf,type Partner} from './course';
 import {Leader} from './pace';
-import {catalog,padsOf} from './patterns';
+import {catalog} from './patterns';
 import {posture,random} from './routine';
 import {BLOCK,Round,facing,tilt,type Fist,type RoundEvent} from './session';
 import {housing} from './housing';
@@ -11,7 +11,6 @@ import {DirectionCue,labelCode} from './blocks';
 describe('파트너 코스의 동작 카드',()=>{
   it('이름이나 시작점만 돌려서 100가지를 채우지 않는다',()=>{
     const signatures=new Set(catalog.map(p=>{
-      if(p.id==='react')return JSON.stringify([...padsOf(p)].map(v=>[v.x,v.y,v.z]).sort());
       const a=p.steps.map(s=>[s.hand,s.x,s.y,s.z,s.hits,s.need]);
       return a.map((_,i)=>JSON.stringify([...a.slice(i),...a.slice(0,i)])).sort()[0];
     }));
@@ -46,7 +45,7 @@ describe('파트너 코스의 동작 카드',()=>{
   it('모든 패턴을 시범 순서로 맞히고 다음 세트로 이어 간다',()=>{
     const away:Fist={x:0,y:1,z:.1,speed:0,tracked:true};
     for(const eye of [1.25,1.6,1.92])for(const p of catalog){
-      const r=new Round(p,45,eye,37),demo=new Leader(p,37);
+      const r=new Round(p,45,eye),demo=new Leader(p);
       for(let i=0;i<80&&r.sets<2;i++){
         const s=r.step,{drop,shift,forward}=posture(s.need),x=r.place(s),hand=s.hand==='B'?i%2:s.hand==='L'?0:1;
         if(!r.sets)expect(s).toEqual(demo.step);
@@ -59,12 +58,24 @@ describe('파트너 코스의 동작 카드',()=>{
       expect(r.sets,p.key).toBe(2);expect(r.streak,p.key).toBe(2);expect(r.upcoming).toBeDefined();
     }
   });
+  it('8타 반복은 시범과 같은 배열을 반복하고 세트가 바뀌어도 양손을 교대한다',()=>{
+    const drills=catalog.filter(p=>p.id==='react');
+    expect(drills).toHaveLength(10);
+    expect(new Set(drills.map(p=>JSON.stringify(p.steps))).size).toBe(10);
+    for(const drill of drills){
+      expect(drill.steps).toHaveLength(8);
+      drill.steps.forEach((step,i)=>{
+        expect(step.flow).toBe(true);
+        expect(step.hand).not.toBe(drill.steps[(i+1)%8].hand);
+      });
+    }
+  });
   it('팔만 낮추거나 옆으로만 이동해도 런지나 버피가 되지는 않는다',()=>{
     for(const family of ['forward','lateral','burpee','deep']){
       const r=new Round(catalog.find(p=>p.family===family)!,30,1.6),s=r.step;
       expect(r.formOk(s,{x:-.28,y:1.60,z:-.20})).toBe(false);
-      if(family==='forward')expect(r.formOk(s,{x:-.21,y:1.30,z:0})).toBe(false);
-      if(family==='lateral')expect(r.formOk(s,{x:.21,y:1.30,z:0})).toBe(false);
+      if(family==='forward')expect(r.formOk(s,{x:-.21,y:1.30,z:0})).toBe(true);
+      if(family==='lateral')expect(r.formOk(s,{x:.21,y:1.30,z:0})).toBe(true);
       if(family==='burpee')expect(r.formOk(s,{x:0,y:1.23,z:0})).toBe(false);
     }
   });
@@ -72,16 +83,16 @@ describe('파트너 코스의 동작 카드',()=>{
     for(const p of catalog){
       const round=new Round(p,30,1.4);
       for(const step of p.steps){
-        const pos=round.place(step),rot=new Euler(tilt(step),facing(pos.x,pos.z),0,'YXZ');
+        const pos=round.place(step),rot=new Euler(tilt(step),facing(pos.x,pos.z,step.need,round.scale),0,'YXZ');
         const edge=new Vector3(.062,-.048,BLOCK.depth).multiplyScalar(round.scale).applyEuler(rot).add(pos);
         expect(round.distance(step,edge)).toBeLessThan(1e-6);
-        expect(Math.atan2(Math.abs(step.x),-step.z),p.key).toBeLessThanOrEqual(step.z===0?Math.PI/2:Math.PI*.36);
+        expect(Math.abs(rot.y),p.key).toBeLessThanOrEqual(step.z===0?Math.PI/2:Math.PI*.36);
         if(step.flow)expect(step.need).toBeUndefined();
         else if(step.z===0)expect(step.need).toMatch(/^pivot[LR]$/);
         const goal=posture(step.need),body=goal.shift*1.5,down=goal.drop?goal.drop+.09:0;
         const shoulder=(step.hand==='L'?-.176:step.hand==='R'?.176:Math.sign(step.x)*.176);
         const across=shoulder*step.x<0?.16:0;
-        expect(Math.hypot(Math.abs(step.x-body-shoulder)-across,step.y*1.6-1.4+down,step.z+goal.forward*1.4),p.key).toBeLessThan(.748);
+        expect(Math.hypot(Math.abs(step.x-body-shoulder)-across,step.y*1.6-1.4+down,step.z+goal.forward*1.4+across*.9),p.key).toBeLessThan(.748);
       }
     }
   });

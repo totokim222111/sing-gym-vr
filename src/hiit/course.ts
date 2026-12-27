@@ -60,8 +60,8 @@ export function script(partner:Partner,voice:Speaker,next=Math.random,recent:rea
     const opener=r.mark==='last'||r.mark==='more'?say(r.mark):change&&!hard?say('relay'):'';
     // Recorded counts and directions belong only to the drill they describe.
     const {family,key}=r.exercise;
-    const precise=key===id+'-first'||id==='react'||id==='punch'&&family!=='combo';
-    const cues=r.exercise.grid?['how-react']:hard?['intro-'+id]:family==='combo'?['intro-punch']:family==='pivot'?['intro-twist']:key===id+'-again'&&id!=='react'?['again-'+id]:family==='forward'?['how-react']:
+    const precise=key===id+'-first'||id==='punch'&&family!=='combo';
+    const cues=id==='react'||r.exercise.grid?['how-react']:hard?['intro-'+id]:family==='combo'?['intro-punch']:family==='pivot'?['intro-twist']:key===id+'-again'?['again-'+id]:family==='forward'?['how-react']:
       ['intro-'+id,...(r.seen===0?[precise?'how-'+id:'how-react']:[])];
     const lines=[...(opener?[opener]:[]),...cues.map(say)];
     const told=ending?voice.duration(before!,ending)+CATCH:0,at=r.mark==='half'?Math.max(hard?4:10,told):told,swap=change?CATCH:0;

@@ -117,7 +117,8 @@ describe('양손 교대 연타',()=>{
     expect(new Set(cells.map(s=>s.x+','+s.y)).size).toBe(100);
     for(let i=0;i<cells.length;i++){
       const a=cells[i],b=cells[(i+1)%cells.length];
-      expect(Math.hypot(a.x-b.x,(a.y-b.y)*1.6,a.z-b.z)).toBeLessThan(.19);
+      expect((a.x===b.x)!==(a.y===b.y)).toBe(true);
+      expect(Math.hypot(a.x-b.x,(a.y-b.y)*1.6,a.z-b.z)).toBeLessThan(.21);
     }
   });
   it('continues across the lap with a stationary head, no return to guard and no minimum punch speed',()=>{

@@ -7,7 +7,7 @@ const titles={slalom:'지그재그 연타',triangle:'삼각 연타',circle:'원�
 type Shape=keyof typeof titles;
 const sizes:Record<Grid,[number,number,number]>={
   // Half-width in metres and bottom/top as fractions of standing eye height.
-  4:[.29,.65,1.00],6:[.45,.51,1.035],8:[.62,.32,1.07],10:[.79,.14,1.10],
+  4:[.36,.65,1.00],6:[.535,.51,1.035],8:[.735,.32,1.07],10:[.92,.14,1.10],
 };
 
 /** Clockwise in the player's view, including the closing edge but never the first point twice. */
@@ -56,8 +56,8 @@ function trace(shape:Shape,grid:Grid,reverse:boolean):Pattern{
     const [col,row]=points[(start+i)%points.length];
     const u=(2*col/m-1)*(reverse?-1:1),v=row/m;
     const yaw=u*(grid===10?Math.PI/2:grid===8?1.18:grid===6?.94:.68);
-    const depth=.50-.11*v-.11*Math.abs(u)*(1-v);
-    const x=rotation?.66*Math.sin(yaw):width*u;
+    const depth=.62-.19*v-.115*Math.abs(u)*(1-v);
+    const x=rotation?.76*Math.sin(yaw):width*u;
     const z=rotation?(Math.abs(yaw)===Math.PI/2?0:-depth*Math.cos(yaw)):-depth;
     const y=top-(top-bottom)*v;
     // Motion cues are attached to the route, not to the position of the headset.

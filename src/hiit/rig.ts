@@ -13,11 +13,13 @@ export interface Pose {
   heel:[number,number];footTurn:[number,number];palm:[number,number];shrug:[number,number];snap:[number,number];
   /** Per side: 0 lets the elbow hang, 1 lifts it level with the shoulder, for a hook. */
   elbow:[number,number];
+  /** Distance past the wrist to the contact point, along the forearm. Zero for bare wrists. */
+  extension:[number,number];
   breath:number;
 }
 export const createPose=():Pose=>({shift:0,drop:0,forward:0,lean:0,side:0,twist:0,
   hands:[new T.Vector3(),new T.Vector3()],feet:[new T.Vector3(),new T.Vector3()],curl:[1,1],lookYaw:0,lookPitch:0,
-  hipLean:0,hipTurn:0,hipTilt:0,heel:[0,0],footTurn:[0,0],palm:[0,0],shrug:[0,0],snap:[0,0],elbow:[0,0],breath:0});
+  hipLean:0,hipTurn:0,hipTilt:0,heel:[0,0],footTurn:[0,0],palm:[0,0],shrug:[0,0],snap:[0,0],elbow:[0,0],extension:[0,0],breath:0});
 
 const names=['C_Hips','C_Spine','C_Chest','C_UpperChest','C_Neck','C_Head',
   'R_Shoulder','R_UpperArm','R_LowerArm','R_Hand','L_Shoulder','L_UpperArm','L_LowerArm','L_Hand',
@@ -118,8 +120,8 @@ export class CoachRig {
     const j=this.joint(name);this.d.subVectors(this.joint(next).at,j.at).normalize();
     this.turn(name,this.r.setFromUnitVectors(this.d,this.c.copy(direction).normalize()));
   }
-  private limb(upper:Name,lower:Name,end:Name,goal:T.Vector3,pole:T.Vector3){
-    const u=this.joint(upper).at0,l1=u.distanceTo(this.joint(lower).at0),l2=this.joint(lower).at0.distanceTo(this.joint(end).at0);
+  private limb(upper:Name,lower:Name,end:Name,goal:T.Vector3,pole:T.Vector3,extension=0){
+    const u=this.joint(upper).at0,l1=u.distanceTo(this.joint(lower).at0),l2=this.joint(lower).at0.distanceTo(this.joint(end).at0)+extension;
     const from=this.a.copy(this.joint(upper).at),v=this.b.subVectors(goal,from),far=Math.max(.05,soften(v.length(),l1+l2));v.normalize();
     const reach=from.clone().addScaledVector(v,far),along=(l1*l1-l2*l2+far*far)/(2*far),up=Math.sqrt(Math.max(0,l1*l1-along*along));
     const side=pole.addScaledVector(v,-pole.dot(v)).normalize();
@@ -164,9 +166,9 @@ export class CoachRig {
       if(toe)toe.bone.quaternion.copy(foot.q).invert().multiply(this.q.setFromEuler(this.e.set(0,flat+spin,0)).multiply(toe.rest)).normalize();
       const hand=p.hands[i],shoulder=this.joint(s+'_UpperArm' as Name).at,high=T.MathUtils.clamp((hand.y-shoulder.y)/.35,0,1),cross=T.MathUtils.clamp(-out*hand.x/.3,0,1);
       // The shoulder blade goes along: forward with a long reach, up with a raised hand.
-      const long=T.MathUtils.clamp((hand.distanceTo(shoulder)/this.arm-.72)/.28,0,1);
+      const long=T.MathUtils.clamp((hand.distanceTo(shoulder)/(this.arm+p.extension[i])-.72)/.28,0,1);
       this.euler(s+'_Shoulder' as Name,0,-out*(.20*long*(1-high)-.10*cross),out*(.20*high+p.shrug[i]+p.breath*.012));
-      this.limb(s+'_UpperArm' as Name,s+'_LowerArm' as Name,s+'_Hand' as Name,hand,this.pole.set(out*(.55+.35*high+.75*p.elbow[i]),-1+.95*p.elbow[i],-.30-.10*p.elbow[i]));
+      this.limb(s+'_UpperArm' as Name,s+'_LowerArm' as Name,s+'_Hand' as Name,hand,this.pole.set(out*(.55+.35*high+.75*p.elbow[i]),-1+.95*p.elbow[i],-.30-.10*p.elbow[i]),p.extension[i]);
       this.grip(i,s,out,p.palm[i]);
     }
     for(const f of this.fingers)f.bone.quaternion.copy(f.q0).slerp(f.fist,p.curl[f.side]);

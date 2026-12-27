@@ -1,4 +1,4 @@
-"""Use plain sports materials and recolour badges in the baked UV layout of cast-3d-20261226.2.
+"""Use plain sports materials and recolour badges in the baked UV layout of cast-3d-20261227.2.
 Run after bake.py, before pack. The second argument is the LOGO=0 output from the wardrobe tools.
 """
 from pathlib import Path
@@ -69,7 +69,7 @@ def plain(folder):
             panel('bow/bow PBR', lambda x,y,z:abs(x)<.033, '#156466', lambda r,g,b:(b>g+6)|(r>g+20))
             panel('skirt/skirt PBR', lambda x,y,z:(x>.06)&(z>0)&(y<.99), '#424968', lambda r,g,b:(r>95)&(g>85)&(b>85))
     if name == 'deepseek':
-        panel('White/White', lambda x,y,z:(x>.005)&(y>.665)&(y<1.06)&(z>.108), '#eee6f2', lambda r,g,b:r<192)
+        panel('Apron/White', lambda x,y,z:(x>.005)&(y>.665)&(y<1.06)&(z>.108), '#eee6f2', lambda r,g,b:r<192)
     atlas.save(folder / 'atlas.png')
 
 
