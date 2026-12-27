@@ -184,7 +184,7 @@ function autoPlayer(dt:number){
     const s=round.step,p=round.place(s),need=posture(s.need);
     goalHead.set(need.shift?need.shift*1.5:p.x*.12,eye-(need.drop?need.drop+.105:0),-need.forward*1.4);
     if(s.flow)goalHead.set(p.x*.52,eye-Math.max(0,.84-s.y)*eye*.55,0);
-    demoT+=dt/(s.hand==='B'?.35:round.exercise.pace*.92);const h=s.hand==='L'?0:s.hand==='R'?1:round.touches%2,k=Math.sin(Math.min(1,demoT)*Math.PI/2);
+    demoT+=dt/(s.hand==='B'?stepTime(round.exercise.id,s):round.exercise.pace*.92);const h=s.hand==='L'?0:s.hand==='R'?1:round.touches%2,k=Math.sin(Math.min(1,demoT)*Math.PI/2);
     if(demoT>.35){const q=(k-.52)/.48,g=home[h];g.x+=(p.x-g.x)*q;g.y+=(p.y-g.y)*q;g.z+=(p.z+.02-g.z)*q;}
     for(const g of home){g.x+=demoHead.x*.8*(1-(g===home[h]&&demoT>.35?(k-.52)/.48:0));if(g!==home[h])g.y-=s.flow?eye-demoHead.y:need.drop;}
   }else demoT=0;
@@ -275,7 +275,8 @@ function advance(dt:number){
     const id=plan[at].coach,left=round.left;
     if(was>10&&left<=10)voice.say(id,plan[at].ten);
     if(round.exercise.id==='twist'&&remarks<2&&round.time>7+13*remarks&&voice.cue(id,'fix-twist',3))remarks++;
-    if(!remarks&&round.time>14&&left>13&&round.waited>round.exercise.pace*1.6&&voice.cue(id,'faster',4.5))remarks=1;
+    const idle=Math.min(round.waited,clock-lastTouch);
+    if(!remarks&&round.time>14&&left>13&&idle>round.exercise.pace*1.6&&voice.cue(id,'faster',4.5))remarks=1;
     // Silence is dull in an interval: she drives the player on whenever nothing else was said for a while.
     if(round.time>3&&left>3.4)voice.cue(id,'push',4.2);
     const talking=saved.voice>0&&voice.busy;

@@ -3,7 +3,6 @@ import {Euler,Group,PerspectiveCamera,Vector3} from 'three';
 import {courses,roundsOf,type Partner} from './course';
 import {Leader} from './pace';
 import {catalog,padsOf} from './patterns';
-import {trails} from './trails';
 import {posture,random} from './routine';
 import {BLOCK,Round,facing,tilt,type Fist,type RoundEvent} from './session';
 import {housing} from './housing';
@@ -29,10 +28,6 @@ describe('파트너 코스의 동작 카드',()=>{
       expect(new Set(prior).size).toBe(prior.length);
       expect(keys(9,prior).some(k=>prior.includes(k))).toBe(false);
     }
-    const used=new Set<string>();
-    for(let seed=1;seed<=32;seed++)for(const r of roundsOf('relay',random(seed),[...used]))used.add(r.exercise.key!);
-    const normal=trails.filter(p=>p.grid===6||p.grid===8);
-    expect(used).toEqual(new Set([...catalog,...normal].map(p=>p.key)));
   });
   it('좌우 도형은 세트 경계에서도 손을 바꾸고 낮은 자세 뒤에는 일어선다',()=>{
     for(const p of catalog){

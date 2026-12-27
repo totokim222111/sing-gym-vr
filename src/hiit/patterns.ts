@@ -23,6 +23,13 @@ function routes(id:ExerciseId,points:Stations,family:string,title:string,hint:st
   }
 }
 
+// Shorter sit-and-rise sequences are shared recovery options in every course.
+routes('squat',{
+  a:[-.16,.64,.47,'squat'],b:[.16,.64,.47,'squat'],c:[-.30,.70,.44,'squat'],d:[.30,.70,.44,'squat'],
+  A:[-.19,.95,.49,'stand'],B:[.19,.95,.49,'stand'],C:[-.28,1,.47,'stand'],D:[.28,1,.47,'stand'],
+},'shallow','가벼운 스쿼트','살짝 앉아 아래로, 일어서서 위로',1,-.48,
+  ['abAB','cdDC','acBD','bdAC','adBC','bcAD']);
+
 // Deep sit, low reach, stand. Keep both hands above the floor, with no jump or blind step backwards.
 const levels:Stations={
   a:[-.19,.50,.44,'deep'],b:[.19,.50,.44,'deep'],c:[-.38,.57,.50,'deep'],d:[.38,.57,.50,'deep'],
@@ -64,6 +71,13 @@ for(const [family,title,hint,paths] of [
   ['ladder','펀치 사다리','짧은 연타를 잇고, 마지막까지 밀어내기',['f2 a4 h6','g2 b4 i6','f3 i3 g3 h3','d2 c4 e8','a2 d4 b6 e8','h2 c4 i2 d8','f2 g2 b4 a4 c6','e2 a4 b4 d8']],
 ] as const)for(const path of paths)add('punch',family,title,hint,path.split(' ').map(p=>at(bag[p[0]],'B',Number(p.slice(1)))),.34,-.32);
 
+// A larger counter by itself would still mean the same work per minute on a looping pad.
+// Give these sets a faster coach rhythm as well. The player can always keep punching.
+for(const [hits,rate] of [[24,4],[36,5]] as const)for(const pad of [bag.c,bag.d]){
+  add('punch','fixed','한 점 속사',hits+'타씩 반복, 양손 교대로 초당 '+rate+'타 도전',
+    [{...at(pad,'B',hits),secondsPerHit:1/rate}],1/rate,-.32);
+}
+
 // Cross-body paths alternate hands even where a triangle closes: the second lap switches the lead.
 const grid:Stations={
   a:[-.30,1.04,.45],b:[0,1.04,.45],c:[.30,1.04,.45],
@@ -89,30 +103,3 @@ for(const p of book)if(['zigzag','triangle','square'].includes(p.family)){
 }
 export const catalog:readonly Pattern[]=book;
 export const padsOf=(e:Exercise)=>e.pads??reactPads;
-
-/** Draw by family first. Exhaust unused routes before repeats, then favour the least recently trained.
- * History is committed only when the player actually enters a round. */
-export function deal(next:()=>number,recent:readonly string[]=[]){
-  const history=[...recent],seen=new Set<string>(),families=new Set<string>(),started=new Set<ExerciseId>();
-  return (id:ExerciseId,preferred?:string,source:readonly Pattern[]=catalog)=>{
-    let options=source.filter(e=>e.id===id&&!seen.has(e.key));
-    if(!started.has(id)&&id!=='react')options=options.filter(e=>e.key!==id+'-again');
-    started.add(id);
-    const unused=options.filter(e=>!history.includes(e.key));
-    if(unused.length)options=unused;
-    const focus=options.filter(e=>e.family===preferred);
-    if(focus.length)options=focus;
-    const fresh=options.filter(e=>!families.has(e.family));
-    if(fresh.length)options=fresh;
-    if(!unused.length){
-      const earliest=Math.min(...options.map(e=>history.indexOf(e.key)));
-      options=options.filter(e=>history.indexOf(e.key)===earliest);
-    }
-    const groups=[...new Set(options.map(e=>e.family))];
-    const group=groups[Math.floor(next()*groups.length)];
-    const pool=options.filter(e=>e.family===group);
-    const choice=pool[Math.floor(next()*pool.length)];
-    seen.add(choice.key);families.add(choice.family);
-    return choice;
-  };
-}

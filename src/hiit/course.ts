@@ -3,7 +3,7 @@ import {random,type Exercise,type ExerciseId} from './routine';
 import {workoutDeck,type Intensity} from './intensity';
 import {stepTime} from './pace';
 
-/** The player only chooses a partner. The partner decides the rounds, their length and the breaks, so records stay comparable. */
+/** Each partner sets the exercise order. Intensity weights routes within it and sets the clocks. */
 export type Partner=CoachId|'relay';
 export interface Course {
   note:string;order:readonly ExerciseId[];

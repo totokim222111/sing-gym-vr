@@ -14,7 +14,11 @@ export class Leader {
   advance(dt:number,duration:number,reachAt:number){
     const before=this.t;this.t+=dt/duration;const met=before<reachAt&&this.t>=reachAt;
     if(met)this.touches++;
-    if(this.t>=1){this.t-=1;this.hit++;if(this.hit>=this.step.hits){this.hit=0;this.index=(this.index+1)%this.steps.length;if(this.index===0)this.sets++;}}
+    // A five-punch second at 72 Hz can end a few ulps short of the boundary.
+    if(this.t>=1-1e-9){
+      this.t=Math.max(0,this.t-1);this.hit++;
+      if(this.hit>=this.step.hits){this.hit=0;this.index=(this.index+1)%this.steps.length;if(this.index===0)this.sets++;}
+    }
     return met;
   }
 }
@@ -23,6 +27,7 @@ export const demoPace:Record<ExerciseId,number>={squat:1.0,side:1.1,punch:.36,tw
 
 /** Mixed sets change tempo within the lap. The clock and the demo always use the same duration. */
 export function stepTime(id:ExerciseId,step:Step){
+  if(step.secondsPerHit!==undefined)return step.secondsPerHit;
   if(step.flow)return step.z===0?.52:.38;
   return step.z===0?1.18:demoPace[step.move??id];
 }

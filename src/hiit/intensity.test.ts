@@ -2,38 +2,74 @@ import {describe,expect,it,vi} from 'vitest';
 import {courses,roundsOf,script,type Partner,type Speaker} from './course';
 import {catalog} from './patterns';
 import {trails} from './trails';
-import {bestKey,levelOf,levels} from './intensity';
+import {Leader,stepTime} from './pace';
+import {bestKey,levelOf,levels,effort} from './intensity';
 import {Round,type Fist,type RoundEvent} from './session';
-import {posture,random} from './routine';
+import {random} from './routine';
 import {Supplies} from './supplies';
 
 const partners=Object.keys(courses) as Partner[];
 const voice:Speaker={draw:(_,id)=>id,duration:(_c,s)=>s.startsWith('how')?3.6:2.5};
-const saved=[...catalog,...trails].map(p=>p.key);
+const pool=[...catalog,...trails];
 describe('운동 강도',()=>{
   it('keeps separate high scores including the original normal score',()=>{
     expect(levelOf('unknown').id).toBe('normal');
     expect(bestKey('relay','normal')).toBe('relay');
     expect(new Set(levels.map(l=>bestKey('relay',l.id))).size).toBe(3);
   });
-  it('keeps hard rounds wide after a full history and easy rounds compact',()=>{
-    for(const partner of partners)for(let seed=1;seed<=16;seed++){
-      const history=seed%2?saved:[];
-      const plan=roundsOf(partner,random(seed),history,'hard').map(r=>r.exercise);
-      expect(new Set(plan.map(e=>e.key)).size).toBe(plan.length);
-      expect(plan.filter(e=>e.id==='react')).toHaveLength(1);
-      expect(plan.some(e=>e.family==='spin'&&e.steps.some(s=>s.z===0))).toBe(true);
-      expect(plan.some(e=>e.family!=='spin'&&e.grid===10)).toBe(true);
-      expect(plan.some(e=>e.family==='stride')).toBe(true);
-      expect(plan.some(e=>e.family==='rise')).toBe(true);
-      const combos=plan.filter(e=>e.id==='punch');
-      expect(combos.every(e=>e.family==='combo'&&e.steps[0].hand==='B')).toBe(true);
-      expect(new Set(combos.map(e=>e.title)).size).toBe(combos.length);
-      const easy=roundsOf(partner,random(seed),history,'easy');
-      for(const {exercise:e} of easy){
-        expect(e.grid??0).toBeLessThanOrEqual(6);
-        expect(e.steps.every(s=>s.z<0&&posture(s.need).drop<=.2&&Math.abs(s.x)<.56)).toBe(true);
+  it('weights the same full catalog by work, even after accumulating a complete history',()=>{
+    const all=new Set(pool.map(p=>p.key));
+    expect(all.size).toBe(pool.length);
+    const stats=levels.map(({id})=>{
+      const recent=new Set<string>();
+      const counts={sprints:0,combos:0,large:0,lunges:0,deep:0,light:0};
+      for(let seed=1;seed<=1000;seed++){
+        const rounds=roundsOf('relay',random(seed),[...recent],id);
+        const drawn=new Set<string>();
+        for(const {exercise:p} of rounds){
+          if(drawn.has(p.key!))throw Error('Repeated route '+p.key);
+          drawn.add(p.key!);
+          recent.delete(p.key!);recent.add(p.key!);
+          // Measure the mature rotation independently of the sampler's own scores.
+          if(seed<=500)continue;
+          if(p.family==='fixed'&&p.steps[0].hits>=24)counts.sprints++;
+          if(p.family==='combo')counts.combos++;
+          if(p.grid===10)counts.large++;
+          if(p.family==='stride')counts.lunges++;
+          if(p.steps.some(s=>s.need==='sink'))counts.deep++;
+          if(p.family==='shallow')counts.light++;
+        }
       }
+      expect(recent,id).toEqual(all);
+      return counts;
+    });
+    for(const kind of ['sprints','combos','large','lunges','deep','light'] as const){
+      const [low,mid,high]=stats.map(t=>t[kind]*(kind==='light'?-1:1));
+      expect(low,kind).toBeLessThan(mid);
+      expect(mid,kind).toBeLessThan(high);
+    }
+  });
+  it('uses real cadence, not the size of a looping counter, to rank one-pad sprints',()=>{
+    const fixed=catalog.filter(p=>p.family==='fixed');
+    const byHits=(hits:number)=>fixed.find(p=>p.steps[0].hits===hits)!;
+    const ordinary=byHits(16),fast=byHits(24),sprint=byHits(36);
+    expect(effort({...ordinary,steps:[{...ordinary.steps[0],hits:36}]})).toBeCloseTo(effort(ordinary));
+    expect(effort(fast)).toBeGreaterThan(effort(ordinary));
+    expect(effort(sprint)).toBeGreaterThan(effort(fast));
+    expect(effort(sprint)).toBeGreaterThan(effort(catalog.find(p=>p.family==='combo')!));
+    for(const p of [fast,sprint]){
+      const coach=new Leader(p),round=new Round(p,40,1.6);
+      const dt=1/72;
+      for(let frame=0;frame<72*8;frame++){
+        const hands:[Fist,Fist]=[fist(),fist()];
+        if(coach.advance(dt,stepTime(p.id,coach.step),.52)){
+          hands[coach.touches%2]={...round.place(round.step),tracked:true,speed:3};
+        }
+        round.update(dt,still,hands,hands,.055,[]);
+      }
+      expect(round.touches).toBe(p===fast?32:40);
+      expect(round.sets).toBe(1);
+      expect(round.hitsLeft).toBe(coach.left);
     }
   });
   it('shortens hard breaks without cutting off the countdown, and gives easy more recovery',()=>{

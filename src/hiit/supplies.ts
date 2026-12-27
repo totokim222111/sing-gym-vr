@@ -42,14 +42,19 @@ export class Supplies {
     const job={partner,outfit,done,level};this.job=job;const over=()=>{if(this.job===job)this.job=undefined;};done.then(over,over);return done;
   }
   private compose(partner:Partner,level:Intensity):Workout{
-    const {voice}=this,own=script(partner,{draw:(c,s)=>voice.draw(c,s as Situation),duration:(c,id)=>voice.duration(c,id)},Math.random,recentPatterns(level)),opening=voice.draw(own[0].coach,'welcome'),closing=voice.draw(own.at(-1)!.coach,'finish'),needs=new Set<string>();
+    const {voice}=this;
+    const own=script(partner,{
+      draw:(c,s)=>voice.draw(c,s as Situation),duration:(c,id)=>voice.duration(c,id),
+    },Math.random,recentPatterns(level),level);
+    const opening=voice.draw(own[0].coach,'welcome'),closing=voice.draw(own.at(-1)!.coach,'finish'),needs=new Set<string>();
     const lead=Math.max(2.8,voice.duration(own[0].coach,opening)+.7),slots=arrange(own.map((r,i)=>({lead:r.length+(i?0:lead),work:r.seconds})),this.songs,this.heard());
     const need=(c:CoachId,...ids:string[])=>{for(const id of ids)needs.add(c+'/'+id);};
     need(own[0].coach,opening);need(own.at(-1)!.coach,closing);
     own.forEach((r,i)=>{
       if(r.ending)need(own[i-1].coach,r.ending);need(r.coach,...r.lines,r.ten,'count_3','count_2','count_1','count_go',...voice.ids(r.coach,'fix-hand'),...voice.ids(r.coach,'faster'));
       if(r.exercise.id!=='react')need(r.coach,...voice.ids(r.coach,`fix-${r.exercise.id}`));
-      if(r.exercise.id==='side')need(r.coach,...voice.ids(r.coach,'fix-squat'));
+      if(r.exercise.id==='side'||r.exercise.family==='combo')need(r.coach,...voice.ids(r.coach,'fix-squat'));
+      if(r.exercise.family==='combo'||r.exercise.family==='rise')need(r.coach,...voice.ids(r.coach,'fix-side'));
     });
     // One coach brings all her shouts. In the relay each has three rounds, so a hand of them is enough.
     for(const c of new Set(own.map(r=>r.coach)))for(const s of ['push','set'] as const){const all=voice.ids(c,s);need(c,...(partner==='relay'?Array.from({length:Math.min(7,all.length)},()=>voice.draw(c,s)):all));}

@@ -4,6 +4,7 @@ import {createMenu} from '../menu/controller';
 import {createRecordsStore} from '../records';
 import {HiitLobby,partners,readStore} from './lobby';
 import {courses,minutesOf} from './course';
+import {Supplies} from './supplies';
 import {lookOf} from './names';
 
 const texts:string[]=[];
@@ -18,6 +19,28 @@ beforeEach(()=>{
   const kept=new Map<string,string>();vi.stubGlobal('localStorage',{getItem:(k:string)=>kept.get(k)??null,setItem:(k:string,v:string)=>void kept.set(k,v)});
 });
 afterEach(()=>vi.unstubAllGlobals());
+
+it('로비에서 고른 강도가 실제 준비된 운동과 재도전의 시간표까지 바꾼다',async()=>{
+  const lobby=new HiitLobby();
+  const stock=Object.create(Supplies.prototype) as Supplies;
+  const voice={draw:(_c:string,id:string)=>id,duration:()=>1,ids:()=>[],load:async()=>{}};
+  Object.assign(stock,{making:0,gathering:0,open:async()=>{},songs:[],heard:()=>[],voice});
+  lobby.choose('claude');
+  const starts=[];
+  for(const level of ['normal','hard','easy','normal'] as const){
+    lobby.choose('intensity-'+level);
+    const current=new HiitLobby();
+    await stock.gather(current.partner,current.outfit,new Set([lookOf('claude',current.outfit)]),current.level);
+    const workout=stock.take()!;
+    expect(workout.level).toBe(level);
+    expect(workout.plan[0].seconds).toBe(courses.claude.work-(level==='easy'?5:0));
+    starts.push(workout.plan[0].length);
+    await stock.renew(workout.partner,workout.level);
+    expect(stock.upcoming!.plan[0].seconds).toBe(workout.plan[0].seconds);
+    expect(stock.upcoming!.plan[0].length).toBe(workout.plan[0].length);
+  }
+  expect(starts).toEqual([15,11,20,15]);
+});
 
 it('remembers independent room and pad options and cycles back to random',()=>{
   const lobby=new HiitLobby();

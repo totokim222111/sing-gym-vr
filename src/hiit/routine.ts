@@ -2,7 +2,11 @@
  * x and z are metres for a standing eye height of 1.60 m and grow with the player; y is a share of that eye height. */
 export type BlockHand='L'|'R'|'B';
 export type Need='stand'|'squat'|'deep'|'low'|'left'|'right'|'lungeL'|'lungeR'|'forwardL'|'forwardR'|'wideL'|'wideR'|'reachL'|'reachR'|'sink'|'strideL'|'strideR'|'pivotL'|'pivotR'|'center';
-export interface Step {hand:BlockHand;x:number;y:number;z:number;hits:number;need?:Need;move?:ExerciseId;flow?:boolean}
+export interface Step {
+  hand:BlockHand;x:number;y:number;z:number;hits:number;need?:Need;move?:ExerciseId;flow?:boolean;
+  /** Target rhythm for a burst. It never sets a deadline for a real punch. */
+  secondsPerHit?:number;
+}
 export type ExerciseId='squat'|'side'|'punch'|'twist'|'react';
 export interface Exercise {
   id:ExerciseId;title:string;hint:string;
