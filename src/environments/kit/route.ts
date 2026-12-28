@@ -13,6 +13,8 @@ export interface Placement {
   model:string; x:number; y:number; z:number; yaw?:number; scale?:number;
   /** Footprint radii in metres, aligned with the prototype. */
   contact?:readonly [number,number];
+  /** Share the distant prototype for repeated fine details in a headset. */
+  compact?:boolean;
 }
 /** One station on each side; all distances are positive metres forward. */
 export function pairedRow(first:number,last:number,step:number,place:(distance:number,side:number,index:number)=>Placement[]):Placement[]{
@@ -43,7 +45,7 @@ type RouteFinish = {metal:true} | {canopy:ReturnType<typeof canopyLight>}
 export function routeProps(id:string,settings:EnvironmentSettings,places:Placement[],detailDistance=27,surface=surfaceAtlas(),style?:RouteFinish):EnvironmentPart{
   const object=new T.Group(),pose=new T.Object3D(),groups=new Map<string,Placement[]>();
   for(const p of places){
-    const key=p.model+(Math.hypot(p.x,p.z)>detailDistance?'_far':'');
+    const key=p.model+(p.compact||Math.hypot(p.x,p.z)>detailDistance?'_far':'');
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key)!.push(p);
   }

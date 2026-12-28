@@ -3,6 +3,7 @@ import type {Figure} from '../partner/figure';
 import type {ArmMotion,PartnerTrack} from '../partner/track';
 import {Coach} from './coach';
 import {createPose} from './rig';
+import {Footwork} from './footwork';
 import {lookOf,coachAsset,type CoachId,type Outfit} from './names';
 
 const {clamp}=T.MathUtils,both=(a:number,b:number)=>clamp(a+b,-1.2,1.2);
@@ -17,6 +18,7 @@ export class Companion implements Figure {
   /** Metres per unit of the stage: with this scale she is as tall as she really is. */
   readonly unit:number;
   private readonly pose=createPose();private readonly level:{fists:number;blades:number};
+  private readonly steps=new Footwork();
   private readonly wrists=[new T.Vector3(),new T.Vector3()];private last=NaN;
   private readonly x=new T.Vector3();private readonly along=new T.Vector3();private readonly palm=new T.Vector3();private readonly basis=new T.Matrix4();
   constructor(readonly coach:Coach){
@@ -38,6 +40,9 @@ export class Companion implements Figure {
     const jump=time-this.last,fresh=!(jump>=0&&jump<.25),dt=fresh?1/60:jump;this.last=time;
     if(track.chart.mode==='sword')this.cut(beat,track);else this.box(beat,track);
     const {pose:p,coach}=this,{glance,happy,greeting}=track;
+    this.steps.advance(p.feet,dt,fresh);
+    p.feet[0].copy(this.steps.feet[0]);p.feet[1].copy(this.steps.feet[1]);
+    p.drop+=this.steps.compression;p.hipTilt+=.034*this.steps.transfer;
     p.lookYaw=clamp(toPlayer,-1.1,1.1)*glance+(.05+.12*happy)*(1-glance)+.15*greeting;
     p.lookPitch=.03*Math.sin(beat*2*Math.PI)*track.groove+.05*track.impact-.06*happy-.05*greeting;
     p.breath=Math.sin(beat*Math.PI)*.7;coach.joy=happy;
@@ -51,9 +56,11 @@ export class Companion implements Figure {
     const i=arm.sign>0?1:0,h=this.pose.hands[i].copy(arm.wrist);this.fit(h,sword);
     h.x+=.085*track.shift*free;h.y+=this.heightOffset;h.z+=.02*track.duck*free;h.multiplyScalar(this.unit);return i;
   }
-  /** Side steps: the leading foot goes out and down again. */
+  /** Commit once as the cue rises. Keep the stance until it releases.
+   * The support foot follows with a shorter step under the hips. */
   private foot(i:number,x:number,z:number,step:number){
-    const s=i?1:-1,out=Math.max(0,step*s);this.pose.feet[i].set(s*(x+.15*out),.06*4*out*(1-out),z);
+    const s=i?1:-1,dir=Math.abs(step)>.21?Math.sign(step):0;
+    this.pose.feet[i].set(s*x+dir*(dir===s?.15:.068),0,z);
   }
   private box(beat:number,track:PartnerTrack){
     const {pose:p,unit}=this,{duck,shift,step,greeting,cheer}=track,l=track.left.drive,r=track.right.drive;

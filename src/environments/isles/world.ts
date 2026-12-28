@@ -44,7 +44,7 @@ const fragmentShader=`
   varying vec3 vWorld,vNormal,vPigment;varying vec4 vBaked;varying vec2 vUv;varying float own,seed;
   flat varying float kind;flat varying vec3 plane;varying vec3 still;
   ${islesLightGLSL}
-  float line(float x,float width,float w){float d=abs(fract(x+.5)-.5);return 1.-smoothstep(width,width+w,d);}
+  float line(float x,float width,float w){float d=abs(fract(x+.5)-.5);return 1.-smoothstep(width,width+max(.001,w),d);}
   void main(){
     int k=int(kind+.5);vec3 n=normalize(vNormal),v=normalize(cameraPosition-vWorld),p=vPigment;
     vec2 flat2=plane.y>.5?still.xz:plane.x>.5?still.zy:still.xy;
@@ -186,7 +186,9 @@ export function islands(clock:Motion,loaded:(scene:T.Group)=>void,stereo=false):
   const groups=stereo?stereoGroups:[...SECTORS,BOAT].map(name=>[name]);
   const meshes=new Map(groups.map(([name])=>{const m=new T.Mesh(new T.BufferGeometry(),material);m.name=name;m.visible=false;object.add(m);return [name,m] as const;}));
   const paving=new T.Mesh(new T.BufferGeometry(),stone);paving.name='bridge-paving';paving.visible=false;object.add(paving);
-  const box=new T.Box3(),view=boxView();
+  // A venue built before the headset session can still receive stereo
+  // cameras. Keep identical visibility rules for both packing layouts.
+  const box=new T.Box3(),view=boxView(true);
   const ranges=new Map<T.Mesh,{box:T.Box3;start:number;end:number}[]>();
   const cull=(camera:T.Camera)=>{
     if(!view.aim(camera))return;
@@ -240,7 +242,7 @@ export function islands(clock:Motion,loaded:(scene:T.Group)=>void,stereo=false):
       // a second time against a smaller, static rest-pose sphere.
       mesh.frustumCulled=!stereo;mesh.visible=true;
     }
-    fill(paving.geometry,[{proto:proto('paving'),pose:[0,0,0,0,1,1,.5]}]);paving.visible=true;
+    fill(paving.geometry,[{proto:proto('paving'),pose:[0,0,0,0,1,1,.5]}]);paving.frustumCulled=!stereo;paving.visible=true;
     loaded(scene);
   })]).then(()=>{});
   return {object,ready,update(time,_beat,camera){

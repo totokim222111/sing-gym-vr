@@ -14,7 +14,8 @@ import type {Training} from '../progress';
 import type {LookQuality} from '../render/sceneLook';
 import type {Coach} from './coach';
 import {coaches,lookOf,type CoachId,type Outfit} from './names';
-import {REACH,PUSH,blockFor,guard,handFor,reach,talk,type Body} from './choreography';
+import {REACH,PUSH,blockFor,guard,handFor,prepareStep,reach,talk,type Body} from './choreography';
+import {createPose} from './rig';
 import {bestKey,levelOf} from './intensity';
 import {LOOK_AHEAD} from './trails';
 import {Leader,stepTime} from './pace';
@@ -191,6 +192,7 @@ function autoPlayer(dt:number){
 }
 
 // ---- Frame ----
+const nextStance=createPose();
 function choreograph(dt:number){
   const c=coach;if(!c)return;const g=c.goal,b=body(c);let yaw=0;
   c.speaking=voice.level(c.id);
@@ -203,11 +205,15 @@ function choreograph(dt:number){
       c.kick(handFor(leader.step,leader.hit),PUSH[leader.step.move??e.id]);
     }
     reach(g,b,leader.step,e.id,leader.t,clock,leader.hit);yaw=e.turn;
+    if(leader.left===1)prepareStep(g,nextStance,b,leader.step,leader.upcoming,e.id,leader.t,clock);
   }else if(phase==='work'&&round){
     // She keeps to the player's current block and shows it again while they look for it.
     const e=round.exercise,waiting=clock-lastTouch>1.6;coachT+=dt/(stepTime(e.id,round.step)*(waiting?1.15:.85));if(coachT>1){coachT=waiting?0:1;if(waiting)coachHit++;}
     if(coachT<REACH)struck=false;else if(!struck){struck=true;c.kick(handFor(round.step,coachHit),PUSH[round.step.move??e.id]);}
     reach(g,b,round.step,e.id,coachT,clock,coachHit);
+    // Let the coach finish crossing the floor before committing her arm.
+    // The player's clock, contact window and rapid-fire drills stay live.
+    if(!round.step.flow&&coachT<.24&&c.changingStation)coachT=Math.min(.13,coachT);
   }else if(phase==='welcome'||phase==='demo'||phase==='idle')talk(g,b,clock,c.speaking>.02?1:.25);
   else guard(g,b,clock,.8);
   const d=Math.atan2(Math.sin(yaw-c.root.rotation.y),Math.cos(yaw-c.root.rotation.y));c.root.rotation.y+=d*(1-Math.exp(-6*dt));

@@ -131,10 +131,11 @@ void main(){
     float stripe=1.-smoothstep(.081-aa,.081+aa,abs(st.y-.263));
     float band=1.-smoothstep(.024-aa,.024+aa,abs(st.y-.119));
     float rising=1.-smoothstep(.052-aa,.052+aa,abs(st.y-.743));
-    float seam=1.-smoothstep(.021,.054+aa*9.,abs(fract(st.y*9.+.5)-.5));
+    float thread=1.-smoothstep(.018,.060,aa);
+    float seam=(1.-smoothstep(.021,.054+aa*9.,abs(fract(st.y*9.+.5)-.5)))*thread;
     color=mix(color,accent,max(stripe,rising));
     color=mix(color,vec3(.95,.455,.08),band);
-    light=(.63+.32*sin(st.x*2.89+.4)+.022*cos(st.y*56.55)-.085*seam);
+    light=(.63+.32*sin(st.x*2.89+.4)+.022*cos(st.y*56.55)*thread-.085*seam);
   }
   color=mix(color*light*key,air,.095);
   // After dark the cloth is one more moonlit shape: little pigment, no glow of its own.
@@ -144,7 +145,7 @@ void main(){
     vec3 ray=p-cameraPosition;
     vec2 q=cameraPosition.xz+ray.xz*((waterline-cameraPosition.y)/min(ray.y,-.0001));
     float ripple=sin(8.2*q.y+q.x*2.7+time*1.28+.88*sin(q.x*3.4-time*.81));
-    float fidelity=1.-smoothstep(1.2,4.3,fwidth(q.y)*8.2);
+    float fidelity=1.-smoothstep(.7,3.1,fwidth(dot(q,vec2(2.7,8.2))));
     float textureStrength=.67+.33*ripple*fidelity;
     float strength=.81*(1.-.42*smoothstep(.1,5.,waterline-p.y));
     gl_FragColor=vec4(color*vec3(.71,.94,1.),textureStrength*strength);

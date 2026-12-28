@@ -51,8 +51,9 @@ export function createEnvironment(context:EnvironmentContext){
       }
       gl_FragColor=vec4(c,1.);`);
   }
-  const surface=water({y:-.5,sunDirection:sun,deep:'#398eaa',reflectedSky:'#8bc9e8',waveHeight:.012},settings,clock);
-  goldenPath(surface,sun);
+  const stereo=!!context.xr?.();
+  const surface=water({y:-.5,sunDirection:sun,deep:'#398eaa',reflectedSky:'#8bc9e8',waveHeight:.012,compact:stereo},settings,clock);
+  goldenPath(surface,sun,stereo);
   const waterMaterial=((surface.object as T.Group).children[0] as T.Mesh<T.BufferGeometry,T.ShaderMaterial>).material;
   waterMaterial.fragmentShader=waterMaterial.fragmentShader.replace('gl_FragColor=vec4(aerial(c),1.);',`
     vec3 lakeColor=aerial(c);
@@ -66,7 +67,7 @@ export function createEnvironment(context:EnvironmentContext){
   mirror.fragmentShader=mirror.fragmentShader.replace('vec3 c=tint;',`
     vec3 ray=vWorld-cameraPosition;
     vec2 lake=cameraPosition.xz+ray.xz*((waterLevel-cameraPosition.y)/min(-.001,ray.y));
-    float shore=1.-smoothstep(12.,140.,length(lake));
+    float shore=(1.-smoothstep(12.,140.,length(lake)))*(1.-smoothstep(.08,.58,length(fwidth(lake))));
     float chop=sin(lake.y*4.2+lake.x*.67+time*.83+1.7*sin(lake.x*.83+time*.41));
     float wave=sin(lake.y*9.3-lake.x*1.82-time*.95);
     q+=shore*vec2(.0031*chop,.0042*chop+.0027*wave);
@@ -79,6 +80,6 @@ export function createEnvironment(context:EnvironmentContext){
     lakeMist({x:0,y:1.5,z:-92,width:200,height:5,opacity:.37,color:settings.lighting.fog},clock),
     optional(waterfallSpray(clock)),paintedClouds(url('cloud'),clock),
     birds({count:18,distance:115,altitude:37,spread:125,color:'#315d80',seed:31},clock),
-    island(settings,clock,workshop),...jetty(settings,workshop),sailing('lake',clock),
+    island(settings,clock,workshop),...jetty(settings,workshop,stereo),sailing('lake',clock),
   ],{probe:skyProbe('lake',true)});
 }

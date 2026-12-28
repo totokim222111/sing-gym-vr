@@ -1,13 +1,14 @@
 import {expect,it} from 'vitest';
 import * as T from 'three';
 import {viewBatch,viewBatches} from './viewBatches';
+import {boxView} from './boxView';
 
 function camera(yaw=0){
   const c=new T.PerspectiveCamera(64,1,.05,150);
   c.rotation.y=yaw;c.updateMatrixWorld();
   return c;
 }
-function batch(moving=false){
+function batch(moving=false,holdStereo=false){
   const m=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial(),3);
   if(moving)m.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const write=(t=0)=>{
@@ -18,7 +19,7 @@ function batch(moving=false){
     }
   };
   write();viewBatch(m);
-  const update=viewBatches(new Set([m]))!;
+  const update=viewBatches(new Set([m]),holdStereo)!;
   const xyz=(i=0)=>{const transform=new T.Matrix4();m.getMatrixAt(i,transform);return new T.Vector3().setFromMatrixPosition(transform).toArray();};
   return {m,update,write,xyz};
 }
@@ -52,6 +53,20 @@ it('leaves non-participants and batches with custom instanced attributes untouch
   expect(viewBatches(new Set([m]))).toBeUndefined();
   m.geometry.setAttribute('wind',new T.InstancedBufferAttribute(new Float32Array(3),1));
   viewBatch(m);expect(viewBatches(new Set([m]))).toBeUndefined();expect(m.count).toBe(3);
+});
+it('keeps one stereo sample on exit and admits new boxes and props immediately',()=>{
+  const {m,update}=batch(false,true),view=boxView(true);
+  const box=new T.Box3(new T.Vector3(-.2,-.2,-7),new T.Vector3(.2,.2,-6));
+  function see(yaw:number){
+    const pair=new T.ArrayCamera([camera(yaw-.015),camera(yaw+.015)]);
+    view.aim(pair);update(pair);
+    return [view.sees(box),m.count];
+  }
+  expect(see(0)).toEqual([true,1]);
+  expect(see(Math.PI)).toEqual([true,2]);
+  expect(see(Math.PI)).toEqual([false,1]);
+  expect(see(0)).toEqual([true,2]);
+  expect(see(0)).toEqual([true,1]);
 });
 it('restores all six directions together for an offline cube capture',()=>{
   const {m,update,xyz}=batch();

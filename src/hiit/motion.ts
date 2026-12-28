@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {Footwork} from './footwork';
 import {createPose,type Pose} from './rig';
 
 interface Follow {x:number;v:number}
@@ -13,7 +14,7 @@ const trunk=[
   ['shift',1.9,.72],['drop',2.05,.60],['forward',2.0,.70],['hipLean',2.2,.68],['hipTurn',3.0,.74],['hipTilt',2.1,.60],
   ['lean',1.75,.62],['side',1.7,.58],['twist',2.2,.64],['lookYaw',2.4,.85],['lookPitch',2.2,.72],
 ] as const;
-const pairs=[['heel',3.0,.80],['footTurn',2.8,.80],['palm',3.2,.90],['shrug',2.6,.60],['curl',3.4,.95]] as const;
+const pairs=[['heel',6.6,.83],['footTurn',5.8,.85],['elbow',6.2,.84],['palm',3.2,.90],['shrug',2.6,.60],['curl',3.4,.95]] as const;
 /** Natural speed of a free and of a working hand (Hz), and the most an arm can accelerate a fist (m/s²). */
 const FREE=2.5,TIGHT=8.5,STRONG=150;
 
@@ -24,7 +25,9 @@ export class Momentum {
   private body=Object.fromEntries(trunk.map(([k])=>[k,make()])) as Record<typeof trunk[number][0],Follow>;
   private two=Object.fromEntries(pairs.map(([k])=>[k,[make(),make()]])) as Record<typeof pairs[number][0],[Follow,Follow]>;
   private hands=[0,1].map(()=>({s:[make(),make(),make()],snap:0,goal:new T.Vector3(),last:new T.Vector3()}));
-  private feet=[0,1].map(()=>[make(),make()]);
+  private steps=new Footwork();
+  private action:Pose['action'];
+  private elapsed=0;private fromDrop=0;private fromZ=0;
   private at=new T.Vector3();private free=new T.Vector3();private before=new T.Vector3();private speed=new T.Vector3();private pull=new T.Vector3();
   private fresh=true;private effort=0;private lung=0;
   reset(){this.fresh=true;}
@@ -34,17 +37,43 @@ export class Momentum {
   }
   update(g:Pose,dt:number,quick=1){
     const {pose:p,body:b,fresh}=this;
-    for(const [k,hz,damp] of trunk){const s=b[k];if(fresh){s.x=g[k];s.v=0;}else follow(s,g[k],hz*quick,damp,dt);p[k]=s.x;}
+    const {steps}=this,punch=g.action==='punch',sit=g.action==='sitting',squat=sit||g.action==='rising';
+    steps.advance(g.feet,dt*quick,fresh);
+    const [a,z]=steps.feet;
+    const dx=(a.x+z.x-g.feet[0].x-g.feet[1].x)*.5,dz=(a.z+z.z-g.feet[0].z-g.feet[1].z)*.5;
+    const travelling=Math.min(1,Math.hypot(dx,dz)*6);
+    const shift=g.shift+dx+.034*steps.transfer;
+    let drop=g.drop,forward=g.forward+dz;
+    if(fresh||g.action!==this.action){
+      this.action=g.action;this.elapsed=0;
+      this.fromDrop=fresh?drop:b.drop.x;this.fromZ=fresh?forward:b.forward.x;
+    }
+    this.elapsed+=dt*quick;
+    if(squat){
+      // Sit back before sinking. At the reversal load both knees briefly,
+      // then drive upwards and let the rib cage follow the pelvis.
+      const t=this.elapsed,press=!sit&&this.fromDrop>.19;
+      const y=T.MathUtils.smoothstep(t,press?.048:.018,sit?.36:.30);
+      const hinge=T.MathUtils.smoothstep(t,press?.066:0,sit?.27:.33);
+      drop=T.MathUtils.lerp(this.fromDrop,drop,y)+(press?.018*Math.sin(Math.PI*Math.min(1,t/.12)):0);
+      forward=T.MathUtils.lerp(this.fromZ,forward,hinge);
+    }
+    drop+=steps.compression+.024*travelling;
+    for(const [k,hz,damp] of trunk){
+      const s=b[k],goal=k==='shift'?shift:k==='forward'?forward:k==='drop'?drop:g[k];
+      const leg=k==='shift'||k==='forward'||k==='drop';
+      const speed=punch?(leg||k==='hipTurn'?7.3:5.4):leg?(squat?5.4:3.65):hz;
+      // 'most' limits spring force, so scale it with damping to keep
+      // the same travel speed at demo and workout tempo.
+      const most=leg?2*Math.PI*speed*quick*1.64*(k==='shift'?2.05:1.75)*quick:1e9;
+      if(fresh){s.x=goal;s.v=0;}else follow(s,goal,speed*quick,leg?.82:damp,dt,0,most);
+      p[k]=s.x;
+    }
     for(const [k,hz,damp] of pairs)for(let i=0;i<2;i++){const s=this.two[k][i];if(fresh){s.x=g[k][i];s.v=0;}else follow(s,g[k][i],hz*quick,damp,dt);p[k][i]=s.x;}
-    for(let i=0;i<2;i++)p.curl[i]=T.MathUtils.clamp(p.curl[i],0,1);
-    // The pelvis travels in an arc: it sinks while the weight moves from one leg to the other.
-    p.drop+=Math.min(.045,Math.abs(b.shift.v)*.035);
     for(let i=0;i<2;i++){
-      const [x,z]=this.feet[i],to=g.feet[i],foot=p.feet[i];
-      // One foot steps, the other one with its heel up drags after it on its toes.
-      const drags=Math.min(1,Math.max(0,g.heel[i])*4),hz=(2.7-.9*drags)*quick;
-      if(fresh){x.x=to.x;z.x=to.z;x.v=z.v=0;}else{follow(x,to.x,hz,.95,dt,0,60);follow(z,to.z,hz,.95,dt,0,60);}
-      const way=Math.min(.07,Math.hypot(x.v,z.v)*.032);foot.set(x.x,way*(1-.88*drags),z.x);p.heel[i]=Math.max(0,p.heel[i])+way*3.2;
+      p.feet[i].copy(steps.feet[i]);p.curl[i]=T.MathUtils.clamp(p.curl[i],0,1);
+      p.heel[i]=Math.max(0,p.heel[i])*(1-travelling);
+      p.footTurn[i]*=1-travelling;
     }
     // Hands. One that works goes straight to its place in the room; a free one hangs on the body and trails behind it.
     this.at.set(p.shift,-p.drop,p.forward);
@@ -55,7 +84,12 @@ export class Momentum {
       const h=this.hands[i],hand=g.hands[i],turn=p.twist*.72;
       h.snap=fresh?g.snap[i]:h.snap+(g.snap[i]-h.snap)*(1-Math.exp(-14*dt));
       const rx=hand.x-g.shift,ry=hand.y+g.drop,rz=hand.z-g.forward,c=Math.cos(turn),s=Math.sin(turn);
-      this.free.set(rx*c+rz*s,ry,rz*c-rx*s);h.goal.copy(hand).sub(this.at);h.goal.lerpVectors(this.free,h.goal,h.snap);
+      this.free.set(rx*c+rz*s,ry,rz*c-rx*s);h.goal.copy(hand).sub(this.at);
+      // Keep the guard on the moving rib cage until the legs have
+      // carried the body up to the target.
+      h.goal.x+=dx;h.goal.z+=dz;
+      if(squat)h.goal.y+=g.drop-p.drop;
+      h.goal.lerpVectors(this.free,h.goal,h.snap);
       if(fresh)h.last.copy(h.goal);
       const hz=(FREE+(TIGHT-FREE)*h.snap)*quick,damp=.56+.30*h.snap,lead=h.snap*.9/Math.max(dt,1e-3),loose=(1-h.snap)*.55;
       // A goal that jumps to another place is a new movement, not a fast one.

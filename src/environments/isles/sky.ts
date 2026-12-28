@@ -30,7 +30,7 @@ export function paintedSky(clock:Motion){
         vec3 ray=normalize(vWorld-cameraPosition);
         vec3 c=${blendSky('ray','painting(ray)','vault(ray)')};
         // Below the painting lies open blue depth.
-        c=mix(c,vec3(.085,.300,.660),smoothstep(-.10,-.225,ray.y));
+        c=mix(c,vec3(.085,.300,.660),1.-smoothstep(-.225,-.10,ray.y));
         if(landscapeAmount>.5){
           // Red separates white cloud from blue air without an edge of its own.
           float l=dot(c,vec3(.2126,.7152,.0722)),toward=dot(ray,moon),cloud=smoothstep(.09,.50,c.r);

@@ -44,7 +44,7 @@ export function softSun(dome:EnvironmentPart):void {
 }
 
 /** Broken golden wavelets over the reflection. Physical water stays kit-owned. */
-export function goldenPath(waterPart:EnvironmentPart,sun:readonly [number,number,number]=SUN):void {
+export function goldenPath(waterPart:EnvironmentPart,sun:readonly [number,number,number]=SUN,stereo=false):void {
   const surface=(waterPart.object as T.Group).children[0] as T.Mesh;
   const surfaceMat=surface.material as T.ShaderMaterial;
   surfaceMat.fragmentShader=surfaceMat.fragmentShader.replace('(.11+sparkle*.7)','(.05+sparkle*.18)');
@@ -61,16 +61,17 @@ export function goldenPath(waterPart:EnvironmentPart,sun:readonly [number,number
   }
   const pathGeo=new T.BufferGeometry();
   pathGeo.setAttribute('position',new T.Float32BufferAttribute(positions,3));pathGeo.setIndex(indices);
-  highlight.geometry.dispose();highlight.geometry=pathGeo;material.side=T.DoubleSide;
+  highlight.geometry.dispose();highlight.geometry=pathGeo;material.side=T.DoubleSide;material.forceSinglePass=true;
   material.fragmentShader=`uniform float time,pulse;uniform vec3 sun;varying vec3 vWorld;
   float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
   void main(){vec2 q=vWorld.xz;float d=length(q);vec2 s=normalize(sun.xz);
     float across=dot(q,vec2(-s.y,s.x));float along=dot(q,s);float width=.3+d*.055;
-    float path=exp(-pow(across/width,2.)*1.8)*smoothstep(1.5,5.,along);
+    float lateral=across/width;
+    float path=exp(-lateral*lateral*1.8)*smoothstep(1.5,5.,along);
     float fine=noise(vec2(across*2.2,along*14.+time*.22));
     float broad=noise(vec2(across*.7,along*3.-time*.18));
-    float shard=smoothstep(.62,.86,fine)*smoothstep(.32,.64,broad);
+    float shard=smoothstep(.62,.86,fine)*smoothstep(.32,.64,broad)*(1.-smoothstep(.4,1.4,14.*fwidth(along)));
     float a=path*(.35+shard*.5)*pulse*(1.-smoothstep(180.,260.,along));
     vec3 gold=mix(vec3(1.,.55,.12),vec3(1.,.94,.55),shard);
     gl_FragColor=vec4(gold,a);${finish}}`;
@@ -87,6 +88,7 @@ export function goldenPath(waterPart:EnvironmentPart,sun:readonly [number,number
       gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 vUv;varying float shine;void main(){
       vec2 q=abs(vUv-.5)*2.;float a=(1.-q.x)*(1.-q.y)*shine*.92;
+      a*=1.-smoothstep(.45,1.65,length(fwidth(vUv)));
       gl_FragColor=vec4(1.,.76,.24,a);${finish}}`});
   const glints=new T.InstancedMesh(geo,mat,count),m=new T.Object3D();
   for(let i=0;i<count;i++){
@@ -97,7 +99,7 @@ export function goldenPath(waterPart:EnvironmentPart,sun:readonly [number,number
   }
   glints.frustumCulled=false;glints.renderOrder=-19;glints.name='individual-gold-wavelet-glints';waterPart.object.add(glints);
   waterPart.daylightObjects=[highlight,glints];
-  waterPart.quality=q=>{highlight.visible=q!=='low';glints.visible=q!=='low';glints.count=q==='high'?count:q==='mid'?168:0;};
+  waterPart.quality=q=>{highlight.visible=q!=='low';glints.visible=q!=='low';glints.count=q==='low'?0:stereo||q==='mid'?168:count;};
 }
 
 /** Keep kit's small ribbon geometry, with organic low banks drifting within it. */
@@ -107,7 +109,7 @@ export function lakeMist(o:Parameters<typeof mistRibbon>[0],clock:Motion):Enviro
   mat.fragmentShader=`uniform float time,alpha;uniform vec3 tint;varying vec2 vUv;
     void main(){float x=vUv.x+time*.00035;
       float crest=.43+.11*sin(x*19.+time*.012)+.07*sin(x*47.-time*.018);
-      float body=exp(-pow((vUv.y-crest)/.23,2.));
+      float edge=(vUv.y-crest)/.23;float body=exp(-edge*edge);
       float puffs=.65+.2*sin(x*31.-time*.022)+.15*sin(x*73.+time*.017);
       float ends=smoothstep(0.,.09,vUv.x)*(1.-smoothstep(.91,1.,vUv.x));
       gl_FragColor=vec4(tint,alpha*body*puffs*ends);${finish}}`;

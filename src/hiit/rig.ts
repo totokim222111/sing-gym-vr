@@ -2,6 +2,7 @@ import * as T from 'three';
 
 /** Everything the coach's body needs for one frame, in metres of the model, facing +Z (towards the player). */
 export interface Pose {
+  action?:'sitting'|'rising'|'punch';
   shift:number;drop:number;forward:number;lean:number;side:number;twist:number;
   /** Index 0 is the coach's right hand (the player's left as they face each other), 1 the left. */
   hands:[T.Vector3,T.Vector3];feet:[T.Vector3,T.Vector3];
@@ -122,7 +123,10 @@ export class CoachRig {
   }
   private limb(upper:Name,lower:Name,end:Name,goal:T.Vector3,pole:T.Vector3,extension=0){
     const u=this.joint(upper).at0,l1=u.distanceTo(this.joint(lower).at0),l2=this.joint(lower).at0.distanceTo(this.joint(end).at0)+extension;
-    const from=this.a.copy(this.joint(upper).at),v=this.b.subVectors(goal,from),far=Math.max(.05,soften(v.length(),l1+l2));v.normalize();
+    const from=this.a.copy(this.joint(upper).at),v=this.b.subVectors(goal,from);
+    // Soft reach belongs to the arms. Softening a supporting leg pulls
+    // the planted shoe towards the hip as the knee straightens.
+    const far=Math.max(.05,upper.endsWith('Leg')?Math.min(v.length(),(l1+l2)*.999):soften(v.length(),l1+l2));v.normalize();
     const reach=from.clone().addScaledVector(v,far),along=(l1*l1-l2*l2+far*far)/(2*far),up=Math.sqrt(Math.max(0,l1*l1-along*along));
     const side=pole.addScaledVector(v,-pole.dot(v)).normalize();
     this.aim(upper,lower,v.clone().multiplyScalar(along).addScaledVector(side,up));
@@ -130,7 +134,7 @@ export class CoachRig {
   }
   /** Where the ankle goes, in `goal`, and the turn of the foot, in `q`. The ball of the foot stays where it is while the heel comes up and turns around it. */
   private ankle(p:Pose,i:number){
-    const out=i===0?-1:1,foot=this.joint(sides[i]+'_Foot' as Name),goal=this.goal.copy(foot.at0).add(p.feet[i]),toe=this.toes[i],flat=out*(.10+p.drop*.5);
+    const out=i===0?-1:1,foot=this.joint(sides[i]+'_Foot' as Name),goal=this.goal.copy(foot.at0).add(p.feet[i]),toe=this.toes[i],flat=out*.18;
     this.q.setFromEuler(this.e.set(toe?p.heel[i]:0,flat+(toe?p.footTurn[i]:0),0));
     if(toe){this.a.subVectors(toe.at0,foot.at0);this.b.copy(this.a).applyAxisAngle(up,flat);goal.add(this.b).sub(this.a.applyQuaternion(this.q));}
     return goal;
@@ -160,7 +164,7 @@ export class CoachRig {
     head.q.copy(this.q);this.commit(head);
     for(let i=0;i<2;i++){
       const s=sides[i],out=i===0?-1:1,foot=this.joint(s+'_Foot' as Name),goal=this.ankle(p,i);
-      const toe=this.toes[i],flat=out*(.10+p.drop*.5),heel=toe?p.heel[i]:0,spin=toe?p.footTurn[i]:0;
+      const toe=this.toes[i],flat=out*.18,heel=toe?p.heel[i]:0,spin=toe?p.footTurn[i]:0;
       this.limb(s+'_UpperLeg' as Name,s+'_LowerLeg' as Name,s+'_Foot' as Name,goal,this.pole.set(out*(.115+p.drop*.57)+Math.sin(spin)*.62,0,1));
       foot.q.copy(this.q.setFromEuler(this.e.set(heel,flat+spin,0))).multiply(foot.rest);this.commit(foot);
       if(toe)toe.bone.quaternion.copy(foot.q).invert().multiply(this.q.setFromEuler(this.e.set(0,flat+spin,0)).multiply(toe.rest)).normalize();

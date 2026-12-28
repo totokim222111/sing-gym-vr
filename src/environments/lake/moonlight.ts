@@ -100,7 +100,8 @@ export function moonlitWater(material:T.ShaderMaterial,direction:Direction,stren
       float along=dot(delta,heading),across=dot(delta,vec2(heading.y,-heading.x));
       float warp=sin(vWorld.z*.84+time*.62+sin(vWorld.x*.38)*1.5);
       float width=1.15+max(0.,along)*.061;
-      float reflection=exp(-pow((across-warp*width*.34)/width,2.));
+      float lateral=(across-warp*width*.34)/width;
+      float reflection=exp(-lateral*lateral);
       float phase=vWorld.z*3.3+vWorld.x*.48+time*.96+warp*2.1;
       float wave=sin(phase)*(1.-smoothstep(.55,2.3,fwidth(phase)));
       float chop=sin(vWorld.x*.65-vWorld.z*.53-time*.42);

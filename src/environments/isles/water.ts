@@ -15,17 +15,18 @@ export function fallingWater(clock:Motion){
         vec3 c;float a;
         if(kind<.5){
           float slow=noise(vec2(vUv.x*3.2+seed*40.,vUv.y*.30-time*.62)),fine=noise(vec2(vUv.x*8.5+seed*90.,vUv.y*.75-time*1.35));
-          float strand=slow*.62+fine*.38;
+          float fineWeight=1.-smoothstep(.35,1.1,length(fwidth(vUv*vec2(8.5,.75))));
+          float strand=slow*.62+mix(.5,fine,fineWeight)*.38;
           float side=abs(vUv.x)/max(.05,width),foam=smoothstep(.40,.62,strand);
           c=mix(vec3(.30,.60,.90),vec3(1.,1.,1.),clamp(foam+.45*smoothstep(.45,1.,side)+.35*(1.-alpha),0.,1.));
-          a=alpha*smoothstep(1.02,.70,side+(strand-.5)*.55)*smoothstep(.02,.34,strand+alpha*.34);
+          a=alpha*(1.-smoothstep(.70,1.02,side+(strand-.5)*.55))*smoothstep(.02,.34,strand+alpha*.34);
         }else if(kind<1.5){
           vec2 q=vWorld.xz*1.7;float r=noise(q+vec2(time*.21,-time*.13))+noise(q*2.3-vec2(time*.17,time*.25))*.5;
           vec3 v=normalize(cameraPosition-vWorld);float glance=pow(1.-max(0.,v.y),3.);
           c=mix(vec3(.030,.200,.235),vec3(.33,.60,.86),.18+.72*glance+.16*(r-.75));c+=vec3(.75)*smoothstep(1.10,1.24,r)*.5;a=.90;
         }else{
           float d=length(vUv),puff=noise(vUv*1.8+vec2(seed*30.,-time*.10))*.65+noise(vUv*4.1+vec2(seed*70.,-time*.17))*.35;
-          c=vec3(.86,.93,1.);a=smoothstep(1.,.15,d)*smoothstep(.20,.75,puff)*.52;
+          c=vec3(.86,.93,1.);a=(1.-smoothstep(.15,1.,d))*smoothstep(.20,.75,puff)*.52;
         }
         if(night())c=c*vec3(.150,.205,.330)+vec3(.05,.07,.11)*step(kind,1.5)*c.g;
         gl_FragColor=vec4(islesAir(c,vWorld),a);${finish}}`});

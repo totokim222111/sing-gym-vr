@@ -16,11 +16,12 @@ export const handFor=(step:Step,hit:number)=>step.hand==='L'?0:step.hand==='R'?1
 /** Signs, seen on the coach: `side` and `hipTilt` above 0 lean the trunk and raise the pelvis towards her right and left,
  * `twist` above 0 turns her to her left. Everything here is a goal; `Momentum` gives it weight. */
 export function guard(pose:Pose,body:Body,time:number,energy=1){
+  pose.action=undefined;
   const step=Math.sin(time*2.6),bounce=Math.sin(time*5.2)*.012*energy;
   pose.shift=step*.028*energy;pose.drop=.05+bounce;pose.forward=-.01;pose.lean=.13;pose.side=step*.035*energy;pose.twist=Math.sin(time*2.6-.7)*.07*energy;pose.lookYaw=0;pose.lookPitch=.02;
   pose.hipLean=.05;pose.hipTurn=Math.sin(time*2.6)*.05*energy;pose.hipTilt=step*.05*energy;
   for(let i=0;i<2;i++){
-    const out=i===0?-1:1;pose.hands[i].set(out*(.125+.01*i),body.shoulder-.085-.03*i+bounce*.6,.225+.035*i);pose.feet[i].set(out*.075,0,i===0?.03:-.05);
+    const out=i===0?-1:1;pose.hands[i].set(out*(.125+.01*i),body.shoulder-.085-.03*i+bounce*.6,.225+.035*i);pose.feet[i].set(out*.095*body.eye/1.6,0,0);
     // The foot without weight comes up on its toes.
     pose.curl[i]=1;pose.elbow[i]=0;pose.heel[i]=Math.max(0,-out*step)*.30*energy;pose.footTurn[i]=0;pose.palm[i]=0;pose.shrug[i]=.03;pose.snap[i]=0;pose.extension[i]=0;
   }
@@ -33,7 +34,7 @@ export function talk(pose:Pose,body:Body,time:number,amount:number){
   pose.hipTilt=.085*sway;pose.hipTurn=-.05*sway;pose.side=-.055*sway+.012*beat*amount;pose.twist=.05*sway+.05*beat*amount;
   pose.hands[0].set(-.235-.035*beat*amount,body.shoulder-.32+amount*(.07+.05*beat),.16+.08*amount);pose.hands[1].set(.262,body.shoulder-.485+.010*beat,.035);
   pose.curl[0]=.22;pose.curl[1]=.38;pose.palm[0]=-.35*amount;pose.shrug[0]=.03+.04*amount*Math.max(0,beat);pose.shrug[1]=0;
-  pose.heel[0]=Math.max(0,sway)*.22;pose.heel[1]=Math.max(0,-sway)*.22;pose.feet[0].z=.02+.03*Math.max(0,sway);pose.feet[1].z=.02+.03*Math.max(0,-sway);
+  pose.heel[0]=Math.max(0,sway)*.22;pose.heel[1]=Math.max(0,-sway)*.22;
   pose.lookYaw=.05*beat*amount;pose.lookPitch=.02+.03*Math.max(0,-beat)*amount;
 }
 
@@ -77,6 +78,7 @@ export function reach(pose:Pose,body:Body,step:Step,exercise:ExerciseId,t:number
     pose.heel[rear]=.59*early;pose.heel[lead]=.035;
   }else if(exercise==='squat'){
     const low=posture(step.need).drop>0;
+    pose.action=low?'sitting':'rising';
     if(low){
       // The hips go back first, the back stays long and the free arm balances in front.
       pose.drop=.365*scale;pose.forward=-.173*scale;pose.lean=.52;pose.hipLean=.16;pose.twist=turn*.20*early;pose.side=-dirOwn*.09*early;pose.hipTilt=0;pose.hipTurn=0;
@@ -86,7 +88,7 @@ export function reach(pose:Pose,body:Body,step:Step,exercise:ExerciseId,t:number
       }
       for(let i=0;i<2;i++)pose.heel[i]=0;
     }else{
-      // Up through the toes; the side that reaches grows long.
+      // Press through both feet. The side that reaches grows long.
       pose.drop=(.075-.046*early)*scale;pose.forward=.015;pose.lean=.03;pose.hipLean=0;pose.shift=at.x*.16*early;pose.side=dirOwn*.10*early;pose.hipTilt=dirOwn*.07*early;pose.twist=turn*.18*early;
       pose.heel[own]=pose.heel[far]=0;
     }
@@ -121,11 +123,21 @@ export function reach(pose:Pose,body:Body,step:Step,exercise:ExerciseId,t:number
   }else if(punch){
     // Left foot back: her right hand is the short jab, her left the cross that comes from the rear heel.
     const cross=own===1,power=cross?1:.74;
-    const drive=out(t+.155,true);
-    pose.twist=turn*(.72*power*early-.19*wind)-.055;pose.hipTurn=turn*(.32*power*drive-.06*early);
-    pose.drop=.082+.025*wind-.025*drive;pose.lean=.13+.07*early;pose.forward=.055*drive*power;
-    pose.shift=turn*-.02+(cross?-.057:.032)*drive;pose.side=turn*.065*early;pose.hipTilt=turn*-.055*drive;
-    pose.feet[0].set(-.085,0,.10);pose.feet[1].set(.095,0,-.13);pose.heel[0]=0;pose.heel[1]=cross?.24+.52*early:.24;pose.footTurn[1]=cross?-.55*early:0;
+    pose.action='punch';
+    // Coil, push off the ball of the rear foot, turn the belt, then
+    // the shoulder. The jab uses less rotation than the rear cross.
+    const load=smooth(t/.11)*(1-smooth((t-.11)/.18));
+    const push=smooth((t-.025)/.19)*(1-smooth((t-.43)/.44));
+    const drive=smooth((t-.07)/.21)*(1-smooth((t-.48)/.41));
+    const chest=smooth((t-.135)/.225)*(1-smooth((t-.50)/.43));
+    pose.twist=turn*(.72*power*chest-.15*load)-.055;pose.hipTurn=turn*(.35*power*drive-.06*chest-.08*load);
+    // Give the straight enough room to open at the elbow, leaving a
+    // small bend at impact. Move the whole stance with the pelvis.
+    const setback=.068*scale;
+    pose.drop=.086+.036*load-.033*push;pose.lean=.13+.07*chest;pose.forward=.06*drive*power-.022*load-setback;
+    pose.shift=.027*load-(cross?.047:.025)*drive;pose.side=turn*.065*chest;pose.hipTilt=turn*-.055*drive;
+    pose.feet[0].set(-.085,0,.10-setback);pose.feet[1].set(.095,0,-.13-setback);pose.heel[0]=0;
+    pose.heel[1]=.09+(cross?.58:.23)*push;pose.footTurn[1]=cross?-.55*push:-.13*push;
     pose.shrug[own]=.07+.10*k;
   }else{
     const across=Math.sign(step.x)!==dirOwn,low=Math.max(0,.86-step.y);
@@ -153,4 +165,22 @@ export function reach(pose:Pose,body:Body,step:Step,exercise:ExerciseId,t:number
   const arc=Math.sin(Math.PI*clamp((t-.10)/(REACH-.10)))*(punch?.012:.05);
   hand.set(from.x+(at.x-from.x)*k,from.y+(at.y-from.y)*k+arc,from.z+(at.z-from.z)*k);
   pose.lookYaw=clamp(Math.atan2(at.x-pose.shift,Math.max(.16,at.z))*.67,-.90,.90)*early;pose.lookPitch=at.y<body.eye*.75?.18*early:.02;
+}
+
+/** Use the recovery after the last hit to start walking to the next station.
+ * The feet get a destination, while the gloves retract relative to the chest. */
+export function prepareStep(p:Pose,next:Pose,b:Body,current:Step,upcoming:Step,id:ExerciseId,t:number,time:number){
+  if(t<.63||upcoming===current)return;
+  reach(next,b,upcoming,id,0,time,0);
+  if(Math.max(p.feet[0].distanceTo(next.feet[0]),p.feet[1].distanceTo(next.feet[1]))<.14)return;
+  const recovery=smooth((t-.63)/.34);
+  const stride=(next.feet[0].x+next.feet[1].x-p.feet[0].x-p.feet[1].x)*.5;
+  const depth=(next.feet[0].z+next.feet[1].z-p.feet[0].z-p.feet[1].z)*.5;
+  const dx=stride+(next.shift-p.shift-stride)*recovery,dz=depth+(next.forward-p.forward-depth)*recovery;
+  p.shift+=dx;p.forward+=dz;
+  for(let i=0;i<2;i++){
+    p.feet[i].copy(next.feet[i]);p.hands[i].x+=dx;p.hands[i].z+=dz;
+    p.heel[i]*=1-recovery;p.footTurn[i]*=1-recovery;
+  }
+  p.twist*=1-recovery;p.hipTurn*=1-recovery;p.hipTilt*=1-recovery;
 }

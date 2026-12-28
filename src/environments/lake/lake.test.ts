@@ -13,6 +13,23 @@ function fakeLoads(){
   });
 }
 
+it('shares XR rail fittings and keeps the compact water grid in daylight and at night',async()=>{
+  fakeLoads();
+  const scene=new T.Scene(),env=createEnvironment({scene,xr:()=>true,quality:'high'});
+  await env.ready;
+  try{
+    const mesh=(name:string)=>env.root.getObjectByName(name) as T.Mesh;
+    expect(mesh('boat')).toBeDefined();expect(mesh('wind-filled-sloop')).toBeDefined();
+    for(const name of ['light','pile','ropeBay']){
+      expect(mesh(name)).toBeUndefined();expect(mesh(name+'_far')).toBeDefined();
+    }
+    for(const mood of ['day','night','day']){
+      scene.userData.mood=mood;env.update(1,0,new T.PerspectiveCamera());
+      expect(mesh('opaque-toon-water').geometry.drawRange.count).toBe(28*28*6);
+    }
+  }finally{env.dispose();}
+});
+
 it('registers lake and finishes every painted-card load before ready',async()=>{
   fakeLoads();expect(environmentId('lake')).toBe('lake');expect(environments.some(m=>m.id==='lake')).toBe(true);
   const scene=new T.Scene(),env=createEnvironment({scene});await env.ready;

@@ -109,7 +109,7 @@ export function assemble(meta:EnvironmentMeta,context:EnvironmentContext,setting
   let cull:ReturnType<typeof viewBatches>;
   const ready=Promise.all([...parts.map(p=>p.ready),probe?.ready]).then(()=>{
     if(disposed){for(const texture of textures)texture.dispose();return;}
-    cull=viewBatches(instances);
+    cull=viewBatches(instances,meta.id==='lake'||meta.id==='coast');
     // Async geometry builders can reveal parts after the first quality pass.
     // Apply the selected tier again before the first visible draw.
     previousQuality=undefined;

@@ -12,7 +12,9 @@ export function lightsInTheAir(clock:Motion){
         if(kind>.5)p+=vec3(sin(time*.23+seed*40.)*.9,sin(time*.37+seed*70.)*.22,cos(time*.19+seed*55.)*.9);
         vec4 v=viewMatrix*vec4(p,1.);float d=-v.z;near=smoothstep(1.4,3.,d)*(1.-smoothstep(60.,150.,d));
         if(kind<.5)v.xyz*=1.-.55/max(1.,length(v.xyz));   // In front of its own lantern.
-        gl_Position=projectionMatrix*v;gl_PointSize=min(300.,viewport*projectionMatrix[1][1]*spark.y/max(.5,d));
+        float pixels=viewport*projectionMatrix[1][1]*spark.y/max(.5,d);
+        near*=smoothstep(.7,2.4,pixels);
+        gl_Position=projectionMatrix*v;gl_PointSize=clamp(pixels,1.,300.);
       }`,
     fragmentShader:`varying float kind,seed,near;uniform float time;
       void main(){

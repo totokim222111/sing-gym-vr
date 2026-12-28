@@ -6,7 +6,7 @@ import {halfWidth,PIER,pierDeck,POSTS,top} from './pier';
 import {pierProps} from './props';
 
 export function jettyFloor(x:number,z:number){return z>=PIER.bridge&&z<=PIER.rear&&Math.abs(x)<halfWidth(z)?top:-.5;}
-export function jetty(settings:EnvironmentSettings,surface:ReturnType<typeof imageAsset>){
+export function jetty(settings:EnvironmentSettings,surface:ReturnType<typeof imageAsset>,stereo=false){
   const places:Placement[]=[];
   for(const side of [-1,1]){
     for(let i=0;i<12;i++){
@@ -28,6 +28,9 @@ export function jetty(settings:EnvironmentSettings,surface:ReturnType<typeof ima
     {model:'cargo',x:4.78,y:top,z:-2.9,yaw:-1.32,contact:[.92,.62]},
     {model:'bench',x:-4.62,y:top,z:1.05,yaw:Math.PI,contact:[.5,1.15]},
     {model:'bench',x:3.94,y:top,z:9.2,yaw:.07,contact:[.5,1.15]});
+  // Keep the boats and foreground props intact. Rail fittings on the two
+  // edges of the pier can share three batches along its entire length.
+  if(stereo)for(const p of places)if(p.model==='ropeBay'||p.model==='light'||p.model==='pile')p.compact=true;
   const lamps=places.filter(p=>p.model==='light').map(p=>({...p,x:p.x-Math.sign(p.x)*.34}));
   const lit=lightWalkway('lake',settings,lakeMoon,lamps,pierDeck(settings,settings.lighting!.direction),pierProps(settings,places,25,surface),
     {reach:.42,bounce:1.15,moonGain:.91,farLampFade:[30,56]});

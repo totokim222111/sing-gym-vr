@@ -79,6 +79,11 @@ export class Coach {
   /** A touch pushes back through the arm into the trunk. Hand 0 is her right. */
   kick(hand:number,power=1){this.motion.kick(hand,power);this.gloves?.kick(hand,power);}
   snap(){this.motion.reset();this.physics.reset();this.gloves?.reset();}
+  /** Used only by the coach's free-running demonstration in a live set. */
+  get changingStation(){
+    const f=this.motion.pose.feet,t=this.goal.feet;
+    return Math.max(f[0].distanceTo(t[0]),f[1].distanceTo(t[1]))>.32;
+  }
   /** `quick` above 1 makes her sharper, for the work phase. */
   update(dt:number,quick=1){this.hold(this.motion.update(this.goal,dt,quick),dt);}
   /** The body exactly as `pose` says, for movement that is already timed to a song. Hair and clothes still follow by their own weight. */

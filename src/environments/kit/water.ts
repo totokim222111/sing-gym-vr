@@ -3,29 +3,40 @@ import { color, finish, fogGLSL, fogUniforms } from './core';
 import type { EnvironmentPart, Motion } from './core';
 import type { EnvironmentSettings } from '../types';
 
-export interface WaterOptions { y?:number; size?:number; deep?:string; reflectedSky?:string; sunDirection:readonly [number,number,number]; waveHeight?:number; flow?:number }
+export interface WaterOptions { y?:number; size?:number; deep?:string; reflectedSky?:string; sunDirection:readonly [number,number,number]; waveHeight?:number; flow?:number; compact?:boolean }
 export function water(o:WaterOptions,settings:EnvironmentSettings,clock:Motion):EnvironmentPart {
   const size=o.size??1400,geometry=new T.PlaneGeometry(2,2,56,56);geometry.rotateX(-Math.PI/2);
   const positions=geometry.getAttribute('position');
   const spread=(n:number)=>Math.sign(n)*Math.pow(Math.abs(n),2.55)*size*.5;
   for(let i=0;i<positions.count;i++)positions.setXYZ(i,spread(positions.getX(i)),0,spread(positions.getZ(i)));
-  // A coarser near-centred grid is sufficient for the centimetre-scale displacement at night.
-  // All reflection, ripples and fog still run per fragment. Day keeps its original index stream.
+  // The coarse grid is enough for centimetre displacement in XR and at night.
+  // Keep reflection, ripples and fog per fragment.
   const dayIndices=geometry.index!.array,nightIndices:number[]=[];
   for(let z=0;z<56;z+=2)for(let x=0;x<56;x+=2){
     const a=z*57+x,b=a+114;nightIndices.push(a,b,a+2,b,b+2,a+2);
   }
   const indices=new Uint16Array(dayIndices.length+nightIndices.length);
   indices.set(dayIndices);indices.set(nightIndices,dayIndices.length);
-  geometry.setIndex(new T.BufferAttribute(indices,1));geometry.setDrawRange(0,dayIndices.length);
+  geometry.setIndex(new T.BufferAttribute(indices,1));
+  const grid=(night:boolean)=>{
+    const compact=night||o.compact;
+    geometry.setDrawRange(compact?dayIndices.length:0,compact?nightIndices.length:dayIndices.length);
+  };
+  grid(false);
   const material=new T.ShaderMaterial({depthWrite:false,uniforms:{...fogUniforms(settings),time:clock.time,pulse:clock.beat,deep:color(o.deep??'#208b9d'),sky:color(o.reflectedSky??'#83cbea'),sun:{value:new T.Vector3(...o.sunDirection).normalize()},wave:{value:o.waveHeight??.018},flow:{value:o.flow??1}},vertexShader:`uniform float time,wave;varying vec3 vWorld;varying vec3 vNormal;
 void main(){vec3 p=position;float nearWave=1.-smoothstep(8.,70.,length(p.xz));p.y+=sin(p.x*.9+time*.65)*sin(p.z*1.2+time*.3)*wave*nearWave;vec4 world=modelMatrix*vec4(p,1.);vWorld=world.xyz;vNormal=vec3(0.,1.,0.);gl_Position=projectionMatrix*viewMatrix*world;}`,fragmentShader:`${fogGLSL}
 uniform float time,pulse,flow;uniform vec3 deep,sky,sun;
-float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-void main(){vec3 view=normalize(cameraPosition-vWorld);float fresnel=pow(1.-max(0.,view.y),2.);vec3 c=mix(deep,sky,.18+.77*fresnel);
-vec2 q=vWorld.xz;float wave=sin(q.y*2.8+sin(q.x*.33+time*.24)+time*.7*flow);float ripple=smoothstep(.963,.995,wave)*(1.-smoothstep(20.,260.,length(q)));
-c=mix(c,sky,ripple*.16);vec2 toSun=normalize(sun.xz);vec2 v=normalize(q);float align=dot(v,toSun);float width=.996-.007*smoothstep(2.,220.,length(q));
-float path=smoothstep(width,1.,align);vec2 cells=vec2(q.x*2.8,q.y*5.);float sparkle=step(.90,hash(floor(cells+vec2(0.,time*.2))))*pow(max(0.,sin(time*1.8+hash(floor(cells))*19.)),4.);
+float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+void main(){vec3 view=normalize(cameraPosition-vWorld);float fresnel=pow(1.-clamp(view.y,0.,1.),2.);vec3 c=mix(deep,sky,.18+.77*fresnel);
+vec2 q=vWorld.xz;float phase=q.y*2.8+sin(q.x*.33+time*.24)+time*.7*flow;
+float ripple=smoothstep(.963,.995,sin(phase))*(1.-smoothstep(.18,1.,fwidth(phase)))*(1.-smoothstep(20.,260.,length(q)));
+c=mix(c,sky,ripple*.16);vec2 toSun=normalize(sun.xz);vec2 v=q/max(length(q),.001);float align=dot(v,toSun);float width=.996-.007*smoothstep(2.,220.,length(q));
+// Anchor glints to the water. Fade subpixel highlights instead of
+// advancing a hard noise threshold independently under each eye.
+float path=smoothstep(width,1.,align);vec2 cells=q*vec2(2.8,5.);
+float seed=hash(floor(cells));vec2 uv=fract(cells)-.5;
+float sparkle=smoothstep(.84,.96,seed)*(1.-smoothstep(.04,.24,dot(uv,uv)))*
+  (1.-smoothstep(.27,.95,length(fwidth(cells))))*pow(max(0.,sin(time*1.8+seed*19.)),4.);
 c+=vec3(1.,.65,.2)*path*(.11+sparkle*.7)*pulse*(.4+.6*fresnel);
 gl_FragColor=vec4(aerial(c),1.);${finish}}`});
   const surface=new T.Mesh(geometry,material);surface.position.y=o.y??-.5;surface.renderOrder=-50;surface.name='opaque-toon-water';
@@ -38,7 +49,7 @@ float row=sin(q.y*15.+sin(q.x*2.)+time*.7);float dots=step(.72,hash(floor(q*vec2
 float glint=path*(.025+max(0.,row-.5)*.26+dots*.25)*pulse;gl_FragColor=vec4(vec3(1.,.70,.26),glint);${finish}}`});
   const glintGeometry=new T.PlaneGeometry(o.size??1400,o.size??1400);glintGeometry.rotateX(-Math.PI/2);
   const highlight=new T.Mesh(glintGeometry,glintMat);highlight.position.y=(o.y??-.5)+.005;highlight.renderOrder=-20;highlight.name='narrow-golden-sun-path';highlight.userData.largeAdditiveSurface=true;
-  const object=new T.Group();object.add(surface,highlight);return {object,additiveMeshes:[highlight],mood(night){geometry.setDrawRange(night?dayIndices.length:0,night?nightIndices.length:dayIndices.length);}};
+  const object=new T.Group();object.add(surface,highlight);return {object,additiveMeshes:[highlight],mood:grid};
 }
 
 export interface WaterfallOptions { x:number; z:number; top:number; bottom:number; width:number; mist?:boolean }
