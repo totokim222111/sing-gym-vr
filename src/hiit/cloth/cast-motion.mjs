@@ -1,5 +1,7 @@
 // From totokim222111/ai-character-sheets 3d-models/physics/motion.mjs, cast-3d-20261226.2, Unlicense.
 // Physics subset. Accept the common J_Bip joint names used by the game exporter.
+import {createTide} from './tide.mjs';
+import {createLap} from './lap.mjs';
 // viewer/sleeve.mjs
 function sleeveDriver(T, root, id) {
   if (id !== "claude" || root.getObjectByName("WorkoutTop")) return null;
@@ -821,7 +823,9 @@ function createCharacterPhysics(T, root, options = {}) {
     }
   }
   const aim = V();
-  function writeSkirt() {
+  const lap = panels.length && !settings.authoredSeat ? createLap(T, legs, panels) : null;
+  function writeSkirt(dt, snap) {
+    lap?.prepare(gravity, H.position.y, scale, dt, snap);
     // A bent thigh supports the front pleats, but that pressure must not flatten
     // the free side and back panels into a horizontal disc during a squat.
     const bend = smooth(0.48, 0.93, Math.max(legs[0].dir.z, legs[1].dir.z));
@@ -842,9 +846,10 @@ function createCharacterPhysics(T, root, options = {}) {
           b.pos.addScaledVector(gravity, amount * (0.008 + 0.006 * side));
         }
         b.pos.addScaledVector(col.side, col.twist.x * r * r * (1 - 0.64 * sat(b.floor)));
-        from(H, b.pos, b.point);
       }
+      lap?.fit(col);
       for (const b of cells) {
+        from(H, b.pos, b.point);
         const n = b.j;
         aim.subVectors(cells[Math.min(n + 1, 3)].pos, cells[Math.max(n - 1, 0)].pos).normalize();
         swing.setFromUnitVectors(b.bindDir, aim);
@@ -908,7 +913,7 @@ function createCharacterPhysics(T, root, options = {}) {
     if (settings.bust) writeTorso();
     if (settings.hair) writeHair();
     if (settings.skirt && panels.length) {
-      writeSkirt();
+      writeSkirt(dt, snap);
       if (settings.authoredSeat) {
         const mix = 0.84 * smooth(0.51, 0.88, Math.min(legs[0].dir.z, legs[1].dir.z));
         if (mix > 0) {
@@ -1206,6 +1211,11 @@ function sensor(T, root, node, off, reference) {
   } };
 }
 function createMotion(T, root, id, options = {}) {
+  if (id === 'deepseek' && !options.bake && root.getObjectByName('J_Bip_C_Hips')?.userData.TideDrape === 9)
+    return createTide(T, root, id, options, createMotionBase, deep_default.physics);
+  return createMotionBase(T, root, id, options);
+}
+function createMotionBase(T, root, id, options = {}) {
   id = id.replace(/sport$/, "");
   if (!profile[id]) throw Error("Unknown rig " + id);
   const V = (...a) => new T.Vector3(...a), Q = () => new T.Quaternion(), by = (k) => root.getObjectByName(k);
@@ -1223,8 +1233,8 @@ function createMotion(T, root, id, options = {}) {
   const common = V();
   const pleats = live && (id === "gem" || id === "claude" && !sport);
   const aux = pleats ? createCharacterPhysics(T, root, { bust: false, hair: false, jacket: false, jointFallback: false, authoredSeat: true, clearance: id === "claude" ? 0.012 : 0, hemGain: 1.16, air: 1.24 }) : ext && basic ? createCharacterPhysics(T, root, { bust: false, hairGain: 1.08, clearance: id === "claude" ? 0.012 : 0, hemGain: 1.12, air: 1.1 }) : null;
-  const drape = deep && ext && !sport ? longDress(T, root, hips) : null;
-  const tide = deep && !bake ? createDeepseekPhysics(T, root, deep_default.physics) : null;
+  const drape = !options.__tide2 && deep && ext && !sport ? longDress(T, root, hips) : null;
+  const tide = !options.__tide2 && deep && !bake ? createDeepseekPhysics(T, root, deep_default.physics) : null;
   const lookup = /* @__PURE__ */ new Map(), joints = [], shapes = [], hems = [];
   function own(b, path, kind) {
     if (!b) return;

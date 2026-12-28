@@ -54,6 +54,8 @@ export function paintedSky(clock:Motion){
         }
         gl_FragColor=vec4(c,1.);${finish}}`});
   const object=new T.Mesh(new T.SphereGeometry(420,32,16),material);
-  object.name='painted-sky';object.renderOrder=-100;
+  // Opaque geometry writes depth first. Shade only the unobstructed sky,
+  // still ahead of transparent cloud banks, water and the lamp halos.
+  object.name='painted-sky';object.renderOrder=100;
   return {object,ready:plate.ready};
 }

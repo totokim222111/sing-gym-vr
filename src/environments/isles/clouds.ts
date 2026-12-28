@@ -58,5 +58,6 @@ export function cloudSeas(clock:Motion){
     const mesh=new T.Mesh(rings(radii,sides),material);mesh.name=name;mesh.position.y=y;mesh.renderOrder=-20+i;
     mesh.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,RISE*scale/2,0),far+RISE*scale);object.add(mesh);
   });
-  return {object,ready:Promise.all([tile.ready,shade.ready]).then(()=>{})};
+  return {object,ready:Promise.all([tile.ready,shade.ready]).then(()=>{}),
+    quality(level:'low'|'mid'|'high'){object.children[0].visible=level!=='low';}};
 }

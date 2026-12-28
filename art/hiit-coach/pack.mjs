@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import * as T from 'three';
 import { models } from './models.mjs';
+import {liner,lining} from './lining.mjs';
 
 const [id, work, output] = process.argv.slice(2), spec = models[id], src = join(work, id);
 await Promise.all([S.ready, MeshoptEncoder.ready, MeshoptDecoder.ready]); S.useExperimentalFeatures = true;
@@ -38,7 +39,7 @@ for (const p of parts) {
 if (!full) {
   const seen = await readFile(join(src, aside ? 'round.bin' : 'seen.bin')).catch(() => null); let at = 0, dropped = 0;
   if (seen) for (const p of parts) {
-    const n = p.index.length / 3, own = seen.subarray(at, at + n); at += n; if (p.face || spec.whole?.test(p.name)) continue;
+    const n = p.index.length / 3, own = seen.subarray(at, at + n); at += n; if (p.face || liner.test(p.name) || spec.whole?.test(p.name)) continue;
     const near = new Uint8Array(p.pos.length / 3); for (let t = 0; t < n; t++) if (own[t]) for (let k = 0; k < 3; k++) near[p.index[t * 3 + k]] = 1;
     p.index = p.index.filter((_, i) => { const t = (i / 3 | 0) * 3; return near[p.index[t]] || near[p.index[t + 1]] || near[p.index[t + 2]]; }); dropped += n - p.index.length / 3;
   }
@@ -99,7 +100,9 @@ const skin = doc.createSkin('body').setInverseBindMatrices(accessor('MAT4', inve
 
 const meta = await sharp(join(src, 'atlas.png')).metadata();
 doc.createExtension(EXTTextureWebP).setRequired(true);
-const texture = doc.createTexture('atlas').setMimeType('image/webp').setImage(await sharp(join(src, 'atlas.png')).webp({ quality: 88, alphaQuality: 90, effort: 5 }).toBuffer());
+const atlas=sharp(join(src,'atlas.png'));
+const seam=!gym && !full ? await lining(atlas,parts) : undefined;
+const texture = doc.createTexture('atlas').setMimeType('image/webp').setImage(await atlas.webp({ quality: 88, alphaQuality: 90, effort: 5 }).toBuffer());
 const material = doc.createMaterial('coach').setBaseColorTexture(texture).setMetallicFactor(0).setRoughnessFactor(1).setDoubleSided(true).setAlphaMode(meta.hasAlpha ? 'MASK' : 'OPAQUE');
 
 if (full) for (const p of parts) if (p.face) p.targets = [];
@@ -119,13 +122,18 @@ for (const moving of full ? [true] : [false, true]) {
         const x=p.pos[i*3],y=p.pos[i*3+1],z=p.pos[i*3+2];
         return x>.025&&x<.13&&y>.737&&y<.826&&z>.24;
       })) continue;
+      const panel=seam&&tri.every(i=>seam(p,i));
       for (const i of tri) {
-        if (full || !slot.has(i)) {
-          slot.set(i, count++); V.pos.push(...p.pos.subarray(i * 3, i * 3 + 3)); V.nor.push(...p.nor.subarray(i * 3, i * 3 + 3)); V.uv.push(...p.uv.subarray(i * 2, i * 2 + 2)); V.col.push(...p.col.subarray(i * 3, i * 3 + 3)); V.si.push(...p.si.subarray(i * 4, i * 4 + 4)); V.skin.push(p.skin ?? 0);
+        const key=panel?~i:i;
+        if (full || !slot.has(key)) {
+          const cloth=panel?seam(p,i):undefined;
+          slot.set(key, count++); V.pos.push(...p.pos.subarray(i * 3, i * 3 + 3)); V.nor.push(...p.nor.subarray(i * 3, i * 3 + 3));
+          V.uv.push(...(cloth?.uv??p.uv.subarray(i*2,i*2+2))); V.col.push(...(cloth?.color??p.col.subarray(i*3,i*3+3)));
+          V.si.push(...p.si.subarray(i * 4, i * 4 + 4)); V.skin.push(p.skin ?? 0);
           const w = Array.from(p.sw.subarray(i * 4, i * 4 + 4), v => Math.round(v * 255)); w[w.indexOf(Math.max(...w))] += 255 - w.reduce((a, b) => a + b); V.sw.push(...w);
           if (moving) names.forEach((n, j) => { const d = p.targets.find(x => x[0] === n)?.[1]; D[j].push(...(d ? d.subarray(i * 3, i * 3 + 3) : [0, 0, 0])); });
         }
-        I.push(slot.get(i));
+        I.push(slot.get(key));
       }
     }
   });

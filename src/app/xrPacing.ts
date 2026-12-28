@@ -27,6 +27,10 @@ export class XrPacing {
   private total=0;
   private spikes=0;
   private worst=0;
+  private calls=0;
+  private triangles=0;
+  private scenery=0;
+  private heaviest='';
   private level:FxLevel;
   private minimum:FxLevel;
 
@@ -62,6 +66,7 @@ export class XrPacing {
     this.display=session;
     this.tried.clear();
     this.intervals.fill(0);this.count=this.total=this.spikes=this.worst=0;
+    this.calls=this.triangles=this.scenery=0;this.heaviest='';
     this.minimum=this.preference;
     if(this.level!==this.preference)this.select(this.preference);
     this.rate=this.readHz();
@@ -116,6 +121,14 @@ export class XrPacing {
       if(level<levels.indexOf(this.preference))this.select(levels[level+1]);
     }
   }
+  /** Three reports the sum of the two eye submissions. The per-view average
+   * excludes the loading card, hidden warmups and the desktop mirror. */
+  rendered(calls:number,triangles:number,scenery:number,venue:string,views:number){
+    if(!this.display||views<1)return;
+    this.calls=Math.max(this.calls,Math.ceil(calls/views));
+    this.triangles=Math.max(this.triangles,Math.ceil(triangles/views));
+    if(scenery/views>this.scenery){this.scenery=Math.ceil(scenery/views);this.heaviest=venue;}
+  }
   snapshot(){
     let p95=0,seen=0;
     if(this.count)for(let i=0;i<this.intervals.length;i++){
@@ -125,12 +138,15 @@ export class XrPacing {
     return {nominalHz:this.rate,requestedHz:[...this.tried],intervals:this.count,
       meanHz:this.total?Math.round(10000*this.count/this.total)/10:0,
       p95Ms:p95,peakMs:Math.round(this.worst*10)/10,over50ms:this.spikes,
-      preference:this.preference,detail:this.level,minimumDetail:this.minimum};
+      preference:this.preference,detail:this.level,minimumDetail:this.minimum,
+      peakViewCalls:this.calls,peakViewTriangles:this.triangles,peakSceneryCalls:this.scenery,peakScenery:this.heaviest};
   }
 }
 
 export function xrReport(data:ReturnType<XrPacing['snapshot']>){
   if(!data.intervals)return '';
   const target=data.nominalHz?' · 마지막 주사율 '+Math.round(data.nominalHz)+' Hz':'';
-  return 'VR 플레이 평균 '+data.meanHz+' fps'+target+' · 프레임 간격 P95 '+data.p95Ms+' ms · 50 ms 초과 '+data.over50ms+'회';
+  const load=data.peakViewCalls?' · 눈당 평균 최대 '+data.peakViewCalls+'콜 / '+data.peakViewTriangles+'삼각형'+
+    (data.peakScenery?' · '+data.peakScenery+' 배경 '+data.peakSceneryCalls+'콜':''):'';
+  return 'VR 플레이 평균 '+data.meanHz+' fps'+target+' · 프레임 간격 P95 '+data.p95Ms+' ms · 50 ms 초과 '+data.over50ms+'회'+load;
 }

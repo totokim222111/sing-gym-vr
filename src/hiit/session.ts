@@ -1,6 +1,12 @@
 import {posture,exercise as baseExercise,type Exercise,type Need,type Step} from './routine';
 
 export type Point={x:number;y:number;z:number};
+/** One calibration for the preview, collider, hit flash and directional cue. */
+export function stationPoint(step:Step,eye:number,out:Point){
+  const scale=eye/1.6;
+  out.x=step.x*scale;out.y=step.y*eye;out.z=step.z*scale;
+  return out;
+}
 /** One fist for one frame: knuckle centre, speed (m/s) and whether the controller is tracked. */
 export interface Fist extends Point {speed:number;tracked:boolean}
 export type RoundEvent=
@@ -58,7 +64,7 @@ export class Round {
   /** Points still to come in this set, for the dots under the clock. */
   get setSize(){return this.exercise.steps.length;}
   get setIndex(){return this.index;}
-  place(step:Step,out:Point={x:0,y:0,z:0}){out.x=step.x*this.scale;out.y=step.y*this.eye;out.z=step.z*this.scale;return out;}
+  place(step:Step,out:Point={x:0,y:0,z:0}){return stationPoint(step,this.eye,out);}
   /** Whether the body is where this step wants it. */
   readonly correction:Movement={x:0,y:0,z:0};
   formOk(step:Step,head:Point){return remaining(step.flow?undefined:step.need,head,this.eye,this.correction);}

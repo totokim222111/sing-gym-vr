@@ -14,7 +14,7 @@ export interface EnvironmentSettings {
   fog:{ color:string; near:number; far:number };
   floor?: FloorHeight;
 }
-export interface EnvironmentContext { scene:T.Scene; quality?:LookQuality|(()=>LookQuality) }
+export interface EnvironmentContext { scene:T.Scene; quality?:LookQuality|(()=>LookQuality); xr?:()=>boolean }
 export interface EnvironmentStats { calls:number; triangles:number; textureBytes:number; additiveSurfaces:number }
 export interface GameEnvironment extends EnvironmentMeta {
   readonly root:T.Group;

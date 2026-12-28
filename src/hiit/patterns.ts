@@ -53,9 +53,9 @@ const wings:Stations={
   A:[-.27,.62,.91,'forwardL'],B:[.27,.62,.91,'forwardR'],m:[-.16,.82,.64,'stand'],n:[.16,.82,.64,'stand'],
   U:[-.23,1.04,.57,'stand'],V:[.23,1.04,.57,'stand'],
 };
-routes('side',wings,'orbit','사이드 회전','옆으로 돌며, 가까이부터 앞쪽까지',.96,0,
+routes('side',wings,'orbit','사이드 회전','반대 손을 뻗어 옆에서 앞까지',.96,0,
   ['acdb','egfh','aicbjd','ecgafdhb','agcebhdf','acfdbe','eicajdhb','cgbfheda']);
-routes('side',wings,'lateral','사이드 런지','옆으로 낮게 내딛고, 발을 모아 일어서기',1.18,0,
+routes('side',wings,'lateral','사이드 런지','옆으로 낮게 내딛고 반대 손으로 치기',1.18,0,
   ['LmRn','LVRU','lLUrRV','LiURjV','LmUnRnVm','LcnRdm','lVrU','LleRrf']);
 routes('side',wings,'forward','전진 런지','한 발 앞에 낮게, 제자리로 돌아오기',1.22,-.45,
   ['AmBn','AVBU','AUnBVm','AmUBnV','AnBm','AcnBdm','AmLUBnRV','AUVBnm']);

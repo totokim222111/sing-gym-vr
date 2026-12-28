@@ -110,6 +110,9 @@ export function assemble(meta:EnvironmentMeta,context:EnvironmentContext,setting
   const ready=Promise.all([...parts.map(p=>p.ready),probe?.ready]).then(()=>{
     if(disposed){for(const texture of textures)texture.dispose();return;}
     cull=viewBatches(instances);
+    // Async geometry builders can reveal parts after the first quality pass.
+    // Apply the selected tier again before the first visible draw.
+    previousQuality=undefined;
     if(nightLook?.probe)active.look.lighting.authoredNightProbe.value=Number(atlas?.setNight(previousMood==='night')??false);
     active.look.lighting.useProbe.value=probe&&active.look.quality!=='low'?1:0;
     for(const texture of textures){

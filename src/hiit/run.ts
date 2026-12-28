@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {warmScene} from '../flow/warm';
 import {loadEnvironment} from '../environments/registry';
 import {environments} from '../environments/catalog';
 import type {GameEnvironment} from '../environments/types';
@@ -19,7 +20,7 @@ import {LOOK_AHEAD} from './trails';
 import {Leader,stepTime} from './pace';
 import {posture,type Step} from './routine';
 import {secondsOf,type Partner,type Script} from './course';
-import {Round,combine,resultOf,facing,tilt,targetScale,type Point,type RoundEvent,type RoundResult} from './session';
+import {Round,combine,resultOf,facing,tilt,targetScale,stationPoint,type Point,type RoundEvent,type RoundResult} from './session';
 import {Blocks,Sparks,DirectionCue} from './blocks';
 import {targetLabel} from './skins';
 import {Beam,Board,Choice,COACH_Z,PODIUM,podium} from './stage';
@@ -58,7 +59,7 @@ async function loadRoom(){
   arena?.dispose();arena=undefined;
   const open=async(key:string)=>{
     scene.userData.mood=environments.find(e=>e.id===key)?.fixedMood??'day';
-    const venue=loadEnvironment(key,{scene,quality:host.quality});
+    const venue=loadEnvironment(key,{scene,quality:host.quality,xr:()=>renderer.xr.isPresenting});
     try{await venue.ready;arena=venue;}catch(error){venue.dispose();throw error;}
   };
   try{await open(id);}catch(error){
@@ -68,7 +69,8 @@ async function loadRoom(){
 }
 const deck=createDeck(world);
 podium(world);
-const beam=new Beam(world),board=new Board(world),blocks=new Blocks(world),sparks=new Sparks(world),hands=new Hands(world,saved,host.grip);
+const gear=new T.Group();world.add(gear);
+const beam=new Beam(world),board=new Board(world),blocks=new Blocks(gear),sparks=new Sparks(gear),hands=new Hands(gear,saved,host.grip);
 const choices={again:new Choice(world,'한 번 더','#5fe3c0',{x:-.30,y:.86,z:-.52}),resume:new Choice(world,'계속하기','#5fe3c0',{x:-.30,y:.86,z:-.52}),leave:new Choice(world,'끝내기','#ff9a7c',{x:.30,y:.86,z:-.52})};
 const cast=new Map<CoachId,Coach>();
 const arrows=new MovementArrows(world),cue=new DirectionCue(world),cueAt=new T.Vector3();
@@ -227,7 +229,7 @@ function drawBlocks(dt:number){
   pulse=Math.max(0,pulse-dt/.12);const scale=eye/1.6,soon=phase==='demo'&&demoLength-since()<2.6;
   const e=round?.exercise??(soon?plan[at].exercise:undefined);
   const grow=round?Math.min(1,since()/.25):soon?Math.min(1,(2.6-(demoLength-since()))/.4)*.9:0;
-  const put=(s:Step,glyph:string|undefined,bright:number,glow:number,size:number)=>{const x=s.x*scale,y=s.y*eye,z=s.z*scale;blocks.add(x,y,z,facing(x,z,s.need,scale),{hand:s.hand,pitch:tilt(s),skin:store.skin,age:bright===1?round?.waited:undefined,glyph,bright,pulse:glow,size:size*scale*grow*targetScale(s.hand)});};
+  const put=(s:Step,glyph:string|undefined,bright:number,glow:number,size:number)=>{const {x,y,z}=stationPoint(s,eye,cv);blocks.add(x,y,z,facing(x,z,s.need,scale),{hand:s.hand,pitch:tilt(s),skin:store.skin,age:bright===1?round?.waited:undefined,glyph,bright,pulse:glow,size:size*scale*grow*targetScale(s.hand)});};
   const label=(s:{hand:'L'|'R'|'B';hits:number},left=s.hits)=>targetLabel(store.skin,s,left);
   if(e&&round){
     const now=round.step,next=round.upcoming,steps=e.steps;
@@ -363,9 +365,17 @@ function strip(o:T.Object3D){
   o.traverse(o=>{if(!(o instanceof T.Mesh))return;o.geometry.dispose();if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.SkinnedMesh)o.skeleton.dispose();for(const m of [o.material].flat() as T.Material[]){(m as T.MeshBasicMaterial).map?.dispose();m.dispose();}});
 }
 async function prepare(partner:Partner,outfit:Outfit,progress:(done:number)=>void,signal:AbortSignal){
-  const wanted=membersOf(partner),here=looks();let done=0;const all=wanted.length*2+3,tick=()=>{signal.throwIfAborted();progress(++done/all);};
-  saved=savedProfile();supplies.gather(partner,outfit,here,store.level).catch(()=>{/* Reported below. */});
-  await Promise.all([hands.wear(saved),loadRoom()]);tick();
+  const wanted=membersOf(partner),here=looks();let done=0;const all=wanted.length*2+5,tick=()=>{signal.throwIfAborted();progress(++done/all);};
+  const prime=(root:T.Object3D)=>warmScene(renderer,root,camera,scene,signal,undefined,undefined,renderer.xr.isPresenting?host.nextFrame:undefined);
+  const flash=async()=>{for(warming=1;warming;){await host.nextFrame();signal.throwIfAborted();}};
+  saved=savedProfile();
+  if(arena)arena.root.visible=false;
+  for(const c of cast.values())c.root.visible=false;
+  await hands.wear(saved);signal.throwIfAborted();
+  blocks.begin();blocks.add(0,1.4,-1,0,{hand:'L',skin:store.skin,glyph:targetLabel(store.skin,{hand:'L',hits:1}),bright:1,pulse:0,size:1});blocks.end();
+  await prime(gear);await flash();tick();
+  const gathered=supplies.gather(partner,outfit,here,store.level);
+  gathered.catch(()=>{/* Reported when the workout is joined below. */});
   for(const id of wanted){
     let c=cast.get(id);
     if(c?.look!==lookOf(id,outfit)){
@@ -373,19 +383,22 @@ async function prepare(partner:Partner,outfit:Outfit,progress:(done:number)=>voi
       // She comes back in other clothes. The ones she wore leave the memory of the headset.
       if(old){old.root.removeFromParent();strip(old.root);if(coach===old)coach=undefined;}
       c.root.position.set(0,PODIUM,COACH_Z);guard(c.goal,body(c),0);c.snap();c.update(1/60);world.add(c.root);cast.set(id,c);tick();
-      // Pictures go up one coach at a time. Changing coaches later must not cost a frame in the headset.
-      for(const m of c.meshes){const map=(m.material as T.MeshBasicMaterial).map;if(map)renderer.initTexture(map);}await host.nextFrame();
     }else tick();
+    // Relay coaches never share a warm-up draw. Five full rigs would overflow the eye budget.
+    c.root.visible=true;
+    await prime(c.root);await flash();c.root.visible=false;
     tick();
   }
-  await supplies.gather(partner,outfit,looks(),store.level);tick();
-  for(const c of cast.values())c.root.visible=true;offer('again');choices.resume.panel.mesh.visible=true;board.upload(renderer);beam.mesh.visible=true;
-  // Prime the shared target shader and atlas before the first demonstration.
-  blocks.begin();blocks.add(0,1.4,-1,0,{hand:'L',skin:store.skin,glyph:targetLabel(store.skin,{hand:'L',hits:1}),bright:1,pulse:0,size:1});blocks.end();
-  await renderer.compileAsync(scene,camera);signal.throwIfAborted();
-  for(warming=2;warming;)await host.nextFrame();
+  await gathered;tick();
+  show(cast.get(supplies.upcoming!.plan[0].coach)!);
+  offer('again');choices.resume.panel.mesh.visible=true;board.upload(renderer);beam.mesh.visible=true;
+  await loadRoom();tick();
+  const room=arena!;
+  room.root.visible=true;room.update(0,0,camera);
+  await prime(room.root);tick();
+  await flash();await flash();
   blocks.begin();blocks.end();
-  signal.throwIfAborted();beam.mesh.visible=false;offer();show(cast.get(supplies.upcoming!.plan[0].coach)!);tick();
+  signal.throwIfAborted();beam.mesh.visible=false;offer();tick();
   // The player stands wherever the lobby left them.
   baseSpace=renderer.xr.isPresenting?renderer.xr.getReferenceSpace():null;moved.x=moved.z=0;if(baseSpace)placeOrigin();
 }

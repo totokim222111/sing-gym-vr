@@ -1,3 +1,4 @@
+import {pleatMask,contactGLSL,legUniforms} from './cloth/envelope';
 import {Gauntlets} from './gauntlets';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -18,9 +19,9 @@ const faces:Record<CoachId,{blink:string[];smile:Record<string,number>;cheer:Rec
 
 /** One light for the whole coach, worked out per vertex: a warm key from the upper left and a cool edge.
  * Skin (`_skin`, 0 for models without it) gets its own light: red shadows, a warm band where light turns to shade, a soft sheen. */
-function coachMaterial(source:T.MeshStandardMaterial){
+function coachMaterial(source:T.MeshStandardMaterial,legs?:ReturnType<typeof legUniforms>){
   const mat=new T.MeshBasicMaterial({map:source.map,vertexColors:true,side:T.DoubleSide,toneMapped:false,fog:false,alphaTest:source.alphaTest>0||source.transparent?.5:0});
-  mat.name='hiit-coach';
+  mat.name=legs?'hiit-coach-pleats':'hiit-coach';
   mat.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float _skin;varying vec3 vCoachLight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       vec3 coachNormal=vec3(normal);`).replace('#include <skinning_vertex>',`#include <skinning_vertex>
@@ -31,6 +32,12 @@ function coachMaterial(source:T.MeshStandardMaterial){
       vCoachLight=vec3(.50,.49,.60)+key*vec3(.60,.57,.50)+rim*rim*rim*vec3(.20,.27,.34)*(.4+.6*key);
       vec3 skinLight=mix(vec3(.76,.560,.510),vec3(1.05,1.01,.985),key)+vec3(.07,.012,-.004)*4.*key*(1.-key)+rim*rim*vec3(.13,.075,.055)*(.35+.65*key);
       vCoachLight=mix(vCoachLight,skinLight,_skin);`);
+    if(legs){
+      Object.assign(shader.uniforms,legs);
+      shader.vertexShader='attribute float _pleat;\n'+contactGLSL+'\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        if(_pleat>.5)transformed=drapeCloth(transformed);
+        #include <project_vertex>`);
+    }
     shader.fragmentShader='varying vec3 vCoachLight;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       diffuseColor.rgb*=vCoachLight;`);
   };
@@ -49,13 +56,14 @@ export class Coach {
   readonly gloves?:Gauntlets;
   private constructor(readonly id:CoachId,model:T.Object3D,equip:boolean){
     this.root.name='hiit-coach-'+id;this.root.add(model);
+    this.rig=new CoachRig(model);
     model.traverse(o=>{
       if(!(o instanceof T.SkinnedMesh))return;
-      const old=o.material as T.MeshStandardMaterial;o.material=coachMaterial(old);old.dispose();
+      const old=o.material as T.MeshStandardMaterial;
+      o.material=coachMaterial(old,pleatMask(o)?legUniforms(this.rig):undefined);old.dispose();
       // Poses never leave this sphere. Do not measure skinned bounds while playing.
       o.boundingSphere=new T.Sphere(new T.Vector3(0,.95,0),1.45);o.frustumCulled=true;this.meshes.push(o);
     });
-    this.rig=new CoachRig(model);
     this.look=model.getObjectByName(id+'-gym')?id+'-gym':id;
     const rig=id==='chatjip'?'jipi':id==='gemhwang'?'gem':id;
     // The sheet driver owns contact, hair, torso and clothing. Only run it once, after IK.
@@ -69,8 +77,8 @@ export class Coach {
   get talking(){return this.speaking>.02;}
   cheer(seconds=1.4){this.cheerUntil=this.time+seconds;}
   /** A touch pushes back through the arm into the trunk. Hand 0 is her right. */
-  kick(hand:number,power=1){this.motion.kick(hand,power);}
-  snap(){this.motion.reset();this.physics.reset();}
+  kick(hand:number,power=1){this.motion.kick(hand,power);this.gloves?.kick(hand,power);}
+  snap(){this.motion.reset();this.physics.reset();this.gloves?.reset();}
   /** `quick` above 1 makes her sharper, for the work phase. */
   update(dt:number,quick=1){this.hold(this.motion.update(this.goal,dt,quick),dt);}
   /** The body exactly as `pose` says, for movement that is already timed to a song. Hair and clothes still follow by their own weight. */
@@ -79,7 +87,7 @@ export class Coach {
     this.physics.restore();
     this.rig.apply(pose);
     this.physics.update(Math.min(dt,.05));
-    this.gloves?.update();
+    this.gloves?.update(dt);
     this.face(dt);
   }
   private set(name:string,value:number){for(const m of this.meshes){const i=m.morphTargetDictionary?.[name];if(i!==undefined)m.morphTargetInfluences![i]=value;}}

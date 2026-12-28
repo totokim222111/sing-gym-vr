@@ -1,4 +1,4 @@
-"""Use plain sports materials and recolour badges in the baked UV layout of cast-3d-20261227.2.
+"""Use plain sports materials and recolour badges in the pinned cast's baked UV layout.
 Run after bake.py, before pack. The second argument is the LOGO=0 output from the wardrobe tools.
 """
 from pathlib import Path

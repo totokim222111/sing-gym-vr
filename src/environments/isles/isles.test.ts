@@ -39,6 +39,33 @@ it('keeps solid scenery out of the lane and off the floor the player stands on',
   for(let z=15;z>-78;z--){expect(bridgeHalf(z)).toBeGreaterThan(2.4);expect(settings.floor!(0,z)).toBe(floorY);}
   expect(sun.y).toBeGreaterThan(0);expect(moon.y).toBeGreaterThan(0);env.dispose();
 });
+it('batches the same sectors for both eyes without submitting the hidden half of a pair',async()=>{
+  mockPaintings();let quality:'high'|'low'='high';
+  const reference=createEnvironment({scene:new T.Scene()});
+  const xr=createEnvironment({scene:new T.Scene(),xr:()=>true,quality:()=>quality});
+  await Promise.all([xr.ready,reference.ready]);
+  const eyes=[-.032,.032].map(x=>{const c=new T.PerspectiveCamera(100,1.05,.03,1000);c.position.set(x,1.6,0);return c;});
+  const camera=new T.ArrayCamera(eyes);
+  const counts=(env:typeof xr)=>{
+    env.update(0,0,camera);
+    const seen=meshes(env.root.getObjectByName('sky-islands')!).filter(m=>m.visible);
+    return [seen.length,seen.reduce((n,m)=>n+Math.min(m.geometry.index!.count,m.geometry.drawRange.count),0)];
+  };
+  let saving=0;
+  for(let i=0;i<36;i++){
+    for(const eye of eyes){eye.rotation.y=i*Math.PI/18;eye.updateMatrixWorld();}
+    const [calls,indices]=counts(reference),[batched,submitted]=counts(xr);
+    expect(submitted).toBe(indices);
+    expect(batched).toBeLessThanOrEqual(calls);
+    saving=Math.max(saving,calls-batched);
+  }
+  expect(saving).toBeGreaterThanOrEqual(4);
+  quality='low';counts(xr);
+  expect(xr.root.getObjectByName('low-cloud-sea')!.visible).toBe(false);
+  expect(xr.root.getObjectByName('lamp-halos-and-fireflies')!.visible).toBe(false);
+  expect(xr.root.getObjectByName('high-cloud-sea')!.visible).toBe(true);
+  reference.dispose();xr.dispose();
+});
 it('rocks the moored boat gently and leaves every other sector still',async()=>{
   mockPaintings();const env=createEnvironment({scene:new T.Scene()}),camera=new T.PerspectiveCamera();await env.ready;
   const islands=meshes(env.root.getObjectByName('sky-islands')!),boat=islands.find(m=>m.name==='boat')!;

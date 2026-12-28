@@ -7,6 +7,10 @@ import {islesLightGLSL} from './light';
 /** One draw per direction. Everything in a sector leaves the view together. */
 const SECTORS=['hubF','hubL','hubR','hubB','rigging','span','crown','west','westNear','east','eastNear','port','portFar','garden','gardenHigh','gate','rear','rearL','rearR'];
 const BOAT='boat';
+// Neighbouring sectors share material and sight lines. Keep the four directions
+// independent for turning, and the moving boat independent of the stonework.
+const stereoGroups=[['hubF','rigging'],['hubL'],['hubR'],['hubB'],['span','crown'],
+  ['west','westNear'],['east','eastNear'],['port','portFar'],['garden','gardenHigh'],['gate'],['rear','rearL'],['rearR'],[BOAT]];
 
 /** Shared wind: cloth travels in waves, leaves and grass lean, nothing jumps. */
 const vertexShader=`
@@ -100,7 +104,12 @@ const pavingShader=`
     vec3 v=normalize(cameraPosition-vWorld);vec2 at=vWorld.xz,turn=mat2(.80,.60,-.60,.80)*at+seed*7.;
     vec3 g=texture2D(ground,vec2((at.x+9.)/18.,(at.y+80.)/96.)).rgb;
     float a=texture2D(detail,turn*.62).r-.5,b=texture2D(detail,turn*.17).r-.5,w=texture2D(detail,at*.031+.3,2.5).r-.5;
-    float joint=vBaked.x,range=length(cameraPosition-vWorld),close=1.-smoothstep(5.,22.,range);
+    float range=length(cameraPosition-vWorld),close=1.-smoothstep(5.,22.,range);
+    // Fade grout and fine relief once a pixel covers more than a joint.
+    float footprint=length(fwidth(at));
+    float joint=mix(vBaked.x,.065,smoothstep(.025,.14,footprint));
+    a*=1.-smoothstep(.018,.10,footprint);
+    b*=1.-smoothstep(.06,.25,footprint);
     // Surface relief from the picture itself, only where the eye can resolve it.
     vec3 n=normalize(vNormal+vec3(a*.22,0.,b*.22)*close);
     vec3 p=mix(vec3(.430,.352,.232),vec3(.560,.475,.330),own)*(.90+.20*seed);
@@ -133,7 +142,7 @@ function read(mesh:T.Mesh):Proto{
   return {position,normal:Int8Array.from(bytes('normal',3,127)),color:Uint8Array.from(bytes('color',4,255)),meta:Uint8Array.from(bytes('_meta',4,1)),
     uv:Int16Array.from(bytes('uv',2,1)),index:g.index!.array,count};
 }
-type Placed={proto:Proto;pose:number[]};
+type Placed={proto:Proto;pose:number[];end?:number};
 /** Writes copies of prototypes into one buffer. `seen` holds a bit per triangle and `light` a value per vertex that is left. */
 function fill(target:T.BufferGeometry,parts:Placed[],seen?:Uint8Array,light?:Uint8Array){
   const plans:{map:Int32Array;tris:number[]}[]=[];let count=0,size=0,word=0;
@@ -160,6 +169,7 @@ function fill(target:T.BufferGeometry,parts:Placed[],seen?:Uint8Array,light?:Uin
       uv[o*2]=proto.uv[i*2];uv[o*2+1]=proto.uv[i*2+1];
     }
     for(const t of tris)for(let i=0;i<3;i++)index[out++]=map[proto.index[t*3+i]];
+    parts[part].end=out;
   }
   target.setAttribute('position',new T.BufferAttribute(position,3)).setAttribute('normal',new T.BufferAttribute(normal,4,true)).setAttribute('pigment',new T.BufferAttribute(color,4,true))
     .setAttribute('meta',new T.BufferAttribute(meta,4)).setAttribute('baked',new T.BufferAttribute(baked,4,true)).setAttribute('uv',new T.BufferAttribute(uv,2));
@@ -167,31 +177,68 @@ function fill(target:T.BufferGeometry,parts:Placed[],seen?:Uint8Array,light?:Uin
 }
 
 /** Expands the packed prototypes into one mesh per direction. `loaded` hands the lamps and the water on. */
-export function islands(clock:Motion,loaded:(scene:T.Group)=>void):EnvironmentPart{
+export function islands(clock:Motion,loaded:(scene:T.Group)=>void,stereo=false):EnvironmentPart{
   const detail=imageAsset('environments/isles/detail.webp'),ground=imageAsset('environments/isles/bridge-light.webp');
   detail.texture.colorSpace=ground.texture.colorSpace=T.NoColorSpace;detail.texture.wrapS=detail.texture.wrapT=T.RepeatWrapping;detail.texture.anisotropy=ground.texture.anisotropy=4;
   const object=new T.Group();object.name='sky-islands';
   const material=new T.ShaderMaterial({defines:{AUTHORED_NIGHT:1},vertexShader,fragmentShader,uniforms:{detail:{value:detail.texture},time:clock.time}});
   const stone=new T.ShaderMaterial({defines:{AUTHORED_NIGHT:1},vertexShader,fragmentShader:pavingShader,uniforms:{detail:{value:detail.texture},ground:{value:ground.texture},time:clock.time}});
-  const meshes=new Map([...SECTORS,BOAT].map(name=>{const m=new T.Mesh(new T.BufferGeometry(),material);m.name=name;m.visible=false;object.add(m);return [name,m] as const;}));
+  const groups=stereo?stereoGroups:[...SECTORS,BOAT].map(name=>[name]);
+  const meshes=new Map(groups.map(([name])=>{const m=new T.Mesh(new T.BufferGeometry(),material);m.name=name;m.visible=false;object.add(m);return [name,m] as const;}));
   const paving=new T.Mesh(new T.BufferGeometry(),stone);paving.name='bridge-paving';paving.visible=false;object.add(paving);
   const box=new T.Box3(),view=boxView();
+  const ranges=new Map<T.Mesh,{box:T.Box3;start:number;end:number}[]>();
   const cull=(camera:T.Camera)=>{
     if(!view.aim(camera))return;
     for(const mesh of object.children as T.Mesh[]){
       if(!mesh.geometry.boundingBox)continue;
-      box.copy(mesh.geometry.boundingBox).expandByScalar(.6).applyMatrix4(mesh.matrixWorld);mesh.visible=view.sees(box);
+      const slices=ranges.get(mesh);
+      if(!slices){
+        box.copy(mesh.geometry.boundingBox).expandByScalar(.6).applyMatrix4(mesh.matrixWorld);mesh.visible=view.sees(box);
+        continue;
+      }
+      // Only submit the contiguous part of the batch seen by either eye.
+      // No buffer edits or allocations during a head turn.
+      let start=Infinity,end=0;
+      for(const slice of slices){
+        if(!view.sees(box.copy(slice.box).applyMatrix4(mesh.matrixWorld)))continue;
+        start=Math.min(start,slice.start);end=slice.end;
+      }
+      mesh.visible=end>start;
+      if(mesh.visible)mesh.geometry.setDrawRange(start,end-start);
     }
   };
   const boat=meshes.get(BOAT)!,berth=new T.Vector3();let heading=0;
   const ready=Promise.all([detail.ready,ground.ready,new GLTFLoader().loadAsync(new URL('models/env/isles/scenery.glb',document.baseURI).href).then(({scene})=>{
     const cache=new Map<string,Proto>(),proto=(name:string)=>{let p=cache.get(name);if(!p){p=read(scene.getObjectByName(name) as T.Mesh);cache.set(name,p);}return p;};
-    for(const [name,mesh] of meshes){
+    function sector(name:string){
       const bytes=(kind:string)=>{const a=(scene.getObjectByName(kind+'-'+name) as T.Mesh).geometry.getAttribute(kind==='seen'?'_seen':'_light'),out=new Uint8Array(a.count*4),k=a.normalized?255:1;for(let i=0;i<a.count;i++)for(let j=0;j<4;j++)out[i*4+j]=Math.round(a.getComponent(i,j)*k);return out;};
       const g=(scene.getObjectByName('set-'+name) as T.Mesh).geometry,place=g.getAttribute('_place'),pose=g.getAttribute('_pose');
       const parts=Array.from({length:place.count},(_,i)=>({proto:proto('p'+place.getX(i)),pose:[place.getY(i),place.getZ(i),place.getW(i),pose.getX(i),pose.getY(i),pose.getZ(i),pose.getW(i)]}));
       if(name===BOAT){const [x,y,z,yaw]=parts[0].pose;berth.set(x,y,z);heading=yaw;parts[0].pose=[0,0,0,0,1,1,.5];}
-      fill(mesh.geometry,parts,bytes('seen'),bytes('light'));mesh.visible=true;
+      return {parts:parts as Placed[],seen:bytes('seen'),light:bytes('light')};
+    }
+    const join=(chunks:Uint8Array[])=>{
+      if(chunks.length===1)return chunks[0];
+      const merged=new Uint8Array(chunks.reduce((n,c)=>n+c.length,0));
+      let i=0;for(const chunk of chunks){merged.set(chunk,i);i+=chunk.length;}
+      return merged;
+    };
+    for(const names of groups){
+      const mesh=meshes.get(names[0])!,pieces=names.map(sector);
+      fill(mesh.geometry,pieces.flatMap(p=>p.parts),join(pieces.map(p=>p.seen)),join(pieces.map(p=>p.light)));
+      if(pieces.length>1){
+        const index=mesh.geometry.index!,position=mesh.geometry.attributes.position,point=new T.Vector3();
+        let cursor=0;
+        ranges.set(mesh,pieces.map(piece=>{
+          const start=cursor,end=piece.parts.at(-1)!.end!,box=new T.Box3();
+          for(;cursor<end;cursor++)box.expandByPoint(point.fromBufferAttribute(position,index.getX(cursor)));
+          return {box:box.expandByScalar(.6),start,end};
+        }));
+      }
+      // The expanded two-eye box test already handles wind. Do not cull it
+      // a second time against a smaller, static rest-pose sphere.
+      mesh.frustumCulled=!stereo;mesh.visible=true;
     }
     fill(paving.geometry,[{proto:proto('paving'),pose:[0,0,0,0,1,1,.5]}]);paving.visible=true;
     loaded(scene);

@@ -161,7 +161,7 @@ export class CoachRig {
     for(let i=0;i<2;i++){
       const s=sides[i],out=i===0?-1:1,foot=this.joint(s+'_Foot' as Name),goal=this.ankle(p,i);
       const toe=this.toes[i],flat=out*(.10+p.drop*.5),heel=toe?p.heel[i]:0,spin=toe?p.footTurn[i]:0;
-      this.limb(s+'_UpperLeg' as Name,s+'_LowerLeg' as Name,s+'_Foot' as Name,goal,this.pole.set(out*(.14+p.drop*.9)+Math.sin(spin)*.7,0,1));
+      this.limb(s+'_UpperLeg' as Name,s+'_LowerLeg' as Name,s+'_Foot' as Name,goal,this.pole.set(out*(.115+p.drop*.57)+Math.sin(spin)*.62,0,1));
       foot.q.copy(this.q.setFromEuler(this.e.set(heel,flat+spin,0))).multiply(foot.rest);this.commit(foot);
       if(toe)toe.bone.quaternion.copy(foot.q).invert().multiply(this.q.setFromEuler(this.e.set(0,flat+spin,0)).multiply(toe.rest)).normalize();
       const hand=p.hands[i],shoulder=this.joint(s+'_UpperArm' as Name).at,high=T.MathUtils.clamp((hand.y-shoulder.y)/.35,0,1),cross=T.MathUtils.clamp(-out*hand.x/.3,0,1);

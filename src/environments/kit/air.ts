@@ -83,5 +83,5 @@ export function airMotes(kind: Air, clock: Motion): EnvironmentPart {
   geo.setAttribute('mote', new T.InstancedBufferAttribute(variation, 3));
   object.name = `air-${kind}`;
   object.frustumCulled = false;
-  return {object, daylightObjects:[object], quality(q) { object.count = q === 'high' ? count : q === 'mid' ? 38 : 0; object.visible = object.count > 0; }};
+  return {object, daylightObjects:[object], quality(q) { object.count = q === 'high' ? count : q === 'mid' ? Math.min(38,count) : 0; object.visible = object.count > 0; }};
 }

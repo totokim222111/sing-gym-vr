@@ -26,9 +26,9 @@ export class LobbyPrefetch {
     const path=song.chartUrl[difficulty];
     const chart=path?new URL(path,document.baseURI).href:undefined;
     const files=[chart,song.audioUrl,
-      ...(choices.venue==='random'?[]:sceneryAssets[choices.venue]??[]),
       ...(choices.coach==='random'?[]:rigFiles.filter(path=>path.startsWith('/public/assets/coach/'+choices.coach+'/rig-v2/'))
         .map(path=>path.slice('/public/'.length))),
+      ...(choices.venue==='random'?[]:sceneryAssets[choices.venue]??[]),
     ].flatMap(path=>{
       if(!path)return [];
       const url=new URL(path,document.baseURI);

@@ -4,7 +4,7 @@ import { timingSpan } from './timingTrace';
 const uploads=new WeakMap<T.WebGLRenderer,WeakMap<T.Texture,number>>();
 
 /** Compile against the actual lights, then upload decoded maps ahead of their first visible draw. */
-export async function warmScene(renderer:T.WebGLRenderer,root:T.Object3D,camera:T.Camera,scene:T.Scene,signal?:AbortSignal,progress?:(value:number)=>void,trace?:string){
+export async function warmScene(renderer:T.WebGLRenderer,root:T.Object3D,camera:T.Camera,scene:T.Scene,signal?:AbortSignal,progress?:(value:number)=>void,trace?:string,nextFrame?:()=>Promise<void>){
   let uploaded=uploads.get(renderer);
   if(!uploaded){uploaded=new WeakMap();uploads.set(renderer,uploaded);}
   signal?.throwIfAborted();
@@ -33,7 +33,12 @@ export async function warmScene(renderer:T.WebGLRenderer,root:T.Object3D,camera:
     signal?.throwIfAborted();
     renderer.initTexture(texture);uploaded.set(texture,texture.version);
     progress?.(.62+.38*(index+1)/queue.length);
-    if(performance.now()-batch>=7&&index+1<queue.length){
+    // Uploading a large texture can be cheap to enqueue but costly on the GPU.
+    // Give XR a real frame boundary before submitting another large image.
+    const image=texture.image as {width?:number;height?:number};
+    if(nextFrame&&index+1<queue.length&&((image.width??0)*(image.height??0)>=512*512||performance.now()-batch>=3)){
+      await nextFrame();batch=performance.now();
+    }else if(performance.now()-batch>=7&&index+1<queue.length){
       // Open a scheduling slot after substantial uploads, without a timer per map.
       await new Promise<void>(resolve=>{
         const channel=new MessageChannel();

@@ -225,7 +225,7 @@ const debugRoot=new T.Group();world.add(debugRoot);
 const hitDebug=params.get('hitdebug')==='1'?(await import('./hitDebug')).startHitDebug(debugRoot,events):undefined;
 let fx:FxLevel=['high','mid','low'].includes(params.get('fx')||'')?params.get('fx') as FxLevel:savedFx;
 const pacing=new XrPacing(fx,value=>events.emit('fx',{value}));
-const venueContext={scene,quality:()=>pacing.detail};
+const venueContext={scene,quality:()=>pacing.detail,xr:()=>renderer.xr.isPresenting};
 let selectedUIId=uiId(params.get('ui')??savedUI);
 const createHUD=(id:string)=>loadUI(id,{root:uiRoot,events,fx:pacing.detail,mode:profile.mode,eye:fallbackEye((profile.height||170)/100),coach,legacyCoachArt:!cinematic});
 let ui:GameUI|undefined=!cinematic||params.get('demo')==='ui'?createHUD(selectedUIId):undefined;
@@ -1389,17 +1389,21 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
     }
     started=performance.now();
 
-    const loadVenue=(async()=>{
+    const equipment=(async()=>{
+      if(cinematic&&art==='new')await warmArt();
+      check();
+    })();
+    const loadModels=equipment.then(loadPartner).then(()=>{
+      check();timingSpan('song/models',started);progress('models');
+    });
+    const loadVenue=async()=>{
       const transfer=performance.now();
       venueModule??=await loadVenueModule();check();
       timingSpan('song/venue-module',transfer);
       const prepare=performance.now(),reused=venue.id===environment.id&&failedEnvironment!==environment;
-      installEnvironment(venue.id);environment.update(0,0,camera);updateFlowDaylight();progress('venue',.35);
+      installEnvironment(venue.id);environment.setArt?.(art);environment.update(0,0,camera);updateFlowDaylight();progress('venue',.35);
       await environment.ready;check();timingSpan('song/venue-assets',prepare,{venue:venue.id,reused});progress('venue');
-    })();
-    const loadModels=Promise.all([cinematic&&art==='new'?warmArt():undefined,loadPartner()]).then(()=>{
-      check();environment.setArt?.(art);timingSpan('song/models',started);progress('models');
-    });
+    };
     const prepareHud=async()=>{
       const hudStart=performance.now();
       if(failedUI&&ui===failedUI)selectUI(selectedUIId);
@@ -1411,6 +1415,7 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
       check();metrics.track(uiRoot,'ui');timingSpan('song/hud-ready',hudStart);
     };
     const loadCoach=(async()=>{
+      await equipment;check();
       const stage=async()=>{
         await flowStage.setCoach(coach);check();
         if(warmLoadingCoach){
@@ -1424,6 +1429,7 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
       ]);
       check();timingSpan('song/coach',started);progress('coach');
     })();
+    const arenaReady=Promise.all([loadModels,loadCoach]).then(()=>{check();return loadVenue();});
     const audioReady=audio!.load(song.audioUrl,signal,value=>progress('audio',value));
     const chartReady=loadChart(selected.songId,selected.difficulty).then(value=>{
       check();timingSpan('song/chart',started);progress('chart');
@@ -1474,7 +1480,7 @@ async function startSelection(selected:Selection,skipReady=false,introCue='loadi
     // Picture delivery is independent of audio and flight preparation.
     void (cinematic?flowStage.loadingCard.preparePicture(coach,signal,profile.mode):Promise.resolve()).then(()=>progress('picture'));
     const [{GameEngine},loaded,layout]=await Promise.all([
-      import('../game/engine'),chartReady,layoutReady,loadVenue,loadModels,loadCoach,loadVoice,audioReady,
+      import('../game/engine'),chartReady,layoutReady,arenaReady,loadVoice,audioReady,
       audio!.prepareCutSamples(),
     ]);
     check();
@@ -2437,10 +2443,11 @@ function needsArenaWarm(){
 }
 async function warmArena(signal:AbortSignal,progress:(value:number)=>void){
   const resources={world:environment,skin:objects,hud:ui,variant:arenaVariant()};
-  await warmScene(renderer,environment.root,camera,scene,signal,value=>progress(value*.62),'song/venue-gpu');
-  await warmScene(renderer,objectRoot,camera,scene,signal,value=>progress(.62+value*.30),'song/objects-gpu');
-  if(profile.partnerEnabled&&partner.ready)await warmScene(renderer,partner.root,camera,scene,signal,undefined,'song/partner-gpu');
-  await warmScene(renderer,uiRoot,camera,scene,signal,value=>progress(.92+value*.08),'song/hud-gpu');
+  const frame=renderer.xr.isPresenting?nextModeFrame:undefined;
+  await warmScene(renderer,objectRoot,camera,scene,signal,value=>progress(value*.30),'song/objects-gpu',frame);
+  if(profile.partnerEnabled&&partner.ready)await warmScene(renderer,partner.root,camera,scene,signal,undefined,'song/partner-gpu',frame);
+  await warmScene(renderer,uiRoot,camera,scene,signal,value=>progress(.30+value*.08),'song/hud-gpu',frame);
+  await warmScene(renderer,environment.root,camera,scene,signal,value=>progress(.38+value*.62),'song/venue-gpu',frame);
   signal.throwIfAborted();return resources;
 }
 let entryWarmed=false,entryLobbyWarmed=false;
@@ -2556,7 +2563,9 @@ function animate(ms:number){
   }
   if(hiitRoom&&measured==='hiit'){
     if(hiitShown){
-      hiitRoom.frame(ms);readHead();if(flowStage.opacity>0)flowStage.render(renderer,camera,head);
+      hiitRoom.frame(ms);
+      if(session&&hiitRoom.lab.arena&&!hiitRoom.lab.paused())reportDraws(hiitRoom.lab.arena);
+      readHead();if(flowStage.opacity>0)flowStage.render(renderer,camera,head);
       lastFrame=ms;stat.cpuMs=Math.max(stat.cpuMs,performance.now()-cpuStart);return;
     }
     hiitRoom.warm(ms);
@@ -2722,7 +2731,12 @@ function animate(ms:number){
   }
   if(flow.phase==='playing'){peakEnvironmentCalls=Math.max(peakEnvironmentCalls,environment.stats.calls);peakEnvironmentTriangles=Math.max(peakEnvironmentTriangles,environment.stats.triangles);peakCalls=Math.max(peakCalls,renderer.info.render.calls);peakTriangles=Math.max(peakTriangles,renderer.info.render.triangles);let additiveCount=0;for(let group=0;group<2;group++)for(const mesh of group===0?objects.additiveMeshes:environment.additiveMeshes){if(!mesh.visible||(mesh instanceof T.InstancedMesh&&mesh.count===0))continue;if(mesh instanceof T.Mesh&&(mesh.geometry.drawRange.count===0||(!Array.isArray(mesh.material)&&mesh.material.opacity<=0)))continue;additiveCount++;}peakAdditive=Math.max(peakAdditive,additiveCount);}
   stat.cpuMs=Math.max(stat.cpuMs,performance.now()-cpuStart);
+  if(session&&measured==='playing')reportDraws(environment);
   if(++frameCount%60===0)$('perf').textContent=`${renderer.info.render.calls} calls · ${renderer.info.render.triangles} triangles`;
+}
+function reportDraws(venue:GameEnvironment){
+  const {calls,triangles}=renderer.info.render;
+  pacing.rendered(calls,triangles,venue.stats.calls,venue.title,renderer.xr.getCamera().cameras.length);
 }
 renderer.setAnimationLoop(ms=>{if(!visualQA?.frozen)animate(ms);});
 for(let i=0;i<2;i++){

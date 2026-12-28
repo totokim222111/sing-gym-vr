@@ -34,9 +34,9 @@ export function circuits(){
   for(const d of [-1,1] as const){
     const b=flip(d);
     for(const h of [.71,.88,1.045]){
-      add('twist','pivot','좌우 90도','옆으로 돌아서 한 번, 정면으로 돌아와 한 번',
-        [turn(d,h),front(b),turn(b,h),front(d)]);
-      add('twist','pivot','양옆 번갈아','왼쪽과 오른쪽을 번갈아, 어깨까지 돌리기',
+      add('twist','pivot','좌우 90도','옆은 반대 손으로, 정면은 손 바꿔서',
+        [turn(d,h),front(d),turn(b,h),front(b)]);
+      add('twist','pivot','양옆 번갈아','반대 손으로 양옆을 번갈아, 어깨까지 돌리기',
         [turn(d,h),turn(b,h),turn(d,1.76-h),turn(b,1.76-h)]);
       add('side','travel','큰 옆걸음','옆으로 크게 두 걸음, 가운데로 돌아오기',
         [wide(d,h),lunge(d),upright(b),wide(b,h),lunge(b),upright(d)]);

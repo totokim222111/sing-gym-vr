@@ -2,6 +2,16 @@ import {describe,expect,it,vi} from 'vitest';
 import type {FxLevel} from '../game/events';
 import {XrPacing,xrReport} from './xrPacing';
 
+it('reports stereo load once per view, including HIIT venues, and resets on re-entry',()=>{
+  const unit=new XrPacing('high',vi.fn());
+  unit.bind({frameRate:72});unit.observe(0,true);unit.observe(14,true);
+  unit.rendered(125,218045,32,'하늘섬',2);
+  unit.rendered(116,189250,20,'다른 배경',2);
+  expect(unit.snapshot()).toMatchObject({peakViewCalls:63,peakViewTriangles:109023,peakSceneryCalls:16,peakScenery:'하늘섬'});
+  expect(xrReport(unit.snapshot())).toContain('하늘섬 배경 16콜');
+  unit.bind({frameRate:72});expect(unit.snapshot().peakViewCalls).toBe(0);
+});
+
 function headset(rate=90,preference:FxLevel='high'){
   const notify=vi.fn();
   const unit=new XrPacing(preference,notify);

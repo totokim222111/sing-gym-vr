@@ -57,45 +57,62 @@ export function gloveShell(){
 
 const vertexShader=`
   attribute float finish;
-  varying vec3 N,V;
-  varying float surface,side;
+  uniform vec2 strike;
+  varying vec3 N,V,mm;
+  varying float surface,side,charge;
   void main(){
     vec3 mirror=vec3(gl_InstanceID==0?1.:-1.,1.,1.);
     mat4 frame=modelMatrix*instanceMatrix;
     vec4 world=frame*vec4(position*mirror,1.);
     N=mat3(frame)*(normal*mirror);
     V=cameraPosition-world.xyz;
-    surface=finish;side=float(gl_InstanceID);
+    surface=finish;side=float(gl_InstanceID);mm=position*1000.;
+    charge=gl_InstanceID==0?strike.x:strike.y;
     gl_Position=projectionMatrix*viewMatrix*world;
   }`;
 export const gloveLight=`
-  vec3 armour(vec3 n,vec3 view,float coat,float hand){
-    vec3 accent=mix(vec3(.055,.93,.72),vec3(1.,.20,.070),hand);
+  vec3 armour(vec3 n,vec3 view,float coat,float hand,vec3 p,float pulse){
+    vec3 accent=mix(vec3(.018,.92,.73),vec3(1.,.19,.046),hand);
     vec3 r=reflect(-view,n);
     float rim=pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
     float key=smoothstep(-.65,.85,dot(n,normalize(vec3(-.38,.74,.57))));
     float band=smoothstep(.63,.94,r.y*.75-r.x*.66)+.46*smoothstep(.91,.99,-r.y);
     float line=1.-smoothstep(.025,.095,abs(r.y+.21));
-    vec3 plate=vec3(.48,.61,.76)*(.29+.69*key)+vec3(.72,.85,1.)*(band+.25*line+.46*rim);
-    if(coat>3.5)return accent*1.4+vec3(.16)*key;
-    if(coat>2.5)return plate*1.32;
-    if(coat>1.5)return plate;
-    if(coat>.5)return plate*.19+vec3(.015,.024,.044)+accent*.09*rim;
-    return vec3(.018,.029,.048)*(.65+.9*key)+rim*.057;
+    vec3 plate=vec3(.28,.39,.56)*(.22+.66*key)+vec3(.72,.85,1.)*(band+.25*line+.46*rim);
+    vec3 body=coat>2.5?plate*1.52:coat>1.5?plate:
+      coat>.5?plate*.18+vec3(.010,.018,.039):vec3(.012,.021,.036)*(.65+.9*key)+rim*.057;
+    // A pair of V-shaped light guides runs over the back plate. Four segments
+    // on the impact face stay legible from the side of the mat as well.
+    float along=p.z+.60*abs(p.x);
+    float rail=min(abs(along-61.),abs(along-77.));
+    float back=smoothstep(25.,40.,p.y)*(1.-smoothstep(49.,60.,abs(p.x)));
+    float tip=smoothstep(111.,131.,p.z);
+    float z=abs(p.y-10.+.003*p.x*p.x);
+    float width=max(1.,fwidth(along)*.65);
+    float lines=back*(1.-smoothstep(2.,2.+width,rail));
+    float slots=tip*(1.-smoothstep(4.,4.+max(width,fwidth(z)),z));
+    float cuff=1.-smoothstep(1.6,1.6+width,abs(p.z+62.));
+    float source=max(max(lines,slots),max(cuff,step(3.5,coat)));
+    float bounce=max(back*(1.-smoothstep(0.,14.,rail)),tip*(1.-smoothstep(0.,23.,z)));
+    bounce=max(bounce,1.-smoothstep(3.,27.,abs(p.z+29.)));
+    float wave=pulse*(1.-smoothstep(6.,42.,abs(p.z-175.*pulse+28.)));
+    body+=accent*((.33+.42*pulse)*bounce+.20*rim+.70*wave);
+    return mix(body,accent*(1.48+pulse)+vec3(.095+.56*pulse),source);
   }`;
 const fragmentShader=`
-  varying vec3 N,V;
-  varying float surface,side;
+  varying vec3 N,V,mm;
+  varying float surface,side,charge;
   ${gloveLight}
   void main(){
-    gl_FragColor=vec4(armour(normalize(N),normalize(V),surface,side),1.);
+    gl_FragColor=vec4(armour(normalize(N),normalize(V),surface,side,mm,charge),1.);
     #include <colorspace_fragment>
   }`;
 
 /** Both fists share one draw. Their transforms live in the same space as the IK rig. */
 export class Gauntlets {
+  private readonly strike=new T.Vector2();
   readonly mesh=new T.InstancedMesh(gloveShell(),new T.ShaderMaterial({
-    vertexShader,fragmentShader,side:T.DoubleSide,toneMapped:false,
+    uniforms:{strike:{value:this.strike}},vertexShader,fragmentShader,side:T.DoubleSide,toneMapped:false,
   }),2);
   private readonly x=new T.Vector3();
   private readonly y=new T.Vector3();
@@ -110,7 +127,12 @@ export class Gauntlets {
     }
     this.update();
   }
-  update(){
+  kick(hand:number,power:number){
+    this.strike.setComponent(hand,Math.min(1,Math.max(.42,power)));
+  }
+  reset(){this.strike.set(0,0);}
+  update(dt=0){
+    this.strike.multiplyScalar(Math.exp(-12*dt));
     for(let i=0;i<2;i++){
       const {x,y,z}=this;
       this.rig.fist(i,z,y);y.negate();x.crossVectors(y,z);

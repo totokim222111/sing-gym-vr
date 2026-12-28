@@ -3,12 +3,37 @@ import {Euler,Group,PerspectiveCamera,Vector3} from 'three';
 import {courses,roundsOf,type Partner} from './course';
 import {Leader} from './pace';
 import {catalog} from './patterns';
-import {posture,random} from './routine';
-import {BLOCK,Round,facing,tilt,type Fist,type RoundEvent} from './session';
+import {posture,random,step,crossSide} from './routine';
+import {BLOCK,Round,facing,tilt,stationPoint,type Fist,type RoundEvent} from './session';
 import {housing} from './housing';
 import {DirectionCue,labelCode} from './blocks';
 
 describe('파트너 코스의 동작 카드',()=>{
+  it('측면은 반대손으로 치고 연타와 정면 동작의 지정 손은 보존한다',()=>{
+    for(const need of ['left','right','wideL','wideR','pivotL','pivotR','lungeL','lungeR','reachL','reachR'] as const){
+      const x=need==='left'||need.endsWith('L')?-1:1;
+      expect(crossSide(need)).toBe(true);
+      expect(step(x<0?'L':'R',x,.82,0,need).hand).toBe(x<0?'R':'L');
+      expect(step('B',x,.82,0,need,12).hand).toBe('B');
+    }
+    for(const s of catalog.flatMap(p=>p.steps)){
+      if(crossSide(s.need)&&s.hand!=='B')expect(s.hand).toBe(s.x<0?'R':'L');
+    }
+    expect(step('L',-.2,.8,-.6,'stand').hand).toBe('L');
+  });
+  it('기물, 안내와 충돌의 좌우·높이·깊이를 같은 눈높이 비율로 맞춘다',()=>{
+    const preview=new Vector3();
+    for(const eye of [1.25,1.60,1.92]){
+      const r=new Round(catalog[0],30,eye);
+      for(const s of [step('L',-1,.93,0,'pivotL'),step('R',.62,.22,-.61,'deep')]){
+        const actual=r.place(s);
+        stationPoint(s,eye,preview);
+        expect(preview.toArray()).toEqual([actual.x,actual.y,actual.z]);
+        expect(actual.x).toBeCloseTo(s.x*eye/1.6);expect(actual.z).toBeCloseTo(s.z*eye/1.6);
+        expect(actual.y).toBeCloseTo(s.y*eye);
+      }
+    }
+  });
   it('이름이나 시작점만 돌려서 100가지를 채우지 않는다',()=>{
     const signatures=new Set(catalog.map(p=>{
       const a=p.steps.map(s=>[s.hand,s.x,s.y,s.z,s.hits,s.need]);
@@ -89,7 +114,8 @@ describe('파트너 코스의 동작 카드',()=>{
         expect(Math.abs(rot.y),p.key).toBeLessThanOrEqual(step.z===0?Math.PI/2:Math.PI*.36);
         if(step.flow)expect(step.need).toBeUndefined();
         else if(step.z===0)expect(step.need).toMatch(/^pivot[LR]$/);
-        const goal=posture(step.need),body=goal.shift*1.5,down=goal.drop?goal.drop+.09:0;
+        // Even without a tracking gate the 90-degree rotation brings body weight over the lead foot.
+        const goal=posture(step.need),body=step.z===0?.15*Math.sign(step.x):goal.shift*1.5,down=goal.drop?goal.drop+.09:0;
         const shoulder=(step.hand==='L'?-.176:step.hand==='R'?.176:Math.sign(step.x)*.176);
         const across=shoulder*step.x<0?.16:0;
         expect(Math.hypot(Math.abs(step.x-body-shoulder)-across,step.y*1.6-1.4+down,step.z+goal.forward*1.4+across*.9),p.key).toBeLessThan(.748);

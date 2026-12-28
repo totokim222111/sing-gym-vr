@@ -16,7 +16,13 @@ export interface Exercise {
   /** The coach turns this far while showing it, so the depth of the movement can be seen. */
   turn:number;
 }
-export const step=(hand:BlockHand,x:number,y:number,z:number,need?:Need,hits=1):Step=>({hand,x,y,z,hits,need});
+/** Side stations are hooks across the body. Forward and down strokes keep the prescribed hand.
+ * Assign once so playback, colour, scoring and the mirrored demonstrator all use one order. */
+export const crossSide=(need?:Need)=>need==='left'||need==='right'||need==='wideL'||need==='wideR'||
+  need==='reachL'||need==='reachR'||need==='lungeL'||need==='lungeR'||need==='pivotL'||need==='pivotR';
+export const step=(hand:BlockHand,x:number,y:number,z:number,need?:Need,hits=1):Step=>({
+  hand:hand!=='B'&&crossSide(need)?(x<0?'R':'L'):hand,x,y,z,hits,need,
+});
 
 /** Fixed eight-count combinations. The path and the lead hand repeat together. */
 export function sequence(order:string,rightFirst=false):Step[]{
@@ -34,7 +40,7 @@ export function sequence(order:string,rightFirst=false):Step[]{
 export const exercises:readonly Exercise[]=[
   {id:'squat',title:'스쿼트 터치',hint:'앉아서 낮은 블록 둘, 일어나서 높은 블록 둘',pace:.95,turn:-.62,steps:[
     step('L',-.19,.62,-.59,'squat'),step('R',.19,.62,-.59,'squat'),step('L',-.27,1.08,-.55,'stand'),step('R',.27,1.08,-.55,'stand')]},
-  {id:'side',title:'옆 스텝 터치',hint:'한 발 크게 나가 바깥 블록, 바로 반대쪽',pace:1.05,turn:0,steps:[
+  {id:'side',title:'옆 스텝 터치',hint:'옆으로 한 발, 몸통을 돌려 반대 손으로',pace:1.05,turn:0,steps:[
     step('L',-.94,.92,-.56,'left'),step('R',.94,.92,-.56,'right'),step('L',-.91,.74,-.55,'left'),step('R',.91,.74,-.55,'right')]},
   {id:'punch',title:'펀치 연타',hint:'적힌 숫자만큼 세게, 양손 모두',pace:.34,turn:-.50,steps:[
     step('B',-.21,.89,-.665,undefined,6),step('B',.21,.89,-.665,undefined,6),step('B',0,.78,-.655,undefined,8)]},
@@ -47,7 +53,7 @@ export const exercise=(id:ExerciseId)=>exercises.find(e=>e.id===id)!;
 export const seconds:Readonly<Record<ExerciseId,Pick<Exercise,'hint'>&Partial<Exercise>>>={
   squat:{hint:'앉아서 하나, 일어나서 하나',pace:1.1,steps:[
     step('L',-.19,.62,-.59,'squat'),step('R',.27,1.08,-.55,'stand'),step('R',.19,.62,-.59,'squat'),step('L',-.27,1.08,-.55,'stand')]},
-  side:{hint:'한쪽에서 아래위 둘, 바로 반대쪽',pace:.9,steps:[
+  side:{hint:'반대 손으로 아래위 두 번씩, 좌우 교대',pace:.9,steps:[
     step('L',-.91,.74,-.55,'left'),step('L',-.94,.92,-.56,'left'),step('R',.91,.74,-.55,'right'),step('R',.94,.92,-.56,'right')]},
   punch:{hint:'네 번, 네 번, 마지막은 열 번',steps:[
     step('B',-.21,.89,-.665,undefined,4),step('B',.21,.89,-.665,undefined,4),step('B',0,.78,-.655,undefined,10)]},

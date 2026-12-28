@@ -1,6 +1,6 @@
 {
-  "commit": "c415bb12c1a4bfbdc16365cffc7690f87b664782",
-  "tag": "cast-3d-20261227.2",
+  "commit": "30e673c76f0915f2c4f3ed80d054ae2b0d8d80ff",
+  "tag": null,
   "models": {
     "chatjip": {
       "file": "chatjip/game/chatjip-game-no-jacket-high.glb",
@@ -22,9 +22,9 @@
     },
     "deepseek": {
       "file": "deepseek/deepseek-game-high.glb",
-      "sha256": "93122338b8c83616cdd879c6bac22671d62a1f649fd9fd40c1830fe4bbdfd4e9",
+      "sha256": "e53695a1b4ecdb143b9e9f23f2ea38bf61c61c7ffcd7fee7eefba8c8534eaabc",
       "rig": "deepseek",
-      "triangles": 269509
+      "triangles": 457738
     },
     "grok": {
       "file": "grok/grok-game-high.glb",
