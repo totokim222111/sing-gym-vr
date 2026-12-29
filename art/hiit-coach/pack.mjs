@@ -10,6 +10,7 @@ import sharp from 'sharp';
 import * as T from 'three';
 import { models } from './models.mjs';
 import {liner,lining} from './lining.mjs';
+import { legSurface, refineLegSurface, fitLegWeights, bendCoordinates } from './leg-surface.mjs';
 
 const [id, work, output] = process.argv.slice(2), spec = models[id], src = join(work, id);
 await Promise.all([S.ready, MeshoptEncoder.ready, MeshoptDecoder.ready]); S.useExperimentalFeatures = true;
@@ -32,14 +33,12 @@ for (const p of parts) {
   }
   p.index = p.index.map(i => to[i]);
   const box = new T.Box3().setFromArray(p.pos), size = box.getSize(new T.Vector3()); p.extent = Math.max(size.x, size.y, size.z, .01);
-  p.attributes = new Float32Array(n * 8);
-  for (let i = 0; i < n; i++) { p.attributes.set(p.nor.subarray(i * 3, i * 3 + 3), i * 8); p.attributes.set(p.uv.subarray(i * 2, i * 2 + 2), i * 8 + 3); p.attributes.set(p.col.subarray(i * 3, i * 3 + 3), i * 8 + 5); }
 }
 // seen.bin has one byte per triangle of the baked file: 0 was never in view in any exercise pose.
 if (!full) {
   const seen = await readFile(join(src, aside ? 'round.bin' : 'seen.bin')).catch(() => null); let at = 0, dropped = 0;
   if (seen) for (const p of parts) {
-    const n = p.index.length / 3, own = seen.subarray(at, at + n); at += n; if (p.face || liner.test(p.name) || spec.whole?.test(p.name)) continue;
+    const n = p.index.length / 3, own = seen.subarray(at, at + n); at += n; if (p.face || liner.test(p.name) || spec.whole?.test(p.name) || legSurface(id, p)) continue;
     // Standing and sampled visibility can both miss a seam exposed in a
     // deep squat. Keep the neighbourhood of the whole bending region.
     const near = new Uint8Array(p.pos.length / 3);
@@ -91,12 +90,26 @@ const detail = p => gym && !p.face && /hair|workouttop|sneakers/i.test(p.name) ?
 // Keep knuckles and fingertips distinct when posed, even on small song companions.
 const fingers = bones.map(b=>/Hand|Index|Middle|Thumb|Ring[1-3]|Little/.test(b.name));
 for (const p of parts) {
+  if (!full && legSurface(id, p)) refineLegSurface(p, bones);
+  if (!full && id === 'gemhwang-gym' && p.name.startsWith('WorkoutShorts/')) fitLegWeights(p, bones);
+  const n = p.pos.length / 3;
+  p.weights = [.004, .004, .004, .35, .35, .02, .02, .02];
+  if (p.leg) p.weights.push(.36, .36, .75, .75);
+  const stride = p.weights.length;
+  p.attributes = new Float32Array(n * stride);
+  for (let i = 0; i < n; i++) {
+    p.attributes.set(p.nor.subarray(i * 3, i * 3 + 3), i * stride);
+    p.attributes.set(p.uv.subarray(i * 2, i * 2 + 2), i * stride + 3);
+    p.attributes.set(p.col.subarray(i * 3, i * 3 + 3), i * stride + 5);
+  }
   p.priority=Uint8Array.from({length:p.pos.length/3},(_,i)=>fingers[p.si[4*i]]?2:0);
+  if (p.leg) bendCoordinates(p, bones);
 }
 // A low error on a flat panel can still produce a long diagonal across
 // two independently moving folds. Reserve more vertices there without
 // raising the per-character triangle cap.
 function tolerance(p) {
+  if (p.leg) return .60;
   if (p.flex) {
     if (/^Skirt\//.test(p.name)) return .18;
     if (/^(SkirtGold|PetticoatRuffle|Apron|ApronFrill|Dress|Stockings|Tights)\//.test(p.name)) return .46;
@@ -104,7 +117,7 @@ function tolerance(p) {
   }
   return detail(p);
 }
-const reduce = (p, error) => S.simplifyWithAttributes(p.index, p.pos, 3, p.attributes, 8, [.004, .004, .004, .35, .35, .02, .02, .02].map(w => w / p.extent), p.priority, 0, error * tolerance(p), p.flex ? ['ErrorAbsolute', 'Permissive'] : gym && islands.test(p.name) ? ['ErrorAbsolute', 'Prune'] : ['ErrorAbsolute', 'Prune', 'Permissive'])[0];
+const reduce = (p, error) => S.simplifyWithAttributes(p.index, p.pos, 3, p.attributes, p.weights.length, p.weights.map(w => w / p.extent), p.priority, 0, error * tolerance(p), p.flex ? ['ErrorAbsolute', 'Permissive'] : gym && islands.test(p.name) ? ['ErrorAbsolute', 'Prune'] : ['ErrorAbsolute', 'Prune', 'Permissive'])[0];
 let low = 0, high = .05, best = parts.map(p => p.index); const total = list => list.reduce((s, x) => s + x.length / 3, 0), before = total(best);
 if (!full && before > spec.budget) for (let i = 0; i < 13; i++) { const middle = (low + high) / 2, list = parts.map(p => reduce(p, middle)); if (total(list) > spec.budget) low = middle; else { high = middle; best = list; } }
 console.log(id, 'triangles', before, '->', total(best), 'error mm', (high * 1000).toFixed(1));
@@ -153,6 +166,9 @@ const names = spec.keep.filter(name=>present.has(name));
 for (const moving of full ? [true] : [false, true]) {
   const V = { pos: [], nor: [], uv: [], col: [], si: [], sw: [], skin: [] }, D = names.map(() => []), I = []; let count = 0;
   parts.forEach((p, k) => {
+    // The lining is baked onto the tights, or entirely behind opaque
+    // training shorts. A second independently weighted shell pokes through.
+    if (!full && liner.test(p.name) && (id === 'gemhwang-gym' || (seam && (id === 'gemhwang' || id === 'claude')))) return;
     if (!full && id.startsWith('grok') && /^(Choker|HairAccessory)\/Enamel$/.test(p.name)) return;
     const slot = new Map(), shift = i => p.targets.some(([, d]) => Math.hypot(d[i * 3], d[i * 3 + 1], d[i * 3 + 2]) > 2e-5);
     p.shift ??= Uint8Array.from({ length: p.pos.length / 3 }, (_, i) => +shift(i));

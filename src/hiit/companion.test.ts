@@ -39,6 +39,39 @@ it('keeps the Wave hair and outfit drivers on both Deepseek rigs after packing',
   }
 });
 
+it('keeps short edges around both bent knees in the HIIT and song meshes',async()=>{
+  const {steps}=exercise('squat');
+  for(const folder of ['','song/'])for(const look of ['claude','gemhwang','gemhwang-gym']){
+    const path=`models/hiit/${folder}${look}.glb`;
+    const coach=await Coach.parse(look==='claude'?'claude':'gemhwang',model(path).file,'',!folder);
+    reach(coach.goal,coach.rig,steps[0],'squat',REACH,1,0);
+    coach.hold(coach.goal,1/72);
+    coach.root.updateMatrixWorld(true);
+    const knees=[coach.rig.joint('R_LowerLeg').at,coach.rig.joint('L_LowerLeg').at];
+    const lengths:number[][]=[[],[]];
+    for(const mesh of coach.meshes){
+      const {index,attributes}=mesh.geometry;
+      const vertices=Array.from({length:attributes.position.count},(_,i)=>
+        mesh.getVertexPosition(i,new T.Vector3()).applyMatrix4(mesh.matrixWorld));
+      for(let i=0;i<index!.count;i+=3){
+        const a=vertices[index!.getX(i)],b=vertices[index!.getX(i+1)],c=vertices[index!.getX(i+2)];
+        for(let side=0;side<2;side++){
+          const joint=knees[side];
+          if(Math.min(joint.distanceToSquared(a),joint.distanceToSquared(b),joint.distanceToSquared(c))<.095**2)
+            lengths[side].push(Math.max(a.distanceTo(b),b.distanceTo(c),c.distanceTo(a)));
+        }
+      }
+    }
+    // Test the deformed mesh. A dense shoe or a high overall poly count
+    // cannot compensate for a few long triangles spanning the kneecap.
+    for(const edges of lengths){
+      edges.sort((a,b)=>a-b);
+      expect(edges.length,path).toBeGreaterThan(400);
+      expect(edges[Math.floor(.9*edges.length)],path).toBeLessThan(.08);
+    }
+  }
+});
+
 it.each(looks)('$file hits on time, keeps her feet on the stage and stays below the score boards',async({id,file})=>{
   const {file:bytes,json}=model(file),triangles=json.meshes.flatMap((m:{primitives:{indices:number}[]})=>m.primitives).reduce((n:number,p:{indices:number})=>n+json.accessors[p.indices].count/3,0);
   expect(triangles).toBeLessThan(33_000);
