@@ -10,7 +10,7 @@ import sharp from 'sharp';
 import * as T from 'three';
 import { models } from './models.mjs';
 import {liner,lining} from './lining.mjs';
-import { legSurface, refineLegSurface, fitLegWeights, bendCoordinates } from './leg-surface.mjs';
+import { legSurface, prepareLegSurface, fitLegWeights, bendCoordinates } from './leg-surface.mjs';
 
 const [id, work, output] = process.argv.slice(2), spec = models[id], src = join(work, id);
 await Promise.all([S.ready, MeshoptEncoder.ready, MeshoptDecoder.ready]); S.useExperimentalFeatures = true;
@@ -77,6 +77,23 @@ if (!full && spec.single) for (const p of parts.filter(p => spec.single.part.tes
   }
   p.index = p.index.filter((_, i) => !drop.has(i / 3 | 0)); console.log(id, p.name, 'inward', info.filter(x => x.facing < -.1).length, 'lining dropped', drop.size);
 }
+// The boots are double sided. Their shallow black lining uses different
+// ankle weights, which made it poke through the outer shaft in lunges.
+if (!full && id === 'grok') {
+  const lining = parts.findIndex(p => p.name === 'Boots/Lining');
+  if (lining >= 0) parts.splice(lining, 1);
+  // The shaft reaches 0.27 m and overlaps the stocking. The hidden
+  // ankle uses different weights and can escape through the side wall.
+  const body = parts.find(p => p.name === 'Body/Skin');
+  if (body) {
+    const keep = [];
+    for (let t = 0; t < body.index.length; t += 3) {
+      const tri = body.index.subarray(t, t + 3);
+      if (tri.some(i => body.pos[3 * i + 1] >= .226)) keep.push(...tri);
+    }
+    body.index = Uint32Array.from(keep);
+  }
+}
 // Wave's skirt and its flat interlining are nearly coincident and use
 // different weights. Draw the continuous satin shell double-sided and
 // retain the separate gathered ruffle, which extends below the hem.
@@ -90,7 +107,7 @@ const detail = p => gym && !p.face && /hair|workouttop|sneakers/i.test(p.name) ?
 // Keep knuckles and fingertips distinct when posed, even on small song companions.
 const fingers = bones.map(b=>/Hand|Index|Middle|Thumb|Ring[1-3]|Little/.test(b.name));
 for (const p of parts) {
-  if (!full && legSurface(id, p)) refineLegSurface(p, bones);
+  if (!full) prepareLegSurface(id, p, bones);
   if (!full && id === 'gemhwang-gym' && p.name.startsWith('WorkoutShorts/')) fitLegWeights(p, bones);
   const n = p.pos.length / 3;
   p.weights = [.004, .004, .004, .35, .35, .02, .02, .02];
@@ -103,12 +120,21 @@ for (const p of parts) {
     p.attributes.set(p.col.subarray(i * 3, i * 3 + 3), i * stride + 5);
   }
   p.priority=Uint8Array.from({length:p.pos.length/3},(_,i)=>fingers[p.si[4*i]]?2:0);
+  // The buckles and the pale toe box sit on adjacent atlas islands.
+  // Do not let a collapse stretch the white leather across the ankle.
+  if (id === 'chatjip' && p.name === 'Outfit/Chatjip outfit') for (const i of p.index) {
+    const y = p.pos[3 * i + 1];
+    if (y > .228 && y < .285) p.priority[i] = 1;
+  }
   if (p.leg) bendCoordinates(p, bones);
 }
 // A low error on a flat panel can still produce a long diagonal across
 // two independently moving folds. Reserve more vertices there without
 // raising the per-character triangle cap.
 function tolerance(p) {
+  if (id === 'grok' && p.name === 'Boots/Boots') return .61;
+  if (id === 'deepseek-gym' && p.leg) return .12;
+  if (p.leg && /Shorts\//.test(p.name)) return .42;
   if (p.leg) return .60;
   if (p.flex) {
     if (id === 'deepseek-gym' && p.name.startsWith('WorkoutShorts/')) return .24;

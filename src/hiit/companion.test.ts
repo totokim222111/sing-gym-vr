@@ -5,7 +5,8 @@ import {Companion,companionFile} from './companion';
 import {Coach} from './coach';
 import {reach,REACH,blockFor,handFor} from './choreography';
 import {exercise} from './routine';
-import {coaches,outfits} from './names';
+import {routes} from './intensity';
+import {coaches,outfits,lookOf} from './names';
 import {placeCompanion,TrainingPartner} from '../partner/index';
 import {PartnerTrack} from '../partner/track';
 import {partnerDefaults} from '../partner/settings';
@@ -40,38 +41,50 @@ it('keeps the Wave hair and outfit drivers on both Deepseek rigs after packing',
   }
 });
 
-it('keeps short edges around both bent knees in the HIIT and song meshes',async()=>{
-  const {steps}=exercise('squat');
-  for(const folder of ['','song/'])for(const look of ['claude','gemhwang','gemhwang-gym']){
-    const path=`models/hiit/${folder}${look}.glb`;
-    const coach=await Coach.parse(look==='claude'?'claude':'gemhwang',model(path).file,'',!folder);
-    reach(coach.goal,coach.rig,steps[0],'squat',REACH,1,0);
-    coach.hold(coach.goal,1/72);
-    coach.root.updateMatrixWorld(true);
-    const knees=[coach.rig.joint('R_LowerLeg').at,coach.rig.joint('L_LowerLeg').at];
-    const lengths:number[][]=[[],[]];
-    for(const mesh of coach.meshes){
-      const {index,attributes}=mesh.geometry;
-      const vertices=Array.from({length:attributes.position.count},(_,i)=>
-        mesh.getVertexPosition(i,new T.Vector3()).applyMatrix4(mesh.matrixWorld));
-      for(let i=0;i<index!.count;i+=3){
-        const a=vertices[index!.getX(i)],b=vertices[index!.getX(i+1)],c=vertices[index!.getX(i+2)];
-        for(let side=0;side<2;side++){
-          const joint=knees[side];
-          if(Math.min(joint.distanceToSquared(a),joint.distanceToSquared(b),joint.distanceToSquared(c))<.095**2)
-            lengths[side].push(Math.max(a.distanceTo(b),b.distanceTo(c),c.distanceTo(a)));
-        }
-      }
-    }
-    // Test the deformed mesh. A dense shoe or a high overall poly count
-    // cannot compensate for a few long triangles spanning the kneecap.
-    for(const edges of lengths){
-      edges.sort((a,b)=>a-b);
-      expect(edges.length,path).toBeGreaterThan(400);
-      expect(edges[Math.floor(.9*edges.length)],path).toBeLessThan(.08);
+it.each(looks)('$id $outfit preserves both knee contours in squats and lunges in both modes',async({id,outfit})=>{
+  const squat=exercise('squat');
+  const checks=[{step:squat.steps[0],action:squat.id}];
+  for(const need of ['sink','lungeL','lungeR'] as const){
+    const pattern=routes.find(p=>p.steps.some(s=>s.need===need))!;
+    checks.push({step:pattern.steps.find(s=>s.need===need)!,action:pattern.id});
+  }
+  for(const folder of ['','song/']){
+    const path=`models/hiit/${folder}${lookOf(id,outfit)}.glb`;
+    const coach=await Coach.parse(id,model(path).file,'',!folder);
+    for(const {step,action} of checks){
+      coach.snap();
+      reach(coach.goal,coach.rig,step,action,REACH,1,0);
+      checkKnees(coach,`${path} ${step.need}`);
     }
   }
 });
+
+function checkKnees(coach:Coach,path:string){
+  coach.hold(coach.goal,1/72);
+  coach.root.updateMatrixWorld(true);
+  const knees=[coach.rig.joint('R_LowerLeg').at,coach.rig.joint('L_LowerLeg').at];
+  const lengths:number[][]=[[],[]];
+  for(const mesh of coach.meshes){
+    const {index,attributes}=mesh.geometry;
+    const vertices=Array.from({length:attributes.position.count},(_,i)=>
+      mesh.getVertexPosition(i,new T.Vector3()).applyMatrix4(mesh.matrixWorld));
+    for(let i=0;i<index!.count;i+=3){
+      const a=vertices[index!.getX(i)],b=vertices[index!.getX(i+1)],c=vertices[index!.getX(i+2)];
+      for(let side=0;side<2;side++){
+        const joint=knees[side];
+        if(Math.min(joint.distanceToSquared(a),joint.distanceToSquared(b),joint.distanceToSquared(c))<.095**2)
+          lengths[side].push(Math.max(a.distanceTo(b),b.distanceTo(c),c.distanceTo(a)));
+      }
+    }
+  }
+  // Test the deformed mesh. A dense shoe or a high overall poly count
+  // cannot compensate for a few long triangles spanning the kneecap.
+  for(const edges of lengths){
+    edges.sort((a,b)=>a-b);
+    expect(edges.length,path).toBeGreaterThan(800);
+    expect(edges[Math.floor(.9*edges.length)],path).toBeLessThan(.065);
+  }
+}
 
 it.each(looks)('$file hits on time, keeps her feet on the stage and stays below the score boards',async({id,file})=>{
   const {file:bytes,json}=model(file),triangles=json.meshes.flatMap((m:{primitives:{indices:number}[]})=>m.primitives).reduce((n:number,p:{indices:number})=>n+json.accessors[p.indices].count/3,0);

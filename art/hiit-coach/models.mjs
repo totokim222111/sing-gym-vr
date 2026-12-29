@@ -28,10 +28,10 @@ export const models = {
   },
   grok: {
     dropMaterial: /^(?:JacketLining|DressLining|PrintWhite|Pin)$/,
-    keep: faces, budget: 42000,
+    keep: faces, budget: 42000, whole: /^Boots\/Boots$/,
   },
   // Workout outfit on the same skeleton, face and hair.
-  'chatjip-gym': {drop:/spear|flask/i, dropMaterial:/^Props$|^Blush$/,keep:faces,budget:42000,whole:/^(Workout|Sneakers|Body)/},
+  'chatjip-gym': {drop:/spear|flask/i, dropMaterial:/^Props$|^Blush$/,keep:faces,budget:42000,whole:/^(Workout|Sneakers|Body|DolphinShorts)/},
   'grok-gym': {dropMaterial:/^Pin$/,
     keep: faces, budget: 42000,
     whole: /^(Workout|Sneakers|Body)/,

@@ -5,6 +5,20 @@ import { Vector3 } from 'three';
 const parts = { claude: 'stockings/stockings PBR', gemhwang: 'stockings/stockings PBR', 'gemhwang-gym': 'Body/Body' };
 export const legSurface = (id, p) => parts[id] === p.name;
 
+// On the other outfits the knee may be split across multiple materials,
+// or share a draw with the upper body. Do not change visibility culling
+// for the entire draw, or put the hands through the leg subdivision pass.
+// Values give the material path and the number of subdivision passes.
+const knees = {
+  chatjip: ['Outfit/Chatjip cutout', 1],
+  'chatjip-gym': ['JipiSkin/JipiSkin', 2],
+  grok: ['Stockings/Stocking', 0],
+  'grok-gym': ['Body/Skin', 0],
+  'claude-gym': ['WorkoutLeggings/WorkoutLeggings', 1],
+  deepseek: ['Tights/Tide | Stockings', 1],
+  'deepseek-gym': ['WorkoutSocks/Tide | Ribbed ivory knee socks', 0],
+};
+
 function storeSkin(si, sw, i, weights) {
   const top = [...weights].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4);
   const sum = top.reduce((s, [, w]) => s + w, 0);
@@ -93,19 +107,20 @@ function ease(from, to, x) {
 
 // A single hinge with linear weights loses volume along its outside.
 // Use the half-angle helpers already animated by the sheet's motion driver.
-export function fitLegWeights(p, bones) {
+export function fitLegWeights(p, bones, kneeOnly = false) {
   const ids = new Map(bones.map((b, i) => [b.name, i]));
   const hip = ids.get('J_Bip_C_Hips');
   for (const side of ['R', 'L']) {
     const thigh = ids.get('J_Bip_' + side + '_UpperLeg'), shin = ids.get('J_Bip_' + side + '_LowerLeg');
     const seat = ids.get('J_Adj_' + side + '_UpperLegFan50'), cap = ids.get('J_Adj_' + side + '_LowerLegFan50');
-    if ([thigh, shin, hip, seat, cap].some(i => i == null)) throw Error('Missing leg or fan joint for ' + p.name);
+    if ([thigh, shin, hip, cap].some(i => i == null) || (!kneeOnly && seat == null))
+      throw Error('Missing leg or fan joint for ' + p.name);
     const H = bones[thigh].world, K = bones[shin].world, scale = H[13] - K[13];
     for (let i = 0; i < p.pos.length / 3; i++) {
       const x = p.pos[3 * i], y = p.pos[3 * i + 1], z = p.pos[3 * i + 2];
       if ((x < 0) !== (H[12] < 0) || Math.abs(x) > .21) continue;
       const d = (K[13] - y) / scale;
-      if (d < -1.08 || d > .68) continue;
+      if (d < (kneeOnly ? -.44 : -1.08) || d > .68) continue;
       let a, b, mid, t, fullness, mix;
       if (d > -.5) {
         a = thigh; b = shin; mid = cap;
@@ -117,6 +132,15 @@ export function fitLegWeights(p, bones) {
         const patella = ease(.015, .11, (z - K[14]) / scale) * (1 - ease(.015, .133, Math.abs(d + .016)));
         fullness = 1 + .69 * patella;
         mix = .78 * (1 - ease(.37, .68, d));
+        // Return to the original weights before the thigh band, holster
+        // or shorts seam. Wave has knee fans but no hip fan at all.
+        if (kneeOnly) {
+          mix *= ease(-.44, -.24, d);
+          // Retain the sculpted calf on the trailing (nearly straight)
+          // leg of a lunge. The hinge must fall off before its widest ring.
+          if (p.name === 'JipiSkin/JipiSkin' || p.name === 'Body/Skin')
+            mix *= 1 - ease(.17, .42, d);
+        }
       } else {
         a = hip; b = thigh; mid = seat;
         const back = ease(.15, -.12, (z - H[14]) / scale);
@@ -139,7 +163,7 @@ export function fitLegWeights(p, bones) {
         const back = ease(.08, -.15, (z - K[14]) / scale);
         const inner = ease(.28, .04, Math.abs(x) / scale);
         const fold = back * (1 - ease(.01, .24, Math.abs(d)));
-        const lap = ease(.24, .94, -d) * (1 - ease(.97, 1.08, -d));
+        const lap = kneeOnly ? 0 : ease(.24, .94, -d) * (1 - ease(.97, 1.08, -d));
         const occlusion = .25 * fold + lap * (.13 + .22 * inner + .15 * back);
         for (let k = 0; k < 3; k++) p.col[3 * i + k] *= 1 - occlusion;
       }
@@ -214,8 +238,8 @@ export function bendCoordinates(p, bones) {
   }
 }
 
-export function refineLegSurface(p, bones) {
-  const group = bones.map(b => /_(?:UpperLeg|LowerLeg|Foot|Hips|Spine|Chest)/.test(b.name));
+function subdivideLegs(p, bones, passes, filter = /_(?:UpperLeg|LowerLeg)/) {
+  const group = bones.map(b => filter.test(b.name));
   let active = Uint8Array.from({ length: p.pos.length / 3 }, (_, i) => +group[p.si[4 * i]]);
   // Keep connected components intact, particularly where hands rest next to the hips.
   for (let changed = true; changed;) {
@@ -227,9 +251,45 @@ export function refineLegSurface(p, bones) {
       }
     }
   }
-  active = refine(p, active);
-  active = refine(p, active);
-  if (p.index.length < 15000 * 3) refine(p, active);
+  for (let pass = 0; pass < passes; pass++) {
+    if (pass === 2 && p.index.length >= 15000 * 3) break;
+    active = refine(p, active);
+  }
+}
+
+export function prepareLegSurface(id, p, bones) {
+  if (!legSurface(id, p)) {
+    // The two surfaces at the top of the cutout stockings are ~1.2 mm
+    // apart. Keep the backing behind the translucent edge in a deep bend.
+    if (id === 'chatjip' && p.name === 'Outfit/Chatjip skin') {
+      subdivideLegs(p, bones, 1);
+      for (let i = 0; i < p.pos.length; i += 3) {
+        if (Math.abs(p.pos[i]) > .20) continue;
+        const tuck = .004 * ease(.835, .785, p.pos[i + 1]);
+        for (let j = 0; j < 3; j++) p.pos[i + j] -= tuck * p.nor[i + j];
+      }
+      return;
+    }
+    if ((id === 'chatjip-gym' && p.name === 'DolphinShorts/DolphinShorts') ||
+        (id === 'grok-gym' && p.name === 'WorkoutShorts/WorkoutShorts')) {
+      p.leg = true;
+      return;
+    }
+    // Match the motion of the trim to the sock without subdividing the
+    // lace or changing the normals on the glass clasps.
+    if (id === 'deepseek-gym' && p.name.startsWith('WorkoutSocks/Tide | ') && p.name !== knees[id][0]) {
+      fitLegWeights(p, bones, true);
+      return;
+    }
+    const profile = knees[id];
+    if (!profile || p.name !== profile[0]) return;
+    if (profile[1]) subdivideLegs(p, bones, profile[1]);
+    fitLegWeights(p, bones, id !== 'claude-gym');
+    smoothNormals(p, bones.find(b => b.name === 'J_Bip_R_LowerLeg').world[13]);
+    p.leg = true;
+    return;
+  }
+  subdivideLegs(p, bones, 3, /_(?:UpperLeg|LowerLeg|Foot|Hips|Spine|Chest)/);
   fitLegWeights(p, bones);
   smoothNormals(p, bones.find(b => b.name === 'J_Bip_R_LowerLeg').world[13]);
   if (p.name === 'Body/Body') {

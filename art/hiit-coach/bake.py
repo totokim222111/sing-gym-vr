@@ -150,7 +150,7 @@ def moving_panel(q):
     part = q['name'].split('/')[0].lower()
     # The cut rises at the side of the thigh. Faces inside the hem at
     # rest are visible when the coach shifts her weight in a lunge.
-    if ID == 'deepseek-gym' and part == 'workoutshorts':
+    if (ID in ('deepseek-gym', 'grok-gym') and part == 'workoutshorts') or (ID == 'chatjip-gym' and part == 'dolphinshorts'):
         return True
     return not ID.endswith('-gym') and part in {
         'outfit', 'body__exposed', 'body', 'skin', 'skirt', 'skirtgold', 'dress',
@@ -176,7 +176,10 @@ hidden = np.ones(len(tris), bool)
 hidden[np.isin(reg, (5, 6))] = False
 at = 0
 for q in parts:
-    if moving_panel(q):
+    if ID == 'grok' and q['name'] == 'Boots/Boots':
+        # A turned ankle exposes the inside of the cuff in a wide lunge.
+        hidden[at:at + len(q['idx'])] = False
+    elif moving_panel(q):
         y = q['pos'][q['idx'], 1]
         hidden[at:at + len(y)][(y.max(1) > .43) & (y.min(1) < 1.14)] = False
     at += len(q['idx'])
