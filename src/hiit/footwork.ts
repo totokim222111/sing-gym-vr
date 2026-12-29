@@ -22,7 +22,7 @@ export class Footwork {
   compression=0;
   transfer=0;
 
-  private plan(to:Pose['feet']){
+  private plan(to:Pose['feet'],pelvis?:number){
     const [a,b]=this.feet,da=distance(a,to[0]),db=distance(b,to[1]);
     // Ignore breathing and the small weight shifts in the ready stance.
     if(Math.max(da,db)<.036)return false;
@@ -47,12 +47,23 @@ export class Footwork {
     this.end.x=i?Math.max(other.x+.015,this.end.x):Math.min(other.x-.015,this.end.x);
     const stride=distance(foot,this.end);
     this.height=Math.min(.092,.029+.16*stride);
-    this.duration=.105+.195*stride;
+    // Leave time for a wide HIIT step to settle before the punch. The
+    // song partner, which follows its own beat clock, keeps its timing.
+    const settleEarly=pelvis===undefined?0:.022*MathUtils.smoothstep(stride,.18,.34);
+    this.duration=.105+.195*stride-settleEarly;
     this.swing=i;this.age=0;
+    // A live target can reverse without the demonstration's advance cue.
+    // Allow the pelvis to leave the loaded shoe before the first lift.
+    // Bound this once at takeoff so a rapid new cue cannot stall walking.
+    if(pelvis!==undefined&&gap>.21&&Math.abs(dx)>.65){
+      const support=other.x+(i===0?.08:-.08);
+      const remaining=(support-pelvis)*(i===0?1:-1);
+      this.age=-clamp((remaining-.235)*.57,0,.13);
+    }
     return true;
   }
 
-  advance(to:Pose['feet'],dt:number,fresh:boolean){
+  advance(to:Pose['feet'],dt:number,fresh:boolean,pelvis?:number){
     if(fresh){
       this.feet[0].copy(to[0]);this.feet[1].copy(to[1]);
       this.last=this.swing=-1;this.settle=this.compression=this.transfer=0;
@@ -62,7 +73,7 @@ export class Footwork {
     this.transfer=0;
     if(this.swing<0){
       this.settle-=dt;
-      if(this.settle>0||!this.plan(to))return;
+      if(this.settle>0||!this.plan(to,pelvis))return;
     }
     const i=this.swing,t=clamp((this.age+=dt)/this.duration,0,1);
     const lift=16*t*t*(1-t)*(1-t),foot=this.feet[i];

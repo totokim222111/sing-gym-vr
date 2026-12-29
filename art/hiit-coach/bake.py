@@ -144,6 +144,15 @@ for q in parts:
     q['idx'] = q['idx'][seen > 0]; print(q['name'], 'mask: empty', int((seen == 0).sum()), 'partly clear', int(((seen > 0) & (seen < 24)).sum()))
 
 # Covered triangles.
+# A standing pose cannot determine coverage at a flexing hip. Keep the
+# original shell, including the inside, through both visibility passes.
+def moving_panel(q):
+    part = q['name'].split('/')[0].lower()
+    return not ID.endswith('-gym') and part in {
+        'outfit', 'body__exposed', 'body', 'skin', 'skirt', 'skirtgold', 'dress',
+        'apron', 'apronfrill', 'petticoat', 'petticoatruffle', 'stockings', 'tights', 'inner'
+    }
+
 offset = 0; tris, vert, reg = [], [], []
 for q in parts:
     tris.append(q['idx'] + offset); vert.append(q['pos']); offset += len(q['pos'])
@@ -161,6 +170,12 @@ t = np.where(np.abs(n[:, :1]) > .8, [[0, 1., 0]], [[1., 0, 0]]); t = np.cross(n,
 rng = np.random.default_rng(5); directions = [(0, 0)] + [(r, k * 2.399963 + r) for k, r in enumerate(np.linspace(.15, 1.2, 27))]
 hidden = np.ones(len(tris), bool)
 hidden[np.isin(reg, (5, 6))] = False
+at = 0
+for q in parts:
+    if moving_panel(q):
+        y = q['pos'][q['idx'], 1]
+        hidden[at:at + len(y)][(y.max(1) > .43) & (y.min(1) < 1.14)] = False
+    at += len(q['idx'])
 for corner in ((1/3, 1/3, 1/3), (.8, .1, .1), (.1, .8, .1), (.1, .1, .8)):
     point = a * corner[0] + b * corner[1] + c * corner[2]
     for side in (1, -1):
@@ -180,6 +195,8 @@ for q in parts:
     if not len(kept): continue
     used, inverse = np.unique(kept, return_inverse=True); take = lambda k, d: push(q[k][used].astype(d))
     out.append(dict(name=q['name'], skin=q['skin'], face=q['face'], double=q['double'], index=push(inverse.reshape(-1).astype(np.uint32)), pos=take('pos', np.float32), nor=take('nor', np.float32), uv=take('uv', np.float32), col=take('color', np.float32), si=take('si', np.uint16), sw=take('sw', np.float32), targets=[[n, push(d[used].astype(np.float32))] for n, d in q['targets']]))
+for part in out:
+    if moving_panel(part): part['flex'] = [.43, 1.14]
 (src / 'baked.bin').write_bytes(b''.join(blobs)); (src / 'baked.json').write_text(json.dumps(dict(bones=data['bones'], parts=out)), encoding='utf-8')
 clear = alpha.min() < 250 and any(q['mask'] for q in parts)
 (atlas if clear else atlas.convert('RGB')).save(src / 'atlas.png'); print(ID, 'triangles', len(tris), '->', int((~hidden).sum()), 'alpha', bool(clear))

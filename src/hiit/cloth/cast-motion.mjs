@@ -159,11 +159,15 @@ function longDress(T, root, hips) {
   const inv = new T.Matrix4(), hip = v(), K = [v(), v()], F = [v(), v()];
   // The Wave apron sits higher and its skirt is shorter. Anchor the side
   // seams on the raised thigh and let the centre and back hang down.
-  const lifts = wave ? [75, 84, 88, 67, 12, 0, 0, 0, 0] : [91, 94, 93, 71, 8, 2, 0, 0, 0];
+  const lifts = wave ? [73, 81, 84, 73, 21, 0, 0, 0, 0] : [91, 94, 93, 71, 8, 2, 0, 0, 0];
   const folds = wave ? [14, 19, 23, 16, 6, 0, 0, 0, 0] : [19, 22, 24, 20, 8, 0, 0, 0, 0];
   const flare = wave ? [0, 0, 1, 4, 6, 4, 2, 0, 0] : [0, 0, 2, 8, 24, 31, 32, 31, 29];
   const frontWeight = [1, 1, 1, 0.74, 0.065, 0, 0, 0, 0];
   const hemAngle = [3, 4, 7, 8, 2, 0, 0, 0, 0];
+  // The short skirt is bound mostly to row one. As a thigh turns up,
+  // move the side seam around it instead of lifting the rear skirt.
+  const clearance = [0, .005, .028, .064, .052, .018, .003, 0, 0];
+  const wrap = [0, .018, .057, .060, .032, .001, 0, 0, 0];
   const flex = [0, 0];
   return {
     restore() {
@@ -214,6 +218,12 @@ function longDress(T, root, hips) {
           const spread = fan * (first ? 0.62 : upper ? 0.46 : 0.21);
           b.quaternion.premultiply(temp.setFromAxisAngle(x, rot * rad)).premultiply(temp.setFromAxisAngle(dir, spread * rad));
           if (first) {
+            if (wave) {
+              const compression = clamp4((p - .4) / .64), deep = clamp4((p - .79) / .31);
+              b.position.x += (side ? -1 : 1) * (clearance[j] * compression + wrap[j] * deep);
+              b.position.y += wrap[j] * deep * .75;
+              b.position.z += wrap[j] * deep * .45;
+            }
             b.position.y += 0.031 * front * p;
             b.position.z += 0.025 * front * p * (0.68 + delta * 0.48);
           }

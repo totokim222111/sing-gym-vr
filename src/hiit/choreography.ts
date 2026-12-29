@@ -43,7 +43,10 @@ export const REACH=.52;
 /** How hard the block pushes back in each exercise. */
 export const PUSH:Record<ExerciseId,number>={squat:.4,side:.45,punch:.8,twist:.55,react:.45};
 /** Out to the block and back again. The legs and the pelvis read it a moment ahead of the hand. */
-const out=(t:number,sharp:boolean)=>{const u=clamp((t-.10)/(REACH-.10)),go=sharp?u*u*(1.7-.7*u):smooth(u);return go*(1-smooth((t-REACH-.10)/(1-REACH-.10)));};
+const out=(t:number,sharp:boolean)=>{
+  const start=sharp?.165:.10,hold=sharp?.035:.10;
+  return smooth((t-start)/(REACH-start))*(1-smooth((t-REACH-hold)/(1-REACH-hold)));
+};
 export function reach(pose:Pose,body:Body,step:Step,exercise:ExerciseId,t:number,time:number,hit:number){
   guard(pose,body,time,.4);
   exercise=step.move??exercise;
@@ -126,16 +129,16 @@ export function reach(pose:Pose,body:Body,step:Step,exercise:ExerciseId,t:number
     pose.action='punch';
     // Coil, push off the ball of the rear foot, turn the belt, then
     // the shoulder. The jab uses less rotation than the rear cross.
-    const load=smooth(t/.11)*(1-smooth((t-.11)/.18));
-    const push=smooth((t-.025)/.19)*(1-smooth((t-.43)/.44));
-    const drive=smooth((t-.07)/.21)*(1-smooth((t-.48)/.41));
-    const chest=smooth((t-.135)/.225)*(1-smooth((t-.50)/.43));
+    const load=smooth(t/.115)*(1-smooth((t-.115)/.19));
+    const push=smooth(t/.19)*(1-smooth((t-.36)/.47));
+    const drive=smooth((t-.055)/.21)*(1-smooth((t-.445)/.42));
+    const chest=smooth((t-.13)/.22)*(1-smooth((t-.48)/.43));
     pose.twist=turn*(.72*power*chest-.15*load)-.055;pose.hipTurn=turn*(.35*power*drive-.06*chest-.08*load);
     // Give the straight enough room to open at the elbow, leaving a
     // small bend at impact. Move the whole stance with the pelvis.
     const setback=.068*scale;
-    pose.drop=.086+.036*load-.033*push;pose.lean=.13+.07*chest;pose.forward=.06*drive*power-.022*load-setback;
-    pose.shift=.027*load-(cross?.047:.025)*drive;pose.side=turn*.065*chest;pose.hipTilt=turn*-.055*drive;
+    pose.drop=.086+.046*load-.039*drive+.012*chest;pose.lean=.13+.07*chest;pose.forward=.066*drive*power-.030*load-setback;
+    pose.shift=.047*load-(cross?.062:.029)*drive;pose.side=turn*.065*chest;pose.hipTilt=turn*-.055*drive;
     pose.feet[0].set(-.085,0,.10-setback);pose.feet[1].set(.095,0,-.13-setback);pose.heel[0]=0;
     pose.heel[1]=.09+(cross?.58:.23)*push;pose.footTurn[1]=cross?-.55*push:-.13*push;
     pose.shrug[own]=.07+.10*k;
@@ -170,16 +173,27 @@ export function reach(pose:Pose,body:Body,step:Step,exercise:ExerciseId,t:number
 /** Use the recovery after the last hit to start walking to the next station.
  * The feet get a destination, while the gloves retract relative to the chest. */
 export function prepareStep(p:Pose,next:Pose,b:Body,current:Step,upcoming:Step,id:ExerciseId,t:number,time:number){
-  if(t<.63||upcoming===current)return;
+  if(t<.53||upcoming===current)return;
   reach(next,b,upcoming,id,0,time,0);
   if(Math.max(p.feet[0].distanceTo(next.feet[0]),p.feet[1].distanceTo(next.feet[1]))<.14)return;
-  const recovery=smooth((t-.63)/.34);
   const stride=(next.feet[0].x+next.feet[1].x-p.feet[0].x-p.feet[1].x)*.5;
   const depth=(next.feet[0].z+next.feet[1].z-p.feet[0].z-p.feet[1].z)*.5;
-  const dx=stride+(next.shift-p.shift-stride)*recovery,dz=depth+(next.forward-p.forward-depth)*recovery;
+  // Release the loaded leg before lifting it on a wide reversal. Press
+  // towards the exit foot with both shoes down, unwinding to guard.
+  const across=Math.abs(stride)>.40,leave=across?.73:.63;
+  if(!across&&t<leave)return;
+  const recovery=across?smooth((t-.53)/.175):smooth((t-.63)/.34);
+  const walking=t>=leave;
+  const unwind=across?(p.feet[0].x+p.feet[1].x)*.5+Math.sign(stride)*.055-p.shift:next.shift-p.shift-stride;
+  const dx=(walking?stride:0)+unwind*recovery,dz=(walking?depth:0)+(next.forward-p.forward-depth)*recovery;
+  if(across){
+    p.side*=1-recovery;
+    p.drop+=.025*Math.sin(recovery*Math.PI);
+  }
   p.shift+=dx;p.forward+=dz;
   for(let i=0;i<2;i++){
-    p.feet[i].copy(next.feet[i]);p.hands[i].x+=dx;p.hands[i].z+=dz;
+    if(walking)p.feet[i].copy(next.feet[i]);
+    p.hands[i].x+=dx;p.hands[i].z+=dz;
     p.heel[i]*=1-recovery;p.footTurn[i]*=1-recovery;
   }
   p.twist*=1-recovery;p.hipTurn*=1-recovery;p.hipTilt*=1-recovery;

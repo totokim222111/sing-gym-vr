@@ -53,12 +53,42 @@ it('finishes the current step despite a reversal and resets cleanly on a seek',(
   expect(steps.feet).toEqual(g.feet);expect(steps.compression).toBe(0);
 });
 
+it('unloads a wide stance before a live reversal, even if the cue keeps changing',()=>{
+  const steps=new Footwork(),g=createPose(),dt=1/72;
+  g.feet[0].x=-.52;g.feet[1].x=-.03;
+  steps.advance(g.feet,dt,true);
+  g.feet[0].x=.03;g.feet[1].x=.52;
+  for(let i=0;i<6;i++){
+    steps.advance(g.feet,dt,false,-.55);
+    expect(steps.feet.map(f=>f.y)).toEqual([0,0]);
+  }
+  for(let i=0;i<8;i++){
+    g.feet[1].x+=.003;
+    steps.advance(g.feet,dt,false,-.28);
+  }
+  expect(steps.feet[0].y).toBeGreaterThan(.02);
+  expect(steps.feet[1].x).toBe(-.03);
+});
+
+it.each([72,90,120])('rolls the heel down and moves the pelvis before the first return step at %i Hz',hz=>{
+  const frames=demo('side',hz,1.04).filter(f=>f.t>.55);
+  const lift=frames.findIndex(f=>f.feet[0].y>.004);
+  expect(lift).toBeGreaterThan(0);
+  const start=frames[0],end=frames[lift];
+  expect(end.shift-start.shift).toBeGreaterThan(.15);
+  expect(end.heel).toBeLessThan(.12);
+  expect(Math.max(...frames.slice(1).map((f,i)=>Math.abs(f.heel-frames[i].heel)*hz))).toBeLessThan(8);
+});
+
 it('drives the cross through the rear foot, belt, shoulder and knuckles in order',()=>{
   const cross=demo('punch',120,.71).filter(f=>f.t>.36);
   const foot=cross.findIndex(f=>f.heel>.18),belt=cross.findIndex(f=>f.belt<-.2);
   const chest=cross.findIndex(f=>f.chest<-.4),glove=cross.findIndex(f=>f.glove>.59);
   expect(foot).toBeGreaterThan(0);expect(belt).toBeGreaterThan(foot);
   expect(chest).toBeGreaterThan(belt);expect(glove).toBeGreaterThan(chest);
+  const coil=Math.max(...cross.slice(0,belt).map(f=>f.shift));
+  expect(coil-cross[glove].shift).toBeGreaterThan(.065);
+  expect(Math.max(...cross.slice(0,belt).map(f=>f.drop))-cross[glove].drop).toBeGreaterThan(.034);
   expect(cross[glove].elbow).toBeGreaterThan(.07);
   expect(cross.at(-1)!.glove).toBeLessThan(.37);
 });

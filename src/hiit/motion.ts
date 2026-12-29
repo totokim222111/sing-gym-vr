@@ -38,11 +38,15 @@ export class Momentum {
   update(g:Pose,dt:number,quick=1){
     const {pose:p,body:b,fresh}=this;
     const {steps}=this,punch=g.action==='punch',sit=g.action==='sitting',squat=sit||g.action==='rising';
-    steps.advance(g.feet,dt*quick,fresh);
+    steps.advance(g.feet,dt*quick,fresh,p.shift);
     const [a,z]=steps.feet;
     const dx=(a.x+z.x-g.feet[0].x-g.feet[1].x)*.5,dz=(a.z+z.z-g.feet[0].z-g.feet[1].z)*.5;
     const travelling=Math.min(1,Math.hypot(dx,dz)*6);
-    const shift=g.shift+dx+.034*steps.transfer;
+    // On the way into a wide stance the target is already asking for
+    // a sideways reach. Save it for the lead shoe's landing.
+    const reach=g.shift-(g.feet[0].x+g.feet[1].x)*.5;
+    const brake=reach*dx<0?T.MathUtils.smoothstep(Math.abs(dx),.018,.15)*T.MathUtils.smoothstep(Math.abs(reach),.06,.18):0;
+    const shift=g.shift+dx+.045*steps.transfer-.8*reach*brake;
     let drop=g.drop,forward=g.forward+dz;
     if(fresh||g.action!==this.action){
       this.action=g.action;this.elapsed=0;
@@ -60,7 +64,8 @@ export class Momentum {
     }
     drop+=steps.compression+.024*travelling;
     for(const [k,hz,damp] of trunk){
-      const s=b[k],goal=k==='shift'?shift:k==='forward'?forward:k==='drop'?drop:g[k];
+      const s=b[k],turn=k==='twist'||k==='side'||k==='hipTurn';
+      const goal=k==='shift'?shift:k==='forward'?forward:k==='drop'?drop:turn?g[k]*(1-.34*brake):g[k];
       const leg=k==='shift'||k==='forward'||k==='drop';
       const speed=punch?(leg||k==='hipTurn'?7.3:5.4):leg?(squat?5.4:3.65):hz;
       // 'most' limits spring force, so scale it with damping to keep
@@ -69,11 +74,16 @@ export class Momentum {
       if(fresh){s.x=goal;s.v=0;}else follow(s,goal,speed*quick,leg?.82:damp,dt,0,most);
       p[k]=s.x;
     }
-    for(const [k,hz,damp] of pairs)for(let i=0;i<2;i++){const s=this.two[k][i];if(fresh){s.x=g[k][i];s.v=0;}else follow(s,g[k][i],hz*quick,damp,dt);p[k][i]=s.x;}
+    // Dampen the target, not the already filtered angle. A new station may
+    // be metres away in one frame, but the rear heel must roll down first.
+    for(const [k,hz,damp] of pairs)for(let i=0;i<2;i++){
+      const s=this.two[k][i],target=g[k][i]*(k==='heel'||k==='footTurn'?1-travelling:1);
+      if(fresh){s.x=target;s.v=0;}else follow(s,target,hz*quick,damp,dt);
+      p[k][i]=s.x;
+    }
     for(let i=0;i<2;i++){
       p.feet[i].copy(steps.feet[i]);p.curl[i]=T.MathUtils.clamp(p.curl[i],0,1);
-      p.heel[i]=Math.max(0,p.heel[i])*(1-travelling);
-      p.footTurn[i]*=1-travelling;
+      p.heel[i]=Math.max(0,p.heel[i]);
     }
     // Hands. One that works goes straight to its place in the room; a free one hangs on the body and trails behind it.
     this.at.set(p.shift,-p.drop,p.forward);
