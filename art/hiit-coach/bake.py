@@ -22,7 +22,7 @@ LAYOUT = {  # image: x, y, w, h in the atlas. Images left out are sampled per ve
     },
     # Sleeve linen and Hair strands have tiled UVs. Sample them with wrap in vertex colour.
     'claude': {6: (0, 0, 1024, 1024), 8: (1024, 0, 1024, 1024), 13: (0, 1024, 512, 512), 1: (512, 1024, 512, 512), 'vest PBR_color': (0, 1536, 512, 512), 4: (512, 1536, 512, 512), 5: (1024, 1024, 512, 512), 11: (1536, 1024, 256, 256), 15: (1536, 1280, 256, 256)},
-    # Tide 9 uses vertex colours for its new hair and face. Three cloth/body maps remain.
+    # Wave uses vertex colours for the face and hair in both outfits.
     'deepseek': {8: (0, 0, 1024, 1024), 5: (1024, 0, 1024, 1024), 1: (0, 1024, 1024, 1024)},
     'grok': {27: (0, 0, 1024, 1024), 19: (1024, 0, 1024, 1024), 4: (0, 1024, 1024, 1024), 15: (1024, 1024, 512, 512), 30: (1536, 1024, 512, 512)},
     # Workout models name their images, so the order in the file does not matter.
@@ -30,7 +30,8 @@ LAYOUT = {  # image: x, y, w, h in the atlas. Images left out are sampled per ve
     'claude-gym': {'face_basecolor': (0, 0, 1024, 1024), 'top_c': (1024, 0, 1024, 1024), 'leg_c': (0, 1024, 768, 768), 'hair_color': (768, 1024, 512, 512), 'Hair strands_color': (768, 1536, 512, 512), 'shoe_c': (1280, 1024, 640, 640), 'skin_c': (1280, 1664, 384, 384), 'eye_basecolor': (0, 1792, 256, 256), 'sock_c': (256, 1792, 256, 256)},
     'gemhwang-gym': {'face_basecolor': (0, 0, 1024, 1024), 'top_c': (1024, 0, 1024, 1024), 'hair_color': (0, 1024, 640, 640), 'gymskirt_c': (640, 1024, 640, 640), 'shoe_c': (1280, 1024, 640, 640), 'skin_c': (0, 1664, 384, 384), 'sock_c': (384, 1664, 256, 256), 'eye_basecolor': (640, 1664, 512, 256)},
     # The everyday pictures of this coach have no names: 8 hair, 5 white cloth, 1 blue cloth (fins and tail), 10 face, 12 iris.
-    'deepseek-gym': {8: (0, 0, 1024, 1024), 'top_c': (1024, 0, 1024, 1024), 10: (0, 1024, 768, 768), 5: (768, 1024, 512, 512), 1: (768, 1536, 512, 512), 'shoe_c': (1280, 1024, 512, 512), 'short_c': (1280, 1536, 512, 512), 12: (0, 1792, 256, 256), 'skin_c': (256, 1792, 256, 256), 'sock_c': (512, 1792, 256, 256)},
+    'deepseek-gym': {'skin_c': (0, 0, 1024, 1024), 'top_c': (1024, 0, 1024, 1024),
+                     'short_c': (0, 1024, 1024, 1024), 'shoe_c': (1024, 1024, 896, 896)},
 }[ID]
 WHITE = (2016, 2016) if ID != 'gemhwang' else (2000, 1500)
 D = {'Float32Array': np.float32, 'Uint32Array': np.uint32, 'Uint16Array': np.uint16}
@@ -62,11 +63,10 @@ small = {i: linear(np.asarray(p.convert('RGB').resize((64, 64), Image.BOX), np.f
 # Skin. `tone` turns the pale base into a healthy peach (linear); the game lights these parts with warm shadows.
 SKIN = {'grok': {'Skin': 1, 'FaceSkin': 1, 'Nail': .5}}; SKIN['grok-gym'] = SKIN['grok']; SKIN = SKIN.get(ID, {})
 TONE = np.array([.970, .895, .845], np.float32)
-# These three have painted skin already. Both the face and the limbs are pulled to one shared tone: target, then what each picture measures.
+# Match face and limb colours only for the painted sets with different source tones.
 MATCH = {
     'claude-gym': ('#fbdccf', {'Face': '#fedcd2', 'Body': '#f9e0d4'}),
     'gemhwang-gym': ('#fbd7c7', {'Face': '#fdd6c7', 'Body': '#fce2d4'}),
-    'deepseek-gym': ('#fbe0d8', {'Face': '#fce9e5', 'Body': '#f9e5de'}),
 }.get(ID)
 CHEEK = {'gemhwang-gym': ((.046, 1.497, .075), .020, .85)}.get(ID)  # Place, radius, strength: a blush for the face that has almost none.
 if MATCH: SKIN = {'Face': 1, 'Body': 1}

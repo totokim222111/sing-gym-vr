@@ -152,9 +152,19 @@ function longDress(T, root, hips) {
     const save = bones.map((b) => b && [b.position.clone(), b.quaternion.clone()]);
     rows.push({ j, a, bones, save });
   }
-  const x = v().set(1, 0, 0), d = v(), u = v(), temp = q(), dir = v();
+  const x = v().set(1, 0, 0), temp = q(), dir = v();
   let active = false;
   const clamp4 = (a) => Math.min(1, Math.max(0, a));
+  const wave = hips.userData.TideWave === 1;
+  const inv = new T.Matrix4(), hip = v(), K = [v(), v()], F = [v(), v()];
+  // The Wave apron sits higher and its skirt is shorter. Anchor the side
+  // seams on the raised thigh and let the centre and back hang down.
+  const lifts = wave ? [75, 84, 88, 67, 12, 0, 0, 0, 0] : [91, 94, 93, 71, 8, 2, 0, 0, 0];
+  const folds = wave ? [14, 19, 23, 16, 6, 0, 0, 0, 0] : [19, 22, 24, 20, 8, 0, 0, 0, 0];
+  const flare = wave ? [0, 0, 1, 4, 6, 4, 2, 0, 0] : [0, 0, 2, 8, 24, 31, 32, 31, 29];
+  const frontWeight = [1, 1, 1, 0.74, 0.065, 0, 0, 0, 0];
+  const hemAngle = [3, 4, 7, 8, 2, 0, 0, 0, 0];
+  const flex = [0, 0];
   return {
     restore() {
       if (active) for (const { bones, save } of rows) for (let k = 0; k < bones.length; k++) {
@@ -168,21 +178,30 @@ function longDress(T, root, hips) {
     },
     update() {
       if (!rows.length) return;
-      const inv = root.matrixWorld.clone().invert(), at = (b) => v().setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv);
-      const hip = at(hips), K = knees.map(at), F = feet.map(at);
-      const t = clamp4((0.785 - hip.y + Math.min(...F.map((o) => o.y))) / 0.374);
-      const bend = clamp4((Math.min(...K.map((o) => o.z)) - hip.z - 0.075) / 0.117);
-      if (t * bend < 1e-5) return;
+      inv.copy(wave ? hips.matrixWorld : root.matrixWorld).invert();
+      // In hip space the flexion angle stays the same on a miniature song stage.
+      if (!wave) hip.setFromMatrixPosition(hips.matrixWorld).applyMatrix4(inv);
+      for (let i = 0; i < 2; i++) {
+        const knee = K[i].setFromMatrixPosition(knees[i].matrixWorld).applyMatrix4(inv);
+        if (wave) flex[i] = Math.min(1.18, Math.max(0, (Math.atan2(knee.z, -knee.y) - .49) / 1.35));
+        else F[i].setFromMatrixPosition(feet[i].matrixWorld).applyMatrix4(inv);
+      }
+      const t = wave ? 0 : clamp4((0.785 - hip.y + Math.min(F[0].y, F[1].y)) / 0.374);
+      const bend = wave ? 0 : clamp4((Math.min(K[0].z, K[1].z) - hip.z - 0.075) / 0.117);
+      const peak = Math.max(flex[0], flex[1]);
+      if ((wave ? peak : t * bend) < 1e-5) return;
+      const centre = wave ? .65 * peak + .35 * Math.min(flex[0], flex[1]) : t ** 0.74 * bend;
       active = true;
       for (const { j, a, bones, save } of rows) {
-        const p = t ** 0.74 * bend;
-        const delta = clamp4((K[a > Math.PI ? 1 : 0].z - hip.z - 0.19) * 4);
-        const front = [1, 1, 1, 0.74, 0.065, 0, 0, 0, 0][j];
-        const contact = clamp4((t - 0.29) / 0.71) * bend;
-        const tilt = [91, 94, 93, 71, 8, 2, 0, 0, 0][j] * p;
-        const drop = [19, 22, 24, 20, 8, 0, 0, 0, 0][j] * p;
-        const base = [3, 4, 7, 8, 2, 0, 0, 0, 0][j] * p;
-        const fan = [0, 0, 2, 8, 24, 31, 32, 31, 29][j] * contact;
+        const side = a > Math.PI ? 1 : 0;
+        const p = wave && j !== 0 ? flex[side] : centre;
+        const delta = clamp4((K[side].z - hip.z - 0.19) * 4);
+        const front = frontWeight[j];
+        const contact = wave ? p : clamp4((t - 0.29) / 0.71) * bend;
+        const tilt = lifts[j] * p;
+        const drop = folds[j] * p;
+        const base = hemAngle[j] * p;
+        const fan = flare[j] * contact;
         dir.set(-Math.cos(a), 0, Math.sin(a));
         const rad = Math.PI / 180;
         for (let k = 0; k < bones.length; k++) {
@@ -1233,7 +1252,9 @@ function createMotionBase(T, root, id, options = {}) {
   const common = V();
   const pleats = live && (id === "gem" || id === "claude" && !sport);
   const aux = pleats ? createCharacterPhysics(T, root, { bust: false, hair: false, jacket: false, jointFallback: false, authoredSeat: true, clearance: id === "claude" ? 0.012 : 0, hemGain: 1.16, air: 1.24 }) : ext && basic ? createCharacterPhysics(T, root, { bust: false, hairGain: 1.08, clearance: id === "claude" ? 0.012 : 0, hemGain: 1.12, air: 1.1 }) : null;
-  const drape = !options.__tide2 && deep && ext && !sport ? longDress(T, root, hips) : null;
+  // HIIT and song poses supply the legs but do not play the sheet's skirt
+  // animation. Give the Wave hem a thigh-supported pose before inertia.
+  const drape = deep && ext && !sport && (!options.__tide2 || hips.userData.TideWave === 1) ? longDress(T, root, hips) : null;
   const tide = !options.__tide2 && deep && !bake ? createDeepseekPhysics(T, root, deep_default.physics) : null;
   const lookup = /* @__PURE__ */ new Map(), joints = [], shapes = [], hems = [];
   function own(b, path, kind) {

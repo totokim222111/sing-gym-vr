@@ -1,6 +1,6 @@
-// Bone-space subset of the Tide 9 motion driver, ai-character-sheets
-// 30e673c76f0915f2c4f3ed80d054ae2b0d8d80ff, Unlicense.
-// The mobile export batches the 69 primitives by morph support. The sheet's
+// Bone-space subset of the Wave motion driver, ai-character-sheets
+// c4a60b1cb0324c408fb25f815bc00ca499ae88e9, Unlicense.
+// The mobile export batches the primitives by morph support. The sheet's
 // per-mesh CPU skinning and second arm IK are deliberately omitted. The
 // workout's own IK keeps the wrists aligned with the contact plates.
 var TAU = 2 * Math.PI;
@@ -42,6 +42,12 @@ export function createTide(T, root, id, options, makeBase, physics) {
   const hips = by("hips"), head = by("head");
   const drape9 = hips?.userData?.TideDrape === 9;
   if (!hips || !head) throw new Error("Tide2 requires the Deepseek humanoid rig");
+  // The packed rig keeps these mesh flags on the hips.
+  const upper = by("upperChest");
+  const waves = hips.userData.TideWave === 1 && !!upper;
+  const workout = hips.userData.TideSport === 1 || !!by("WorkoutTop");
+  const down = V(0, -1, 0), fall = V();
+  const axisRef = waves ? down.clone().applyQuaternion(orient(upper, Q()).invert()) : null;
   const r0 = V(), lastPos = V(), q0 = Q(), lastRot = Q(), iq = Q(), scale = V();
   const x = V(), y = V(), z = V(), pa = Q(), rot = Q();
   const hipInv = M(), hipQ = Q();
@@ -90,6 +96,7 @@ export function createTide(T, root, id, options, makeBase, physics) {
     if (!b) continue;
     const [hz, damping, air, kind, depth, link, dx, dy, dz] = spec;
     const cloth = kind === "skirt", locks2 = kind === "hair" || kind === "side", fin = kind === "tail" || kind === "fluke";
+    if (workout && !locks2 && !fin && !["fin", "ahoge", "ribbon"].includes(kind)) continue;
     const index = cloth ? Number(name.slice(5, 7)) : 0, angle = index * TAU / 16;
     const category = locks2 || kind === "ahoge" || kind === "fin" || kind === "ribbon" ? "hair" : fin ? "tail" : "cloth";
     const off = V(dx, dy, dz);
@@ -140,6 +147,14 @@ export function createTide(T, root, id, options, makeBase, physics) {
       row.gain = [0.24, 0.44, 0.52, 0.59][depth] || 0.46;
       row.damp = Math.max(0.56, damping * (depth === 0 ? 1.1 : 0.97));
       row.limit *= [0.55, 0.84, 1, 1.05][depth] || 1;
+      if (waves) {
+        row.weighted = depth > 0;
+        row.frequency *= [1, 0.88, 0.79, 0.77][depth];
+        row.damp = Math.max(row.damp, [0.73, 0.68, 0.65, 0.63][depth]);
+        row.air *= [1, 0.86, 0.75, 0.68][depth];
+        row.gain *= [1, 0.94, 0.87, 0.84][depth];
+        row.limit *= [1, 0.93, 0.9, 0.86][depth];
+      }
     }
     rows.push(row);
     lookup.set(name, row);
@@ -222,11 +237,12 @@ export function createTide(T, root, id, options, makeBase, physics) {
       force.y += lift * 0.4;
     }
     if (drape9 && r.kind === "hair" && r.depth > 0) {
-      const swirl = Math.min(5, wind) * (0.39 + 0.26 * r.depth);
+      const swirl = Math.min(5, wind) * (0.39 + 0.26 * r.depth) * (r.weighted ? 0.44 : 1);
       force.x += swirl * Math.sin(4.11 * elapsed + r.phase * 0.72);
       force.z += swirl * 0.64 * Math.sin(4.95 * elapsed - r.phase);
     }
     if (r.kind === "tail") force.y += 0.18 * wind;
+    if (r.weighted) force.addScaledVector(fall, 2.5 + r.depth * 0.78);
     force.multiplyScalar(r.gain);
     const k = r.frequency * r.frequency, drag = 1 + h * (2 * r.damp * r.frequency + r.air * 0.31);
     for (let i = 0; i < steps; i++) {
@@ -255,8 +271,9 @@ export function createTide(T, root, id, options, makeBase, physics) {
       }
     }
     for (const r of group) if (r.neighbours.length) {
-      r.shift.lerp(r.load, blend);
-      r.speed.lerp(r.correction, blend);
+      const weight = r.weighted ? 1 - (1 - blend) * (1 - blend) : blend;
+      r.shift.lerp(r.load, weight);
+      r.speed.lerp(r.correction, weight);
     }
   }
   function contact(r, delta) {
@@ -384,6 +401,9 @@ export function createTide(T, root, id, options, makeBase, physics) {
     if (snap) dt = 0;
     elapsed += dt;
     syncBody();
+    if (waves) {
+      fall.copy(down).applyQuaternion(iq).sub(x.copy(axisRef).applyQuaternion(orient(upper, pa)));
+    }
     const steps = Math.max(1, Math.ceil(dt * 180 - 1e-6)), h = dt / steps;
     for (const r of rows) drive(r, dt, h, steps, snap, air);
     couple(sections, dt, 31);

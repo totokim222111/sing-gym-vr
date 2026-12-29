@@ -32,6 +32,12 @@ const bones = joints.map(n => {
   const local = (p ? world.get(p).clone().invert() : new T.Matrix4()).multiply(world.get(n)), t = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(); local.decompose(t, q, s);
   return { name: spec.rename?.[n.getName()] ?? n.getName(), parent: p ? slot.get(p) : -1, t: t.toArray(), q: q.toArray(), s: s.toArray(), world: world.get(n).toArray(), extras: n.getExtras() };
 });
+// Wave marks a mesh that disappears when we merge the draw calls. Carry
+// that flag alongside TideDrape and TideSport on the preserved pelvis.
+if (id.startsWith('deepseek') && root.listNodes().some(n => n.getName() === 'HairBack' && n.getExtras().TideWave === 1)) {
+  const hips = bones.find(b => b.name === 'J_Bip_C_Hips');
+  hips.extras = { ...hips.extras, TideWave: 1 };
+}
 
 const textures = root.listTextures(), used = new Set(), prims = [], blobs = [];
 let offset = 0;

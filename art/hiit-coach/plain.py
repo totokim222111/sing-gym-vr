@@ -13,7 +13,7 @@ root, cloth = map(Path, sys.argv[1:])
 tiles = {
     'claude': {'shoe': (1280, 1024, 640)},
     'gemhwang': {'shoe': (1280, 1024, 640)},
-    'deepseek': {'shoe': (1280, 1024, 512)},
+    'deepseek': {'shoe': (1024, 1024, 896)},
     'grok': {'shoe': (1024, 1024, 640), 'short': (0, 1024, 1024), 'sock': (1024, 1664, 384)},
 }
 

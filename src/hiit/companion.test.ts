@@ -27,6 +27,18 @@ const sword=song('sword',[cut(2,'L','D',2),cut(3,'R','U',0),cut(4,'L','R'),cut(5
 beforeEach(()=>{vi.stubGlobal('document',{baseURI:'https://example.org/game/'});vi.stubGlobal('self',globalThis);});
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 
+it('keeps the Wave hair and outfit drivers on both Deepseek rigs after packing',()=>{
+  for(const folder of ['','song/'])for(const sport of [false,true]){
+    const file=`models/hiit/${folder}deepseek${sport?'-gym':''}.glb`;
+    const {json}=model(file);
+    const extras=(bone:string)=>json.nodes.find((n:{name:string})=>n.name===`J_Bip_C_${bone}`)?.extras;
+    const hips=extras('Hips');
+    expect(hips,file).toMatchObject({TideDrape:9,TideWave:1});
+    expect(hips.TideSport??0,file).toBe(sport?1:0);
+    expect(extras('UpperChest')?.armFit,file).toBeTruthy();
+  }
+});
+
 it.each(looks)('$file hits on time, keeps her feet on the stage and stays below the score boards',async({id,file})=>{
   const {file:bytes,json}=model(file),triangles=json.meshes.flatMap((m:{primitives:{indices:number}[]})=>m.primitives).reduce((n:number,p:{indices:number})=>n+json.accessors[p.indices].count/3,0);
   expect(triangles).toBeLessThan(33_000);
