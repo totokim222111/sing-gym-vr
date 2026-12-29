@@ -37,6 +37,11 @@ const bones = joints.map(n => {
 if (id.startsWith('deepseek') && root.listNodes().some(n => n.getName() === 'HairBack' && n.getExtras().TideWave === 1)) {
   const hips = bones.find(b => b.name === 'J_Bip_C_Hips');
   hips.extras = { ...hips.extras, TideWave: 1 };
+  if (id === 'deepseek-gym') {
+    const shorts = root.listNodes().find(n => n.getName() === 'WorkoutShorts');
+    if (shorts?.getExtras().cut !== 'bloomers') throw Error('딥시크 운동복의 블루머 원본을 확인하세요.');
+    hips.extras.cut = shorts.getExtras().cut;
+  }
 }
 
 const textures = root.listTextures(), used = new Set(), prims = [], blobs = [];

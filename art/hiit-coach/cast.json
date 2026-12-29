@@ -1,5 +1,5 @@
 {
-  "commit": "c4a60b1cb0324c408fb25f815bc00ca499ae88e9",
+  "commit": "eef97646e9c5f603a361e911b90f6727e40cf146",
   "tag": null,
   "models": {
     "chatjip": {
@@ -22,9 +22,9 @@
     },
     "deepseek": {
       "file": "deepseek/deepseek-game-high.glb",
-      "sha256": "f683b26d9b2e0d01bdc55c262138980572294723f9deaf41dea83c8552234396",
+      "sha256": "958f8f79a857156a81600491805b6fa97d7db3162120e44f89f40f0d235935ba",
       "rig": "deepseek",
-      "triangles": 468381
+      "triangles": 117199
     },
     "grok": {
       "file": "grok/grok-game-high.glb",
@@ -51,10 +51,10 @@
       "triangles": 237425
     },
     "deepseek-gym": {
-      "file": "deepseek/workout/deepseek-workout-game-mid.glb",
-      "sha256": "b87c4ecd1e21e56a013881b0e94959e327c8bc979c6004590f1e57cb51738566",
+      "file": "deepseek/workout/deepseek-workout-game-high.glb",
+      "sha256": "668aeb2bc0f72d90126b48a4569b4150f19a71694b1fc0cc66f3b1ffa6d78fb0",
       "rig": "deepseek",
-      "triangles": 347537
+      "triangles": 112434
     },
     "grok-gym": {
       "file": "grok/workout/grok-workout-game-mid.glb",

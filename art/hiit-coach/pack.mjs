@@ -111,6 +111,7 @@ for (const p of parts) {
 function tolerance(p) {
   if (p.leg) return .60;
   if (p.flex) {
+    if (id === 'deepseek-gym' && p.name.startsWith('WorkoutShorts/')) return .24;
     if (/^Skirt\//.test(p.name)) return .18;
     if (/^(SkirtGold|PetticoatRuffle|Apron|ApronFrill|Dress|Stockings|Tights)\//.test(p.name)) return .46;
     if (/^skirt\//.test(p.name)) return .68;
@@ -129,11 +130,38 @@ for (const p of parts) for (const [match, distance] of spec.air ?? []) for (let 
   const x = p.pos[i * 3], z = p.pos[i * 3 + 2], r = Math.hypot(x, z) || 1; p.pos[i * 3] += x / r * distance * w; p.pos[i * 3 + 2] += z / r * distance * w;
 }
 
+// The Wave cuffs rise toward the outer thighs. Open each cuff around
+// its own leg so the white binding clears the thigh on a raised knee.
+if (!full && id === 'deepseek-gym') {
+  const shorts = parts.find(p => p.name === 'WorkoutShorts/Wave | Navy athletic bloomers');
+  const hips = bones.filter(b => /^J_Bip_[LR]_UpperLeg$/.test(b.name)).map(b => b.world);
+  if (!shorts || hips.length !== 2) throw Error('딥시크 운동복의 밑단과 허벅지 연결을 확인하세요.');
+  for (let i = 0; i < shorts.pos.length; i += 3) {
+    const x = shorts.pos[i], y = shorts.pos[i + 1], z = shorts.pos[i + 2];
+    const leg = hips.find(m => m[12] * x >= 0);
+    const hem = T.MathUtils.smoothstep(leg[13] - y, 0, .056) * T.MathUtils.smoothstep(Math.abs(x), 0, .042);
+    shorts.pos[i] += (x - leg[12]) * .045 * hem;
+    shorts.pos[i + 1] -= .002 * hem;
+    shorts.pos[i + 2] += (z - leg[14]) * .045 * hem;
+  }
+}
+
 // Wave's apron and two rows of piping are separate shells riding the
 // same bones. Separate them in bind space, including the waistband where
 // there is no apron-bone influence. This also preserves stereo depth.
 const layers = { SkirtGold: .004, ApronFrill: .009, Apron: .006 };
 if (id === 'deepseek') for (const p of parts) {
+  // The new Wave side panels meet the raised thigh just under the belt.
+  // Ease the front quarters up into the waistband, keeping the hem fixed.
+  if (!full && p.name === 'Skirt/Tide | Ink silk') {
+    const smooth = T.MathUtils.smoothstep;
+    for (let i = 0; i < p.pos.length; i += 3) {
+      const x = Math.abs(p.pos[i]), y = p.pos[i + 1], z = p.pos[i + 2];
+      const side = smooth(x, .023, .068) * (1 - smooth(x, .115, .153));
+      const waist = smooth(y, 1.018, 1.08) * (1 - smooth(y, 1.12, 1.155));
+      p.pos[i + 1] += .010 * side * waist * smooth(z, .01, .05);
+    }
+  }
   const gap = layers[p.name.split('/')[0]];
   if (!gap) continue;
   for (let i = 0; i < p.pos.length; i += 3) {

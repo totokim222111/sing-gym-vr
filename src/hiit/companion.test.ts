@@ -35,6 +35,7 @@ it('keeps the Wave hair and outfit drivers on both Deepseek rigs after packing',
     const hips=extras('Hips');
     expect(hips,file).toMatchObject({TideDrape:9,TideWave:1});
     expect(hips.TideSport??0,file).toBe(sport?1:0);
+    if(sport)expect(hips.cut,file).toBe('bloomers');
     expect(extras('UpperChest')?.armFit,file).toBeTruthy();
   }
 });

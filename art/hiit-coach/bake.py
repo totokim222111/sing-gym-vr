@@ -148,6 +148,10 @@ for q in parts:
 # original shell, including the inside, through both visibility passes.
 def moving_panel(q):
     part = q['name'].split('/')[0].lower()
+    # The cut rises at the side of the thigh. Faces inside the hem at
+    # rest are visible when the coach shifts her weight in a lunge.
+    if ID == 'deepseek-gym' and part == 'workoutshorts':
+        return True
     return not ID.endswith('-gym') and part in {
         'outfit', 'body__exposed', 'body', 'skin', 'skirt', 'skirtgold', 'dress',
         'apron', 'apronfrill', 'petticoat', 'petticoatruffle', 'stockings', 'tights', 'inner'
