@@ -3,7 +3,11 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import * as T from 'three';
 import {Companion,companionFile} from './companion';
 import {Coach} from './coach';
-import {reach,REACH,blockFor,handFor} from './choreography';
+import {reach,REACH,blockFor,handFor,guard,prepareStep,PUSH} from './choreography';
+import {HemResponse} from './cloth/hem';
+import {createPose} from './rig';
+import {Momentum} from './motion';
+import {Leader,stepTime} from './pace';
 import {exercise} from './routine';
 import {routes} from './intensity';
 import {coaches,outfits,lookOf} from './names';
@@ -41,6 +45,56 @@ it('keeps the Wave hair and outfit drivers on both Deepseek rigs after packing',
   }
 });
 
+it.each([72,90,120])('keeps the returning hook and the guard outside the ribs at %i Hz',async hz=>{
+  const c=await Coach.parse('deepseek',model('models/hiit/deepseek.glb').file,'');
+  const r=c.rig,g=c.goal,next=createPose(),dt=1/hz;
+  const at=(key:Parameters<typeof r.joint>[0])=>r.joint(key).at;
+  const mid=new T.Vector3(),across=new T.Vector3(),up=new T.Vector3(),front=new T.Vector3(),q=new T.Vector3();
+  for(const key of ['pivot-1','rise-5','side-first','fixed-8','trail-slalom-10-r']){
+    const route=routes.find(v=>v.key===key)!,l=new Leader(route),motion=new Momentum();
+    let closest=Infinity,air=0,miss=0,belt=0,transfer=0;
+    guard(g,r,0);motion.update(g,dt);
+    for(let i=0;!l.sets;i++){
+      const met=l.advance(dt,stepTime(route.id,l.step),REACH);
+      if(l.sets)break;
+      const s=l.step,hand=handFor(s,l.hit);
+      if(met)motion.kick(hand,PUSH[s.move??route.id]);
+      reach(g,r,s,route.id,l.t,i*dt,l.hit);
+      if(l.left===1)prepareStep(g,next,r,s,l.upcoming,route.id,l.t,i*dt);
+      const p=motion.update(g,dt);
+      r.apply(p);
+      mid.lerpVectors(at('L_UpperArm'),at('R_UpperArm'),.5);
+      across.subVectors(at('L_UpperArm'),at('R_UpperArm')).normalize();
+      up.subVectors(mid,at('C_Hips')).normalize();
+      front.crossVectors(across,up).normalize();up.crossVectors(front,across);
+      for(const side of ['R','L'] as const){
+        const elbow=at(`${side}_LowerArm`),wrist=at(`${side}_Hand`);
+        for(let j=0;j<=5;j++){
+          q.lerpVectors(elbow,wrist,j/5).sub(mid);
+          if(q.dot(up)<.04&&q.dot(up)>-.27)closest=Math.min(closest,Math.hypot(q.dot(across),q.dot(front)-.018));
+        }
+        if(met&&side===(hand?'L':'R')){
+          q.subVectors(wrist,elbow).normalize().multiplyScalar(.12).add(wrist);
+          miss=Math.max(miss,q.distanceTo(blockFor(s,r)));
+        }
+      }
+      if(met){
+        air=Math.max(air,p.feet[0].y,p.feet[1].y);
+        if(s.z===0){
+          belt=Math.max(belt,Math.abs(.3*p.twist+p.hipTurn));
+          transfer=Math.max(transfer,Math.sign(s.x)*p.shift);
+        }
+      }
+    }
+    expect(closest,key).toBeGreaterThan(.08);
+    expect(air,key).toBeLessThan(.014);
+    expect(miss,key).toBeLessThan(.17);
+    if(key==='pivot-1'){
+      expect(belt).toBeGreaterThan(.55);expect(transfer).toBeGreaterThan(.12);
+    }
+  }
+});
+
 it.each(looks)('$id $outfit preserves both knee contours in squats and lunges in both modes',async({id,outfit})=>{
   const squat=exercise('squat');
   const checks=[{step:squat.steps[0],action:squat.id}];
@@ -51,6 +105,25 @@ it.each(looks)('$id $outfit preserves both knee contours in squats and lunges in
   for(const folder of ['','song/']){
     const path=`models/hiit/${folder}${lookOf(id,outfit)}.glb`;
     const coach=await Coach.parse(id,model(path).file,'',!folder);
+    const look=lookOf(id,outfit);
+    const hem=HemResponse.forModel(coach.rig.model,look);
+    expect(!!hem,path).toBe(['deepseek','claude','gemhwang','gemhwang-gym','grok'].includes(look));
+    expect(coach.meshes.some(m=>m.geometry.hasAttribute('_coat')),path).toBe(look==='grok');
+    if(hem){
+      const hip=coach.rig.joint('C_Hips').at,base=hip.clone(),tracked: T.Object3D[]=[];
+      coach.rig.model.traverse(o=>{if(/^(J_Sec_Skirt_|J_Sec_Jacket_|skirt\d)/.test(o.name))tracked.push(o);});
+      const start=tracked.map(o=>o.position.clone());
+      let peak=0;
+      for(let i=0;i<90;i++){
+        hip.y=base.y-Math.min(i,14)*.012;
+        hem.update(coach.rig,0,1/90,base.y-hip.y);
+        for(let j=0;j<tracked.length;j++)peak=Math.max(peak,tracked[j].position.distanceTo(start[j]));
+      }
+      expect(peak,path).toBeGreaterThan(.0005);
+      expect(peak,path).toBeLessThan(.03);
+      expect(tracked.map(o=>o.position)).toEqual(start);
+      hip.copy(base);hem.reset();
+    }
     for(const {step,action} of checks){
       coach.snap();
       reach(coach.goal,coach.rig,step,action,REACH,1,0);

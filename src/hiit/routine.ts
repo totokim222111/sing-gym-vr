@@ -6,6 +6,8 @@ export interface Step {
   hand:BlockHand;x:number;y:number;z:number;hits:number;need?:Need;move?:ExerciseId;flow?:boolean;
   /** Target rhythm for a burst. It never sets a deadline for a real punch. */
   secondsPerHit?:number;
+  /** Extra time for the demonstrator to plant at a distant station. */
+  coachTravel?:number;
 }
 export type ExerciseId='squat'|'side'|'punch'|'twist'|'react';
 export interface Exercise {

@@ -40,6 +40,7 @@ export function swingPoints(before: number, after: number, offset: number, radiu
 /** Newest lateral motion at the actual contact point. A stationary tip should
  * not cut a moving target, even if there was a fast swing on the previous beat. */
 export class SwingMotion {
+  private readonly previousPoint = new Vector3();
   private readonly point = new Vector3();
   private readonly old = new Vector3();
   private readonly delta = new Vector3();
@@ -77,6 +78,15 @@ export class SwingMotion {
     if (near >= far) return -1;
     if (this.read(blade, far, note) && this.angle <= DIRECTION_LIMIT) return far;
     if (this.read(blade, near, note) && this.angle <= DIRECTION_LIMIT) return near;
+    // A wrist roll can leave both boundaries tangential while a section
+    // between them moves along the arrow. Cross-axis speed is affine in u.
+    if(note.dir!=='any'){
+      const [ax,ay]=cutAxes[note.dir];
+      const a=(q.base.y-p.base.y)*ax-(q.base.x-p.base.x)*ay;
+      const b=(q.tip.y-p.tip.y)*ax-(q.tip.x-p.tip.x)*ay;
+      const mid=a/(a-b);
+      if(mid>near&&mid<far&&this.read(blade,mid,note)&&this.angle<=DIRECTION_LIMIT)return mid;
+    }
     return -1;
   }
 
@@ -89,14 +99,31 @@ export class SwingMotion {
     this.point.lerpVectors(end.base, end.tip, u);
     for (let i = 1; i < blade.count; i++) {
       const p = blade.at(i), dt = end.time - p.time;
-      if (dt > CONTACT_GAP || !continuousGrip(p, blade.at(i - 1), CONTACT_GAP)) break;
+      const gap=i===1&&end.recovered ? .15 : CONTACT_GAP;
+      if (dt > gap || !continuousGrip(p, blade.at(i - 1), gap)) break;
       this.old.lerpVectors(p.base, p.tip, u);
       const delta = this.delta.subVectors(this.point, this.old);
       const lateral = Math.hypot(delta.x, delta.y);
       // Accumulate a short, continuous stroke across XR frames. Contact only
       // needs a direction above tracking noise, even during a forward reach.
       if (i === 1 && lateral < .0004) return false;
-      if (lateral < DEAD_BAND) continue;
+      if (lateral < DEAD_BAND) {
+        if(i!==1||lateral<.005||note.dir==='any'||blade.count<3)continue;
+        const older=blade.at(2),[ax,ay]=cutAxes[note.dir];
+        if(!continuousGrip(older,p)||dt>SAMPLE_GAP)continue;
+        this.old.sub(this.previousPoint.lerpVectors(older.base,older.tip,u));
+        // Keep the noise floor except on a clear change of direction.
+        // The first few mm of the return must not inherit the backswing.
+        if(this.old.x*ax+this.old.y*ay>-.012||delta.x*ax+delta.y*ay<.7*lateral)continue;
+        // When a wrist arc stops, all points can jitter together. Require
+        // angular evidence of reversal, or a translating backswing where
+        // the grip itself was moving against the arrow.
+        const grip=(end.base.x-p.base.x)*ax+(end.base.y-p.base.y)*ay;
+        const rotation=(end.tip.x-p.tip.x)*ax+(end.tip.y-p.tip.y)*ay-grip;
+        const oldGrip=(p.base.x-older.base.x)*ax+(p.base.y-older.base.y)*ay;
+        const oldRotation=(p.tip.x-older.tip.x)*ax+(p.tip.y-older.tip.y)*ay-oldGrip;
+        if(rotation<.003&&(grip<.004||oldGrip>-.012||Math.abs(oldRotation)>.008))continue;
+      }
       this.speed = lateral / dt;
       this.dx = delta.x; this.dy = delta.y; this.dz = delta.z;
       if (note.dir !== 'any') {

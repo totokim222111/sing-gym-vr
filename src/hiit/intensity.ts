@@ -29,7 +29,7 @@ function stance(s:Step){
 export function effort(p:Pattern){
   let before=stance(p.steps.at(-1)!),work=0,seconds=0;
   for(const s of p.steps){
-    const now=stance(s),beat=stepTime(p.id,s),time=beat*s.hits;
+    const now=stance(s),beat=stepTime(p.id,s)-(s.coachTravel??0),time=beat*s.hits;
     // Rapid punching adds arm work on every stroke. Getting to a station
     // costs only once, regardless of how many times the pad is struck.
     const strike=s.hand==='B'?Math.sqrt(.36/beat):.72;

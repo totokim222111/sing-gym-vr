@@ -8,6 +8,7 @@ export class BladePose {
   readonly base=new Vector3();
   readonly tip=new Vector3();
   time=0; songTime=0; headZ=0;
+  recovered=false;
 }
 
 /** The two endpoints, head and song clock belong to the same observed XR frame. */
@@ -39,6 +40,7 @@ export class TrackedBlade {
     }
     this.cursor=(this.cursor+1)%64;
     const frame=this.current;
+    frame.recovered=this.unavailable&&this.count>0&&dt<.15;
     frame.base.copy(base);frame.tip.copy(tip);frame.time=time;frame.songTime=songTime;frame.headZ=headZ;
     this.count=Math.min(64,this.count+1);this.pending=this.unavailable=false;
   }

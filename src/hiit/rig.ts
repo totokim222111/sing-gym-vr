@@ -3,6 +3,7 @@ import * as T from 'three';
 /** Everything the coach's body needs for one frame, in metres of the model, facing +Z (towards the player). */
 export interface Pose {
   action?:'sitting'|'rising'|'punch';
+  plantIn?:number;
   shift:number;drop:number;forward:number;lean:number;side:number;twist:number;
   /** Index 0 is the coach's right hand (the player's left as they face each other), 1 the left. */
   hands:[T.Vector3,T.Vector3];feet:[T.Vector3,T.Vector3];
@@ -139,6 +140,34 @@ export class CoachRig {
     if(toe){this.a.subVectors(toe.at0,foot.at0);this.b.copy(this.a).applyAxisAngle(up,flat);goal.add(this.b).sub(this.a.applyQuaternion(this.q));}
     return goal;
   }
+  private readonly across=new T.Vector3();
+  private readonly vertical=new T.Vector3();
+  private readonly front=new T.Vector3();
+  private readonly center=new T.Vector3();
+  private readonly target=new T.Vector3();
+  /** A punch and its return travel outside the ribs, even when the next
+   * cue is on the opposite wall. Work in the actual shoulder frame after
+   * the legs, belt and back have moved, without feeding IK back to the goal. */
+  private strikePath(p:Pose,i:number,out:number){
+    const {center,across,front,vertical}=this;
+    const v=this.target.copy(p.hands[i]).sub(center);
+    const scale=this.eye/1.6;
+    const x=v.dot(across),y=v.dot(vertical),z=v.dot(front);
+    const close=1-T.MathUtils.smoothstep(Math.abs(x)/scale,.135,.26);
+    const chest=T.MathUtils.smoothstep(y/scale,-.5,-.29);
+    const clearance=(.17+.055*chest)*scale;
+    if(z<clearance&&close>0)v.addScaledVector(front,(clearance-z)*close);
+    // Draw the glove back to its own cheek while the other shoulder leads.
+    // Blend out on extension so the striking plate can meet the exact mark.
+    const guard=1-T.MathUtils.smoothstep(p.extension[i]/scale,0,.085);
+    const lock=guard*T.MathUtils.smoothstep(Math.abs(p.twist),.12,.72);
+    if(lock>0){
+      this.a.copy(across).multiplyScalar(out*.137*scale).addScaledVector(vertical,-.024*scale)
+        .addScaledVector(front,.237*scale);
+      v.lerp(this.a,lock);
+    }
+    return v.add(center);
+  }
   apply(p:Pose){
     for(let i=0;i<this.joints.length;i++){const j=this.joints[i];j.bone.quaternion.copy(j.q0);j.q.copy(j.rest);j.at.copy(j.at0);}
     const hips=this.joint('C_Hips');
@@ -162,17 +191,29 @@ export class CoachRig {
     this.q.setFromEuler(this.e.set(p.lookPitch,p.lookYaw,p.side*.2)).multiply(head.rest);
     neck.q.slerp(this.r.setFromEuler(this.e.set(p.lookPitch*.5,p.lookYaw*.5,0)).multiply(neck.rest),.62);this.commit(neck);this.refresh(this.index.C_Neck);
     head.q.copy(this.q);this.commit(head);
+    const right=this.joint('R_UpperArm').at,left=this.joint('L_UpperArm').at;
+    this.center.lerpVectors(right,left,.5);
+    this.across.subVectors(left,right).normalize();
+    this.vertical.subVectors(this.center,hips.at);
+    this.front.crossVectors(this.across,this.vertical).normalize();
+    this.vertical.crossVectors(this.front,this.across);
     for(let i=0;i<2;i++){
       const s=sides[i],out=i===0?-1:1,foot=this.joint(s+'_Foot' as Name),goal=this.ankle(p,i);
       const toe=this.toes[i],flat=out*.18,heel=toe?p.heel[i]:0,spin=toe?p.footTurn[i]:0;
       this.limb(s+'_UpperLeg' as Name,s+'_LowerLeg' as Name,s+'_Foot' as Name,goal,this.pole.set(out*(.115+p.drop*.57)+Math.sin(spin)*.62,0,1));
       foot.q.copy(this.q.setFromEuler(this.e.set(heel,flat+spin,0))).multiply(foot.rest);this.commit(foot);
       if(toe)toe.bone.quaternion.copy(foot.q).invert().multiply(this.q.setFromEuler(this.e.set(0,flat+spin,0)).multiply(toe.rest)).normalize();
-      const hand=p.hands[i],shoulder=this.joint(s+'_UpperArm' as Name).at,high=T.MathUtils.clamp((hand.y-shoulder.y)/.35,0,1),cross=T.MathUtils.clamp(-out*hand.x/.3,0,1);
+      const striking=p.snap[i]>.6||p.extension[i]>0;
+      const hand=striking?this.strikePath(p,i,out):p.hands[i],shoulder=this.joint(s+'_UpperArm' as Name).at;
+      const high=T.MathUtils.clamp((hand.y-shoulder.y)/.35,0,1);
+      const cross=T.MathUtils.clamp(-out*this.a.subVectors(hand,this.center).dot(this.across)/.3,0,1);
       // The shoulder blade goes along: forward with a long reach, up with a raised hand.
       const long=T.MathUtils.clamp((hand.distanceTo(shoulder)/(this.arm+p.extension[i])-.72)/.28,0,1);
       this.euler(s+'_Shoulder' as Name,0,-out*(.20*long*(1-high)-.10*cross),out*(.20*high+p.shrug[i]+p.breath*.012));
-      this.limb(s+'_UpperArm' as Name,s+'_LowerArm' as Name,s+'_Hand' as Name,hand,this.pole.set(out*(.55+.35*high+.75*p.elbow[i]),-1+.95*p.elbow[i],-.30-.10*p.elbow[i]),p.extension[i]);
+      // A fixed world-space elbow pole points through the chest at 90°.
+      this.pole.copy(this.across).multiplyScalar(out*(.61+.35*high+.75*p.elbow[i]))
+        .addScaledVector(this.vertical,-1+.82*p.elbow[i]).addScaledVector(this.front,-.13+.29*cross);
+      this.limb(s+'_UpperArm' as Name,s+'_LowerArm' as Name,s+'_Hand' as Name,hand,this.pole,p.extension[i]);
       this.grip(i,s,out,p.palm[i]);
     }
     for(const f of this.fingers)f.bone.quaternion.copy(f.q0).slerp(f.fist,p.curl[f.side]);

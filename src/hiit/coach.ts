@@ -6,6 +6,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {CoachRig,createPose,type Pose} from './rig';
 import {Momentum} from './motion';
 import {createMotion} from './cloth/cast-motion.mjs';
+import {HemResponse} from './cloth/hem';
 import type {CoachId} from './names';
 
 
@@ -19,9 +20,9 @@ const faces:Record<CoachId,{blink:string[];smile:Record<string,number>;cheer:Rec
 
 /** One light for the whole coach, worked out per vertex: a warm key from the upper left and a cool edge.
  * Skin (`_skin`, 0 for models without it) gets its own light: red shadows, a warm band where light turns to shade, a soft sheen. */
-function coachMaterial(source:T.MeshStandardMaterial,legs?:ReturnType<typeof legUniforms>){
+function coachMaterial(source:T.MeshStandardMaterial,legs?:ReturnType<typeof legUniforms>,coat?:T.Vector2){
   const mat=new T.MeshBasicMaterial({map:source.map,vertexColors:true,side:T.DoubleSide,toneMapped:false,fog:false,alphaTest:source.alphaTest>0||source.transparent?.5:0});
-  mat.name=legs?'hiit-coach-pleats':'hiit-coach';
+  mat.name=legs?'hiit-coach-pleats':coat?'hiit-coach-jacket':'hiit-coach';
   mat.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float _skin;varying vec3 vCoachLight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       vec3 coachNormal=vec3(normal);`).replace('#include <skinning_vertex>',`#include <skinning_vertex>
@@ -38,6 +39,12 @@ function coachMaterial(source:T.MeshStandardMaterial,legs?:ReturnType<typeof leg
         if(_pleat>.5)transformed=drapeCloth(transformed);
         #include <project_vertex>`);
     }
+    if(coat){
+      shader.uniforms.coatFlex={value:coat};
+      shader.vertexShader='attribute vec4 _coat;uniform vec2 coatFlex;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        transformed+=_coat.xyz*mix(coatFlex.x,coatFlex.y,_coat.w);
+        #include <project_vertex>`);
+    }
     shader.fragmentShader='varying vec3 vCoachLight;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       diffuseColor.rgb*=vCoachLight;`);
   };
@@ -51,20 +58,22 @@ export class Coach {
   readonly goal=createPose();private motion=new Momentum();
   speaking=0;/** Joy that comes from outside, 0..1. */joy=0;private mood=0;private cheerUntil=-1;private time=0;private nextBlink=1.2;private blinkAt=-1;private open=0;
   private physics:ReturnType<typeof createMotion>;
+  private readonly cloth?:HemResponse;
   /** The model's name: `<id>`, or `<id>-gym` in workout clothes. */
   readonly look:string;
   readonly gloves?:Gauntlets;
   private constructor(readonly id:CoachId,model:T.Object3D,equip:boolean){
     this.root.name='hiit-coach-'+id;this.root.add(model);
     this.rig=new CoachRig(model);
+    this.look=model.getObjectByName(id+'-gym')?id+'-gym':id;
+    this.cloth=HemResponse.forModel(model,this.look);
     model.traverse(o=>{
       if(!(o instanceof T.SkinnedMesh))return;
       const old=o.material as T.MeshStandardMaterial;
-      o.material=coachMaterial(old,pleatMask(o)?legUniforms(this.rig):undefined);old.dispose();
+      o.material=coachMaterial(old,pleatMask(o)?legUniforms(this.rig):undefined,this.cloth?.front(o));old.dispose();
       // Poses never leave this sphere. Do not measure skinned bounds while playing.
       o.boundingSphere=new T.Sphere(new T.Vector3(0,.95,0),1.45);o.frustumCulled=true;this.meshes.push(o);
     });
-    this.look=model.getObjectByName(id+'-gym')?id+'-gym':id;
     const rig=id==='chatjip'?'jipi':id==='gemhwang'?'gem':id;
     // The sheet driver owns contact, hair, torso and clothing. Only run it once, after IK.
     this.physics=createMotion(T,model,rig,{external:true});
@@ -78,7 +87,7 @@ export class Coach {
   cheer(seconds=1.4){this.cheerUntil=this.time+seconds;}
   /** A touch pushes back through the arm into the trunk. Hand 0 is her right. */
   kick(hand:number,power=1){this.motion.kick(hand,power);this.gloves?.kick(hand,power);}
-  snap(){this.motion.reset();this.physics.reset();this.gloves?.reset();}
+  snap(){this.motion.reset();this.cloth?.reset();this.physics.reset();this.gloves?.reset();}
   /** Used only by the coach's free-running demonstration in a live set. */
   get changingStation(){
     const f=this.motion.pose.feet,t=this.goal.feet;
@@ -89,9 +98,11 @@ export class Coach {
   /** The body exactly as `pose` says, for movement that is already timed to a song. Hair and clothes still follow by their own weight. */
   hold(pose:Pose,dt:number){
     this.time+=dt;
+    this.cloth?.restore();
     this.physics.restore();
     this.rig.apply(pose);
     this.physics.update(Math.min(dt,.05));
+    this.cloth?.update(this.rig,.30*pose.twist+pose.hipTurn,dt,pose.drop);
     this.gloves?.update(dt);
     this.face(dt);
   }

@@ -256,6 +256,49 @@ describe('스윙 판정과 점수',()=>{
       e.finishSwings();expect(e.deflects).toBe(0);
     }
   });
+  it.each([72,90,120])('reads the first return stroke independently of the backswing at %i Hz',hz=>{
+    for(const hand of ['L','R'] as const)for(const dir of ['U','UL','UR','DL','DR'] as const){
+      const [ax,ay]=cutAxes[dir];
+      for(const last of [.006,.002,-.006]){
+        const e=engine([{...note,hand,dir}]),b=new TrackedBlade();
+        for(const [i,d] of [.042,0,last].entries()){
+          const x=e.x(0)+ax*d,y=e.y(0)+ay*d,z=e.beatAt(0);
+          b.sample({x,y,z:z+.4},{x,y,z:z-.48},5+(i-2)/hz,5,0);
+        }
+        e.strikeBlade(0,hand,b,5);
+        expect(e.states[0],hand+dir+last).toBe(Number(last===.006));
+      }
+    }
+  });
+  it('finds the directed section between two tangential ends during wrist rotation',()=>{
+    const e=engine([{...note,dir:'U'}]),b=new TrackedBlade();
+    for(const i of [-1,1]){
+      const x=e.x(0),y=e.y(0)+i*.005,z=e.beatAt(0);
+      b.sample({x:x-.18*i,y,z:z+.34},{x:x+.18*i,y,z:z-.54},5+i/60,5,0);
+    }
+    expect(e.strikeBlade(0,'L',b,5)).toMatchObject({pendingSwing:true});
+  });
+  it('accepts a directed tip that stops in the margin on beat without catching dots or depth pokes',()=>{
+    for(const dir of ['UR','DL','any'] as const)for(const stroke of [.04,0]){
+      const e=engine([{...note,dir}]),b=new TrackedBlade();
+      for(const i of [-1,0]){
+        const x=e.x(0)+i*stroke,y=e.y(0)+i*stroke,z=e.beatAt(0)+.47-i*.01;
+        b.sample({x,y,z:z+.88},{x,y,z},5+i/90,5,0);
+      }
+      e.strikeBlade(0,'L',b,5);
+      expect(e.states[0]).toBe(Number(dir==='UR'&&stroke>0));
+    }
+  });
+  it('uses an explicit short tracking recovery only if the grip is continuous',()=>{
+    for(const mode of ['recover','jump','stale']){
+      const e=engine([{...note,dir:'U'}]),b=new TrackedBlade(),x=e.x(0),y=e.y(0);
+      b.sample({x,y,z:-.2},{x,y:y-.42,z:-1},10,4.94,0);
+      if(mode!=='stale')b.missing(10.04);
+      b.sample({x:x+Number(mode==='jump'),y,z:-.2},{x,y:y+.42,z:-1},10.12,5.06,0);
+      e.strikeBlade(0,'L',b,5);
+      expect(e.states[0]).toBe(Number(mode==='recover'));
+    }
+  });
   it('bridges a brief missing tracking interval with a continuous grip',()=>{
     const e=engine(),b=new TrackedBlade(),x=e.x(0),y=e.y(0);
     b.sample({x,y,z:-.2},{x:x-.48,y,z:-1},10,4.96,0);

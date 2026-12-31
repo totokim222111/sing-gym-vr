@@ -63,6 +63,15 @@ function trace(shape:Shape,grid:Grid,reverse:boolean):Pattern{
     // Motion cues are attached to the route, not to the position of the headset.
     return {hand:(i%2===0)!==reverse?'L':'R',x,y,z,hits:1,flow:true};
   });
+  for(let i=0;i<steps.length;i++){
+    const s=steps[i],previous=steps[(i+steps.length-1)%steps.length];
+    const span=Math.abs(previous.x-s.x),edge=Math.max(Math.abs(s.x),Math.abs(previous.x));
+    // Only the demo needs travel time. Neighbouring taps stay fast.
+    if(!rotation&&edge>.5){
+      const overhead=s.y>1?Math.max(0,Math.abs(s.x)-.55)*1.28:0;
+      s.coachTravel=Math.max(overhead,Math.max(0,span-.55)*.59)+Math.max(0,edge-.65)*.56;
+    }
+  }
   return {id:'twist',key:'trail-'+shape+'-'+grid+(reverse?'-r':'-l'),family:shape,grid,steps,
     title:titles[shape],hint:grid+'×'+grid+' · 양손 교대, '+(rotation?'양옆으로 돌아가며':'불이 켜지는 순서로'),pace:.48,turn:0};
 }

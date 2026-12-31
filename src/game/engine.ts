@@ -303,7 +303,13 @@ export class GameEngine<C extends Chart=import('./types').Chart> {
             // reaching the centre. Wait for the normal entry while inside,
             // but keep the valid contact on exit. Dots have no direction
             // evidence to distinguish a graze from a neighbouring stack.
-            if(n.dir==='any'||sweepBladeInto(p,q,x,y,z0,z1,outer,contact,hi,hi,cutDepth))return null;
+            if(n.dir==='any')return null;
+            if(sweepBladeInto(p,q,x,y,z0,z1,outer,contact,hi,hi,cutDepth)){
+              // A short tip cut can finish here instead of leaving the rim.
+              // Require a directed stroke over the bead near the beat.
+              if(contact.u!==1||Math.abs(q.songTime-n.t)>.045||m.angle>55||
+                Math.hypot(m.dx,m.dy)<.009||Math.hypot(q.tip.x-x,q.tip.y-y)>radius)return null;
+            }
             contact.t=t;contact.u=u;
           }
         }

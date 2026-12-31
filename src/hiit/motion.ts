@@ -38,9 +38,16 @@ export class Momentum {
   update(g:Pose,dt:number,quick=1){
     const {pose:p,body:b,fresh}=this;
     const {steps}=this,punch=g.action==='punch',sit=g.action==='sitting',squat=sit||g.action==='rising';
-    steps.advance(g.feet,dt*quick,fresh,p.shift);
+    steps.advance(g.feet,dt*quick,fresh,p.shift,g.plantIn);
     const [a,z]=steps.feet;
-    const dx=(a.x+z.x-g.feet[0].x-g.feet[1].x)*.5,dz=(a.z+z.z-g.feet[0].z-g.feet[1].z)*.5;
+    // Once the leading shoe is down, load it. A trailing foot can remain
+    // staggered without pulling a cross back to the midpoint of the stance.
+    const lead=g.shift<0?0:1;
+    const support=steps.feet[lead],distance=support.distanceTo(g.feet[lead]);
+    const load=T.MathUtils.smoothstep(Math.abs(g.shift),.34,.57)*(1-T.MathUtils.smoothstep(distance,.015,.11));
+    const left=.5+(lead?1:-1)*.34*load;
+    const dx=(a.x-g.feet[0].x)*(1-left)+(z.x-g.feet[1].x)*left;
+    const dz=(a.z-g.feet[0].z)*(1-left)+(z.z-g.feet[1].z)*left;
     const travelling=Math.min(1,Math.hypot(dx,dz)*6);
     // On the way into a wide stance the target is already asking for
     // a sideways reach. Save it for the lead shoe's landing.
@@ -103,9 +110,13 @@ export class Momentum {
       if(fresh)h.last.copy(h.goal);
       const hz=(FREE+(TIGHT-FREE)*h.snap)*quick,damp=.56+.30*h.snap,lead=h.snap*.9/Math.max(dt,1e-3),loose=(1-h.snap)*.55;
       // A goal that jumps to another place is a new movement, not a fast one.
-      const cut=h.goal.distanceTo(h.last)>6.5*dt;
+      // A maintained 4–5 Hz combination has a short acceleration window.
+      // Preserve the velocity feed-forward for a fast continuous extension,
+      // while still rejecting a jump to a different station.
+      const drive=punch&&g.extension[i]>.001;
+      const cut=h.goal.distanceTo(h.last)>(drive?13:6.5)*dt;
       const goal=[h.goal.x,h.goal.y,h.goal.z],old=[h.last.x,h.last.y,h.last.z],push=[jx,jy,jz];
-      h.s.forEach((f,k)=>{if(fresh){f.x=goal[k];f.v=0;return;}f.v-=push[k]*loose;follow(f,goal[k],hz,damp,dt,cut?0:(goal[k]-old[k])*lead,STRONG);});
+      h.s.forEach((f,k)=>{if(fresh){f.x=goal[k];f.v=0;return;}f.v-=push[k]*loose;follow(f,goal[k],hz,damp,dt,cut?0:(goal[k]-old[k])*lead,drive?STRONG*2:STRONG);});
       h.last.copy(h.goal);p.hands[i].set(h.s[0].x+this.at.x,h.s[1].x+this.at.y,h.s[2].x+this.at.z);p.snap[i]=h.snap;p.extension[i]=g.extension[i];
     }
     // Breath grows with the work and calms down again slowly.

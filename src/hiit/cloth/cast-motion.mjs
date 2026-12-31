@@ -159,14 +159,14 @@ function longDress(T, root, hips) {
   const inv = new T.Matrix4(), hip = v(), K = [v(), v()], F = [v(), v()];
   // The Wave apron sits higher and its skirt is shorter. Anchor the side
   // seams on the raised thigh and let the centre and back hang down.
-  const lifts = wave ? [73, 81, 84, 73, 21, 0, 0, 0, 0] : [91, 94, 93, 71, 8, 2, 0, 0, 0];
-  const folds = wave ? [14, 19, 23, 16, 6, 0, 0, 0, 0] : [19, 22, 24, 20, 8, 0, 0, 0, 0];
+  const lifts = wave ? [76, 79, 81, 70, 25, 3, 0, 0, 0] : [91, 94, 93, 71, 8, 2, 0, 0, 0];
+  const folds = wave ? [15, 21, 29, 21, 8, 0, 0, 0, 0] : [19, 22, 24, 20, 8, 0, 0, 0, 0];
   const flare = wave ? [0, 0, 1, 4, 6, 4, 2, 0, 0] : [0, 0, 2, 8, 24, 31, 32, 31, 29];
   const frontWeight = [1, 1, 1, 0.74, 0.065, 0, 0, 0, 0];
   const hemAngle = [3, 4, 7, 8, 2, 0, 0, 0, 0];
   // The short skirt is bound mostly to row one. As a thigh turns up,
   // move the side seam around it instead of lifting the rear skirt.
-  const clearance = [0, .005, .028, .064, .052, .018, .003, 0, 0];
+  const clearance = [0, .005, .036, .079, .064, .018, .003, 0, 0];
   const wrap = [0, .018, .057, .060, .032, .001, 0, 0, 0];
   const flex = [0, 0];
   return {
