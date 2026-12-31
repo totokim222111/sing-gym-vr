@@ -1,5 +1,6 @@
 import { bodyEnd, inSquatPunchWindow } from '../game/bodyJudge';
 import { LEAD_IN_SECONDS } from '../game/chart';
+import { spaceGuards } from '../game/guardSpacing';
 import type { BodyNote, Note, PunchNote } from '../game/types';
 import { chartStats } from '../records/chartStats';
 import type { Analysis } from './analysis';
@@ -191,6 +192,9 @@ export function finishRuleChart(
   let notes = [...punches, ...kept.flatMap((n) => n.body ? [n.body] : [])].sort(byTime);
   if (d !== 'hard' && rests.length)
     notes = constrainEditedNotes(notes, new Set(), s, d, undefined, (n) => n.k !== 'punch' || !inRest(n.t), maxSame);
+  // Resolve the transition after selecting phrases. Rejecting punch candidates
+  // early can reroll the body routine and replace an otherwise playable combo.
+  notes = spaceGuards(notes, chart.bpm, end, LEAD_IN_SECONDS);
   const times = new Set(notes.flatMap((n) => n.k === 'punch' ? [n.t] : []));
   const bodyTimes = new Set(notes.flatMap((n) => n.k !== 'punch' ? [n.t] : []));
   const motifs = chart.motifs?.flatMap((m) => {

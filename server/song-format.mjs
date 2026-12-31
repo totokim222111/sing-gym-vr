@@ -306,6 +306,9 @@ function notesWithoutSwordArcs(chart) {
 	return chart.mode === "sword" && chart.notes.some(continuation) ? chart.notes.filter((n) => !continuation(n)) : chart.notes;
 }
 function readChart(value) {
+	return checkedChart(value, false);
+}
+function checkedChart(value, repairGuards) {
 	const c = value;
 	if (!c || c.format !== 2 || !Array.isArray(c.notes) || !(c.duration > 0) || !(c.bpm > 0) || ![
 		"easy",
@@ -365,7 +368,7 @@ function readChart(value) {
 		if (note.k !== "punch") continue;
 		while (bodies[nextBody]?.t <= note.t) active.push(bodies[nextBody++]);
 		active = active.filter((body) => bodyEnd(body) >= note.t - 1e-9);
-		if (active.some((body) => !isSquatPunch(body, note) && (body.t >= 5 || note.t < 5))) throw Error("몸 동작 중에는 긴 스쿼트의 유지 구간에서만 낮은 직선 펀치나 훅을 배치할 수 있습니다.");
+		if (active.some((body) => !(repairGuards && body.k === "guard") && !isSquatPunch(body, note) && (body.t >= 5 || note.t < 5))) throw Error("몸 동작 중에는 긴 스쿼트의 유지 구간에서만 낮은 직선 펀치나 훅을 배치할 수 있습니다.");
 	}
 	if (playable !== c.notes) return withNoteRates(c, playable);
 	return notes ? {

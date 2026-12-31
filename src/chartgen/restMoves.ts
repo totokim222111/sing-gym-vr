@@ -1,4 +1,5 @@
 import { bodyEnd } from '../game/bodyJudge';
+import { clearsGuard, GUARD_CHANGE_SECONDS } from '../game/guardSpacing';
 import type { BodyKind, BodyNote, Hand, Note } from '../game/types';
 import { at, type Analysis } from './analysis';
 import { bodyLead, bodyRecovery } from './body';
@@ -12,7 +13,7 @@ import { fitsLegLoad } from './songBodies';
 import { lowerBound } from './stemAnalysis';
 
 export const clearsRestMove = (t: number, body: BodyNote) =>
-  t <= body.t - bodyLead + eps || t >= bodyEnd(body) + bodyRecovery - eps;
+  body.k==='guard'?clearsGuard(t,body):t <= body.t - bodyLead + eps || t >= bodyEnd(body) + bodyRecovery - eps;
 
 export function addRestMoves(notes: Note[], rest: Span, chart: GeneratedChart, a: Analysis, s: Settings,
   recipe: readonly BodyKind[], strikeBudget: number, variation: number) {
@@ -32,8 +33,8 @@ export function addRestMoves(notes: Note[], rest: Span, chart: GeneratedChart, a
   const count = Math.max(1, Math.round(slots * scale));
   const bodies = notes.filter((n) => n.k !== 'punch');
   const existing = bodies.filter((n) => n.t >= rest.start - eps && n.t < rest.end - eps).length;
-  const nearby = notes.filter((n) => n.t >= rest.start - bodyRecovery - eps &&
-    n.t <= rest.end + bodyLead + eps);
+  const nearby = notes.filter((n) => n.t >= rest.start - GUARD_CHANGE_SECONDS - eps &&
+    n.t <= rest.end + GUARD_CHANGE_SECONDS + eps);
   const varied = tune.bodyMix.filter(Boolean).length > 1;
   const maxRun = { weave: tune.weaveMax, step: tune.stepMax, squat: Infinity, guard: Infinity };
 

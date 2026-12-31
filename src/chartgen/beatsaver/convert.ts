@@ -15,7 +15,7 @@ import { bodyQuota, type BoxingResult, type Drops, type RuleContext } from './ru
 import { literalNotes, literalSword, swordDensity, type LiteralNotes, type SwordBodies } from './sword';
 import { beatClock } from './timing';
 import { arrangeHints, reducedHints } from '../swordHints';
-import { rankedPick, rankedSources, rankTarget, type ImportOrder } from '../importOrder';
+import { rankedPick, rankedSources, rankTarget, withinImportLimit, type ImportOrder } from '../importOrder';
 import { MapError } from './zip';
 
 export const importNotice = '가져온 맵은 개인 플레이용입니다. 다시 배포하려면 맵 제작자의 허락이 필요합니다.';
@@ -251,7 +251,13 @@ export function convertMap({ files, identity, analysis, settings, auto, fillEmpt
   const ident = songIdentity(files, identity);
   const timing = songTiming(files);
   const duration = auto.boxing.normal.duration;
-  const { usable, skipped } = usableDifficulties(files, identity.api, timing, duration);
+  const { usable: sources, skipped } = usableDifficulties(files, identity.api, timing, duration);
+  const usable=order==='rank'?sources.filter(u=>{
+    if(withinImportLimit(u.sword.notes.length,duration))return true;
+    skipped.push({name:u.name,characteristic:u.characteristic,reason:'평균 300타/분 초과'});
+    return false;
+  }):sources;
+  if(!usable.length)throw new MapError('평균 300타/분 이하인 난이도가 없어요.');
   if (order === 'rank' && !usable.some((u) => u.sword.notes.length))
     throw new MapError('첫 5초 뒤에 남는 노트가 없어요.');
   usable.sort((a, b) => (levelOrder[a.name] ?? 9) - (levelOrder[b.name] ?? 9) ||

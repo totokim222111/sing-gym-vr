@@ -106,12 +106,12 @@ function fits(h: History, n: Note, p: Tuning, gaps: { gap: number; powerGap: num
       !(p.sameHandMax === 1 && h.handRun === 1 && n.dir === 'F' && h.punch.dir === 'F')
     )
       return false;
-    if (intervalLevel) return !h.body || clearsBody(n, h.body);
+    if (intervalLevel||h.body?.k==='guard') return !h.body || clearsBody(n, h.body);
     if (h.body && n.t <= endOf(h.body) + bodyRecovery && !isSquatPunch(h.body,n)) return false;
     return !h.squat || n.row !== 'high' || n.t > endOf(h.squat) + period;
   }
   if (!intervalLevel && h.rollEnd !== undefined && n.t < h.rollEnd + rollRecovery - eps) return false;
-  if (h.punch && h.punch.t >= n.t - (intervalLevel ? 1e-9 : bodyLead)) return false;
+  if (h.punch && (n.k==='guard'?!clearsBody(h.punch,n):h.punch.t >= n.t - (intervalLevel ? 1e-9 : bodyLead))) return false;
   if (h.body && n.t - endOf(h.body) < (intervalLevel ? eps : bodyLead + bodyRecovery - eps)) return false;
   if (n.k === 'squat' && h.squat && n.t - endOf(h.squat) < p.squatGap - eps) return false;
   if (n.k === 'step' || n.k === 'weave') {
@@ -596,7 +596,7 @@ function propagateRange(
       (!translatedSquatHits.has(n)||bodies.some(body=>isSquatPunch(body,n)))&&
       !bodies.some(
         (body) =>
-          (n.t >= body.t - bodyLead && n.t <= endOf(body) + bodyRecovery && !isSquatPunch(body,n)) ||
+          (body.k==='guard'?!clearsBody(n,body):n.t >= body.t - bodyLead && n.t <= endOf(body) + bodyRecovery && !isSquatPunch(body,n)) ||
           (body.k === 'squat' && n.row === 'high' && n.t >= endOf(body) && n.t <= endOf(body) + period),
       )
     )

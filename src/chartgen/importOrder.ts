@@ -5,6 +5,13 @@ import { judgeLevel, type ImportMode, type JudgedSource, type RatedSource } from
 export type ImportOrder = 'rank' | 'density';
 export const descending = ['hard', 'normal', 'easy'] as const;
 
+/** Apply to the playable source before deduplicating ranks or filling slots.
+ * Short bursts are allowed. Do not round the average shown in the menu. */
+export const importHpmLimit=300;
+export function withinImportLimit(hits:number,duration:number){
+  return duration>0&&hits*60<=duration*importHpmLimit;
+}
+
 export interface RankedSource extends RatedSource {
   /** BeatSaver's declared difficulty. osu! has free-form names, so it uses playable density. */
   rank?: number;

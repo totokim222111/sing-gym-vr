@@ -1282,7 +1282,7 @@ async function importBeatSaver(source: { key: string } | { file: File }) {
 }
 get<HTMLSelectElement>('import-order').onchange = () => {
   get('import-order-hint').textContent = get<HTMLSelectElement>('import-order').value === 'rank'
-    ? '원본 상위 3개를 어려움 → 보통 → 쉬움 순으로 배정해요. osu!는 노트 밀도로 순위를 정해요.'
+    ? '평균 분당 300타 이하인 원본을 어려움 → 보통 → 쉬움 순으로 채워요. osu!는 노트 밀도로 순위를 정해요.'
     : '평균과 가장 바쁜 5초의 타격 수로 단계를 나눠요. 같은 단계에서는 더 어려운 채보를 써요.';
 };
 get<HTMLFormElement>('beatsaver-form').onsubmit = (e) => {

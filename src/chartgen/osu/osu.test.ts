@@ -385,6 +385,17 @@ describe('osu! 세트를 우리 곡으로', () => {
 });
 
 describe('osu! 원본 순서 배정', () => {
+  it('분당 300타를 넘는 원본을 먼저 빼고 다음 난이도부터 배정한다', async () => {
+    const set = await openOsz(osz(Object.fromEntries([.12, .25, .4].map((step, i) => [
+      'diff' + i + '.osu', osuText({ name: 'Level ' + i, setId: 52, objects: stream(step, 1, 110) }),
+    ]))));
+    const c = convert(set, false, 'rank');
+    for (const mode of ['sword','boxing'] as const) {
+      expect(c.source.levels[mode].hard?.from).toBe('Level 1');
+      expect(c.source.levels[mode].normal?.from).toBe('Level 2');
+      expect(c.source.levels[mode].easy).toBeUndefined();
+    }
+  });
   it('원본의 편집 전 리듬 밀도로 순위를 정하고 운동 강도와 별개로 세 단계를 남긴다', async () => {
     const set = await openOsz(osz(Object.fromEntries([.30, .22, .25, .20].map((step, i) => [
       'diff' + i + '.osu', osuText({ name: 'Custom ' + i, setId: 42, objects: stream(step, 1, 110) }),

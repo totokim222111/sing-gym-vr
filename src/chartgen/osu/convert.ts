@@ -13,7 +13,8 @@ import {
 import { bodyQuota, type BoxingResult, type RuleContext } from '../beatsaver/rules';
 import { literalSword, swordDensity, type LiteralSword } from '../beatsaver/sword';
 import { swordRuleViolations } from '../beatsaver/validate';
-import { rankedPick, rankedSources, rankTarget, type ImportOrder } from '../importOrder';
+import { rankedPick, rankedSources, rankTarget, withinImportLimit, type ImportOrder } from '../importOrder';
+import {LEAD_IN_SECONDS} from '../../game/chart';
 import { MapError } from '../beatsaver/zip';
 import { arrangeSword, hitCount, osuBeats, osuGuards, osuHits, osuPunches, type OsuHit, type SwordArrangement } from './arrange';
 import type { OpenedOsu } from './osz';
@@ -200,7 +201,12 @@ const slashes = (c: { notes: readonly { k: string }[] }) => c.notes.filter((n): 
 
 export function convertOsu({ set, analysis, settings, auto, fillEmpty = false, order = 'rank' }: OsuConvertInput): OsuConversion {
   const duration = auto.boxing.normal.duration;
-  const { usable, skipped } = osuDifficulties(set, duration);
+  const { usable:original, skipped } = osuDifficulties(set, duration);
+  const usable=order==='rank'?original.filter(u=>{
+    if(withinImportLimit(u.hits.filter(h=>h.t>=LEAD_IN_SECONDS).length,duration))return true;
+    skipped.push({name:u.label,characteristic:modeNames[u.map.mode],reason:'평균 300타/분 초과'});
+    return false;
+  }):original;
   if (!usable.length) {
     // One line per reason, naming the difficulties it covers.
     const reasons = new Map<string, string[]>();
@@ -221,7 +227,7 @@ export function convertOsu({ set, analysis, settings, auto, fillEmpty = false, o
   // pacing rules compress different maps to almost identical hit rates.
   const ranked = order === 'rank';
   const sourceOrder = (pool: OsuSourceDifficulty[]) => rankedSources(pool.map((u) => {
-    const times = u.hits.filter((h) => h.t >= 5).map((h) => h.t);
+    const times = u.hits.filter((h) => h.t >= LEAD_IN_SECONDS).map((h) => h.t);
     return { name: u.label, standard: true, average: times.length / duration, momentary: momentaryRate(times) };
   }));
   const swordOrder = sourceOrder(standard);

@@ -5,6 +5,7 @@ import type { Difficulty } from '../songs/library';
 import { chartStats } from '../records/chartStats';
 import { type Analysis, round } from './analysis';
 import { bodyLead, bodyRecovery } from './body';
+import {clearsGuard,GUARD_CHANGE_SECONDS} from '../game/guardSpacing';
 import { type GeneratedChart } from './generate';
 import { handPhases } from './hands';
 import { otherHand, type Motif } from './motifs';
@@ -95,7 +96,12 @@ export function realizePlan(m: SongPlan, a: Analysis, settings: Settings, d: Dif
     )
       return false;
     for (const c of bodies) {
-      if (c.note.t > t + (d === 'hard' ? 0.08 : bodyLead)) break;
+      if (c.note.t > t + GUARD_CHANGE_SECONDS + 1e-6) break;
+      if (c.note.k==='guard'){
+        if(!clearsGuard(t,c.note))return false;
+        continue;
+      }
+      if (c.note.t > t + (d === 'hard' ? 0.08 : bodyLead)) continue;
       if (t > bodyEnd(c.note) + (d === 'hard' ? 0.08 : bodyRecovery)) continue;
       if (!inSquatPunchWindow(c.note, t) || !c.punches ||
           (c.punches !== h.source && !h.run &&

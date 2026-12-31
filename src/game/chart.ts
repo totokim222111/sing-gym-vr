@@ -4,6 +4,7 @@ import { allowedDirection,DIRECTIONS } from './judge';
 import { directionAtHeight,squatPunchIndices } from './punchLayout';
 import { chartStats } from '../records/chartStats';
 import { bodyEnd,isSquatPunch } from './bodyJudge';
+import {spaceGuards} from './guardSpacing';
 
 export const LEAD_IN_SECONDS=5;
 
@@ -41,13 +42,20 @@ type BoxingInput={mode?:undefined;notes:unknown[];[key:string]:unknown};
 export function readSongChart(value:BoxingInput):import('./types').Chart;
 export function readSongChart(value:unknown):Chart;
 export function readSongChart(value:unknown):Chart {
-  return trimLeadIn(readChart(value));
+  const chart=trimLeadIn(checkedChart(value,true));
+  if(chart.mode==='sword')return chart;
+  const notes=spaceGuards(chart.notes,chart.bpm,chart.duration,LEAD_IN_SECONDS);
+  return notes===chart.notes?chart:withNoteRates(chart,notes);
 }
 
 export function readChart(value:BoxingInput):import('./types').Chart;
 export function readChart(value:import('./types').Chart):import('./types').Chart;
 export function readChart(value:unknown):Chart;
 export function readChart(value:unknown):Chart {
+  return checkedChart(value,false);
+}
+
+function checkedChart(value:unknown,repairGuards:boolean):Chart {
   const c=value as Chart;
   if(!c||c.format!==2||!Array.isArray(c.notes)||!(c.duration>0)||!(c.bpm>0)||!['easy','normal','hard'].includes(c.difficulty?.id))throw Error('format 2 채보가 필요합니다.');
   if(c.mode!==undefined&&c.mode!=='sword')throw Error('알 수 없는 모드입니다.');
@@ -85,7 +93,7 @@ export function readChart(value:unknown):Chart {
     while(bodies[nextBody]?.t<=note.t)active.push(bodies[nextBody++]);
     active=active.filter(body=>bodyEnd(body)>=note.t-1e-9);
     // Legacy song lead-ins can contain body cues that are discarded before play.
-    if(active.some(body=>!isSquatPunch(body,note)&&(body.t>=LEAD_IN_SECONDS||note.t<LEAD_IN_SECONDS)))
+    if(active.some(body=>!(repairGuards&&body.k==='guard')&&!isSquatPunch(body,note)&&(body.t>=LEAD_IN_SECONDS||note.t<LEAD_IN_SECONDS)))
       throw Error('몸 동작 중에는 긴 스쿼트의 유지 구간에서만 낮은 직선 펀치나 훅을 배치할 수 있습니다.');
   }
   if(playable!==c.notes)return withNoteRates(c,playable);

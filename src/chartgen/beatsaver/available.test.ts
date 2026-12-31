@@ -211,6 +211,19 @@ describe('다른 모드와 난이도 판정', () => {
 });
 
 describe('원본 순서 배정', () => {
+  it('평균 300타/분을 초과한 원본은 배정 전에 건너뛴다',async()=>{
+    const names=['Easy','Hard','ExpertPlus','Expert','Normal'];
+    const files=Object.fromEntries(names.map(name=>[name+'.dat',v2(stream(name==='ExpertPlus'?.25:.60,2,225))]));
+    const c=await convert(files,names.map(name=>({name,file:name+'.dat'})),false,'rank');
+    for(const mode of ['sword','boxing'] as const){
+      expect((['hard','normal','easy'] as const).map(d=>c.source.levels[mode][d]?.from))
+        .toEqual(['Expert','Hard','Normal']);
+    }
+  });
+  it('모든 원본이 제한을 넘으면 자동 채보로 대체하지 않는다',async()=>{
+    await expect(convert({'x.dat':v2(stream(.23,2,225))},[{name:'ExpertPlus',file:'x.dat'}],true,'rank'))
+      .rejects.toThrow('300타/분');
+  });
   it('원본 5개가 모두 고밀도여도 서로 다른 상위 3개를 두 모드에 배정한다', async () => {
     const names = ['Normal', 'Expert', 'Hard', 'Easy', 'ExpertPlus'];
     const files = Object.fromEntries(names.map((name, i) => [name + '.dat', v2(stream(0.45 + .02 * i, 2, 225))]));
