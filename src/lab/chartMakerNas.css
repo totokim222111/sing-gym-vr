@@ -233,6 +233,68 @@ header .game-return {
   max-width: none;
   border-radius: 4px;
 }
+#beatsaver-batch {
+  width: min(600px, calc(100% - 28px));
+  max-width: none;
+  border-radius: 4px;
+}
+#beatsaver-batch .batch-map-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+#beatsaver-batch .batch-map-head h2 {
+  margin: 0;
+  font-size: 19px;
+}
+#beatsaver-batch-count {
+  font-size: 13px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#beatsaver-batch-count.error {
+  color: #ffaaaa;
+}
+#beatsaver-batch .batch-map-field {
+  display: grid;
+  gap: 6px;
+}
+#beatsaver-batch textarea {
+  min-height: 210px;
+  max-height: 46vh;
+  line-height: 1.5;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 13px;
+}
+#beatsaver-batch .batch-map-status {
+  margin: 8px 0 12px;
+  min-height: 20px;
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.5;
+}
+#beatsaver-batch .batch-map-status.error {
+  color: #ffaaaa;
+}
+#beatsaver-batch .batch-map-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+#beatsaver-batch .batch-map-footer .switch {
+  margin: 0;
+}
+#beatsaver-batch .batch-map-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
 #ai-remake .ai-direction {
   margin-block-end: 14px;
 }
@@ -950,6 +1012,9 @@ input:indeterminate + .check-mark svg:last-child {
   margin: 12px 0 0;
   display: grid;
   gap: 7px;
+  max-height: min(50vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 #queue-rows li {
   display: grid;
@@ -985,6 +1050,12 @@ input:indeterminate + .check-mark svg:last-child {
 #queue-rows [data-state='error'] :is(strong, small) {
   color: #ffaaaa;
 }
+#queue-rows [data-state='skipped'] {
+  opacity: 0.78;
+}
+#queue-rows [data-state='skipped'] strong {
+  color: var(--dim);
+}
 #queue-rows small {
   color: var(--dim);
   font-size: 13px;
@@ -994,9 +1065,17 @@ input:indeterminate + .check-mark svg:last-child {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 15px;
   color: var(--dim);
+}
+.queue-footer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
 }
 .queue-footer p {
   font-size: 14px;

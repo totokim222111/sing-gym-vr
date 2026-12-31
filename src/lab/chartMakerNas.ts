@@ -12,6 +12,26 @@ import type { mountAi } from './chartMakerAi';
 import { normalizeWish, type SavedArrangementReport } from '../chartgen/ai';
 import { mountUploadKey } from './chartMakerUploadKey';
 import { newSongId } from './chartMakerSong';
+import {
+  abortableDelay,
+  collectExistingMapKeys,
+  findExistingMapSong,
+  formatMapBatchResult,
+  formatQueueProgress,
+  isAbortError,
+} from './chartMakerMapBatch';
+
+export interface PreparedMapImport {
+  id: string;
+  title: string;
+  audio: File;
+  activate: () => void;
+}
+export type MapImportPreparer = (
+  key: string,
+  signal: AbortSignal,
+  onStage: (label: string, percent: number, title?: string) => void,
+) => Promise<PreparedMapImport>;
 
 export interface SavedArrangement { rules: Record<Difficulty, GeneratedChart>; report: SavedArrangementReport }
 export type StudioAnalysis = Analysis & { studio?: { settings: Settings; range?: RangeDocument; ai?: SavedArrangement } };
@@ -118,7 +138,7 @@ export function mountNas(hooks: {
   cancel: () => void;
   pack: () => SongPackage;
   ready: () => boolean;
-  progress: (stage: ProgressStage, percent: number) => void;
+  progress: (stage: ProgressStage, percent: number, detail?: string) => void;
   showStemStep: (mode: AnalysisMode) => void;
   stemControls: ReturnType<typeof mountStemControls>;
   ai: ReturnType<typeof mountAi>;
@@ -133,6 +153,8 @@ export function mountNas(hooks: {
     selected = new Set<string>(),
     busy = false,
     dirty = false;
+  let mapBatchAbort: AbortController | undefined;
+  let retryMaps: (() => Promise<void>) | undefined;
   let filter = 'all';
   const arrangementKey = 'vrgym.note.generation';
   let preferAi = false;
@@ -182,6 +204,7 @@ export function mountNas(hooks: {
     );
   const enabled = () => {
     btn('make-batch').disabled = busy || !selected.size || !checkedLevels().length;
+    btn('beatsaver-batch-open').disabled = busy;
     el('selected-count').textContent = selected.size + '곡 선택';
     const pick = el<HTMLInputElement>('pick-all'),
       available = inbox.filter((f) => !f.id);
@@ -631,6 +654,7 @@ export function mountNas(hooks: {
     waiting: { label: '대기', icon: 'clock' },
     running: { label: '진행 중', icon: 'repeat' },
     done: { label: '완료', icon: 'check' },
+    skipped: { label: '건너뜀', icon: 'minus' },
     error: { label: '실패', icon: 'alert' },
   } as const;
   function showQueueRow(row: HTMLLIElement, state: keyof typeof queueStatus, detail = '') {
@@ -646,11 +670,16 @@ export function mountNas(hooks: {
     for (const choice of filterButtons) choice.setAttribute('aria-pressed', String(choice.dataset.filter === filter));
     return navigate('songs');
   });
+  btn('retry-batch-maps').onclick = () => {
+    if (retryMaps) void run(retryMaps);
+  };
   const queueTitles = (names: string[]) => names.map((name) => name.replace(/\.[^.]+$/, '')).join(' · ');
   async function makeBatch(queue: string[], ds: Difficulty[], preset: string, mode: AnalysisMode,
     arrange?: OpenSong['arrange']) {
       if (busy || !queue.length || !ds.length) return;
       busy = true;
+      retryMaps = undefined;
+      hide('retry-batch-maps');
       enabled();
       stemControls.clear();
       if (mode === 'stems' && !(await stemControls.check())) {
@@ -753,6 +782,10 @@ export function mountNas(hooks: {
   btn('cancel').onclick = () =>
     void run(async () => {
       ++generation;
+      mapBatchAbort?.abort();
+      mapBatchAbort = undefined;
+      retryMaps = undefined;
+      hide('retry-batch-maps');
       stemControls.clear();
       busy = false;
       active = undefined;
@@ -764,7 +797,7 @@ export function mountNas(hooks: {
   for (const id of ['publish-edit', 'draft-edit', 'nas-zip']) btn(id).disabled = true;
   let reloading = false;
   window.addEventListener('beforeunload', (e) => {
-    if (!reloading && (dirty || ai.busy())) {
+    if (!reloading && (dirty || busy || ai.busy())) {
       e.preventDefault();
       e.returnValue = '';
     }
@@ -775,6 +808,7 @@ export function mountNas(hooks: {
   hide('nas-nav', false);
   hide('nas-actions', false);
   hide('nas-zip', false);
+  hide('beatsaver-batch-open', false);
   el('export-title').textContent = '내보내기';
   document.querySelector<HTMLElement>('.actions')!.hidden = true;
   document.querySelector<HTMLElement>('.library')!.hidden = true;
@@ -791,18 +825,16 @@ export function mountNas(hooks: {
   async function importMap(audio: File, id: string, label = 'BeatSaver 맵') {
     if (busy || pane === 'edit' || pane === 'batch') throw Error('지금 작업을 마친 뒤 맵을 가져와 주세요.');
     busy = true;
+    retryMaps = undefined;
+    hide('retry-batch-maps');
     enabled();
     const token = ++generation;
     try {
+      await refresh();
+      if (token !== generation) return;
+      const existing = songs.find((s) => s.id === id);
       const name = id + '.' + (audio.name.split('.').pop() || 'ogg').toLowerCase();
       const file = new File([audio], name, { type: audio.type || 'audio/ogg' });
-      try {
-        await api('inbox/' + encodeURIComponent(name), 'PUT', file);
-      } catch (e) {
-        if (!(e instanceof NoteRequestError && e.status === 409)) throw e;
-      }
-      await refresh();
-      const existing = songs.find((s) => s.id === id);
       hide('batch-queue');
       hide('progress-file', false);
       hide('cancel', false);
@@ -810,6 +842,14 @@ export function mountNas(hooks: {
       view('batch');
       active = { id, source: name, revision: existing?.revision ?? 0, published: existing?.published ?? false, levels: [...levels] };
       await hooks.open(file, active, 'mix');
+      if (token !== generation) return;
+      if (!existing) {
+        try {
+          await api('inbox/' + encodeURIComponent(name), 'PUT', file);
+        } catch (e) {
+          if (!(e instanceof NoteRequestError && e.status === 409)) throw e;
+        }
+      }
       if (token !== generation) return;
       await save(active.published);
       active = undefined;
@@ -831,8 +871,220 @@ export function mountNas(hooks: {
       }
     }
   }
+  async function importMapBatch(
+    keys: string[],
+    options: { skipExisting: boolean },
+    prepare: MapImportPreparer,
+    retrying = false,
+  ) {
+    if (busy || pane === 'edit' || (pane === 'batch' && !retrying)) throw Error('지금 작업을 마친 뒤 맵을 가져와 주세요.');
+    if (!keys.length) return;
+    busy = true;
+    retryMaps = undefined;
+    hide('retry-batch-maps');
+    enabled();
+    const token = ++generation;
+    const controller = new AbortController();
+    mapBatchAbort = controller;
+    const { signal } = controller;
+    let finished = false;
+    try {
+      songs = await json<Row[]>('songs');
+      if (token !== generation || signal.aborted) return;
+      let done = 0;
+      let skipped = 0;
+      let failures = 0;
+      let processed = 0;
+      const failedKeys: string[] = [];
+      const rows = keys.map((key) => {
+        const row = document.createElement('li');
+        const item = document.createElement('span');
+        const existing = findExistingMapSong(songs, key);
+        item.textContent = existing ? `${existing.title} (${key})` : key;
+        row.append(item, document.createElement('strong'), document.createElement('small'));
+        showQueueRow(row, 'waiting');
+        return row;
+      });
+      const list = el('queue-rows');
+      list.replaceChildren(...rows);
+      list.scrollTop = 0;
+      const updateQueueCount = () => {
+        el('queue-count').textContent = formatQueueProgress({
+          processed,
+          total: keys.length,
+          done,
+          skipped,
+          failures,
+        });
+      };
+      updateQueueCount();
+      hide('batch-queue', false);
+      hide('queue-footer');
+      hide('progress-file', false);
+      hide('cancel', false);
+      el('progress-file').textContent = '';
+      hooks.showStemStep('mix');
+      hooks.progress('read', 0, 'BeatSaver 일괄 가져오기 준비 중');
+      view('batch');
+      message('');
+      let fetchedAny = false;
+      for (const [index, key] of keys.entries()) {
+        if (token !== generation || signal.aborted) break;
+        const row = rows[index];
+        const titleEl = row.querySelector('span')!;
+        const top = row.offsetTop - list.offsetTop;
+        if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) {
+          list.scrollTop = Math.max(0, top - 32);
+        }
+        const existingBefore = findExistingMapSong(songs, key);
+        if (options.skipExisting && existingBefore) {
+          skipped++;
+          processed++;
+          showQueueRow(row, 'skipped', '이미 곡 목록에 있어요.');
+          updateQueueCount();
+          continue;
+        }
+        if (fetchedAny) {
+          try {
+            await abortableDelay(150, signal);
+          } catch (e) {
+            if (isAbortError(e) || token !== generation || signal.aborted) break;
+          }
+        }
+        if (token !== generation || signal.aborted) break;
+        fetchedAny = true;
+        el('progress-file').textContent = titleEl.textContent || key;
+        hooks.showStemStep('mix');
+        hooks.progress('read', 2, 'BeatSaver에서 맵 정보를 받는 중…');
+        showQueueRow(row, 'running', 'BeatSaver에서 맵 정보를 받는 중…');
+        try {
+          const prepared = await prepare(key, signal, (stageLabel, percent, title) => {
+            if (token !== generation || signal.aborted) return;
+            if (title) {
+              const display = `${title} (${key})`;
+              titleEl.textContent = display;
+              el('progress-file').textContent = display;
+            }
+            hooks.progress('read', percent, stageLabel);
+            showQueueRow(row, 'running', stageLabel);
+          });
+          if (token !== generation || signal.aborted) break;
+          const display = `${prepared.title} (${key})`;
+          titleEl.textContent = display;
+          el('progress-file').textContent = display;
+          const existing = findExistingMapSong(songs, key, prepared.id);
+          if (options.skipExisting && existing) {
+            skipped++;
+            processed++;
+            showQueueRow(row, 'skipped', '이미 곡 목록에 있어요.');
+            updateQueueCount();
+            continue;
+          }
+          const ext = (prepared.audio.name.split('.').pop() || 'ogg').toLowerCase();
+          const name = prepared.id + '.' + ext;
+          const file = new File([prepared.audio], name, { type: prepared.audio.type || 'audio/ogg' });
+          prepared.activate();
+          active = {
+            id: prepared.id,
+            source: name,
+            revision: existing?.revision ?? 0,
+            published: existing?.published ?? false,
+            levels: [...levels],
+          };
+          showQueueRow(row, 'running', '음원 분석과 채보 변환 중…');
+          await hooks.open(file, active, 'mix');
+          if (token !== generation || signal.aborted) break;
+          showQueueRow(row, 'running', 'NAS에 저장하는 중…');
+          if (!existing) {
+            try {
+              await api('inbox/' + encodeURIComponent(name), 'PUT', file);
+            } catch (e) {
+              if (!(e instanceof NoteRequestError && e.status === 409)) throw e;
+            }
+          }
+          if (token !== generation || signal.aborted) break;
+          await save(active.published);
+          if (token !== generation || signal.aborted) break;
+          if (existing) {
+            existing.revision = active.revision;
+          } else {
+            songs.push({
+              id: prepared.id,
+              title: prepared.title,
+              bpm: 0,
+              duration: 0,
+              source: {
+                kind: 'beatsaver',
+                id: key,
+                hash: '',
+                mapper: '',
+                url: '',
+                levels: { boxing: {}, sword: {} },
+              },
+              revision: active.revision,
+              published: false,
+              charts: {},
+            });
+          }
+          done++;
+          processed++;
+          showQueueRow(
+            row,
+            'done',
+            existing
+              ? (existing.published ? '기존 공개 상태로 다시 저장했어요.' : '초안을 다시 저장했어요.')
+              : '초안으로 저장했어요.',
+          );
+          active = undefined;
+          hooks.cancel();
+        } catch (e) {
+          if (token !== generation || signal.aborted || isAbortError(e)) break;
+          active = undefined;
+          hooks.cancel();
+          failures++;
+          processed++;
+          failedKeys.push(key);
+          const reason = e instanceof Error && e.message
+            ? e.message
+            : '맵을 가져오지 못했어요.';
+          showQueueRow(row, 'error', reason);
+        }
+        updateQueueCount();
+      }
+      if (token === generation && !signal.aborted) {
+        active = undefined;
+        hooks.cancel();
+        view('batch');
+        hooks.progress('done', 100);
+        el('progress-file').textContent = '';
+        el('progress-label').textContent = failures ? 'BeatSaver 일괄 가져오기를 마쳤어요' : 'BeatSaver 맵을 모두 가져왔어요';
+        el('queue-result').textContent = formatMapBatchResult({ done, skipped, failures });
+        hide('cancel');
+        if (failedKeys.length) {
+          const retryList = [...failedKeys];
+          const retryBtn = btn('retry-batch-maps');
+          retryBtn.textContent = `실패한 ${retryList.length}곡 다시 시도`;
+          retryMaps = () => importMapBatch(retryList, options, prepare, true);
+          hide('retry-batch-maps', false);
+        } else {
+          hide('retry-batch-maps');
+        }
+        finished = true;
+        await refresh();
+      }
+    } finally {
+      if (mapBatchAbort === controller) mapBatchAbort = undefined;
+      if (token === generation) {
+        busy = false;
+        enabled();
+        if (finished) hide('queue-footer', false);
+      }
+    }
+  }
   return {
     importMap,
+    importMapBatch,
+    existingMapKeys: () => collectExistingMapKeys(songs),
     dirty: () => dirty,
     reload: () => { reloading = true; location.reload(); },
     edited: () => {

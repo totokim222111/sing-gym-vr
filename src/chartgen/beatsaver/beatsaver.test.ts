@@ -289,7 +289,7 @@ describe('zip과 맵 주소', () => {
     expect(() => openMapArchive(big).read('Info.dat')).toThrow(MapError);
   });
   it('맵 번호 형식', () => {
-    for (const v of ['1a0b6', '!bsr 1A0B6', 'https://beatsaver.com/maps/1a0b6', 'beatsaver://1a0b6'])
+    for (const v of ['1a0b6', '!bsr 1A0B6', 'https://beatsaver.com/maps/1a0b6', 'beatsaver.com/maps/1a0b6', 'beatsaver://1a0b6'])
       expect(parseMapKey(v)).toBe('1a0b6');
     expect(parseMapKey('https://example.com/maps/1a0b6')).toBeUndefined();
     expect(parseMapKey('zz')).toBeUndefined();

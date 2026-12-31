@@ -30,6 +30,7 @@ import {
   type ApiMap, type Conversion, type LevelTreatment, type OpenedMap,
 } from '../chartgen/beatsaver';
 import { archiveKind, openOsz, type OpenedOsu, type OsuConversion } from '../chartgen/osu';
+import { MAX_MAP_BATCH, parseMapBatchInput, summarizeMapBatch } from './chartMakerMapBatch';
 
 mountStudioControls();
 const stemControls = mountStemControls();
@@ -777,6 +778,7 @@ function clean() {
   charts = undefined;
   swords=undefined;
   imported=undefined;
+  pendingImport=undefined;
   show('beatsaver-summary', false);
   modeSelect.value='boxing';
   get('punch-key').closest('section')!.hidden=false;
@@ -925,9 +927,11 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
   else if (!next.size) error = '빈 파일이에요. 소리가 담긴 음원을 선택하세요.';
   else if (next.size > (nasMode?60_000_000:25_000_000)) error = '파일이 너무 커요. '+(nasMode?'60':'25')+' MB 이하의 음원을 선택하세요.';
   if (error) throw Error(error);
+  const nextImport = pendingImport;
+  pendingImport = undefined;
   clean();
   completion=done;opened=options;
-  imported=pendingImport;pendingImport=undefined;
+  imported=nextImport;
   const stored=options?.stored, saved=stored?.analysis?.studio?.settings;
   const restoredSettings = saved && savedRuleSettings(saved, saved);
   setChoice(input('max-run'), String(readMaxRun(String(restoredSettings?.maxRun ?? preferredMaxRun))));
@@ -956,7 +960,7 @@ async function openFile(next: File, options: OpenSong | undefined, mode: Analysi
   notice('edit-status', '');
   library.clear();
   get('tap-result').textContent = '음악을 들으며 박자에 맞춰 두 번 이상 누르세요.';
-  get('progress-file').textContent = stored?.meta.title ?? next.name;
+  get('progress-file').textContent = stored?.meta.title ?? imported?.song.title ?? next.name;
   const restored = !options?.remake && stored?.analysis?.waveform && stored.analysis.energy ? stored.analysis : undefined;
   const useStems = !restored && mode === 'stems';
   arrangementStages(!!options?.arrange);
@@ -1231,7 +1235,7 @@ function renderSummary(heading: string, automapper: boolean, reports: SummaryRow
 }
 async function importBeatSaver(source: { key: string } | { file: File }) {
   const job = ++importJob;
-  const controls = [button('beatsaver-fetch'), input('beatsaver-key'), input('beatsaver-zip'),
+  const controls = [button('beatsaver-fetch'), button('beatsaver-batch-open'), input('beatsaver-key'), input('beatsaver-zip'),
     get<HTMLSelectElement>('import-order'), input('beatsaver-fill')];
   for (const el of controls) el.disabled = true;
   try {
@@ -1293,6 +1297,95 @@ get<HTMLFormElement>('beatsaver-form').onsubmit = (e) => {
     return;
   }
   void importBeatSaver({ key });
+};
+const mapBatchDialog = get<HTMLDialogElement>('beatsaver-batch');
+const mapBatchInput = get<HTMLTextAreaElement>('beatsaver-batch-input');
+const mapBatchCount = get<HTMLOutputElement>('beatsaver-batch-count');
+const mapBatchStatus = get('beatsaver-batch-status');
+const mapBatchSkip = input('beatsaver-batch-skip');
+const mapBatchStart = button('beatsaver-batch-start');
+let mapBatchExisting: ReadonlySet<string> = new Set();
+
+function refreshMapBatchPreview() {
+  const parsed = parseMapBatchInput(mapBatchInput.value, MAX_MAP_BATCH);
+  const summary = summarizeMapBatch(parsed, mapBatchExisting, mapBatchSkip.checked, MAX_MAP_BATCH);
+  mapBatchCount.textContent = `${parsed.keys.length} / ${MAX_MAP_BATCH}`;
+  mapBatchCount.classList.toggle('error', parsed.overLimit);
+  mapBatchStatus.textContent = summary.message;
+  mapBatchStatus.classList.toggle('error', summary.error);
+  mapBatchStart.disabled = !summary.canStart;
+  mapBatchStart.textContent = summary.canStart ? `${summary.fetchCount}곡 가져오기` : '일괄 가져오기';
+  return { parsed, summary };
+}
+
+function openMapBatchDialog(prefill?: string) {
+  if (!nas || mapBatchDialog.open) return;
+  mapBatchExisting = nas.existingMapKeys();
+  if (prefill !== undefined) mapBatchInput.value = prefill;
+  refreshMapBatchPreview();
+  mapBatchDialog.showModal();
+  mapBatchInput.focus();
+}
+
+button('beatsaver-batch-open').onclick = () => openMapBatchDialog();
+button('beatsaver-batch-cancel').onclick = () => mapBatchDialog.close('cancel');
+mapBatchInput.oninput = () => refreshMapBatchPreview();
+mapBatchInput.onkeydown = (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !mapBatchStart.disabled) {
+    e.preventDefault();
+    get<HTMLFormElement>('beatsaver-batch-form').requestSubmit();
+  }
+};
+mapBatchSkip.onchange = () => refreshMapBatchPreview();
+
+input('beatsaver-key').addEventListener('paste', (e) => {
+  if (!nas) return;
+  const text = e.clipboardData?.getData('text') ?? '';
+  if (!/\r?\n/.test(text.trim())) return;
+  e.preventDefault();
+  openMapBatchDialog(text);
+});
+
+get<HTMLFormElement>('beatsaver-batch-form').onsubmit = (e) => {
+  e.preventDefault();
+  if (!nas) return;
+  const { parsed, summary } = refreshMapBatchPreview();
+  if (!summary.canStart) return;
+  const keys = [...parsed.keys];
+  const skipExisting = mapBatchSkip.checked;
+  mapBatchInput.value = '';
+  mapBatchDialog.close('start');
+  mapStatus('');
+  void (async () => {
+    try {
+      await nas.importMapBatch(keys, { skipExisting }, async (key, signal, onStage) => {
+        onStage('BeatSaver에서 맵 정보를 받는 중…', 5);
+        const api = await fetchApiMap(key, fetch, signal);
+        const title = [api.songName.trim() || api.name.trim(), api.songSubName.trim()].filter(Boolean).join(' ') || key;
+        onStage('맵 zip을 받는 중…', 15, title);
+        const bytes = await downloadMapZip(api, fetch, signal);
+        onStage('맵 파일을 여는 중…', 25, title);
+        const map = await openMap(bytes, { api, key: api.id });
+        const audioFile = new File([map.files.audio as BlobPart], 'audio.ogg', { type: 'audio/ogg' });
+        return {
+          id: map.song.id,
+          title: map.song.title,
+          audio: audioFile,
+          activate: () => {
+            pendingImport = {
+              kind: 'beatsaver',
+              map,
+              song: map.song,
+              label: 'BeatSaver ' + (map.song.key || map.song.hash.slice(0, 10)),
+            };
+          },
+        };
+      });
+      mapStatus('');
+    } catch (error) {
+      mapStatus(error instanceof Error && error.message ? error.message : '일괄 가져오기를 시작하지 못했어요.', true);
+    }
+  })();
 };
 input('beatsaver-zip').onchange = () => {
   const next = input('beatsaver-zip').files?.[0];

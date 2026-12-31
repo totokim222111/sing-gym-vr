@@ -244,6 +244,7 @@
           <input id="beatsaver-key" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="200"
             placeholder="예: 1a0b6 또는 https://beatsaver.com/maps/1a0b6" aria-label="BeatSaver 맵 번호 또는 주소" />
           <button id="beatsaver-fetch" type="submit" class="primary">가져오기</button>
+          <button id="beatsaver-batch-open" type="button" hidden>일괄 가져오기</button>
           <label class="pick-label button">맵 zip·.osz 선택<input id="beatsaver-zip" class="pick-map" type="file" accept=".zip,.osz,application/zip" /></label>
           <div class="options">
             <label class="order">난이도 배정
@@ -300,7 +301,10 @@
           <ul id="queue-rows"></ul>
           <div class="queue-footer" id="queue-footer" hidden>
             <p id="queue-result" role="status"></p>
-            <button id="view-batch-songs" class="primary" data-icon="right">곡 목록에서 보기</button>
+            <div class="queue-footer-actions">
+              <button id="retry-batch-maps" class="quiet" type="button" hidden>실패한 곡 다시 시도</button>
+              <button id="view-batch-songs" class="primary" type="button" data-icon="right">곡 목록에서 보기</button>
+            </div>
           </div>
         </section>
       </section>
@@ -777,6 +781,26 @@
           </label>
         </div>
         <div><button value="cancel" autofocus>취소</button><button value="make" class="primary">AI로 다시 만들기</button></div>
+      </form>
+    </dialog>
+    <dialog id="beatsaver-batch" aria-labelledby="beatsaver-batch-title">
+      <form id="beatsaver-batch-form" method="dialog">
+        <div class="batch-map-head">
+          <h2 id="beatsaver-batch-title">BeatSaver 일괄 가져오기</h2>
+          <output id="beatsaver-batch-count" for="beatsaver-batch-input">0 / 300</output>
+        </div>
+        <label class="ai-field batch-map-field">링크·번호 목록 (줄바꿈 구분 · 최대 300개)
+          <textarea id="beatsaver-batch-input" rows="10" autocomplete="off" autocapitalize="off" spellcheck="false"
+            placeholder="https://beatsaver.com/maps/1a0b6&#10;https://beatsaver.com/maps/25f&#10;1a0b6"></textarea>
+        </label>
+        <p id="beatsaver-batch-status" class="batch-map-status" role="status"></p>
+        <div class="batch-map-footer">
+          <label class="switch"><input id="beatsaver-batch-skip" type="checkbox" role="switch" checked /><i aria-hidden="true"></i>이미 있는 곡 건너뛰기</label>
+          <div class="batch-map-actions">
+            <button id="beatsaver-batch-cancel" type="button">취소</button>
+            <button id="beatsaver-batch-start" type="submit" class="primary" disabled>일괄 가져오기</button>
+          </div>
+        </div>
       </form>
     </dialog>
     <dialog id="confirm">
