@@ -11,7 +11,7 @@ import type { MilestoneId } from './index';
 import { run } from './testFixtures';
 
 // This boxing simulation calibrates the ten general ladders. The sword ladders reuse their thresholds and only count sword runs.
-const milestoneIds = allMilestoneIds.filter(id => !(swordMilestoneIds as readonly MilestoneId[]).includes(id));
+const milestoneIds = allMilestoneIds.filter(id => !id.startsWith('hiit') && !(swordMilestoneIds as readonly MilestoneId[]).includes(id));
 const milestones = allMilestones.filter(stage => milestoneIds.includes(stage.id));
 
 const typicalProfile: Profile = { height: 170, reach: .68, weight: 65, maxSpeed: 4.5, offsetMs: 0 };

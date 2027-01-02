@@ -47,7 +47,7 @@ const clean = { PERFECT: 6, GREAT: 2, GOOD: 1, WEAK: 1, MISS: 0 };
 describe('dual sword milestones', () => {
   it('appends four sword ladders and leaves the ten existing ladders untouched', () => {
     expect(milestoneIds.slice(0, 10)).toEqual(Object.keys(before));
-    expect(milestoneIds.slice(10)).toEqual(['cuts', 'perfectCuts', 'swordSongs', 'swordFullCombos']);
+    expect(milestoneIds.slice(10, 14)).toEqual(['cuts', 'perfectCuts', 'swordSongs', 'swordFullCombos']);
     expect(milestones.slice(0, 200)).toEqual(oldStages);
     const mirror = { cuts: 'hits', perfectCuts: 'perfects', swordSongs: 'songs', swordFullCombos: 'fullCombos' } as const;
     for (const id of swordMilestoneIds) {

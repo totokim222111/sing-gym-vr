@@ -359,7 +359,7 @@ async function startHiit(){
         grip(hand){const i=gripIndexFor(hand);return i<0?undefined:{object:grips[i],profiles:(controllers[i].userData.source as XRInputSource).profiles};},
         hit(power,x){audio?.hit(power>.8?'PERFECT':power>.6?'GREAT':'GOOD',power,x);},
         miss(x,level){if(profile.missCueEnabled)audio?.missCue('boxing',x,level);},
-        ended(training){void workout.saveTraining(training).catch(error=>{status.textContent=String(error);});},
+        ended(training){return workout.saveTraining(training).catch(error=>{status.textContent=String(error);return [];});},
       },stock,hiitLobby);
       resize();signal.throwIfAborted();
     }
@@ -519,7 +519,12 @@ function refreshPrefetch(){
   lobbyPrefetch.select(songs.find(song=>song.id===lobbySelected?.songId),lobbySelected.difficulty,choices);
 }
 function refreshLobbyCoach(){
-  if(hiitLobby?.opened){void menu?.setCoach(hiitLobby.face);return;}
+  if(hiitLobby?.opened){
+    const id=hiitLobby.face;
+    if(id==='qwen')void menu?.setHiitPortrait(hiitLobby.portrait);
+    else void menu?.setCoach(id);
+    return;
+  }
   const id=choices.coach==='random'?undefined:choices.coach;
   void menu?.setCoach(id,choices.coach==='random');
   if(id){coach=id;voice?.configure(coach,voiceSettings);if(renderer.xr.isPresenting)void preloadModeVoice(modeLifetime.signal);}

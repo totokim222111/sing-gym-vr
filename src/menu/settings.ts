@@ -165,7 +165,7 @@ const coach:readonly Row[]=[
   cycle('partnerEnabled','운동 파트너',[true,false],['켬','끔']),
   // The coaches at full height come with the HIIT. Without it the chibi is the only partner.
   ...(__HIIT__?[
-    {...cycle('partnerWho','파트너',[...partnerPeople,'random'],[...partnerPeople.map(id=>id==='chibi'?'치비 지피짱':coachNames[id]),'무작위']),partnerOnly:true},
+    {...cycle('partnerWho','파트너',[...partnerPeople,'random'],[...partnerPeople.map(id=>id==='chibi'?'치비 지피짱':id==='qwen'?'큐웬짱':coachNames[id]),'무작위']),partnerOnly:true},
     {...cycle('partnerOutfit','파트너 옷',['gym','casual'],['운동복','평상복']),partnerOnly:true,partnerDressed:true},
   ]:[]),
   {key:'partnerPresets',label:'방향 선택',partnerOnly:true},

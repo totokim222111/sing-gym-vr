@@ -19,9 +19,9 @@ export function readStore(raw:string|null):Store{
 export const partners:readonly {id:Partner;name:string;color:string}[]=[...coaches,{id:'relay',name:'이어달리기',color:'#5fe3c0'}];
 const load=():Store=>{let raw:string|null=null;try{raw=localStorage.getItem(KEY);}catch{/* private window */}return readStore(raw);};
 
-const W=958,H=794,CARD={w:293,h:194},FACE=119;
+const W=958,H=794,CARD={w:293,h:156},FACE=119;
 const WEAR={x:646,y:603,w:137,h:62};
-const cell=(i:number)=>({x:28+i%3*304.5,y:177+Math.floor(i/3)*207,...CARD});
+const cell=(i:number)=>({x:28+i%3*304.5,y:177+Math.floor(i/3)*166,...CARD});
 function skinPicker(c:CanvasRenderingContext2D,board:Board,selected:Skin){
   write(c,'표적 스킨',332,54,26,C.edge,'right',120,'',700);
   skins.forEach((skin,i)=>{
@@ -48,6 +48,7 @@ export class HiitLobby implements PartnerPage {
   readonly title='HIIT';readonly size={w:W,h:H,bounds:{x:8,y:8,w:942,h:778}};readonly store=load();
   changed?:()=>void;
   /** Whose picture stands next to the page: the relay begins with its first coach. */
+  get portrait(){return baseURL(coachAsset(this.look(this.face)+'.webp'));}
   get face(){return this.partner==='relay'?relayOrder[0]:this.partner;}
   /** Called for every new choice, and when the page opens or closes. */
   chosen?:()=>void;
@@ -82,12 +83,17 @@ export class HiitLobby implements PartnerPage {
     if(skin){if(skin.id!==this.store.skin){this.store.skin=skin.id;this.keep();this.changed?.();}return;}
     const wear=outfits.find(o=>o.id===id);
     if(wear){if(wear.id===this.store.outfit)return;this.store.outfit=wear.id;this.notice='';this.keep();this.portraits();this.changed?.();this.chosen?.();return;}
+    if(id==='random'){
+      const pool=coaches.filter(c=>c.id!==this.store.coach);
+      id=pool[Math.floor(Math.random()*pool.length)].id;
+    }
     const next=partners.find(p=>p.id===id);if(!next||next.id===this.store.coach)return;
     this.store.coach=next.id;this.notice='';this.keep();this.changed?.();this.chosen?.();
   }
   private look(id:Partner){return id==='relay'?id:lookOf(id as CoachId,this.store.outfit);}
   private portraits(){
     for(const {id} of partners){
+      if(id==='relay')continue;
       const look=this.look(id);if(this.asked.has(look))continue;this.asked.add(look);
       const image=new Image();image.src=baseURL(coachAsset(look+'.webp'));void image.decode().then(()=>{this.faces.set(look,image);this.changed?.();},()=>{/* The name is enough. */});
     }
@@ -108,21 +114,32 @@ export class HiitLobby implements PartnerPage {
       });
       write(c,levelOf(this.level).note,926,135,25,C.edge,'right',340);
       partners.forEach((p,i)=>{
-        const {x,y,w,h}=cell(i),on=p.id===coach,face=this.faces.get(this.look(p.id)),left=x+FACE+18,room=w-FACE-28;
+        const relay=p.id==='relay',on=p.id===coach,face=this.faces.get(this.look(p.id));
+        const {x,y,w,h}=relay?{x:28,y:509,w:598,h:76}:cell(i),photo=relay?82:FACE,left=x+photo+14,room=w-photo-24;
         c.fillStyle=on?'#1D5B66':'#123447C0';c.fillRect(x,y,w,h);
-        c.fillStyle=p.color+(on?'59':'2E');c.fillRect(x,y,FACE,h);
-        if(face){const k=Math.max(FACE/face.width,h/face.height),dw=face.width*k,dh=face.height*k;c.save();c.beginPath();c.rect(x,y,FACE,h);c.clip();c.drawImage(face,x+(FACE-dw)/2,y+(h-dh)/2,dw,dh);c.restore();}
-        write(c,p.name,left,y+36,32,C.cream,'left',room,'',750);
-        write(c,`약 ${minutesOf(p.id,this.level)}분`,left,y+82,34,on?C.mint:C.cream,'left',room,'',700);
-        write(c,`${courses[p.id].order.length}라운드`,left,y+121,25,C.lavender,'left',room);
+        c.fillStyle=p.color+(on?'59':'2E');c.fillRect(x,y,photo,h);
+        if(relay){
+          coaches.forEach(({id},n)=>{
+            const portrait=this.faces.get(this.look(id));if(!portrait)return;
+            const k=portrait.width;
+            c.drawImage(portrait,0,k*.06,k,k*1.3,x+n%3*28,y+Math.floor(n/3)*38,27,37);
+          });
+        }else if(face){const k=Math.max(photo/face.width,h/face.height),dw=face.width*k,dh=face.height*k;c.save();c.beginPath();c.rect(x,y,photo,h);c.clip();c.drawImage(face,x+(photo-dw)/2,y+(h-dh)/2,dw,dh);c.restore();}
+        write(c,p.name,left,y+(relay?39:26),30,C.cream,'left',room,'',750);
+        write(c,`약 ${minutesOf(p.id,this.level)}분`,left+(relay?157:0),y+(relay?39:65),30,on?C.mint:C.cream,'left',room,'',700);
+        write(c,`${courses[p.id].order.length}라운드`,left+(relay?275:0),y+(relay?39:99),24,C.lavender,'left',room);
         const record=best[bestKey(p.id,this.level)];
         if(record){
-          write(c,'최고',left,y+162,21,C.edge);
-          write(c,record.toLocaleString('en-US'),left+room,y+162,24,C.cream,'right',room-46,'',700);
+          write(c,'최고',relay?x+w-63:left,y+(relay?22:132),21,C.edge);
+          write(c,record.toLocaleString('en-US'),left+room,y+(relay?52:132),23,C.cream,'right',room-46,'',700);
         }
         c.strokeStyle=on?'#78E5D2':'#80C4D85A';c.lineWidth=on?6:1.5;c.strokeRect(x+(on?3:1),y+(on?3:1),w-(on?6:2),h-(on?6:2));
         board.mark('partner/'+p.id,{x,y,w,h});
       });
+      const shuffle={x:637,y:509,w:293,h:76};
+      c.fillStyle='#1D465A';c.fillRect(shuffle.x,shuffle.y,shuffle.w,shuffle.h);
+      write(c,'무작위 코치 뽑기',784,548,28,C.cream,'center',265,'',700);
+      board.mark('partner/random',shuffle);
       write(c,this.notice||ellipsis(c,courses[coach].note,590,30,650),36,634,30,this.bad?C.coral:C.cream,'left',590,'',650);
       for(const key of ['shell','venue'] as const){
         const isShape=key==='shell',x=isShape?28:446,w=isShape?402:484,y=680,h=65;

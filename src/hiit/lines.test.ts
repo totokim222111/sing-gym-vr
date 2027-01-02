@@ -3,7 +3,7 @@ import lines from './lines.json';
 import {coaches} from './names';
 import {exercises} from './routine';
 
-it('다섯 코치가 모든 상황에 같은 수의 멘트를 갖고 있다',()=>{
+it('여섯 코치가 모든 상황에 같은 수의 멘트를 갖고 있다',()=>{
   const shape=(own:Record<string,string[]>)=>Object.fromEntries(Object.entries(own).filter(([k])=>k!=='more').map(([k,v])=>[k,v.length])),first=shape(lines.chatjip);
   expect(Object.keys(lines).sort()).toEqual(coaches.map(c=>c.id).sort());
   for(const own of Object.values(lines))expect(shape(own)).toEqual(first);

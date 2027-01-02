@@ -14,14 +14,15 @@ export interface Course {
 }
 const S='squat',I='side',P='punch',T='twist',R='react';
 export const courses:Readonly<Record<Partner,Course>>={
-  relay:{note:'다섯 명이 번갈아 나와 세 바퀴를 돌아요',work:40,rest:13,order:[S,I,P,T,R, P,S,I,T,P, I,S,P,T,S]},
+  relay:{note:'여섯 명이 세 번씩 다른 운동을 이끌어요',work:31,rest:12,order:[S,I,P,T,R,P, S,T,I,P,S,T, I,P,T,I,P,T]},
   chatjip:{note:'다섯 가지를 고르게, 신나게 이어 가요',work:40,rest:13,order:[S,I,P,T,R, S,P,I,T,P, S,P]},
   gemhwang:{note:'짧고 빠르게 몰아치고 금방 또 가요',work:30,rest:11,order:[R,I,S,P,T, P,S,I,P,T, S,I,S,P]},
   claude:{note:'기본 동작을 정확하게, 처음이라면 여기부터',work:40,rest:14,order:[S,I,T,P,R, S,T,I,P,S]},
   deepseek:{note:'끝났나 싶을 때 꼭 하나 더 시켜요',work:40,rest:13,order:[S,T,I,P,R, S,I,T,P,I, S],encore:{id:P,work:25}},
+  qwen:{note:'회전과 옆걸음으로 리듬을 타고 연타해요',work:36,rest:12,order:[T,I,P,S,R, T,P,I,S,T, I,P]},
   grok:{note:'펀치가 많고 한 라운드가 가장 길어요',work:45,rest:13,order:[P,S,I,T,R, P,S,T,P,I,T,S,P]},
 };
-export const relayOrder:readonly CoachId[]=['claude','gemhwang','grok','chatjip','deepseek'];
+export const relayOrder:readonly CoachId[]=['claude','gemhwang','grok','chatjip','deepseek','qwen'];
 
 export type Mark='half'|'last'|'more';
 export interface CourseRound {exercise:Exercise;coach:CoachId;seconds:number;
@@ -33,7 +34,7 @@ export function roundsOf(partner:Partner,next=Math.random,recent:readonly string
   const make=(id:ExerciseId,i:number,seconds:number,mark?:Mark):CourseRound=>{
     const n=seen.get(id)??0;seen.set(id,n+1);
     // In the relay everyone leads once per lap, each time with another exercise and never twice in a row.
-    return {exercise:draw(id,n),coach:partner==='relay'?relayOrder[(i+Math.floor(i/5))%5]:partner,
+    return {exercise:draw(id,n),coach:partner==='relay'?relayOrder[(i+Math.floor(i/relayOrder.length))%relayOrder.length]:partner,
       seconds:level==='easy'?seconds-5:seconds,seen:n,...(mark?{mark}:{})};
   };
   const out=order.map((id,i)=>make(id,i,work,i===order.length-1?'last':i===half?'half':undefined));

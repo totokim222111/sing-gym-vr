@@ -2498,5 +2498,522 @@
    "duration": 2.915,
    "lufs": -20.012
   }
+ },
+ "qwen": {
+  "count_3": {
+   "path": "qwen/count_3.opus",
+   "duration": 0.457,
+   "lufs": -18.05
+  },
+  "count_2": {
+   "path": "qwen/count_2.opus",
+   "duration": 0.506,
+   "lufs": -17.99
+  },
+  "count_1": {
+   "path": "qwen/count_1.opus",
+   "duration": 0.557,
+   "lufs": -18.05
+  },
+  "count_go": {
+   "path": "qwen/count_go.opus",
+   "duration": 0.579,
+   "lufs": -17.75
+  },
+  "welcome-1": {
+   "path": "qwen/welcome-1.opus",
+   "duration": 3.474,
+   "lufs": -18.02
+  },
+  "relay-1": {
+   "path": "qwen/relay-1.opus",
+   "duration": 2.729,
+   "lufs": -17.98
+  },
+  "intro-squat-1": {
+   "path": "qwen/intro-squat-1.opus",
+   "duration": 2.769,
+   "lufs": -18
+  },
+  "how-squat-1": {
+   "path": "qwen/how-squat-1.opus",
+   "duration": 5.105,
+   "lufs": -18.03
+  },
+  "again-squat-1": {
+   "path": "qwen/again-squat-1.opus",
+   "duration": 3.545,
+   "lufs": -17.99
+  },
+  "intro-side-1": {
+   "path": "qwen/intro-side-1.opus",
+   "duration": 2.686,
+   "lufs": -18.01
+  },
+  "how-side-1": {
+   "path": "qwen/how-side-1.opus",
+   "duration": 4.232,
+   "lufs": -18.27
+  },
+  "again-side-1": {
+   "path": "qwen/again-side-1.opus",
+   "duration": 3.143,
+   "lufs": -18.15
+  },
+  "intro-punch-1": {
+   "path": "qwen/intro-punch-1.opus",
+   "duration": 3.011,
+   "lufs": -18.05
+  },
+  "how-punch-1": {
+   "path": "qwen/how-punch-1.opus",
+   "duration": 4.044,
+   "lufs": -17.98
+  },
+  "again-punch-1": {
+   "path": "qwen/again-punch-1.opus",
+   "duration": 3.655,
+   "lufs": -18.01
+  },
+  "intro-twist-1": {
+   "path": "qwen/intro-twist-1.opus",
+   "duration": 2.922,
+   "lufs": -18.02
+  },
+  "how-twist-1": {
+   "path": "qwen/how-twist-1.opus",
+   "duration": 3.977,
+   "lufs": -17.97
+  },
+  "again-twist-1": {
+   "path": "qwen/again-twist-1.opus",
+   "duration": 2.94,
+   "lufs": -18.04
+  },
+  "intro-react-1": {
+   "path": "qwen/intro-react-1.opus",
+   "duration": 2.625,
+   "lufs": -18.01
+  },
+  "how-react-1": {
+   "path": "qwen/how-react-1.opus",
+   "duration": 4.282,
+   "lufs": -18.01
+  },
+  "again-react-1": {
+   "path": "qwen/again-react-1.opus",
+   "duration": 2.786,
+   "lufs": -18.21
+  },
+  "fix-squat-1": {
+   "path": "qwen/fix-squat-1.opus",
+   "duration": 1.438,
+   "lufs": -18.01
+  },
+  "fix-side-1": {
+   "path": "qwen/fix-side-1.opus",
+   "duration": 1.194,
+   "lufs": -17.81
+  },
+  "fix-punch-1": {
+   "path": "qwen/fix-punch-1.opus",
+   "duration": 1.359,
+   "lufs": -18.02
+  },
+  "fix-twist-1": {
+   "path": "qwen/fix-twist-1.opus",
+   "duration": 1.542,
+   "lufs": -18
+  },
+  "fix-hand-1": {
+   "path": "qwen/fix-hand-1.opus",
+   "duration": 0.926,
+   "lufs": -17.96
+  },
+  "faster-1": {
+   "path": "qwen/faster-1.opus",
+   "duration": 1.363,
+   "lufs": -18.47
+  },
+  "push-1": {
+   "path": "qwen/push-1.opus",
+   "duration": 1.368,
+   "lufs": -17.97
+  },
+  "set-1": {
+   "path": "qwen/set-1.opus",
+   "duration": 0.987,
+   "lufs": -17.44
+  },
+  "ten-1": {
+   "path": "qwen/ten-1.opus",
+   "duration": 2.023,
+   "lufs": -18.02
+  },
+  "rest-1": {
+   "path": "qwen/rest-1.opus",
+   "duration": 2.537,
+   "lufs": -17.97
+  },
+  "half-1": {
+   "path": "qwen/half-1.opus",
+   "duration": 2.878,
+   "lufs": -18.07
+  },
+  "last-1": {
+   "path": "qwen/last-1.opus",
+   "duration": 2.824,
+   "lufs": -17.99
+  },
+  "finish-1": {
+   "path": "qwen/finish-1.opus",
+   "duration": 5.387,
+   "lufs": -18.01
+  },
+  "welcome-2": {
+   "path": "qwen/welcome-2.opus",
+   "duration": 3.484,
+   "lufs": -18.2
+  },
+  "relay-2": {
+   "path": "qwen/relay-2.opus",
+   "duration": 2.67,
+   "lufs": -19.23
+  },
+  "intro-squat-2": {
+   "path": "qwen/intro-squat-2.opus",
+   "duration": 2.877,
+   "lufs": -18.01
+  },
+  "how-squat-2": {
+   "path": "qwen/how-squat-2.opus",
+   "duration": 4.293,
+   "lufs": -17.94
+  },
+  "again-squat-2": {
+   "path": "qwen/again-squat-2.opus",
+   "duration": 3.131,
+   "lufs": -18
+  },
+  "intro-side-2": {
+   "path": "qwen/intro-side-2.opus",
+   "duration": 2.502,
+   "lufs": -18
+  },
+  "how-side-2": {
+   "path": "qwen/how-side-2.opus",
+   "duration": 4.476,
+   "lufs": -18.52
+  },
+  "again-side-2": {
+   "path": "qwen/again-side-2.opus",
+   "duration": 2.678,
+   "lufs": -18.01
+  },
+  "intro-punch-2": {
+   "path": "qwen/intro-punch-2.opus",
+   "duration": 2.965,
+   "lufs": -18.01
+  },
+  "how-punch-2": {
+   "path": "qwen/how-punch-2.opus",
+   "duration": 4.407,
+   "lufs": -17.95
+  },
+  "again-punch-2": {
+   "path": "qwen/again-punch-2.opus",
+   "duration": 2.889,
+   "lufs": -18
+  },
+  "intro-twist-2": {
+   "path": "qwen/intro-twist-2.opus",
+   "duration": 2.634,
+   "lufs": -17.99
+  },
+  "how-twist-2": {
+   "path": "qwen/how-twist-2.opus",
+   "duration": 4.459,
+   "lufs": -18.01
+  },
+  "again-twist-2": {
+   "path": "qwen/again-twist-2.opus",
+   "duration": 2.575,
+   "lufs": -17.95
+  },
+  "intro-react-2": {
+   "path": "qwen/intro-react-2.opus",
+   "duration": 3.065,
+   "lufs": -17.99
+  },
+  "how-react-2": {
+   "path": "qwen/how-react-2.opus",
+   "duration": 4.04,
+   "lufs": -18
+  },
+  "again-react-2": {
+   "path": "qwen/again-react-2.opus",
+   "duration": 2.077,
+   "lufs": -17.99
+  },
+  "fix-squat-2": {
+   "path": "qwen/fix-squat-2.opus",
+   "duration": 1.244,
+   "lufs": -17.98
+  },
+  "fix-side-2": {
+   "path": "qwen/fix-side-2.opus",
+   "duration": 1.504,
+   "lufs": -17.96
+  },
+  "fix-punch-2": {
+   "path": "qwen/fix-punch-2.opus",
+   "duration": 1.406,
+   "lufs": -17.99
+  },
+  "fix-twist-2": {
+   "path": "qwen/fix-twist-2.opus",
+   "duration": 1.322,
+   "lufs": -17.99
+  },
+  "fix-hand-2": {
+   "path": "qwen/fix-hand-2.opus",
+   "duration": 1.045,
+   "lufs": -18.02
+  },
+  "faster-2": {
+   "path": "qwen/faster-2.opus",
+   "duration": 1.237,
+   "lufs": -17.96
+  },
+  "push-2": {
+   "path": "qwen/push-2.opus",
+   "duration": 1.658,
+   "lufs": -17.99
+  },
+  "set-2": {
+   "path": "qwen/set-2.opus",
+   "duration": 1.553,
+   "lufs": -18.01
+  },
+  "ten-2": {
+   "path": "qwen/ten-2.opus",
+   "duration": 2.09,
+   "lufs": -18
+  },
+  "rest-2": {
+   "path": "qwen/rest-2.opus",
+   "duration": 3.01,
+   "lufs": -18.04
+  },
+  "half-2": {
+   "path": "qwen/half-2.opus",
+   "duration": 2.81,
+   "lufs": -18.02
+  },
+  "last-2": {
+   "path": "qwen/last-2.opus",
+   "duration": 3.143,
+   "lufs": -17.97
+  },
+  "finish-2": {
+   "path": "qwen/finish-2.opus",
+   "duration": 3.432,
+   "lufs": -18.06
+  },
+  "welcome-3": {
+   "path": "qwen/welcome-3.opus",
+   "duration": 3.663,
+   "lufs": -18
+  },
+  "relay-3": {
+   "path": "qwen/relay-3.opus",
+   "duration": 2.023,
+   "lufs": -18.02
+  },
+  "fix-squat-3": {
+   "path": "qwen/fix-squat-3.opus",
+   "duration": 1.678,
+   "lufs": -17.91
+  },
+  "fix-side-3": {
+   "path": "qwen/fix-side-3.opus",
+   "duration": 1.3,
+   "lufs": -18
+  },
+  "fix-punch-3": {
+   "path": "qwen/fix-punch-3.opus",
+   "duration": 1.259,
+   "lufs": -19.38
+  },
+  "fix-twist-3": {
+   "path": "qwen/fix-twist-3.opus",
+   "duration": 1.229,
+   "lufs": -18
+  },
+  "fix-hand-3": {
+   "path": "qwen/fix-hand-3.opus",
+   "duration": 1.25,
+   "lufs": -17.9
+  },
+  "faster-3": {
+   "path": "qwen/faster-3.opus",
+   "duration": 1.224,
+   "lufs": -17.98
+  },
+  "push-3": {
+   "path": "qwen/push-3.opus",
+   "duration": 1.056,
+   "lufs": -18.02
+  },
+  "set-3": {
+   "path": "qwen/set-3.opus",
+   "duration": 0.953,
+   "lufs": -17.7
+  },
+  "ten-3": {
+   "path": "qwen/ten-3.opus",
+   "duration": 1.356,
+   "lufs": -19.91
+  },
+  "rest-3": {
+   "path": "qwen/rest-3.opus",
+   "duration": 2.06,
+   "lufs": -18
+  },
+  "half-3": {
+   "path": "qwen/half-3.opus",
+   "duration": 3.213,
+   "lufs": -17.74
+  },
+  "last-3": {
+   "path": "qwen/last-3.opus",
+   "duration": 2.703,
+   "lufs": -18.02
+  },
+  "finish-3": {
+   "path": "qwen/finish-3.opus",
+   "duration": 3.364,
+   "lufs": -18.01
+  },
+  "push-4": {
+   "path": "qwen/push-4.opus",
+   "duration": 1.008,
+   "lufs": -17.93
+  },
+  "set-4": {
+   "path": "qwen/set-4.opus",
+   "duration": 1.623,
+   "lufs": -17.64
+  },
+  "ten-4": {
+   "path": "qwen/ten-4.opus",
+   "duration": 1.572,
+   "lufs": -17.98
+  },
+  "rest-4": {
+   "path": "qwen/rest-4.opus",
+   "duration": 2.467,
+   "lufs": -17.91
+  },
+  "push-5": {
+   "path": "qwen/push-5.opus",
+   "duration": 1.172,
+   "lufs": -18.03
+  },
+  "set-5": {
+   "path": "qwen/set-5.opus",
+   "duration": 1.538,
+   "lufs": -17.99
+  },
+  "ten-5": {
+   "path": "qwen/ten-5.opus",
+   "duration": 1.84,
+   "lufs": -18.04
+  },
+  "rest-5": {
+   "path": "qwen/rest-5.opus",
+   "duration": 2.931,
+   "lufs": -18.01
+  },
+  "push-6": {
+   "path": "qwen/push-6.opus",
+   "duration": 1.294,
+   "lufs": -18.07
+  },
+  "set-6": {
+   "path": "qwen/set-6.opus",
+   "duration": 1.326,
+   "lufs": -17.98
+  },
+  "ten-6": {
+   "path": "qwen/ten-6.opus",
+   "duration": 2.16,
+   "lufs": -18.01
+  },
+  "rest-6": {
+   "path": "qwen/rest-6.opus",
+   "duration": 2.469,
+   "lufs": -18.09
+  },
+  "push-7": {
+   "path": "qwen/push-7.opus",
+   "duration": 1.777,
+   "lufs": -18.43
+  },
+  "set-7": {
+   "path": "qwen/set-7.opus",
+   "duration": 1.234,
+   "lufs": -18
+  },
+  "push-8": {
+   "path": "qwen/push-8.opus",
+   "duration": 1.347,
+   "lufs": -17.99
+  },
+  "set-8": {
+   "path": "qwen/set-8.opus",
+   "duration": 1.171,
+   "lufs": -17.89
+  },
+  "push-9": {
+   "path": "qwen/push-9.opus",
+   "duration": 1.116,
+   "lufs": -18
+  },
+  "set-9": {
+   "path": "qwen/set-9.opus",
+   "duration": 1.416,
+   "lufs": -18.01
+  },
+  "push-10": {
+   "path": "qwen/push-10.opus",
+   "duration": 1.209,
+   "lufs": -17.99
+  },
+  "set-10": {
+   "path": "qwen/set-10.opus",
+   "duration": 1.726,
+   "lufs": -17.98
+  },
+  "push-11": {
+   "path": "qwen/push-11.opus",
+   "duration": 1.155,
+   "lufs": -17.66
+  },
+  "set-11": {
+   "path": "qwen/set-11.opus",
+   "duration": 1.527,
+   "lufs": -17.98
+  },
+  "push-12": {
+   "path": "qwen/push-12.opus",
+   "duration": 1.33,
+   "lufs": -18.04
+  },
+  "set-12": {
+   "path": "qwen/set-12.opus",
+   "duration": 1.141,
+   "lufs": -18.03
+  }
  }
 }

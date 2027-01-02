@@ -66,6 +66,7 @@ export class MenuCoach{
   private inLobby=false;
   private id=currentCoach();
   private rig?:Portrait;
+  private hiitPhoto?:HTMLImageElement;
   private pending?:{id:RigCoachId;rig:Portrait;ready:Promise<void>;request:AbortController};
   private random=false;
   private disposed=false;
@@ -81,6 +82,8 @@ export class MenuCoach{
     this.ready=eager?this.setCoach(this.id):Promise.resolve();
   }
   setCoach(id:RigCoachId=this.id,random=false,warm=true):Promise<void>{
+    this.hiitPhoto=undefined;
+    if(this.rig)this.rig.mesh.visible=true;
     this.random=random;
     this.line=undefined;
     this.paint(this.caption?.text??'');
@@ -103,6 +106,18 @@ export class MenuCoach{
     this.pending={id,rig,ready,request};
     return ready;
   }
+  /** Qwen uses the same rendered outfit portrait as the HIIT selector.
+   * Keep the dialogue rig for the song coach independent. */
+  async setHiitPortrait(url:string){
+    if(this.disposed||this.hiitPhoto?.src===url)return;
+    this.cancelPending();
+    if(this.rig)this.rig.mesh.visible=false;
+    const photo=this.hiitPhoto=new Image();
+    photo.src=url;
+    this.line=undefined;this.paint('');
+    try{await photo.decode();}catch{return;}
+    if(!this.disposed&&this.hiitPhoto===photo){this.line=undefined;this.paint('');}
+  }
   private cancelPending(){
     this.pending?.request.abort();this.pending?.rig.dispose();this.pending=undefined;
   }
@@ -117,6 +132,7 @@ export class MenuCoach{
     if(this.lobbyPlate)this.lobbyPlate.mesh.visible=inLobby;
     this.plate.mesh.visible=!inLobby;
     if(this.rig)this.placePortrait(this.rig);
+    if(this.hiitPhoto)this.paint('');
   }
   layout(x:number,z:number,scale:number){
     this.root.rotation.y=this.inLobby?-.32:x<0?.60:-.60;
@@ -167,12 +183,27 @@ export class MenuCoach{
     if(this.line===line)return;
     this.line=line;
     const plate=this.inLobby?this.lobbyPlate!:this.plate;
+    const photo=this.hiitPhoto;
+    if(photo){
+      const tall=this.inLobby;
+      plate.paint(c=>{
+        const w=tall?492:540,h=tall?620:400;
+        outline(c,{x:8,y:7,w:w-16,h:h-8});
+        if(photo.naturalWidth){
+          const pw=photo.naturalWidth*(h-70)/photo.naturalHeight;
+          c.drawImage(photo,(w-pw)/2,12,pw,h-70);
+        }
+        write(c,'큐웬짱',w/2,h-30,39,C.cream,'center',w-20,'',750);
+      });
+      return;
+    }
     if(plate.usePage(this.id+'/'+this.random+'/'+line))return;
     plate.paint(c=>this.inLobby?drawLobbyCall(c,this.id,line,this.random):drawCoachCall(c,this.id,line,this.random));
   }
   update(time:number,eye:number){
     this.root.position.y=eye-(this.inLobby?.067:.06);
     if(this.caption&&!this.caption.playing())this.showVoice();
+    if(this.hiitPhoto)return;
     this.actor.setMouthOpen(this.caption?.mouth()??null);
     this.rig?.apply(this.actor.update(time));
     if(this.inLobby)this.rig?.setFraming(.96,-.013,.425,true);

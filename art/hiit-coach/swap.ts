@@ -39,9 +39,16 @@ async function check(data:Buffer,name:string,id:CoachId,song:boolean){
   const steel=coach.gloves?.mesh;
   if(!!steel===song||steel&&(steel.count!==2||tris+steel.geometry.index!.count/3*steel.count>=46000))throw Error('글러브 설정 또는 삼각형 예산 초과 '+name);
   if(coach.look!==name||coach.meshes.length!==primitives.length||coach.meshes.some(m=>!m.material.map?.image?.width))throw Error('의상·스킨·텍스처 확인 실패');
-  const shapes=id==='deepseek'?['blinkL','blinkR','smile','aa']:['blink','joy','fun','aa'];
-  shapes.push('ArmPress_L','ArmPress_R','ArmSweep_L','ArmSweep_R');
-  if(!g.nodes.some(node=>node.extras?.armFit))throw Error('상체 접촉 보정 누락 '+name);
+  const shapes=id==='deepseek'||id==='qwen'?['blinkL','blinkR','smile','aa']:['blink','joy','fun','aa'];
+  if(id==='qwen'){
+    for(const axis of ['arm','cloth','joint','hair']){
+      if(!g.nodes.some(node=>node.extras?.nedo?.axes===axis&&node.extras.nedo.frames.length>=2))
+        throw Error('큐웬 동작 누락 '+name+' '+axis);
+    }
+  }else{
+    shapes.push('ArmPress_L','ArmPress_R','ArmSweep_L','ArmSweep_R');
+    if(!g.nodes.some(node=>node.extras?.armFit))throw Error('상체 접촉 보정 누락 '+name);
+  }
   for(const s of shapes)if(!coach.meshes.some(m=>m.morphTargetDictionary?.[s]!==undefined))throw Error('표정 누락 '+s);
   const {eye,shoulder,arm}=coach.rig;
   if(!(eye>1&&eye<2.1&&shoulder<eye&&arm>.3&&arm<1))throw Error('미터 단위와 기본 자세를 확인하세요.');

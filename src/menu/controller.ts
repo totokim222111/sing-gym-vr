@@ -402,6 +402,7 @@ class VRMenu implements MenuController {
     return this.settingsOpen&&this.settingPage==='coach'&&this.profile.partnerEnabled&&
       (this.view==='pause'||!!this.host.lobbyChoices);
   }
+  setHiitPortrait(url:string){return this.coach.setHiitPortrait(url);}
   setCoach(id?:RigCoachId,random=false,warm=true){return this.coach.setCoach(id,random,warm);}
   private get quickLobby(){return !!this.host.lobbyChoices&&this.view==='select';}
   private get inLobby(){return this.quickLobby||this.view==='hiit';}

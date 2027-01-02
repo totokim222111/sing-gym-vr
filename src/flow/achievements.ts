@@ -3,7 +3,8 @@ export const gradeNames=['브론즈','실버','골드','플래티넘','다이아
 export const metals=['#D99C78','#C4D6E2','#FFD45A','#85E4D5','#81CFFF'];
 const signs=['◷','✦','♨','◎','↔','♫','✧','Σ','☀','∞'];
 // Sword ladders borrow the sign of the ladder whose art they borrow.
-const sign=(id:MilestoneId)=>signs[milestoneIds.indexOf((swordArtFallback as Partial<Record<MilestoneId,MilestoneId>>)[id]??id)];
+const hiitSigns:Partial<Record<MilestoneId,string>>={hiitSessions:'◎',hiitMinutes:'◷',hiitHits:'✦',hiitKcal:'♨'};
+const sign=(id:MilestoneId)=>hiitSigns[id]??signs[milestoneIds.indexOf((swordArtFallback as Partial<Record<MilestoneId,MilestoneId>>)[id]??id)];
 export const countUnlocked=(p:Progress)=>Object.values(p.unlocked).reduce((a,b)=>a+b,0);
 export function ladder(p:Progress,id:MilestoneId){
   const stages=milestones.filter(s=>s.id===id), level=p.unlocked[id]??0;

@@ -6,7 +6,7 @@ export const partnerPresets=[
 ] as const;
 
 /** The chibi, or one of the coaches at full height where the build has them. */
-export const partnerPeople=['chibi','chatjip','gemhwang','claude','deepseek','grok'] as const;
+export const partnerPeople=['chibi','chatjip','gemhwang','claude','deepseek','grok','qwen'] as const;
 export type PartnerPerson=typeof partnerPeople[number];
 export type PartnerWho=PartnerPerson|'random';
 export interface PartnerLook {who:PartnerPerson;outfit:'gym'|'casual'}

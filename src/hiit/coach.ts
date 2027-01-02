@@ -6,6 +6,8 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {CoachRig,createPose,type Pose} from './rig';
 import {Momentum} from './motion';
 import {createMotion} from './cloth/cast-motion.mjs';
+import {qwenContactGLSL} from './cloth/qwen-contact';
+import {qwenMotion} from './cloth/qwen';
 import {HemResponse} from './cloth/hem';
 import type {CoachId} from './names';
 
@@ -15,14 +17,15 @@ const faces:Record<CoachId,{blink:string[];smile:Record<string,number>;cheer:Rec
   gemhwang:{blink:['blink'],smile:{fun:.55},cheer:{joy:.9},mouth:'aa'},
   claude:{blink:['blink'],smile:{fun:.45},cheer:{joy:.8},mouth:'aa'},
   deepseek:{blink:['blinkL','blinkR'],smile:{smile:.55},cheer:{smile:.8,joyL:.9,joyR:.9},mouth:'aa'},
+  qwen:{blink:['blinkL','blinkR'],smile:{smile:.153,joyL:.18,joyR:.18},cheer:{smile:.78,joyL:.72,joyR:.72,browUp:.24},mouth:'aa'},
   grok:{blink:['blink'],smile:{fun:.45},cheer:{joy:.75},mouth:'aa'},
 };
 
 /** One light for the whole coach, worked out per vertex: a warm key from the upper left and a cool edge.
  * Skin (`_skin`, 0 for models without it) gets its own light: red shadows, a warm band where light turns to shade, a soft sheen. */
-function coachMaterial(source:T.MeshStandardMaterial,legs?:ReturnType<typeof legUniforms>,coat?:T.Vector2){
+function coachMaterial(source:T.MeshStandardMaterial,legs?:ReturnType<typeof legUniforms>,coat?:T.Vector2,fit=false){
   const mat=new T.MeshBasicMaterial({map:source.map,vertexColors:true,side:T.DoubleSide,toneMapped:false,fog:false,alphaTest:source.alphaTest>0||source.transparent?.5:0});
-  mat.name=legs?'hiit-coach-pleats':coat?'hiit-coach-jacket':'hiit-coach';
+  mat.name=fit?'hiit-coach-plum':legs?'hiit-coach-pleats':coat?'hiit-coach-jacket':'hiit-coach';
   mat.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float _skin;varying vec3 vCoachLight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       vec3 coachNormal=vec3(normal);`).replace('#include <skinning_vertex>',`#include <skinning_vertex>
@@ -35,7 +38,11 @@ function coachMaterial(source:T.MeshStandardMaterial,legs?:ReturnType<typeof leg
       vCoachLight=mix(vCoachLight,skinLight,_skin);`);
     if(legs){
       Object.assign(shader.uniforms,legs);
-      shader.vertexShader='attribute float _pleat;\n'+contactGLSL+'\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      if(fit){
+        shader.vertexShader='attribute float _fit;\n'+qwenContactGLSL+'\n'+shader.vertexShader.replace('#include <project_vertex>',`
+          transformed=qwenContact(transformed,position,_fit);
+          #include <project_vertex>`);
+      }else shader.vertexShader='attribute float _pleat;\n'+contactGLSL+'\n'+shader.vertexShader.replace('#include <project_vertex>',`
         if(_pleat>.5)transformed=drapeCloth(transformed);
         #include <project_vertex>`);
     }
@@ -70,13 +77,14 @@ export class Coach {
     model.traverse(o=>{
       if(!(o instanceof T.SkinnedMesh))return;
       const old=o.material as T.MeshStandardMaterial;
-      o.material=coachMaterial(old,pleatMask(o)?legUniforms(this.rig):undefined,this.cloth?.front(o));old.dispose();
+      const fit=id==='qwen'&&o.geometry.hasAttribute('_fit');
+      o.material=coachMaterial(old,fit||pleatMask(o)?legUniforms(this.rig):undefined,this.cloth?.front(o),fit);old.dispose();
       // Poses never leave this sphere. Do not measure skinned bounds while playing.
       o.boundingSphere=new T.Sphere(new T.Vector3(0,.95,0),1.45);o.frustumCulled=true;this.meshes.push(o);
     });
     const rig=id==='chatjip'?'jipi':id==='gemhwang'?'gem':id;
     // The sheet driver owns contact, hair, torso and clothing. Only run it once, after IK.
-    this.physics=createMotion(T,model,rig,{external:true});
+    this.physics=rig==='qwen'?qwenMotion(this.rig):createMotion(T,model,rig,{external:true});
     if(equip){this.gloves=new Gauntlets(this.rig);this.root.add(this.gloves.mesh);}
   }
   static async parse(id:CoachId,file:ArrayBuffer,folder:string,equip=true){
@@ -117,6 +125,7 @@ export class Coach {
     for(const [k,v] of Object.entries(f.smile))values[k]=(values[k]??0)+v*(1-this.mood);
     for(const [k,v] of Object.entries(f.cheer))values[k]=(values[k]??0)+v*this.mood;
     for(const k of f.blink)values[k]=Math.max(values[k]??0,lid*(1-this.mood*.9));
+    if(this.id==='qwen'){values.joyL*=1-lid;values.joyR*=1-lid;}
     values[f.mouth]=this.open*.62;
     for(const [k,v] of Object.entries(values))this.set(k,v);
   }

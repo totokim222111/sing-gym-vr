@@ -22,8 +22,8 @@ describe('파트너마다 정해진 한 판',()=>{
       expect(r.filter(x=>x.mark==='half')).toHaveLength(1);expect(r.filter(x=>x.mark==='last')).toHaveLength(1);
     }
   });
-  it('이어달리기는 다섯 명이 세 번씩 나오고, 매번 다른 운동을 맡는다',()=>{
-    const r=roundsOf('relay');for(let i=1;i<r.length;i++)expect(r[i].coach).not.toBe(r[i-1].coach);
+  it('이어달리기는 여섯 명이 세 번씩 나오고, 매번 다른 운동을 맡는다',()=>{
+    const r=roundsOf('relay');expect(new Set(r.map(x=>x.coach)).size).toBe(6);for(let i=1;i<r.length;i++)expect(r[i].coach).not.toBe(r[i-1].coach);
     for(const c of new Set(r.map(x=>x.coach))){const own=r.filter(x=>x.coach===c);expect(own).toHaveLength(3);expect(new Set(own.map(x=>x.exercise.id)).size,c).toBe(3);}
   });
   it('말이 끝난 뒤에 초읽기를 하고, 시범을 볼 시간이 있다',()=>{

@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {drawMedal} from '../flow/achievements';
+import type {MilestoneStage} from '../progress';
 import {plate,Panel,fitted,text} from './panel';
 import {Digits} from './blocks';
 import type {Exercise} from './routine';
@@ -67,14 +69,18 @@ export class Board {
     this.digits.set(lines);
     this.digits.mesh.visible=true;
   }
-  results(rounds:readonly RoundResult[],total:number,best:number,record:boolean,sum:string){
+  results(rounds:readonly RoundResult[],total:number,best:number,record:boolean,sum:string,awards:readonly MilestoneStage[]=[]){
     this.demo.mesh.visible=this.work.mesh.visible=this.rest.mesh.visible=false;this.digits.mesh.visible=false;
     this.panel.paint((c,w,h)=>{
       const u=w/W;plate(c,0,0,w,h,.075*u,'rgba(9,15,26,.92)');
       text(c,record?'최고 기록':'오늘의 점수',.12*u,.16*u,.095*u,record?GOLD:SOFT,'left','HiitTitle',400);
       fitted(c,total.toLocaleString('en-US'),.12*u,.385*u,.30*u,.98*u,INK,'left','HiitDigits',700);
-      text(c,record?'지금까지 가장 높아요':best?`최고 ${best.toLocaleString('en-US')}점`:'미리 보기 점수예요',.12*u,.625*u,.075*u,SOFT);
-      fitted(c,sum,.12*u,.775*u,.075*u,1.02*u,SOFT);
+      if(awards.length){
+        if(!record&&best)fitted(c,'최고 '+best.toLocaleString('en-US'),1.13*u,.16*u,.063*u,.51*u,SOFT,'right');
+        text(c,'새 업적',.12*u,.62*u,.073*u,GOLD);
+        awards.forEach((stage,i)=>drawMedal(c,stage,stage.level,(.395+i*.193)*u,.529*u,.18*u,.18*u));
+      }else text(c,record?'지금까지 가장 높아요':best?`최고 ${best.toLocaleString('en-US')}점`:'미리 보기 점수예요',.12*u,.625*u,.075*u,SOFT);
+      fitted(c,sum,.12*u,.80*u,.075*u,1.02*u,SOFT);
       rounds.forEach((r,i)=>{const y=(.135+.165*i)*u;text(c,r.title,1.24*u,y,.080*u,INK);text(c,`${r.sets}세트`,2.24*u,y,.080*u,MINT,'right');text(c,r.score.toLocaleString('en-US'),2.88*u,y,.084*u,INK,'right','HiitDigits',600);});
     });
   }

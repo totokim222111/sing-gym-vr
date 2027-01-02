@@ -196,6 +196,7 @@ export interface MenuController {
   showVoice(caption?:VoiceCaption):void;
   readonly isUnfolded:boolean;
   readonly partnerPreview:boolean;
+  setHiitPortrait(url:string):Promise<void>;
   setCoach(id?: import('../coach/rig/selection').RigCoachId, random?: boolean, warm?:boolean): Promise<void>;
   showPrompt(prompt:import('../flow/prompt').FlowPrompt):void;
   fold(value:number):void;

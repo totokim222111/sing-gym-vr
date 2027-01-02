@@ -20,7 +20,15 @@ const swordLadders = {
   swordFullCombos: ['소드 풀콤보', '곡', generalLadders.fullCombos[2]],
 } as const;
 
-const ladders = { ...generalLadders, ...swordLadders } as const;
+// Training stores active time separately from the demonstrations and rest periods.
+const hiitLadders = {
+  hiitSessions: ['HIIT 참여', '회', [1, 3, 5, 10, 15, 20, 30, 40, 50, 65, 80, 100, 125, 150, 180, 210, 250, 300, 365, 500]],
+  hiitMinutes: ['HIIT 실운동', '분', [2, 5, 10, 20, 35, 50, 75, 100, 150, 200, 300, 400, 500, 650, 800, 1000, 1300, 1600, 2000, 2500]],
+  hiitHits: ['HIIT 타격', '회', [50, 200, 500, 1000, 1750, 2500, 3750, 5000, 7500, 10000, 15000, 20000, 25000, 32500, 40000, 50000, 65000, 80000, 100000, 125000]],
+  hiitKcal: ['HIIT 열량', 'kcal', [20, 50, 100, 200, 350, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 6500, 8000, 10000, 13000, 16000, 20000, 25000]],
+} as const;
+
+const ladders = { ...generalLadders, ...swordLadders, ...hiitLadders } as const;
 
 export type SwordMilestoneId = keyof typeof swordLadders;
 /**
@@ -51,7 +59,7 @@ export interface MilestoneStage {
   readonly imagePath: string;
   /** Borrowed art for a sword ladder whose own image does not exist yet. */
   readonly fallbackImagePath?: string;
-  readonly character: typeof characters[number];
+  readonly character: typeof characters[number] | 'qwen';
 }
 
 export const milestoneIds = Object.keys(ladders) as readonly MilestoneId[];
@@ -69,7 +77,7 @@ export const milestones: readonly MilestoneStage[] = milestoneIds.flatMap((id, k
       description: `${prefix} ${format.format(threshold)}${unit === 'kcal' ? ' ' : ''}${unit}`,
       imagePath: artPath(id, gradeIndex + 1),
       ...(isSword(id) ? { fallbackImagePath: artPath(swordArtFallback[id], gradeIndex + 1) } : {}),
-      character: characters[(kindIndex + gradeIndex) % characters.length],
+      character: id in hiitLadders ? 'qwen' : characters[(kindIndex + gradeIndex) % characters.length],
     };
   });
 });

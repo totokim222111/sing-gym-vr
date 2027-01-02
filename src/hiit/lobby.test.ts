@@ -59,7 +59,7 @@ it('저장된 값이 없거나 깨져 있으면 이어달리기로 시작한다'
   expect(readStore('{"skin":"unknown"}').skin).toBe('latin');expect(readStore('null').skin).toBe('latin');
   expect(readStore('{"outfit":"casual"}').outfit).toBe('casual');expect(readStore('{"outfit":"swim"}').outfit).toBe('gym');
 });
-it('파트너 화면은 여섯 파트너와 걸리는 시간을 보여 주고, 고른 파트너를 기억한다',()=>{
+it('파트너 화면은 코치와 이어달리기의 걸리는 시간을 보여 주고, 고른 파트너를 기억한다',()=>{
   const page=new HiitLobby(),chosen=vi.fn();page.chosen=chosen;
   page.open(true);page.choose('grok');page.choose('grok');page.choose('nobody');
   expect(chosen).toHaveBeenCalledTimes(2);expect(page.partner).toBe('grok');expect(page.opened).toBe(true);
@@ -130,4 +130,19 @@ it('saves exercise intensity, changes the loading card and refreshes only a new 
   page.choose('intensity-easy');
   expect(new HiitLobby().card.detail).toContain('쉬움');
   expect(readStore('{"level":"broken"}').level).toBe('normal');
+});
+
+it('무작위 코치 뽑기로 큐웬짱을 뽑고 양쪽 복장과 선택을 유지한다',()=>{
+  const page=new HiitLobby();
+  const dice=vi.spyOn(Math,'random').mockReturnValue(.9999);
+  try{
+    page.choose('random');
+    expect(page.partner).toBe('qwen');
+    expect(page.portrait).toContain('qwen-gym.webp');
+    page.choose('casual');
+    expect(new HiitLobby().face).toBe('qwen');
+    expect(page.portrait).toContain('qwen.webp');
+    page.choose('random');
+    expect(page.partner).not.toBe('qwen');
+  }finally{dice.mockRestore();}
 });

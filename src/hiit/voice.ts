@@ -29,7 +29,7 @@ export class CoachVoice {
   }
   duration(coach:CoachId,id:string){return this.entry(coach,id)?.duration??0;}
   private entry(coach:CoachId,id:string):Entry|undefined{
-    if(id.startsWith('count_')){const e=this.counts[`${coach}-${id}-1`];return e&&{path:'voice/'+e.path,duration:e.duration};}
+    if(id.startsWith('count_')&&!this.index[coach]?.[id]){const e=this.counts[`${coach}-${id}-1`];return e&&{path:'voice/'+e.path,duration:e.duration};}
     const e=this.index[coach]?.[id];return e&&{...e,path:'voice-hiit/'+e.path};
   }
   ids(coach:CoachId,situation:Situation){return situation.startsWith('count_')?[situation as string]:recorded(Object.keys(this.index[coach]??{}),situation);}
@@ -37,7 +37,7 @@ export class CoachVoice {
   /** Chooses which line will be said, so that its length is known beforehand. It need not be loaded yet. */
   draw(coach:CoachId,situation:Situation){return this.variants.draw(coach+'/'+situation,this.ids(coach,situation))??situation;}
   private pick(coach:CoachId,situation:Situation){return this.variants.draw('now/'+coach+'/'+situation,this.ids(coach,situation).filter(id=>this.buffers.has(coach+'/'+id)))??situation;}
-  /** Decodes exactly these lines (`coach/id`) and lets go of all others: a long workout with five coaches would fill the headset's memory. */
+  /** Decodes exactly these lines (`coach/id`) and lets go of all others: a long workout with multiple coaches would fill the headset's memory. */
   async load(keys:Iterable<string>,signal?:AbortSignal){
     const wanted=new Set(keys),mine=++this.loads;
     await Promise.all([...wanted].map(async key=>{
@@ -45,7 +45,7 @@ export class CoachVoice {
       const r=await fetch(this.base+e.path,{signal});if(!r.ok)return;
       const buffer=await this.ctx.decodeAudioData(await r.arrayBuffer()),pcm=buffer.getChannelData(0),size=Math.round(STEP*buffer.sampleRate),level=new Float32Array(Math.ceil(pcm.length/size));
       for(let i=0;i<level.length;i++){let s=0;const end=Math.min(pcm.length,(i+1)*size);for(let k=i*size;k<end;k++)s+=pcm[k]*pcm[k];level[i]=Math.sqrt(s/size);}
-      if(!id.startsWith('count_'))for(let ch=0;ch<buffer.numberOfChannels;ch++)matchGuide(buffer.getChannelData(ch),e.lufs);
+      if(!id.startsWith('count_')||e.lufs!==undefined)for(let ch=0;ch<buffer.numberOfChannels;ch++)matchGuide(buffer.getChannelData(ch),e.lufs);
       this.buffers.set(key,{buffer,level});
     }));
     if(mine===this.loads)for(const key of this.buffers.keys())if(!wanted.has(key))this.buffers.delete(key);

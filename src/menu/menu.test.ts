@@ -46,7 +46,7 @@ it('draws every coach by chance, never the same one twice in a row',()=>{
   let last:PartnerPerson|undefined;const met=new Set<string>();
   for(let i=0;i<200;i++){const next=drawPartner(last);expect(next).not.toBe(last);met.add(last=next);}
   expect([...met].sort()).toEqual(partnerPeople.filter(id=>id!=='chibi').sort());
-  expect(drawPartner(undefined,()=>1)).toBe('grok');
+  expect(drawPartner(undefined,()=>1)).toBe('qwen');
 });
 
 it('keeps axis groups and the active hand together in both settings panels',()=>{

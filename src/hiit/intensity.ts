@@ -71,7 +71,8 @@ export function workoutDeck(level:Intensity,next:()=>number,history:readonly str
     const key=history[i],id=groupOf.get(key);
     if(!id||age.has(key))continue;
     age.set(key,history.length-i);
-    if(++recent[id]<=(id==='react'?1:4))skip.add(key);
+    // A six-person relay can contain five punches or turns.
+    if(++recent[id]<=(id==='react'?1:5))skip.add(key);
   }
   const cumulative:number[]=[];
   return (id:ExerciseId,n:number):Pattern=>{

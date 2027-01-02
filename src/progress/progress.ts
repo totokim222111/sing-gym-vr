@@ -244,6 +244,9 @@ export function getMilestoneValues(progress: Progress): MilestoneValues {
   const sword = progress.swordLifetime ?? swordTotalsFromHistory(progress.recent);
   return {
     minutes: seconds / 60, hits, kcal, perfects, moves, songs, fullCombos, score, ...getWorkoutDays(progress),
+    hiitSessions: progress.hiit?.sessions ?? 0,
+    hiitMinutes: (progress.hiit?.workSeconds ?? 0) / 60,
+    hiitHits: progress.hiit?.hits ?? 0, hiitKcal: progress.hiit?.kcal ?? 0,
     cuts: sword.hits, perfectCuts: sword.perfects, swordSongs: sword.songs, swordFullCombos: sword.fullCombos,
   };
 }

@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {prepareArtwork} from '../flow/achievements';
+import type {MilestoneStage} from '../progress';
 import {warmScene} from '../flow/warm';
 import {loadEnvironment} from '../environments/registry';
 import {environments} from '../environments/catalog';
@@ -41,7 +43,7 @@ export interface Host {
   /** Resolves in the next frame, so the loading ring keeps moving. */
   nextFrame():Promise<void>;
   /** A workout was finished, or left before its end. */
-  ended(training:Training):void;
+  ended(training:Training):Promise<MilestoneStage[]>;
   leave():void;
 }
 export type Room=Awaited<ReturnType<typeof createRoom>>;
@@ -134,8 +136,16 @@ function endWork(){
 }
 function finish(){
   const {partner,level}=workout!,key=bestKey(partner,level),best=store.best[key]??0,record=total>best;if(!automatic&&record){store.best[key]=total;lobby.keep();}
-  const caption=worked();report(false);
-  board.results(combine(results),total,automatic?0:Math.max(best,total),!automatic&&record,caption);music.duck(.3,1.5);
+  const caption=worked(),summary=combine(results),completed=workout,scored=total;
+  const show=(awards:MilestoneStage[]=[])=>board.results(summary,scored,automatic?0:Math.max(best,scored),!automatic&&record,caption,awards);
+  show();
+  void report(false)?.then(async unlocked=>{
+    const awards=[...new Map(unlocked.filter(s=>s.character==='qwen').map(s=>[s.id,s])).values()];
+    if(!awards.length||phase!=='results'||workout!==completed)return;
+    await prepareArtwork(awards);
+    if(phase==='results'&&workout===completed)show(awards);
+  });
+  music.duck(.3,1.5);
   offer('again');enter('results');void supplies.renew(partner,level).catch(()=>{/* The same workout can be done again. */});
 }
 /** Shows the two pads in front of the player, or takes them away. */
@@ -146,8 +156,8 @@ function offer(kind?:'again'|'resume'){
 function report(partial:boolean){
   if(automatic||!workout||!energy||energy.work<=0||energy.elapsed<1)return;
   const hits=results.reduce((n,r)=>n+r.touches,0)+(round?.touches??0);
-  host.ended({title:'HIIT',detail:`${partners.find(p=>p.id===workout!.partner)!.name} · ${levelOf(workout!.level).name} · ${results.length}라운드`,createdAt:new Date().toISOString(),
-    seconds:energy.elapsed,workSeconds:energy.work,weight:energy.kg,kcal:energy.kcal,hits,misses,score:total+(round?.score??0),partial});energy=undefined;
+  const savedResult=host.ended({title:'HIIT',detail:`${partners.find(p=>p.id===workout!.partner)!.name} · ${levelOf(workout!.level).name} · ${results.length}라운드`,createdAt:new Date().toISOString(),
+    seconds:energy.elapsed,workSeconds:energy.work,weight:energy.kg,kcal:energy.kcal,hits,misses,score:total+(round?.score??0),partial});energy=undefined;return savedResult;
 }
 const worked=()=>{
   const s=Math.round(energy?.work??plan.reduce((t,r)=>t+r.seconds,0));
